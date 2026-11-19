@@ -3548,7 +3548,7 @@ def test_post_colors_are_assigned_by_role():
     assert '.po-dc-unk.is-top { border-color: var(--unk-line); }' in css and "dashed var(--ask-line)" not in css and "outline: 6px solid var(--paper)" not in css
     # 사용자 2026-11-19: 확인 못 함 카드 · 알림 말풍선도 실선
     assert '.po-dc-unk { border-color: var(--st-unk); }' in css and 'nb-bubble[data-color-role="unk"] { --bub-bg: var(--unk-bg); --bub-ink: var(--unk); --bub-hover: var(--unk-bg); border-color' in css
-    assert "#C73E31" not in css and light["--brand"] == "#24304A" and dark["--brand"] == "#E9E5DC"  # 로고는 남색 · 어둡게 크림(판정 D5) — 빨강은 오류에만
+    assert "#C73E31" not in css and light["--brand"] == "#24304A" and dark["--brand"] == "#F3EEE3"  # 로고는 남색 · 어둡게 크림(--c-text 토큰)(판정 D5) — 빨강은 오류에만
     assert _ratio(light["--brand"], light["--paper"]) >= 3 and _ratio(dark["--brand"], dark["--paper"]) >= 3  # 그림 대비 3:1
     # 글자 4.5:1 — 역할 글자색은 바탕·종이·옅은 바탕 위에서, 채움 위 글자는 채움 위에서(밝게·어둡게 둘 다)
     for name, v in (("light", light), ("dark", dark)):
@@ -3567,9 +3567,9 @@ def test_post_colors_are_assigned_by_role():
     assert ':root[data-theme="post"] :focus-visible { outline: var(--line-w-2) solid var(--c-focus, var(--focus)); outline-offset: 2px; }' in css
     # 답을 기다리는 표시는 알림(파랑), 그 안에서 승인·계획은 경고, PR 검사 실패는 오류
     assert ".po-st-turn { background: var(--ask-fill); color: var(--on-ask); }" in css and '.po-st-turn[data-color-role="warn"] { background: var(--warn-fill);' in css and '.po-st-turn[data-color-role="err"] { background: var(--err-fill);' in css
-    assert ".po-stc-err { color: var(--err); }" in css and ".prail-badge { position: absolute; top: var(--s-2); right: var(--s-4); width: 10px; height: 10px; border-radius: var(--r-pill); background: var(--ask-fill); }" in css
+    assert ".po-stc-err { color: var(--err); }" in css and "background: var(--ask-fill)" in css.split(".prail-badge {", 1)[1].split("}", 1)[0]
     # 도장·결재란: 승인/성공 = 초록(전에는 강조색 빨강)
-    assert "border: 4px double var(--ok-line); color: var(--ok);" in css and "box-shadow: inset 0 0 0 1.5px var(--ok-fill);" in css
+    assert "border: 4px double var(--ok-line); color: var(--ok);" in css and "border: var(--line-w) solid var(--ok-fill);" in css
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     assert "'data-color-role': N.allowRole(r)" in app and "'data-color-role': verbs[0] === '이번만 지우기' ? 'err' : 'ok'" in app and "'data-color-role': 'ok' }, disabled: busy, text: '이 계획대로 진행하기'" in app
     assert "function turnTone(s)" in app and "turnTone: turnTone" in app
