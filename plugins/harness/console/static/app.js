@@ -5,6 +5,8 @@
   /* ---------- 작은 도구 ---------- */
   var UI = window.UI, h = UI.h, add = UI.add;  // h·icon 은 ui.js 로 옮겼다(동작 같게)
   var Button = UI.Button, ButtonGroup = UI.ButtonGroup, IconButton = UI.IconButton;
+  var Row = UI.Row, EmptyState = UI.EmptyState, Loading = UI.Loading, ErrorState = UI.ErrorState, Notice = UI.Notice;
+  function withKids(el) { for (var i = 1; i < arguments.length; i++) add(el, arguments[i]); return el; }  // 컴포넌트가 돌려준 요소에 안쪽 조각을 붙인다
   function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
   /* 부모의 자식들을 새 노드 목록 모양으로 고친다(#793). 같은 자리의 노드가 이미 같으면(isEqualNode) 손대지 않고, 다르면 안쪽만 고친다.
      이벤트가 올 때마다 목록을 통째로 지우고 다시 만들면 레이아웃·페인트가 매번 다시 돈다. 옛 노드의 이벤트 핸들러가 남으므로
@@ -420,6 +422,8 @@
     var a = h.apply(null, ['a', Object.assign({ href: href, onClick: onLinkClick }, props)].concat([].slice.call(arguments, 2)));
     return a;
   }
+  /* 이동하지만 버튼 모양인 것(처음 화면으로·설정). href 가 있는 Button 에 같은 이동 처리를 단다. */
+  function linkButton(href, o) { return Button(Object.assign({ href: href, onClick: onLinkClick }, o)); }
   window.addEventListener('popstate', renderRoute);
 
   function renderRoute() {
@@ -462,7 +466,7 @@
     if (conn.state === 'down') {
       b.hidden = false;
       b.appendChild(h('span', { text: '콘솔 서버와 연결이 끊겼어요. 다시 연결하는 중이라 화면 내용이 최신이 아닐 수 있어요. 계속 안 되면 Claude Code에서 /harness:open 을 실행해 주세요.' }));
-      b.appendChild(h('button', { type: 'button', class: 'btn sm', text: '다시 시도하기', onClick: function () { retry = 0; scheduleRetry(); } }));
+      b.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: 'btn sm', text: '다시 시도하기', onClick: function () { retry = 0; scheduleRetry(); } }));
     } else b.hidden = true;
   }
   function onConn() {
@@ -488,7 +492,7 @@
       action || null);
   }
   function loadingBox(label) {
-    return h('div', { class: 'state', role: 'status' }, h('p', { text: label || '불러오는 중이에요.' }), h('div', { class: 'progress' }, h('i')));
+    return withKids(Loading({ text: label, legacy: 'state' }), h('div', { class: 'progress' }, h('i')));
   }
 
   /* ---------- 사이드바 ---------- */
@@ -870,13 +874,13 @@
     var say = null, later = null;
     if (it && post) {
       // 알림이 모두 몇 건인지는 바로 옆 알림 단추의 숫자 한 곳에만 있다. 전에는 말풍선에도 「+N」(= 그 수 − 1, 「나중에」 로 접은 알림까지 셈)이 나란히 있었다
-      say = h('button', { type: 'button', class: 'nb-say', title: it.word + (it.text ? ' · ' + it.text : '') + ' · 눌러서 열기', onClick: open },
+      say = withKids(Button({ variant: 'secondary', legacy: 'nb-say', attrs: { title: it.word + (it.text ? ' · ' + it.text : '') + ' · 눌러서 열기' }, onClick: open }),
         h('i', { class: 'nb-ic', 'aria-hidden': 'true' }, icon(it.icon, 14)), h('b', { class: 'nb-kind', text: it.word }), it.text ? h('span', { class: 'nb-line', text: it.text }) : null,
         h('i', { class: 'nb-go', 'aria-hidden': 'true' }, icon('chev', 14)));
-      later = h('button', { type: 'button', class: 'nb-x', 'aria-label': '이 알림 나중에 보기: ' + NB_LATER, title: NB_LATER, onClick: dismissBubble, text: '나중에 보기' });
+      later = Button({ variant: 'secondary', size: 'sm', legacy: 'nb-x', text: '나중에 보기', attrs: { 'aria-label': '이 알림 나중에 보기: ' + NB_LATER, title: NB_LATER }, onClick: dismissBubble });
     } else if (it) {
-      say = h('button', { type: 'button', class: 'nb-say', title: it.line, onClick: open }, h('span', { text: it.line }));
-      later = h('button', { type: 'button', class: 'nb-x', 'aria-label': '이 알림 나중에 보기: ' + NB_LATER, title: NB_LATER, onClick: dismissBubble }, icon('close', 12));
+      say = withKids(Button({ variant: 'secondary', legacy: 'nb-say', attrs: { title: it.line }, onClick: open }), h('span', { text: it.line }));
+      later = IconButton({ icon: 'close', label: '닫기', size: 32, legacy: 'nb-x', attrs: { 'aria-label': '이 알림 나중에 보기: ' + NB_LATER, title: NB_LATER }, onClick: dismissBubble });
     }
     return h('span', { class: 'nb-host' }, btn, h('div', { class: 'nb-bubble', role: 'status', hidden: !it, 'data-color-role': it ? it.tone : null, 'data-kind': it ? it.kind : null }, say, later));
   }
@@ -933,11 +937,9 @@
     var n = curNotices.length; if (n < 2 || nb.busy || nb.gone) return;  // 답을 보내는 동안·잠긴 동안은 넘기지 않는다
     nb.idx = (nb.idx + step + n) % n; nb.id = curNotices[nb.idx].id; nb.flash = ''; nb.flashFor = ''; drawNotice();
   }
-  function nbLink(href, text, cls, k) {
-    cls = cls || 'pill dark';
-    return Button({ variant: /\bdark\b/.test(cls) ? 'primary' : 'secondary', size: /\bsm\b/.test(cls) ? 'sm' : 'md', legacy: cls, href: href, text: text, attrs: { 'data-k': k || 'open' },
-      onClick: function (e) { closeNotices(true); onLinkClick(e); } });
-  }
+  /* variant: 'primary' | 'secondary' | 'success', legacy: Sauce 가 쓰던 옛 class. 같은 그룹 안 크기는 같게 모두 md 다(Sauce 는 legacy 의 sm 으로 작게 그린다). */
+  function nbLink(href, text, variant, k, legacy) { return Button({ href: href, variant: variant || 'primary', legacy: legacy || 'pill dark', text: text, attrs: { 'data-k': k || 'open' }, onClick: function (e) { closeNotices(true); onLinkClick(e); } }); }
+  function nbActs(list) { return ButtonGroup({ legacy: 'acts', children: list }); }
   function nbAnswer(it, body, done) {
     if (nb.busy || nb.gone) return;
     nb.busy = true; nb.err = ''; nb.errFor = ''; nb.flash = ''; nb.flashFor = ''; drawNotice();
@@ -953,7 +955,7 @@
   }
   function nbPermBody(it) {
     var r = requests.get(it.rid), box = [];
-    if (!r) return [h('p', { class: 'sub', role: 'status', text: '요청을 불러오는 중이에요.' }), nbLink(it.href, '자세히 보기', 'pill line sm', 'detail')];
+    if (!r) return [Loading({ text: '요청을 불러오는 중이에요.', legacy: 'sub' }), nbActs([nbLink(it.href, '자세히 보기', 'secondary', 'detail', 'pill line sm')])];
     var input = r.toolInput || r.tool_input || r.input || {}, tool = r.toolName || r.tool_name || '도구', plan = isPlan(r), N = window.BHNotice;
     var verbs = N.permVerbs(r), acts = [];
     function deny() { return Button({ variant: 'secondary', legacy: 'pill line', text: verbs[1], disabled: nb.busy, attrs: { 'data-k': 'deny' }, onClick: function () { nbAnswer(it, { decision: 'deny' }, '하지 말라고 전했어요.'); } }); }
@@ -961,10 +963,11 @@
     if (!N.fitsPopup(r)) {
       /* 팝업에서 내용을 다 보여 줄 수 없는 요청(계획·MCP·파일 쓰기·샌드박스 해제·백그라운드·긴 명령)은 빠른 허락 단추를 두지 않는다.
          무엇을 허락하는지 다 안 보이는 채로 누르게 하지 않고, 전체 화면(/r/<id>)에서 보고 정하게 한다. */
-      box.push(h('p', { class: 'sub', 'data-nb-toobig': '1', text: '이 요청은 여기서 내용을 다 보여 줄 수 없어요. 전체 화면에서 확인하고 정해 주세요.' }));
+      box.push(Notice({ role: 'info', legacy: 'sub', text: '이 요청은 여기서 내용을 다 보여 줄 수 없어요. 전체 화면에서 확인하고 정해 주세요.' }));
+      box[box.length - 1].setAttribute('data-nb-toobig', '1');
       if (!plan) acts.push(deny());
-      acts.push(nbLink(it.href, plan ? '계획 보기 · 진행 정하기' : '자세히 보기', 'pill dark', 'detail'));  // 덜 중요한 것 → 주요 동작(맨 오른쪽)
-      return box.concat(ButtonGroup({ legacy: 'acts', children: acts }));
+      acts.push(nbLink(it.href, plan ? '계획 보기 · 진행 정하기' : '자세히 보기', 'primary', 'detail', 'pill dark'));
+      return box.concat(nbActs(acts));
     }
     var what = String(input.command || input.file_path || input.pattern || input.url || input.query || '');
     if (input.description) box.push(h('p', { class: 'sub', text: MS(str(input.description)) }));
@@ -974,16 +977,15 @@
     if (canSess) box.push(h('div', { class: 'sugg', role: 'group', 'aria-label': '다시 묻지 않기로 추가되는 규칙' },
       h('p', { class: 'sub', text: '"허용하고 이 세션에서 다시 묻지 않기"를 누르면 다음 규칙이 추가돼요' }),
       h('ul', { class: 'sugg-l' }, sugg.map(function (x) { return h('li', { class: 'mono', text: MS(x) }); }))));
-    // 덜 중요한 것 → 주요 동작(맨 오른쪽). 되돌릴 수 없는 동작이면 주요 동작이 danger
-    acts.push(nbLink(it.href, '자세히 보기', 'pill line sm', 'detail'));
+    // 덜 중요한 것 → 주요 동작(허락)이 맨 오른쪽
+    acts.push(nbLink(it.href, '자세히 보기', 'secondary', 'detail', 'pill line sm'));
     if (canSess) acts.push(Button({ variant: 'secondary', legacy: 'pill line', text: '허용하고 이 세션에서 다시 묻지 않기', disabled: nb.busy, attrs: { 'data-k': 'allow_session' }, onClick: function () { nbAnswer(it, { decision: 'allow_session' }, '허락했어요. 이 세션에서는 같은 작업을 다시 묻지 않아요.'); } }));
-    acts.push(deny());
-    acts.push(Button({ variant: r.risk === 'irreversible' ? 'danger' : 'success', legacy: 'pill dark', text: verbs[0], disabled: nb.busy, attrs: { 'data-k': 'allow', 'data-color-role': N.allowRole(r) }, onClick: function () { nbAnswer(it, { decision: 'allow' }, '허락했어요.'); } }));
-    return box.concat(ButtonGroup({ legacy: 'acts', children: acts }));
+    acts.push(deny(), Button({ variant: r.risk === 'irreversible' ? 'danger' : 'success', legacy: 'pill dark', text: verbs[0], disabled: nb.busy, attrs: { 'data-k': 'allow', 'data-color-role': N.allowRole(r) }, onClick: function () { nbAnswer(it, { decision: 'allow' }, '허락했어요.'); } }));
+    return box.concat(nbActs(acts));
   }
   function nbQuestionBody(it) {
     var r = requests.get(it.rid), qs_ = questionsOf(r), N = window.BHNotice;
-    if (!qs_.length) return [h('p', { class: 'sub', text: '질문 내용을 읽지 못했어요.' }), nbLink(it.href, '자세히 보기', 'pill line sm', 'detail')];
+    if (!qs_.length) return [ErrorState({ text: '질문 내용을 읽지 못했어요.', legacy: 'sub' }), nbActs([nbLink(it.href, '자세히 보기', 'secondary', 'detail', 'pill line sm')])];
     var instant = N.isInstantQuestion(qs_), out = [];
     function ans(i) { return (nb.picked[i] || []).join(', '); }
     qs_.forEach(function (q, i) {
@@ -991,6 +993,7 @@
       if (!(isPostTheme() && qs_.length === 1 && q.question && q.question === it.title)) out.push(h('b', { class: 'nb-q', text: (qs_.length > 1 ? (i + 1) + '/' + qs_.length + ' · ' : '') + (q.question || q.header || '질문이 있어요') }));
       out.push(h('div', { class: 'qo', role: 'group', 'aria-label': q.question || '보기' }, (q.options || []).map(function (o, j) {
         var label = typeof o === 'string' ? o : o.label, on = (nb.picked[i] || []).indexOf(label) >= 0;
+        // ui-allow R-BTN-1: 질문 보기를 고르는 선택 카드(aria-pressed). 글 아래 설명이 붙는 여러 줄 카드라 동작 버튼 모양이 아니다
         return h('button', { type: 'button', class: 'qopt', 'data-k': 'opt-' + i + '-' + j, 'aria-pressed': instant ? null : String(on), disabled: nb.busy, onClick: function () {
           if (instant) { var a = {}; a[q.question] = label; nbAnswer(it, { answers: a }, '세션에 답을 전했어요.'); return; }
           var cur = nb.picked[i] || [], on = cur.indexOf(label) >= 0;  // 머리줄·본문은 달라진 곳만 고치므로 누른 때의 값을 다시 읽는다
@@ -1000,11 +1003,11 @@
       })));
     });
     var acts = [];
-    if (!instant) acts.push(h('button', { type: 'button', class: 'pill dark', 'data-k': 'send', disabled: nb.busy || qs_.some(function (q, i) { return !ans(i); }), text: '답 보내기', onClick: function () {
+    acts.push(nbLink(it.href, '직접 적어 답하기', instant ? 'secondary' : 'secondary', 'detail', 'pill line sm'));
+    if (!instant) acts.push(Button({ variant: 'primary', legacy: 'pill dark', text: '답 보내기', disabled: nb.busy || qs_.some(function (q, i) { return !ans(i); }), attrs: { 'data-k': 'send' }, onClick: function () {
       var a = {}; qs_.forEach(function (q, i) { a[q.question] = ans(i); }); nbAnswer(it, { answers: a }, '세션에 답을 전했어요.');
     } }));
-    acts.push(nbLink(it.href, '직접 적어 답하기', 'pill line sm', 'detail'));
-    return out.concat(h('div', { class: 'acts' }, acts));
+    return out.concat(nbActs(acts));
   }
   function nbBody(it) {
     /* 종류 줄: 말풍선과 같은 이름표·역할 색(data-color-role). Post 는 앞에 종류 아이콘을 그린다(색만으로 전하지 않게 이름표는 늘 글자로 있다). */
@@ -1014,16 +1017,16 @@
       h('p', { class: 'nb-title', text: it.title })];
     if (it.kind === 'perm' || it.kind === 'plan') return out.concat(nbPermBody(it));
     if (it.kind === 'question') return out.concat(nbQuestionBody(it));
-    if (it.kind === 'req') return out.concat(h('p', { class: 'sub', role: 'status', text: '요청을 불러오는 중이에요.' }), nbLink(it.href, '자세히 보기', 'pill line sm', 'detail'));
-    if (it.kind === 'elicit') return out.concat(h('p', { class: 'sub', text: '연결 도구가 값을 물어봤어요. 입력칸이 있어서 전체 화면에서 답해 주세요.' }), h('div', { class: 'acts' }, nbLink(it.href, '답하러 가기', 'pill dark', 'open')));
+    if (it.kind === 'req') return out.concat(Loading({ text: '요청을 불러오는 중이에요.', legacy: 'sub' }), nbActs([nbLink(it.href, '자세히 보기', 'secondary', 'detail', 'pill line sm')]));
+    if (it.kind === 'elicit') return out.concat(h('p', { class: 'sub', text: '연결 도구가 값을 물어봤어요. 입력칸이 있어서 전체 화면에서 답해 주세요.' }), nbActs([nbLink(it.href, '답하러 가기', 'primary', 'open', 'pill dark')]));
     if (it.kind === 'handoff') return out.concat(h('p', { class: 'sub', text: '콘솔이 받지 못한 질문은 여기서 답할 수 없어요. 아직 답하지 않았다면 Claude Code 화면에서 답해 주세요.' }),
-      h('div', { class: 'acts' }, it.href ? nbLink(it.href, '세션 열기', 'pill dark', 'open') : null,
-        h('button', { type: 'button', class: 'pill line', 'data-k': 'clear', text: '알림 지우기', onClick: function () { handoffInfo = null; renderSide(); } })));
+      nbActs([Button({ variant: 'secondary', legacy: 'pill line', text: '알림 지우기', attrs: { 'data-k': 'clear' }, onClick: function () { handoffInfo = null; renderSide(); } }),
+        it.href ? nbLink(it.href, '세션 열기', 'primary', 'open', 'pill dark') : null]));
     var s = it.sid ? sessions.get(it.sid) : null, an = s ? apiNote(s) : null;
     var note = it.kind === 'api' ? (an ? an.body : '세션에서 오류가 났어요.') : it.kind === 'blocked' ? '세션에서 고친 뒤 이어서 하면 돼요.' : it.kind === 'cannot' ? '통과인지 위반인지 알 수 없어요. 세션에서 확인해 주세요.'
       : it.kind === 'turn' ? '답하거나 확인해 주면 이어서 일해요.' : it.kind === 'fix' ? '고쳐서 다시 올려야 다음으로 넘어가요.' : it.kind === 'ver' ? '터미널에서 /harness:update 를 실행해 주세요.' : '';
     if (note) out.push(h('p', { class: 'sub', text: MS(note) }));
-    out.push(h('div', { class: 'acts' }, nbLink(it.href, it.kind === 'ver' ? '설정 열기' : '세션 열기', 'pill dark', 'open')));
+    out.push(nbActs([nbLink(it.href, it.kind === 'ver' ? '설정 열기' : '세션 열기', 'primary', 'open', 'pill dark')]));
     return out;
   }
   function drawNotice() {
@@ -1050,10 +1053,10 @@
     box.appendChild(h('div', { class: 'nb-head' },
       h('h2', { id: 'nb-h', tabindex: '-1', text: '알림' }),
       items.length > 1 ? h('span', { class: 'nb-pager' },
-        h('button', { type: 'button', class: 'nb-nav', 'data-k': 'prev', 'aria-label': '이전 알림', title: '이전 알림', disabled: locked, onClick: function () { nbMove(-1); } }, icon('back', 14)),
+        IconButton({ icon: 'back', label: '뒤로', size: 32, legacy: 'nb-nav', attrs: { 'data-k': 'prev', 'aria-label': '이전 알림', title: '이전 알림', disabled: locked }, onClick: function () { nbMove(-1); } }),
         h('span', { class: 'nb-count', 'data-nb-count': '1', text: (gone ? '·' : idx + 1) + '/' + items.length }),
-        h('button', { type: 'button', class: 'nb-nav', 'data-k': 'next', 'aria-label': '다음 알림', title: '다음 알림', disabled: locked, onClick: function () { nbMove(1); } }, icon('chev', 14))) : null,
-      h('button', { type: 'button', class: 'nb-close', 'data-k': 'close', 'aria-label': '알림 창 닫기', title: '알림 창 닫기 (Esc)', onClick: function () { closeNotices(); } }, icon('close', 14))));
+        IconButton({ icon: 'chev', label: '다음', size: 32, legacy: 'nb-nav', attrs: { 'data-k': 'next', 'aria-label': '다음 알림', title: '다음 알림', disabled: locked }, onClick: function () { nbMove(1); } })) : null,
+      IconButton({ icon: 'close', label: '닫기', size: 32, legacy: 'nb-close', attrs: { 'data-k': 'close', 'aria-label': '알림 창 닫기', title: '알림 창 닫기 (Esc)' }, onClick: function () { closeNotices(); } })));
     // 응답 결과 안내는 그 응답을 보낸 알림에만 붙는다(그 알림이 사라졌으면 다음 알림 위에 한 번 보인다)
     if (nb.flash && !gone && (nb.flashFor === nb.id || !items.some(function (x) { return x.id === nb.flashFor; }))) box.appendChild(h('p', { class: 'nb-flash', role: 'status', text: nb.flash }));
     box.appendChild(h('div', { class: 'nb-body' }, gone ? h('p', { class: 'nb-flash', role: 'status', 'data-nb-gone': '1', text: '이 알림은 이미 처리됐어요. 다음 알림을 불러올게요.' })
@@ -1179,25 +1182,27 @@
         h('span', { class: 'lm', text: (recent === null ? '' : recent.length ? '최근에 쓴 폴더예요. 처음이면 ' : '쓴 폴더가 아직 없어요. ') + 'GitHub에서 받은 고객사 저장소 폴더를 골라 주세요.' }));
       (recent || []).forEach(function (f) {
         var nm = nameOf(f.path), c = readyChip(f);
+        // ui-allow R-BTN-1: 폴더를 고르는 선택 카드(aria-pressed). 이름·경로·준비 칩이 든 여러 칸 카드라 동작 버튼 모양이 아니다
         box.appendChild(h('button', { type: 'button', class: 'folder-opt proj', 'data-pick-folder': f.path, 'aria-pressed': String(f.path === sel), title: f.path, onClick: function () { sel = f.path; msg = ''; draw(); } },
           h('span', { class: 'pi', 'aria-hidden': 'true', text: initials(nm) }),
           h('span', { class: 'pn' }, h('b', { text: nm }), h('small', { class: 'mono', text: shortPath(f.path) })),
           h('span', { class: ('chip2 ' + c.cls).trim(), 'data-ready': f.ready || 'unknown', text: c.text })));
       });
+      // ui-allow R-BTN-1: 폴더 카드 목록의 마지막 카드(위 선택 카드와 같은 모양)
       box.appendChild(h('button', { type: 'button', class: 'folder-opt proj add', 'data-pick-browse': '1', disabled: browseBusy, onClick: browse },
         h('span', { class: 'pi', 'aria-hidden': 'true', text: '+' }), h('span', { class: 'pn' }, h('span', { text: browseBusy ? '창 여는 중' : '다른 폴더 찾아보기' }))));
       if (browseBusy) box.appendChild(h('p', { class: 'note-muted', role: 'status', text: '폴더 선택 창을 열었어요. 창이 보이지 않으면 작업 표시줄을 확인해 주세요.' }));
       // 시안 G-02 엔 경로 입력칸이 없다(폴더는 "다른 폴더 찾아보기" 의 OS 선택 창으로 고른다). 선택 창을 못 열었을 때만 대신 입력칸을 보인다.
       if (typing) {
         box.appendChild(h('label', { for: 'pick-custom', class: 'field-label', text: '폴더 경로를 직접 적기' }));
-        box.appendChild(h('div', { class: 'inline-row' },
+        box.appendChild(Row({ legacy: 'inline-row', children: [
           h('input', { id: 'pick-custom', class: 'input', value: custom, placeholder: '예: C:\\Work\\public-cloud', autocomplete: 'off', onInput: function (e) { custom = e.target.value; }, onKeydown: function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); typed(); } } }),
-          h('button', { type: 'button', class: 'pill line sm', 'data-pick-use': '1', disabled: customBusy, text: customBusy ? '확인 중' : '사용', onClick: typed })));
+          Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', text: customBusy ? '확인 중' : '사용', disabled: customBusy, attrs: { 'data-pick-use': '1' }, onClick: typed })] }));
       }
       box.appendChild(h('p', { class: 'note-attn', role: 'alert', text: msg, hidden: !msg }));
-      box.appendChild(h('div', { class: 'acts end' },
-        h('button', { type: 'button', class: 'pill line', 'data-pick-back': '1', text: '뒤로 가기', onClick: function () { clearTimeout(timer); introPage = 'welcome'; lsSet('bh-intro-page', null); renderRoute(); } }),
-        h('button', { type: 'button', class: 'pill dark', 'data-pick-ok': '1', disabled: !sel || busy, text: busy ? '기억하는 중' : '이 프로젝트로', onClick: confirmPick })));
+      box.appendChild(ButtonGroup({ legacy: 'acts end', children: [
+        Button({ variant: 'secondary', legacy: 'pill line', text: '뒤로 가기', attrs: { 'data-pick-back': '1' }, onClick: function () { clearTimeout(timer); introPage = 'welcome'; lsSet('bh-intro-page', null); renderRoute(); } }),
+        Button({ variant: 'primary', legacy: 'pill dark', text: busy ? '기억하는 중' : '이 프로젝트로', disabled: !sel || busy, attrs: { 'data-pick-ok': '1' }, onClick: confirmPick })] }));
       wrap.appendChild(box);
     }
     draw(); load();
@@ -1216,9 +1221,9 @@
     }));
     var steps = [['1', '프로젝트 고르기', '고객사 폴더 하나'], ['2', '할 일 말하기', '"요구사항 써 줘"처럼'], ['3', 'AI 질문에 답하기', '버튼으로 고르면 돼요']];
     var acts = blocking
-      ? [h('button', { type: 'button', class: 'pill line', text: '그냥 열기', onClick: function () { introSkip = true; renderRoute(); } }),
-         h('button', { type: 'button', class: 'pill dark', disabled: !!d.loading, text: d.loading ? '점검하는 중이에요' : '다시 점검', onClick: function () { startPolls = 0; loadStart(true); } })]
-      : [h('button', { type: 'button', class: 'pill dark', 'data-intro-start': '1', text: '시작하기', onClick: done })];
+      ? [Button({ variant: 'secondary', legacy: 'pill line', text: '그냥 열기', onClick: function () { introSkip = true; renderRoute(); } }),
+         Button({ variant: 'primary', legacy: 'pill dark', text: d.loading ? '점검하는 중이에요' : '다시 점검', disabled: !!d.loading, onClick: function () { startPolls = 0; loadStart(true); } })]
+      : [Button({ variant: 'primary', legacy: 'pill dark', text: '시작하기', attrs: { 'data-intro-start': '1' }, onClick: done })];
     return h('div', { class: 'intro' }, h('section', { class: 'light intro-box' },
       h('span', { class: 'eb', text: blocking ? '점검 결과' : (d.firstRun ? '처음 열기' : '처음 화면') }),
       h('h1', { text: blocking ? '먼저 고칠 것' : 'Blueward Harness에 온 걸 환영해요' }),
@@ -1229,7 +1234,7 @@
       h('div', { class: 'num3' }, steps.map(function (s) {
         return h('div', { class: 'n3' }, h('span', { class: 'eb', text: s[0] }), h('b', { text: s[1] }), h('span', { class: 'lm sm', text: s[2] }));
       })),
-      h('div', { class: 'acts end' }, acts)));
+      ButtonGroup({ legacy: 'acts end', children: acts })));
   }
   /* 헤더 오른쪽 프로젝트 이름: 지금 화면이 다루는 폴더만 보인다. 새 작업은 고른 작업 폴더, 세션·질문·승인은 그 세션.
      그 밖의 화면은 열린 세션들의 프로젝트가 하나뿐일 때만 보이고, 여럿이면 어느 것인지 알 수 없어 비워 둔다(예전에는 가장 위 세션 것을 보여 줘서 틀렸다). */
@@ -1284,7 +1289,7 @@
     var proj = projectOf();
     if (proj) out.appendChild(h('span', { class: 'eb proj', title: '프로젝트', text: proj }));
     if (window.BHNotice) out.appendChild(limitEl());  // 계정 한도: 늘 보인다(#1016)
-    out.appendChild(link('/settings', { class: 'pill ghost', 'aria-current': cur === '/settings' ? 'page' : null, text: '설정' }));  // 시안 헤더: 아이콘 없는 글자 단추(.bs)
+    out.appendChild(linkButton('/settings', { variant: 'secondary', legacy: 'pill ghost', attrs: { 'aria-current': cur === '/settings' ? 'page' : null }, text: '설정' }));  // 시안 헤더: 아이콘 없는 글자 단추(.bs)
     if (window.BHNotice) out.appendChild(noticeHost());
     patchChildren(headEl, Array.prototype.slice.call(out.childNodes));
   }
@@ -1423,8 +1428,8 @@
   });
   // 접기·펼치기 단추 하나: 접힌 칸과 펼친 칸 모두 목록 맨 위, 같은 자리·같은 크기. 화살표 방향만 반대다(SVG).
   function foldBtn(collapsed) {
-    return h('button', { type: 'button', class: 'fold-btn', 'aria-label': collapsed ? '목록 펼치기' : '목록 접기', title: (collapsed ? '목록 펼치기' : '목록 접기') + ' ( [ )',
-      'aria-expanded': String(!collapsed), 'aria-keyshortcuts': '[', onClick: function () { setCollapsed(!collapsed); } }, icon(collapsed ? 'chev' : 'back', 16));
+    return IconButton({ icon: collapsed ? 'chev' : 'back', label: collapsed ? '목록 펼치기' : '목록 접기', size: 32, legacy: 'fold-btn',
+      attrs: { title: (collapsed ? '목록 펼치기' : '목록 접기') + ' ( [ )', 'aria-expanded': String(!collapsed), 'aria-keyshortcuts': '[' }, onClick: function () { setCollapsed(!collapsed); } });
   }
   // 세션 기억 링(#648): % 를 알면 채워진 링(80% 초과 노랑, 90% 이상 빨강), 토큰 수만 알면 점선 링에 만 단위, 모르면 "?".
   function memRing(s) {
@@ -1450,7 +1455,7 @@
     var nav = h('nav', { class: 'nav', 'aria-label': '세션 목록' });
     nav.appendChild(h('div', { class: 'sh' }, h('span', { class: 'eb', text: '세션 ' + rows.length }), h('span', { class: 'eb', text: '단계 · 기억' }), foldBtn(false)));
     var list = h('div', { class: 'nav-list' });
-    if (!rows.length && loadedOnce) list.appendChild(h('p', { class: 's-empty', text: '아직 세션이 없어요. 새 작업을 시작하면 여기에 생겨요.' }));
+    if (!rows.length && loadedOnce) list.appendChild(EmptyState({ legacy: 's-empty', text: '아직 세션이 없어요. 새 작업을 시작하면 여기에 생겨요.' }));
     rows.forEach(function (s) {
       var st = sideStatus(s), p = firstPending(s);
       var onThis = cur === '/s/' + encodeURIComponent(s.id) || (p && cur === '/r/' + encodeURIComponent(p.rid));
@@ -1491,6 +1496,7 @@
     var states = rows.map(function (s) { return PL.stateOf(s, L); }), cnt = PL.filterCounts(states), tags = projectScope().tag;
     if (guest) { tags = Object.assign({}, tags); tags[guest.s.id] = guest.tag; }
     var tabs = h('div', { class: 'po-ftabs', role: 'tablist', 'aria-label': '세션 걸러보기' }, PL.FILTERS.map(function (f) {
+      // ui-allow R-BTN-1: 세션 걸러보기 탭(role=tab, aria-selected). 동작 버튼이 아니라 탭 목록의 한 칸이다
       return h('button', { type: 'button', role: 'tab', 'data-pf': f.id, 'aria-selected': String(postFilter === f.id), tabindex: postFilter === f.id ? '0' : '-1', 'aria-label': f.label + ' ' + cnt[f.id], text: (f.short || f.label) + ' ' + cnt[f.id] });  // 보이는 글은 짧게(판정 E1 나 — 접힌 목록과 같은 「찾는 사람」), 읽는 이름은 그대로
     }), foldBtn(false));
     var list = h('div', { class: 'nav-list', role: 'tabpanel' });
@@ -1515,8 +1521,8 @@
           h('small', { class: 'po-ss', title: st.text, 'data-color-role': state === 'turn' ? turnTone(s) || null : st.tone === 'err' ? 'err' : null }, h('i', { class: 'po-st po-st-' + state, 'data-color-role': state === 'turn' ? turnTone(s) || null : null, 'aria-hidden': 'true', text: PL.GLYPH[state] || '' }), PL.statusText(st.text), projectTagEl(s, tags)),
           bar)));
     });
-    if (rows.length === (guest ? 1 : 0) && loadedOnce) list.appendChild(h('p', { class: 's-empty', text: guest ? '보는 프로젝트에는 아직 세션이 없어요.' : '아직 세션이 없어요. 새 작업을 시작하면 여기에 생겨요.' }));
-    else if (rows.length > (guest ? 1 : 0) && !shown) list.appendChild(h('p', { class: 's-empty', text: '이 걸러보기에 맞는 세션이 없어요.' }));
+    if (rows.length === (guest ? 1 : 0) && loadedOnce) list.appendChild(EmptyState({ legacy: 's-empty', text: guest ? '보는 프로젝트에는 아직 세션이 없어요.' : '아직 세션이 없어요. 새 작업을 시작하면 여기에 생겨요.' }));
+    else if (rows.length > (guest ? 1 : 0) && !shown) list.appendChild(EmptyState({ legacy: 's-empty', text: '이 걸러보기에 맞는 세션이 없어요.' }));
     return h('nav', { class: 'nav po-slist', 'aria-label': '세션 목록' }, h('a', { class: 'po-skip', href: '#main', 'data-skip': '1', text: '세션 목록 건너뛰기' }), tabs, list, h('div', { class: 'nav-foot' }, link(newHref(), { class: 'snew', text: '+ 새 세션' })));
   }
   /* Post 세션 목록을 그린 뒤: 접기 단추 포커스 되돌리기, 그리고 화면(주소)이 바뀌었을 때만 지금 세션 줄이 목록 창 안에 보이게 한다
@@ -1593,10 +1599,10 @@
     return h('div', { class: 'topline' }, left ? h('span', { class: 'wrap-any', text: left }) : null);
   }
   function backToSession(sid, label) {
-    return sid ? link('/s/' + encodeURIComponent(sid), { class: 'linkbtn', text: label || '세션으로 돌아가기' }) : link('/', { class: 'linkbtn', text: '처음 화면으로' });
+    return sid ? linkButton('/s/' + encodeURIComponent(sid), { variant: 'secondary', legacy: 'linkbtn', text: label || '세션으로 돌아가기' }) : linkButton('/', { variant: 'secondary', legacy: 'linkbtn', text: '처음 화면으로' });
   }
   function missingView(root) {
-    root.appendChild(stateBox('warn', '이 주소의 화면이 없어요', '주소를 다시 확인하거나 처음 화면으로 이동해 주세요.', link('/', { class: 'btn', text: '처음 화면으로' })));
+    root.appendChild(stateBox('warn', '이 주소의 화면이 없어요', '주소를 다시 확인하거나 처음 화면으로 이동해 주세요.', linkButton('/', { variant: 'primary', legacy: 'btn', text: '처음 화면으로' })));
   }
 
   /* ---------- 홈과 갈래 화면 조각(flow-ui.js) ---------- */
@@ -1629,17 +1635,17 @@
       return h('div', { class: 'wn-ver', 'data-wn-ver': it.version, title: '하네스 ' + it.version },  // 판 번호는 글로 보이지 않고 마우스를 올리면 나온다(#794)
         h('ul', null, it.lines.map(function (t) { return h('li', { text: t }); })));
     }));
-    var acts = [h('button', { type: 'button', class: 'pill dark', 'data-wn-ok': '1', text: '확인하기', onClick: function () {
+    var acts = [Button({ variant: 'primary', legacy: 'pill dark', text: '확인하기', attrs: { 'data-wn-ok': '1' }, onClick: function () {
       api('POST', '/api/whats-new/seen', {}).then(function () { whatsNew = null; whatsNote = ''; drawWhatsNew(); },
         function (e) { whatsNote = '본 버전을 남기지 못했어요 · ' + (e && e.message || ''); drawWhatsNew(); });
     } })];
-    if (cut < items.length) acts.unshift(h('button', { type: 'button', class: 'pill ghost', 'data-wn-more': '1', 'aria-expanded': String(whatsMore), text: whatsMore ? '접기' : '더 보기', onClick: function () { whatsMore = !whatsMore; drawWhatsNew(); } }));
+    if (cut < items.length) acts.unshift(Button({ variant: 'secondary', legacy: 'pill ghost', text: whatsMore ? '접기' : '더 보기', attrs: { 'data-wn-more': '1', 'aria-expanded': String(whatsMore) }, onClick: function () { whatsMore = !whatsMore; drawWhatsNew(); } }));
     slot.appendChild(h('section', { class: 'wn', 'data-whats-new': '1' },
       h('span', { class: 'eb accent', text: '이번에 바뀐 것' }),
       h('h2', { text: '하네스 새 소식' }),
       body,
       whatsNote ? h('p', { class: 'wn-note', text: whatsNote }) : null,
-      h('div', { class: 'wn-acts' }, acts)));
+      ButtonGroup({ legacy: 'wn-acts', children: acts })));
   }
   /* Post 테마 장면(theme-post.js)에 올릴 세션 줄. 상태·단계는 post-logic.js 의 stateOf·stationOf(가이드 6.1·6.2) — 아바타와 같은 규칙이다. 끝난(ended) 세션은 그리지 않는다. */
   function sceneList() {
@@ -1696,7 +1702,7 @@
   var postPipe = null;
   function pipelineView(root) {
     if (!isPostTheme() || !window.BHPostPipeline) {
-      root.appendChild(stateBox('warn', '파이프라인은 Cozy Office 테마에서 보여요', '설정에서 테마를 Cozy Office 로 바꾸면 요구사항이 어느 칸에 있는지 볼 수 있어요.', link('/', { class: 'btn', text: '처음 화면으로' })));
+      root.appendChild(stateBox('warn', '파이프라인은 Cozy Office 테마에서 보여요', '설정에서 테마를 Cozy Office 로 바꾸면 요구사항이 어느 칸에 있는지 볼 수 있어요.', linkButton('/', { variant: 'primary', legacy: 'btn', text: '처음 화면으로' })));
       return null;
     }
     if (!postPipe) postPipe = window.BHPostPipeline.create({ h: h, clear: clear, link: link, api: api, qs: qs, L: window.BHLogic, PL: window.BHPostLogic,
@@ -1786,6 +1792,7 @@
         if (!opts.some(function (o) { return (typeof o === 'string' ? o : o.label) === OTHER; })) opts.push(OTHER);
         var list = h('div', { class: 'qo' }, opts.map(function (o) {
           var label = typeof o === 'string' ? o : o.label, on = (st.picked[i] || []).indexOf(label) >= 0;
+          // ui-allow R-BTN-1: 질문 보기를 고르는 선택 카드(aria-pressed)
           return h('button', { type: 'button', class: 'qopt', 'aria-pressed': String(on), disabled: st.busy, title: o && o.description || null, onClick: function () {
             var p = st.picked[i] || [];
             st.picked[i] = q.multiSelect ? (on ? p.filter(function (x) { return x !== label; }) : p.concat(label)) : (on ? [] : [label]);
@@ -1806,7 +1813,7 @@
       });
       // 시안 G-07: [답 보내기] 는 카드들 아래 오른쪽 진한 알약. 질문이 하나이고 하나만 고르는 것이면 보기를 누르는 순간 답이 가니 단추가 없다(직접 적을 때는 있다).
       var need = multi || qsList[0].multiSelect || usesOther(0);
-      var sendBtn = need ? h('button', { type: 'button', class: 'pill dark', text: '답 보내기', onClick: send }) : null;
+      var sendBtn = need ? Button({ variant: 'primary', legacy: 'pill dark', text: '답 보내기', onClick: send }) : null;
       var leftNote = need ? h('span', { class: 'quiet' }) : null;
       function syncFoot() {
         var left = qsList.filter(function (q, i) { return !ans(i, q); }).length;
@@ -1814,8 +1821,8 @@
         if (leftNote) { leftNote.textContent = left ? '아직 답하지 않은 질문이 ' + left + '개 있어요.' : ''; leftNote.hidden = !left; }
       }
       syncFoot();
-      var foot = h('div', { class: 'acts', 'data-q-foot': rid }, leftNote, sendBtn,
-        st.err ? h('span', { class: 'note-attn', role: 'alert', text: st.err }) : null);
+      var foot = Row({ legacy: 'acts', justify: 'end', attrs: { 'data-q-foot': rid }, children: [leftNote, sendBtn,
+        st.err ? h('span', { class: 'note-attn', role: 'alert', text: st.err }) : null] });
       return h('div', { class: 'qgroup', 'data-ask': rid }, cards, foot);
     }
     return { askCard: askCard, inlineQuestion: inlineQuestion, stamped: activeStamps,
