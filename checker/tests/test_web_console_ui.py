@@ -1538,6 +1538,14 @@ def test_post_home_memo_follows_scene_bundle():
     assert "wantId" in bundle and "bh-office-away" in bundle  # 작은 창(PiP) 중 메모 숨김은 이 줄을 CSS :has() 로 본다
     home = (STATIC / "post-home.js").read_text(encoding="utf-8")
     assert "is-loose" in home and "foc.id !== memoId" in home
+    # 작은 창(PiP)에서도 번들이 onFocus 를 알린다: f 에 창(win)과 좌표 기준 요소(host)를 실어 주고, 콘솔이 메모를 그 창 문서에 그린다
+    assert "win:this.win,host:this.view" in bundle.replace(" ", "") and "작은 창에서는 null" not in bundle
+    for need in ("function pipWin()", "function pipStyles(w)", "function moveMemo(w)", "'/app.css', '/theme-post.css'", "'data-theme', 'data-mode', 'data-fx'",
+                 "d.addEventListener('keydown', onKey)", "window.focus()", "H - mh - (pw ? 8 : 58)", "if (gone) return;"):
+        assert need in home, need
+    assert "memo.classList.toggle('is-pip', !!w)" in home
+    css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
+    assert '.po-memo.is-pip { position: absolute;' in css and ".po-memo.is-pip .po-memo-q" in css  # 작은 창 문서가 760px 이하여도 아래 블록(@media)이 되지 않는다
 
 
 def test_main_scroller_is_containing_block_for_sr_only():
@@ -4542,8 +4550,8 @@ def test_cozy_diorama_bundle_wired_to_memo():
     assert home.count("reconcile();") == 2  # 덱 메모·사람 메모(또는 메모 없음) 두 갈래 끝
     assert "if (memo.hidden || memo.style.visibility === 'hidden') return;" in home  # 숨은 메모는 읽기 프로그램에 알리지 않는다
     # 메모 자리: 머리 반지름 r 의 1.62배 옆(시안), 자리가 없으면 왼쪽, 아래 버튼 줄은 비운다. 그 사람이 틀 밖이면 자리만 숨긴다
-    place = home[home.index("function placeMemo()"):home.index("function onFocus(f)")]
-    for need in ("(foc.r > 0 ? foc.r : 21) * 1.62", "var flip = hx + gap + mw > W - 10", "H - mh - 58", "memo.style.visibility = 'hidden'", "memo.classList.toggle('is-flip', flip)"):
+    place = home[home.index("function placeMemo()"):home.index("function pipWin()")]
+    for need in ("(foc.r > 0 ? foc.r : 21) * 1.62", "var flip = hx + gap + mw > W - 10", "H - mh - (pw ? 8 : 58)", "memo.style.visibility = 'hidden'", "memo.classList.toggle('is-flip', flip)"):
         assert need in place, need
     # theme-post.css: 장면 색 변수를 역할 토큰에 잇고, 옛 선택자·틀린 주석은 없다
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")

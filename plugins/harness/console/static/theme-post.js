@@ -192,7 +192,7 @@
 
   /* 홈이 부른다. host 는 빈 div. 테마가 post 일 때만 장면이 있고, 테마가 바뀌면 붙거나 떨어진다.
      opts: { list(): 장면에 올릴 세션 목록, onNavigate(href), onFocus(f) — 사무실 장면이 메모 자리를 알린다, onPick(id, via)·onBackground()·onOverview() — 사람·버튼·빈 바닥·전체 보기를 눌렀다 }
-     (번들 계약 version 2 — ai-office-iso src/office-post.ts 머리 주석). office(window.BHOfficeScene)를 주면 옛 라인아트 장면 대신 사무실 장면을 붙인다.
+     (번들 계약 version 2 — ai-office-iso src/office-post.ts 머리 주석. onFocus 의 f 는 작은 창에서 win·host 를 더 싣는다). office(window.BHOfficeScene)를 주면 옛 라인아트 장면 대신 사무실 장면을 붙인다.
      돌려주는 것: { update(), focus(id | null), overview(), setMemoOpen(open), destroy() }. focus·overview·setMemoOpen 은 장면이 아직 안 붙었거나(폭 0) 설정이 바뀌어 다시 붙을 때를 위해 마지막 값을 기억했다가 붙은 뒤에 준다. */
   // 사무실 번들의 작은 창(Document PiP)은 번들 안에 닫기 API 가 없어 브라우저 API 로 닫는다(PiP 는 이 장면만 쓴다)
   function closePip() {

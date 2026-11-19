@@ -241,7 +241,7 @@
         pickTop(items[(i + d + items.length) % items.length].id, stay);
       }
       function onKey(e) {
-        if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (gone || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
         var t = e.target, tag = t && t.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
         if (e.key === 'Escape') {  // 메모 닫기. 팝업·확인 창이 떠 있으면 그쪽이 Esc 를 쓴다
@@ -253,6 +253,11 @@
         e.preventDefault(); step(e.key === 'k' ? 1 : -1);  // J 이전 · K 다음(사용자 2026-11-19)
       }
       document.addEventListener('keydown', onKey);
+      /* 작은 창의 메모 단추(가서 보기 등)는 콘솔의 라우터(kit.link → go)로 가고, 본 창을 앞으로 가져온다(브라우저가 막으면 그냥 둔다) */
+      memo.addEventListener('click', function (e) {
+        var a = e.target && e.target.closest ? e.target.closest('a') : null;
+        if (a && memo.ownerDocument !== document) { try { window.focus(); } catch (err) { console.debug('본 창을 앞으로 못 가져옴', err); } }
+      });
 
       /* 덱을 통째로 다시 그리면 안에 있던 포커스가 body 로 빠진다. 카드(세션 id)와 카드 안 순서로 기억해 두었다가 다시 그린 뒤 그 자리로 돌려놓는다. */
       var FOCUSABLE = 'a, button, input, textarea, select';
@@ -290,17 +295,23 @@
          그 사람이 장면에 있는데 좌표가 없으면(장면이 아직 첫 좌표를 안 줬거나, 끌어서 그 사람이 틀 밖으로 나갔다) 자리만 숨긴다 — 닫힌 것이 아니라 돌아오면 다시 보인다.
          그 세션이 장면에 없으면(끝난 세션의 막힌 일 같은 것) 기본 자리에 꼬리 없이(is-loose). */
       function placeMemo() {
-        var narrow = narrowNow();
+        var pw = pipWin(), narrow = narrowNow();  // 작은 창의 메모는 늘 그 창 장면 위에 떠 있다(본 창이 좁아도 아래 블록이 되지 않는다: .is-pip)
+        moveMemo(pw);
         stageFrame.classList.toggle('is-under', narrow);  // 메모를 장면 아래 블록으로(theme-post.css). 화면이 좁거나 장면 틀이 좁을 때
         if (memo.hidden) { tellOpen(); return; }
         memo.style.visibility = '';
-        if (narrow || !inScene) { memo.style.left = ''; memo.style.top = ''; memo.style.removeProperty('--tail'); memo.classList.remove('is-flip'); memo.classList.toggle('is-loose', !narrow); tellOpen(); announceMemo(); return; }
+        if ((narrow && !pw) || !inScene) { memo.style.left = ''; memo.style.top = ''; memo.style.removeProperty('--tail'); memo.classList.remove('is-flip'); memo.classList.toggle('is-loose', !narrow || !!pw); tellOpen(); announceMemo(); return; }
         if (!foc || foc.id !== memoId) { memo.style.visibility = 'hidden'; tellOpen(); return; }
         if (refocus >= 0) { var rf = memo.querySelectorAll(FOCUSABLE)[refocus]; refocus = -1; if (rf) rf.focus({ preventScroll: true }); }  // 「다음」 으로 넘긴 메모가 자리를 잡았다: 초점을 같은 단추에 돌려놓는다
         var host = slots.sceneHost, W = stageFrame.clientWidth, H = stageFrame.clientHeight, mw = memo.offsetWidth, mh = memo.offsetHeight;
-        var ox = host.offsetLeft, oy = host.offsetTop, hx = ox + foc.x, hy = oy + foc.y, gap = (foc.r > 0 ? foc.r : 21) * 1.62;
+        var ox = host.offsetLeft, oy = host.offsetTop;
+        if (pw) {  // 작은 창: 좌표는 창 안 장면(foc.host) 기준. 메모가 창 밖으로 잘리지 않게 창 안으로 가둔다
+          var db = pw.document.body, hb = foc.host && foc.host.getBoundingClientRect ? foc.host.getBoundingClientRect() : { left: 0, top: 0 };
+          W = pw.innerWidth || db.clientWidth; H = pw.innerHeight || db.clientHeight; ox = hb.left; oy = hb.top;
+        }
+        var hx = ox + foc.x, hy = oy + foc.y, gap = (foc.r > 0 ? foc.r : 21) * 1.62;
         var flip = hx + gap + mw > W - 10, x = flip ? hx - gap - mw : hx + gap, y = hy - 26;
-        x = Math.max(8, Math.min(x, W - 8 - mw)); y = Math.max(8, Math.min(y, H - mh - 58));
+        x = Math.max(8, Math.min(x, W - 8 - mw)); y = Math.max(8, Math.min(y, H - mh - (pw ? 8 : 58)));  // 큰 장면은 아래 버튼 줄(58px)을 가린다 하지 않는다. 작은 창은 메모가 작아 창 안에서 줄을 피하지 못해도 안 잘리는 쪽을 먼저 한다
         memo.style.left = Math.round(x) + 'px'; memo.style.top = Math.round(y) + 'px';
         memo.classList.remove('is-loose');
         memo.style.setProperty('--tail', Math.round(Math.max(14, Math.min(mh - 24, hy - y))) + 'px');
@@ -311,7 +322,39 @@
       /* 장면이 보는 사람이 메모와 다르면(보던 사람이 답을 받아 장면이 먼저 다음 사람으로 갔다) 다음 세션 이벤트를 기다리지 않고 메모를 맞춘다.
          같은 사람으로는 한 번만 부른다 — 좌표는 프레임마다 오고, 메모의 세션이 장면에 없을 때처럼 끝내 안 맞는 경우가 있다. */
       var chased = null, refocus = -1;  // chased: 메모와 다른 사람을 장면이 본다고 알려 와 다시 그리기를 걸어 둔 세션(아래 reconcile 이 그 뒤를 맡는다).  // refocus: 메모가 새 사람 자리를 기다리느라 잠깐 숨은 동안 돌려놓지 못한 초점(메모 안 몇 번째 단추)
+      /* 장면이 작은 창(Document PiP)에 가 있으면 번들이 알려 주는 f.win 이 그 창이다. 메모는 그 창 문서 안 장면 위에 그린다.
+         그 창 문서에는 콘솔 CSS 가 없어 필요한 스타일시트와 html 속성(data-theme·data-mode)을 붙인다. 장면이 돌아오면 메모도 본 창 장면 틀로 돌아온다. */
+      function pipWin() { var w = foc && foc.win; try { return w && !w.closed && w.document && w.document.body ? w : null; } catch (e) { return null; } }
+      var PIP_SHEETS = ['/app.css', '/theme-post.css'], pipDocs = typeof WeakSet === 'function' ? new WeakSet() : null;
+      function pipStyles(w) {
+        var d = w.document, root = document.documentElement;
+        ['data-theme', 'data-mode', 'data-fx'].forEach(function (k) { var v = root.getAttribute(k); if (v == null) d.documentElement.removeAttribute(k); else if (d.documentElement.getAttribute(k) !== v) d.documentElement.setAttribute(k, v); });
+        if (pipDocs && pipDocs.has(d)) return;
+        if (pipDocs) pipDocs.add(d);
+        var left = 0;
+        Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"]'), function (ln) {
+          var u = new URL(ln.getAttribute('href') || '', document.baseURI);
+          if (PIP_SHEETS.indexOf(u.pathname) < 0) return;
+          var c = d.createElement('link'); c.rel = 'stylesheet'; c.href = u.href; left++;
+          var done = function () { if (--left === 0 && !gone) placeMemo(); };  // 스타일이 오기 전에 잰 메모 크기는 틀리니 다 오면 자리를 다시 잡는다
+          c.addEventListener('load', done); c.addEventListener('error', done);
+          d.head.appendChild(c);
+        });
+        d.body.style.position = 'relative';
+        d.addEventListener('keydown', onKey);  // 작은 창에서도 Esc 로 메모를 닫는다(J·K 도)
+        w.addEventListener('resize', function () { if (!gone) placeMemo(); });
+      }
+      function moveMemo(w) {
+        if (w) { pipStyles(w); }
+        var to = w ? w.document.body : stageFrame;
+        memo.classList.toggle('is-pip', !!w);
+        if (memo.parentNode === to) return;
+        var focused = memo.contains(memo.ownerDocument.activeElement);
+        if (w) to.appendChild(memo); else stageFrame.insertBefore(memo, memoLive);
+        if (focused) { var t = slots.sceneHost.querySelector('.of-btn:not(:disabled)'); if (t) t.focus({ preventScroll: true }); }
+      }
       function onFocus(f) {
+        if (gone) return;  // 홈을 떠난 뒤에도 작은 창의 장면은 이 콜백을 쥐고 있다
         foc = f && typeof f.x === 'number' && typeof f.y === 'number' ? f : null;
         placeMemo();
         if (!foc) return;  // 끌어서 틀 밖으로 나갔다 들어올 때마다 다시 그리지 않게 chased 는 그대로 둔다
@@ -320,7 +363,7 @@
         chased = foc.id; drawSoon();
       }
       /* 다시 그린 뒤에도 장면이 보는 사람과 메모가 다르면 장면을 따른다(한 사람에 한 번). 장면이 작은 창(PiP)에 가 있는 동안 거기서 사람을 고르거나 전체 보기를 눌러도
-         콘솔은 듣지 못한다(번들이 그 창에서는 onPick·onOverview 를 안 부른다) — 돌아온 장면이 보는 사람의 메모를 띄운다. 메모의 세션이 장면에 없어 장면이 다른 사람을 보는 때는 그대로 둔다. */
+         콘솔은 같이 듣는다(번들이 onPick·onOverview 를 그 창에서도 부른다). 그래도 목록이 바뀌며 장면이 먼저 사람을 옮긴 경우는 돌아온 장면이 보는 사람의 메모를 띄운다. 메모의 세션이 장면에 없어 장면이 다른 사람을 보는 때는 그대로 둔다. */
       var adopted = null;
       function reconcile() {
         if (gone || !officeOn || !foc || foc.id === memoId || chased !== foc.id || adopted === foc.id) return;
@@ -401,7 +444,7 @@
          그 사람을 누르거나 「나를 찾는 사람」·「끝낸 일」 버튼, J·K 로 다시 열린다. 초점이 메모 안에 있었으면 장면의 버튼으로 옮긴다(다시 여는 버튼). */
       function closeMemo() {
         if (memo.hidden || !memoId || memo.style.visibility === 'hidden' || !memo.getClientRects().length) return false;  // 안 보이는 메모(자리를 기다리는 중 · 장면이 작은 창에 가 있음)는 닫을 것이 없다
-        var had = memo.contains(document.activeElement);
+        var had = memo.contains(memo.ownerDocument.activeElement);
         shutId = memoId; memo.hidden = true; refocus = -1; tellOpen();
         if (had) { var b = slots.sceneHost.querySelector('.of-btn.is-ask:not(:disabled)') || slots.sceneHost.querySelector('.of-btn:not(:disabled)'); if (b) b.focus({ preventScroll: true }); }
         return true;
@@ -423,7 +466,7 @@
       }
       /* 장면에서 사람(via 'person')이나 「나를 찾는 사람」('ask')·「끝낸 일」('done') 버튼을 눌렀다(번들 onPick — 장면은 이미 그 사람을 보고 있다):
          세션으로 바로 가지 않고 그 사람의 메모를 띄운다. 메모의 링크로 세션에 간다. 덱에 있는 세션이면 덱 맨 위도 그 카드로 돌린다.
-         장면이 작은 창(PiP)에 가 있으면 번들이 이 콜백을 부르지 않는다(그 창의 정리 목록이 대신한다). */
+         작은 창에서 눌러도 번들이 같이 부르고, 메모는 그 창 안에 뜬다(onFocus 의 f.win). */
       function onPick(id) {
         if (gone || !officeOn) return;
         if (!sceneSession(id)) { if (over) { leaveOver(); paintMemo(); } return; }  // 콘솔이 모르는 세션(목록이 막 바뀜): 전체 보기에서는 나온 것으로 맞춘다
@@ -592,7 +635,7 @@
         onData: drawSoon, onSession: drawSoon, onRequest: drawSoon, onRemoved: draw, onFocus: onFocus, onPick: onPick, onBackground: onBackground, onOverview: onOverview,
         tick: function () { if (!typing()) draw(); },  // 날짜 줄·기다린 시간을 고친다
         title: function () { return ''; },
-        destroy: function () { gone = true; clearInterval(prTimer); redrawNow = function () {}; if (ro) ro.disconnect(); document.removeEventListener('keydown', onKey); document.removeEventListener('bh-pref', onPref); }
+        destroy: function () { gone = true; if (memo.ownerDocument !== document) memo.remove(); clearInterval(prTimer); redrawNow = function () {}; if (ro) ro.disconnect(); document.removeEventListener('keydown', onKey); document.removeEventListener('bh-pref', onPref); }
       };
     }
 

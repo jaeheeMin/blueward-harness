@@ -376,6 +376,15 @@
   :root[data-theme="post"] .po-memo::before { display: none; }
   :root[data-theme="post"] .po-memo-x { width: 36px; height: 36px; margin: -8px -10px -8px 0; }  /* 손가락으로 누르는 크기 */
 }
+/* 작은 창(Document PiP): 장면이 거기 있으면 메모도 그 창 문서의 장면 위에 뜬다(post-home.js moveMemo). 창이 작아(기본 760×330) 메모를 줄인 모양 — 내용·단추는 큰 장면과 같다.
+   그 문서의 폭이 760px 이하여도 아래 블록(위 @media)이 되지 않게 .is-pip 가 위치를 다시 정한다. */
+:root[data-theme="post"] .po-memo.is-pip { position: absolute; width: 270px; max-width: calc(100% - 16px); max-height: calc(100% - 16px); margin: 0; padding: 10px 14px 12px; }
+:root[data-theme="post"] .po-memo.is-pip::before { display: block; }
+:root[data-theme="post"] .po-memo.is-pip.is-loose::before { display: none; }
+:root[data-theme="post"] .po-memo.is-pip .po-memo-x { width: 28px; height: 28px; margin: -5px -8px -5px 0; }
+:root[data-theme="post"] .po-memo.is-pip .po-memo-q { margin: 6px 0 2px; font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+:root[data-theme="post"] .po-memo.is-pip .po-memo-s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-theme="post"] .po-memo.is-pip .po-memo-acts { margin-top: 10px; }
 :root[data-theme="post"] .po-stagew.is-under .po-memo { position: static; width: auto; max-width: none; max-height: none; margin: 12px; }
 :root[data-theme="post"] .po-stagew.is-under .po-memo::before { display: none; }
 
