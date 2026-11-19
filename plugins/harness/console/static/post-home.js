@@ -118,7 +118,7 @@
       var a = cardAct(it, true), b = h('div', { class: 'po-dc-b' });
       if (a.node) { b.appendChild(a.node); return b; }
       b.appendChild(h('p', { class: 'po-dc-q', text: a.q }));
-      b.appendChild(h('div', { class: 'po-dc-act' }, kit.link(a.href, { class: 'pill acc', text: a.verb })));
+      b.appendChild(h('div', { class: 'po-dc-act' }, kit.linkButton(a.href, { variant: 'primary', legacy: 'pill acc', text: a.verb })));
       return b;
     }
 
@@ -415,7 +415,7 @@
           items.length > 1 ? UI.Button({ variant: 'secondary', size: 'sm', legacy: 'po-link po-memo-next', attrs: { 'aria-label': '다음 일 보기' }, text: '다음 일 보기', onClick: function () { step(1, true); } }) : null, closeBtn()));
         memo.appendChild(h('p', { class: 'po-memo-q', text: a.q, title: a.q }));  // 떠 있는 메모는 세 줄·한 줄에서 자른다(theme-post.css) — 전체 글은 title 과 아래 덱 카드에
         memo.appendChild(h('p', { class: 'po-memo-s', text: name, title: name }));
-        memo.appendChild(h('div', { class: 'po-memo-acts' }, kit.link(a.href, { class: 'pill acc', text: a.verb }), same ? null : kit.link(sessionHref, { class: 'po-link', text: '세션으로' })));
+        memo.appendChild(h('div', { class: 'po-memo-acts' }, kit.linkButton(a.href, { variant: 'primary', legacy: 'pill acc', text: a.verb }), same ? null : kit.link(sessionHref, { class: 'po-link', text: '세션으로' })));
         placeMemo();
         announceMemo();
         focusIn(fi);
@@ -456,7 +456,7 @@
           items.length ? UI.Button({ variant: 'secondary', size: 'sm', legacy: 'po-link po-memo-next', attrs: { 'aria-label': '나를 찾는 사람 메모로 돌아가기' }, text: '나를 찾는 사람 보기', onClick: function () { pickTop(topId, true); } }) : null, closeBtn()));
         memo.appendChild(h('p', { class: 'po-memo-q', text: PERSON_LINE[st] || PS.LABEL[st] || '' }));
         memo.appendChild(h('p', { class: 'po-memo-s', text: name, title: name }));
-        memo.appendChild(h('div', { class: 'po-memo-acts' }, kit.link('/s/' + encodeURIComponent(s.id), { class: 'pill acc', text: '가서 확인하기' })));
+        memo.appendChild(h('div', { class: 'po-memo-acts' }, kit.linkButton('/s/' + encodeURIComponent(s.id), { variant: 'primary', legacy: 'pill acc', text: '가서 확인하기' })));
         placeMemo();
       }
       /* 장면에서 사람(via 'person')이나 「나를 찾는 사람」('ask')·「끝낸 일」('done') 버튼을 눌렀다(번들 onPick — 장면은 이미 그 사람을 보고 있다):

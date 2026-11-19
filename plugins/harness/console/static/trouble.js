@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var UI = window.UI;
-  var CHIP_ROLE = { ok: 'success', warn: 'warning', unk: 'unknown', err: 'danger', fail: 'danger' };  // 옛 태그 톤 -> Chip 역할. 글에 기호가 이미 있어 Chip 이 기호를 더 붙이지 않는다(symbol '')
-  function chipOf(tone, text, legacy) { return UI.Chip({ role: CHIP_ROLE[tone] || 'neutral', symbol: '', text: text, legacy: legacy }); }
+  var CHIP_ROLE = { ok: 'success', warn: 'warning', unk: 'unknown', err: 'danger', fail: 'danger' };  // 옛 태그 톤 -> Chip 역할. 글에 기호가 이미 있으면 Chip 이 더 붙이지 않고, 없으면 Cozy Office 에서만 역할 기호를 붙인다
+  function chipOf(tone, text, legacy) { return UI.Chip({ role: CHIP_ROLE[tone] || 'neutral', text: text, legacy: legacy }); }
   // 고르기 칩(선택지): 고른 것은 aria-pressed 로 표시한다(Option, R-STATE-1)
   function pickBtn(on, text, legacy, onClick) { return UI.Option({ size: 'sm', legacy: legacy, selected: on, text: text, onClick: onClick }); }
   function goClick(go) {  // app.js onLinkClick 과 같은 약속(수정키·가운데 단추는 브라우저에 맡긴다)
@@ -48,11 +48,11 @@
   }
 
   function create(kit) {
-    var h = kit.h, clear = kit.clear, api = kit.api, qs = kit.qs, link = kit.link, go = kit.go;
+    var h = kit.h, clear = kit.clear, api = kit.api, qs = kit.qs, link = kit.link, linkButton = kit.linkButton, go = kit.go;
     var filter = { status: 'all', q: '', project: '', author: '' };
     var carry = { warnings: [], landed: '' };  /* 방금 올린 기록의 경고를 한 건 화면이 한 번 보여 준다 */
 
-    function chip(done) { return UI.Chip({ role: done ? 'success' : 'neutral', symbol: '', text: done ? '해결됨' : '아직 안 풀림', legacy: done ? 'tag ok' : 'tag' }); }
+    function chip(done) { return UI.Chip({ role: done ? 'success' : 'neutral', text: done ? '해결됨' : '아직 안 풀림', legacy: done ? 'tag ok' : 'tag' }); }
     function waitFor(fetch, draw, state) {
       var tries = 0, mine = state.seq = (state.seq || 0) + 1;  // 찾기·거르기를 잇달아 하면 늦게 온 옛 응답이 새 결과를 덮지 않게 마지막 요청만 그린다
       function once() {
@@ -148,7 +148,7 @@
             selectPill('프로젝트', filter.project, ok.map(function (p) { return { value: p.slug, text: p.name }; }), function (v) { filter.project = v; reload(false); }),
             selectPill('쓴 사람', filter.author, d.authors.map(function (a) { return { value: a, text: a }; }), function (v) { filter.author = v; reload(false); })),
           h('span', { class: 'tb-sp' }),
-          link('/troubles/new', { class: 'pill acc', text: '+ 새 기록' })));
+          linkButton('/troubles/new', { variant: 'primary', legacy: 'pill acc', text: '+ 새 기록' })));
         var rows = h('div');
         d.items.forEach(function (it) {
           rows.appendChild(link(itemHref(it.repo, it.number), { class: 'rec' },
@@ -203,7 +203,7 @@
           clear(page);
           // ui-allow R-FEEDBACK-1: 빈 상태 표시가 아니라 이 화면의 제목 h1 이다(오류 설명은 아래 errBox)
           page.appendChild(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '기록 번호 #' + number }), h('h1', { text: e.status === 404 ? '이 기록을 찾지 못했어요' : '기록을 읽지 못했어요' })));
-          page.appendChild(h('section', { class: 'light' }, errBox(e, ''), link('/troubles', { class: 'linkbtn', text: '목록으로' })));
+          page.appendChild(h('section', { class: 'light' }, errBox(e, ''), linkButton('/troubles', { variant: 'secondary', legacy: 'linkbtn', text: '목록으로' })));
         });
       }
       function summaryRow(label, content) {
@@ -228,8 +228,8 @@
         title = '기록 #' + d.number + ' ' + M(d.title);
         clear(page);
         var meta = h('div', { class: 'tb-meta' }, chip(d.solved));
-        if (d.prNumber) meta.appendChild(UI.Chip({ role: 'neutral', symbol: '', text: 'PR #' + d.prNumber + (d.prTitle ? ' ' + d.prTitle : ''), legacy: 'tag tb-dk' }));
-        meta.appendChild(UI.Chip({ role: 'neutral', symbol: '', text: '단계 ' + (d.stage || '-'), legacy: 'tag tb-dk' }));
+        if (d.prNumber) meta.appendChild(UI.Chip({ role: 'neutral', text: 'PR #' + d.prNumber + (d.prTitle ? ' ' + d.prTitle : ''), legacy: 'tag tb-dk' }));
+        meta.appendChild(UI.Chip({ role: 'neutral', text: '단계 ' + (d.stage || '-'), legacy: 'tag tb-dk' }));
         meta.appendChild(h('span', { class: 'tb-by', text: d.author + ' · ' + dateText(d.createdAt) }));
         page.appendChild(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '기록 번호 #' + d.number + ' · 프로젝트 ' + d.project }), h('h1', { text: M(d.title) }), meta));
 
@@ -284,7 +284,7 @@
 
         var pr = d.pr;
         var prCard = h('div', { class: 'lt' }, h('span', { class: 'eb', text: '관련 PR' }));
-        if (!d.prNumber) prCard.appendChild(UI.EmptyState({ legacy: 'tb-lm', text: '이 기록에는 PR 이 없어요' }));
+        if (!d.prNumber) prCard.appendChild(UI.EmptyState({ legacy: 'tb-lm', inline: true, text: '이 기록에는 PR 이 없어요' }));
         else if (pr && pr.state === 'ok') {
           prCard.appendChild(h('b', { class: 'tb-b6', text: '#' + pr.number + ' ' + pr.title }));
           prCard.appendChild(h('div', { class: 'tb-row' }, h('span', { text: '상태' }), h('span', { class: pr.label === '머지됨' ? 'tag ok' : 'tag', text: pr.label })));
@@ -292,7 +292,7 @@
           if (pr.checks === 'fail') cx.className = 'tb-bad-t';
           prCard.appendChild(h('div', { class: 'tb-row' }, h('span', { text: '검사' }), cx));
           var u = kit.safeHttp(pr.url);
-          if (u) prCard.appendChild(h('div', { class: 'acts' }, h('a', { class: 'pill line', href: u, target: '_blank', rel: 'noopener noreferrer', text: 'PR 열기' })));
+          if (u) prCard.appendChild(h('div', { class: 'acts' }, UI.Button({ href: u, variant: 'secondary', legacy: 'pill line', attrs: { target: '_blank', rel: 'noopener noreferrer' }, text: 'PR 열기' })));
         } else if (pr && pr.state === 'missing') {
           prCard.appendChild(h('b', { class: 'tb-b6', text: '#' + d.prNumber }));
           prCard.appendChild(h('span', { class: 'tb-lm', text: pr.reason }));
@@ -303,7 +303,7 @@
         }
         right.appendChild(prCard);
         var sim = h('div', { class: 'lt' }, h('span', { class: 'eb', text: '비슷한 기록' }));
-        if (d.similarOk === false) sim.appendChild(UI.Notice({ role: 'unknown', children: [h('span', { class: 'tb-unk-t', text: '? ' }), h('span', { class: 'tb-lm', text: '비슷한 기록을 확인하지 못했어요. 목록을 읽지 못했어요' })] }));
+        if (d.similarOk === false) sim.appendChild(UI.Notice({ role: 'unknown', inline: true, children: [h('span', { class: 'tb-unk-t', text: '? ' }), h('span', { class: 'tb-lm', text: '비슷한 기록을 확인하지 못했어요. 목록을 읽지 못했어요' })] }));
         else if (!d.similar.length) sim.appendChild(h('span', { class: 'tb-lm', text: '비슷한 기록이 아직 없어요' }));
         d.similar.forEach(function (s) {
           sim.appendChild(link(itemHref(s.repo, s.number), { class: 'tb-row tb-simrow' }, h('span', { text: '#' + s.number + ' ' + M(s.title) }), chip(s.solved)));
@@ -495,12 +495,12 @@
         var s = slots.similar; if (!s) return; clear(s);
         var it = similarList[0];
         if (!it) {
-          if (simFail) s.appendChild(UI.Notice({ role: 'unknown', legacy: 'tb-s125', children: [h('span', { class: 'tb-unk-t', text: '? ' }), '비슷한 기록을 확인하지 못했어요. 목록을 읽지 못했어요'] }));
+          if (simFail) s.appendChild(UI.Notice({ role: 'unknown', legacy: 'tb-s125', inline: true, children: [h('span', { class: 'tb-unk-t', text: '? ' }), '비슷한 기록을 확인하지 못했어요. 목록을 읽지 못했어요'] }));
           return;
         }
         s.appendChild(h('div', { class: 'lt' }, h('span', { class: 'eb', text: '이미 있는 비슷한 기록' }), h('b', { class: 'tb-b6', text: '#' + it.number + ' ' + M(it.title) }),
           h('span', { class: 'tb-s125', text: [it.repo !== f.repo ? '프로젝트 ' + projName(it.repo) : '', it.author, dateText(it.createdAt), it.solved ? '해결됨' : '아직 안 풀림'].filter(Boolean).join(' · ') }),  // 다른 프로젝트 기록이면 어느 프로젝트인지
-          h('div', { class: 'acts' }, link(itemHref(it.repo, it.number), { class: 'pill line', text: '거기에 더하기' }))));
+          h('div', { class: 'acts' }, linkButton(itemHref(it.repo, it.number), { variant: 'secondary', legacy: 'pill line', text: '거기에 더하기' }))));
       }
       function canSubmit() { return !busy && f.repo && f.stage && f.title.trim() && f.symptom.trim() && !hits.length && (!f.solved || f.solution.trim()); }
       function missing() {
@@ -569,7 +569,7 @@
         if (!projects.length) {
           // ui-allow R-FEEDBACK-1: 빈 상태 표시가 아니라 이 화면(새 기록)의 제목 h1 이다
           page.appendChild(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '새 기록' }), h('h1', { text: '기록을 남길 프로젝트가 없어요' })));
-          page.appendChild(h('section', { class: 'light' }, UI.EmptyState({ legacy: 'tb-empty', text: 'GitHub 저장소를 읽은 프로젝트가 없어서 지금은 올릴 수 없어요. 목록에서 확인하지 못한 이유를 봐 주세요.' }), link('/troubles', { class: 'linkbtn', text: '목록으로' })));
+          page.appendChild(h('section', { class: 'light' }, UI.EmptyState({ legacy: 'tb-empty', text: 'GitHub 저장소를 읽은 프로젝트가 없어서 지금은 올릴 수 없어요. 목록에서 확인하지 못한 이유를 봐 주세요.' }), linkButton('/troubles', { variant: 'secondary', legacy: 'linkbtn', text: '목록으로' })));
           return;
         }
         page.appendChild(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '새 기록' }), h('h1', { text: '어떤 문제였어요?' })));

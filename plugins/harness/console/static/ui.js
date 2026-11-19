@@ -76,11 +76,12 @@
   }
 
   /* 아이콘 -> 그 아이콘이 가리키는 뜻(IconButton 의 label). 한 아이콘은 한 뜻이다(R-BTN-6). 새 짝은 여기에만 더한다. */
+  /* close: 닫기는 창·말풍선, 빼기는 첨부·참고 파일·자료를 목록에서 뺀다. back: 상위 폴더·이전(알림) */
   var ICON_MEANINGS = {
     bell: ['알림 열기', '알림'],
     menu: ['메뉴 열기', '메뉴'],
-    close: ['닫기'],
-    back: ['뒤로 가기', '뒤로', '접기'],
+    close: ['닫기', '빼기'],
+    back: ['뒤로 가기', '뒤로', '접기', '상위 폴더', '이전'],
     chev: ['펼치기', '접기', '다음'],
     brand: ['홈으로 가기'],
     settings: ['설정 열기', '설정'],
@@ -178,14 +179,18 @@
   /* ---------- 칩 ---------- */
   var CHIP_ROLES = ['primary', 'secondary', 'success', 'warning', 'danger', 'neutral', 'info', 'unknown'];
   var CHIP_SYMBOLS = { danger: '✕', success: '✓', unknown: '?', warning: '!' };
+  /* 역할 기호(✓ ✕ ? !)는 Cozy Office 에서만 보인다: Sauce 는 옛 모양 그대로(기호가 새로 생기지 않는다). 테마가 바뀌면 화면이 다시 그려져(app.js 의 bh-theme) 칩도 새로 만들어진다.
+     글이 이미 기호로 시작하면(예: '✕ 막힘') 또 붙이지 않는다. symbol 로 직접 준 기호는 테마와 상관없이 그린다('' 면 기호 없음). */
+  function cozyNow() { var d = document.documentElement; return !!(d && d.dataset && d.dataset.theme === 'post'); }
   function chip(o) {
     o = o || {};
-    var role = o.role || 'neutral';
+    var role = o.role || 'neutral', text = String(o.text == null ? '' : o.text);
     if (CHIP_ROLES.indexOf(role) < 0) { problem('Chip: 모르는 role', role); role = 'neutral'; }
-    var sym = o.symbol != null ? o.symbol : CHIP_SYMBOLS[role];
+    var sym = o.symbol;
+    if (sym == null) sym = CHIP_SYMBOLS[role] && cozyNow() && !/^\s*[✕✓?!]/.test(text) ? CHIP_SYMBOLS[role] : '';
     var el = h('span', { class: cls('ui-chip', o.legacy), 'data-ui': 'chip', 'data-role': role });
     if (sym) el.appendChild(h('span', { class: 'ui-chip-sym', 'aria-hidden': 'true', text: sym }));
-    el.appendChild(document.createTextNode(String(o.text == null ? '' : o.text)));
+    el.appendChild(document.createTextNode(text));
     setAttrs(el, o.attrs);
     return el;
   }
@@ -221,81 +226,98 @@
   function select(o) { return field('select', o); }
 
   /* ---------- 상태 표시 ---------- */
+  /* inline: true 면 뿌리와 글 요소를 span 으로 그린다(옛 DOM 이 한 줄 안의 span 이던 자리, Sauce 에서 줄 안에 그대로 있게).
+     아니면 뿌리는 div, 글은 p 다(Sauce 의 `.state p` 같은 옛 규칙이 글 p 에 닿는다). */
   function emptyState(o) {
     o = o || {};
-    return h('div', { class: cls('ui-empty', o.legacy), 'data-ui': 'empty-state' },
+    return h(o.inline ? 'span' : 'div', { class: cls('ui-empty', o.legacy), 'data-ui': 'empty-state' },
       o.title ? h('b', { class: 'ui-state-title', text: o.title }) : null,
-      o.text ? h('p', { class: 'ui-state-text', text: o.text }) : null, o.action || null);
+      o.text ? h(o.inline ? 'span' : 'p', { class: 'ui-state-text', text: o.text }) : null, o.action || null);
   }
   function loading(o) {
     o = o || {};
-    return h('div', { class: cls('ui-loading', o.legacy), 'data-ui': 'loading', role: 'status' }, h('span', { class: 'ui-state-text', text: o.text || '불러오는 중이에요.' }));
+    return h(o.inline ? 'span' : 'div', { class: cls('ui-loading', o.legacy), 'data-ui': 'loading', role: 'status' }, h(o.inline ? 'span' : 'p', { class: 'ui-state-text', text: o.text || '불러오는 중이에요.' }));
   }
   function errorState(o) {
     o = o || {};
-    return h('div', { class: cls('ui-error', o.legacy), 'data-ui': 'error-state', role: 'alert' },
+    return h(o.inline ? 'span' : 'div', { class: cls('ui-error', o.legacy), 'data-ui': 'error-state', role: 'alert' },
       o.title ? h('b', { class: 'ui-state-title', text: o.title }) : null,
-      h('p', { class: 'ui-state-text', text: o.text || '' }), o.action || null);
+      h(o.inline ? 'span' : 'p', { class: 'ui-state-text', text: o.text || '' }), o.action || null);
   }
   /* Notice({ role: 'success'|'info'|'warning'|'danger'|'unknown'|'neutral', text }) — 한 줄 알림(role=status) */
   function notice(o) {
     o = o || {};
     var role = o.role || 'info';
     if (CHIP_ROLES.indexOf(role) < 0) { problem('Notice: 모르는 role', role); role = 'info'; }
-    return h('div', { class: cls('ui-notice', o.legacy), 'data-ui': 'notice', 'data-role': role, role: 'status' }, o.text == null ? null : h('span', { text: o.text }), o.children || null);
+    return h(o.inline ? 'span' : 'div', { class: cls('ui-notice', o.legacy), 'data-ui': 'notice', 'data-role': role, role: 'status' }, o.text == null ? null : h('span', { text: o.text }), o.children || null);
   }
 
   /* ---------- 대화상자(R-DIALOG-1) ---------- */
-  var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  var FOCUSABLE = 'button, a[href], input, textarea, select, [tabindex]';  // 막힌(disabled)·숨은·tabindex=-1 은 아래에서 거른다
   var dlgSeq = 0;
-  /* dialog({ title, body, actions, onClose, legacy, backLegacy, opener, dirty }) -> { el, open(), close() }
-     open(): 문서에 붙이고 제목에 포커스, 뒤 화면은 inert, Tab 은 안에서만, Esc·바깥 클릭으로 닫힘(입력 중인 글이 있으면 바깥 클릭은 무시),
-     닫으면 연 버튼으로 포커스가 돌아간다. actions 는 버튼 배열(덜 중요한 것 → 주요 동작). */
+  /* dialog({ title, body, actions, onClose, legacy, backLegacy, headLegacy, titleLegacy, closeLegacy, closeLabel, closeTitle, actionsLegacy, opener, dirty, bare, titleId, initialFocus }) -> { el, panel, titleEl, open(), close(quiet), dismiss() }
+     대화상자 키보드 약속(R-DIALOG-1)은 이 함수 하나가 맡는다. 테마와 상관없이:
+     open(): 문서에 붙이고 제목에 포커스(Enter 한 번에 확정되지 않게), 뒤 화면은 inert, Tab 은 안에서만, Esc·바깥 클릭으로 닫힘(입력 중인 글이 있으면 바깥 클릭은 무시),
+     닫으면 연 버튼으로 포커스가 돌아간다(close(true) 면 돌려주지 않는다). actions 는 버튼 배열(덜 중요한 것 → 주요 동작).
+     onClose(how): 닫힐 때마다 불린다. how 는 ✕·Esc·바깥 클릭·dismiss() 로 닫았으면 'dismiss', 코드가 close() 로 닫았으면 없다.
+     opener: 포커스를 돌려줄 곳(요소, 또는 닫을 때 요소를 돌려주는 함수). dirty(): true 면 바깥 클릭을 무시한다.
+     bare: 머리(제목·✕)·본문 틀을 만들지 않고 body 를 그대로 panel 에 넣는다(안을 자주 다시 그리는 알림 창용). 제목은 body 안 요소 id 를 titleId 로 알려 준다. */
   function dialog(o) {
     o = o || {};
-    var id = 'ui-dlg-' + (++dlgSeq), opened = false, opener = null, inerted = [];
-    var titleEl = h('h2', { class: 'ui-dialog-title', id: id + '-t', tabindex: '-1', text: o.title || '' });
-    var closeBtn = iconButton({ icon: 'close', label: '닫기', size: 32, onClick: function () { close(); } });
-    var bodyEl = h('div', { class: 'ui-dialog-body' }, o.body || null);
-    var acts = o.actions && o.actions.length ? buttonGroup({ children: o.actions }) : null;
-    var panel = h('div', { class: cls('ui-dialog', o.legacy), 'data-ui': 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': id + '-t' },
-      h('div', { class: 'ui-dialog-head' }, titleEl, closeBtn), bodyEl, acts);
+    var id = 'ui-dlg-' + (++dlgSeq), opened = false, opener = null, inerted = [], bare = !!o.bare, tid = o.titleId || id + '-t';
+    var titleEl = null, panel;
+    if (bare) {
+      panel = h('div', { class: cls('ui-dialog', o.legacy), 'data-ui': 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': tid, tabindex: '-1' }, o.body || null);
+    } else {
+      titleEl = h('h2', { class: cls('ui-dialog-title', o.titleLegacy), id: tid, tabindex: '-1', text: o.title || '' });
+      var closeBtn = iconButton({ icon: 'close', label: o.closeLabel || '닫기', size: 32, legacy: o.closeLegacy, attrs: { title: o.closeTitle || null }, onClick: function () { dismiss(); } });
+      var bodyEl = h('div', { class: 'ui-dialog-body' }, o.body || null);
+      var acts = o.actions && o.actions.length ? buttonGroup({ children: o.actions, legacy: o.actionsLegacy }) : null;
+      panel = h('div', { class: cls('ui-dialog', o.legacy), 'data-ui': 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': tid },
+        h('div', { class: cls('ui-dialog-head', o.headLegacy) }, titleEl, closeBtn), bodyEl, acts);
+    }
     var back = h('div', { class: cls('ui-dialog-back', o.backLegacy), 'data-ui': 'dialog-back' }, panel);
     function typing() {
       if (typeof o.dirty === 'function') return !!o.dirty();
       return Array.prototype.some.call(panel.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), textarea'), function (f) { return f.value !== f.defaultValue; });
     }
-    function onKey(e) {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
-      if (e.key !== 'Tab') return;
-      var list = Array.prototype.filter.call(panel.querySelectorAll(FOCUSABLE), function (n) { return !n.hidden && n.getClientRects().length; });
-      if (!list.length) { e.preventDefault(); titleEl.focus(); return; }
-      var first = list[0], last = list[list.length - 1], act = document.activeElement;
-      if (e.shiftKey && (act === first || act === titleEl || !panel.contains(act))) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && (act === last || !panel.contains(act))) { e.preventDefault(); first.focus(); }
+    function firstFocus() {
+      if (typeof o.initialFocus === 'function') { var f = o.initialFocus(); if (f) return f; }
+      return titleEl || panel.querySelector('#' + tid) || panel;
     }
-    back.addEventListener('mousedown', function (e) { if (e.target === back && !typing()) close(); });
+    function onKey(e) {
+      if (e.isComposing) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dismiss(); return; }
+      if (e.key !== 'Tab') return;
+      var list = Array.prototype.filter.call(panel.querySelectorAll(FOCUSABLE), function (n) { return !n.disabled && !n.hidden && n.getAttribute('tabindex') !== '-1' && n.getClientRects().length && !(n.type === 'hidden'); });
+      if (!list.length) { e.preventDefault(); firstFocus().focus(); return; }
+      var act = document.activeElement, at = list.indexOf(act), inside = panel.contains(act);  // 제목·상자처럼 Tab 순서에 없는 곳에서 시작하면 at 이 -1
+      if (e.shiftKey ? (!inside || at <= 0) : (!inside || at === list.length - 1)) { e.preventDefault(); (e.shiftKey ? list[list.length - 1] : list[0]).focus(); }
+    }
+    back.addEventListener('mousedown', function (e) { if (e.target === back && !typing()) dismiss(); });
     function open() {
       if (opened) return api;
-      opened = true; opener = o.opener || document.activeElement;
+      opened = true; opener = o.opener !== undefined ? o.opener : document.activeElement;
       document.body.appendChild(back);
       Array.prototype.forEach.call(document.body.children, function (n) {
         if (n !== back && !n.inert) { n.inert = true; inerted.push(n); }
       });
       document.addEventListener('keydown', onKey, true);
-      titleEl.focus();
+      firstFocus().focus();
       return api;
     }
-    function close() {
+    function close(quiet, how) {
       if (!opened) return;
       opened = false;
       document.removeEventListener('keydown', onKey, true);
       inerted.forEach(function (n) { n.inert = false; }); inerted = [];
       if (back.parentNode) back.parentNode.removeChild(back);
-      if (opener && opener.focus && document.contains(opener)) opener.focus();
-      if (typeof o.onClose === 'function') o.onClose();
+      var to = typeof opener === 'function' ? opener() : opener;
+      if (!quiet && to && to.focus && to.isConnected) to.focus();
+      if (typeof o.onClose === 'function') o.onClose(how);
     }
-    var api = { el: back, panel: panel, titleEl: titleEl, open: open, close: close };
+    function dismiss() { close(false, 'dismiss'); }  // 사람이 닫은 것(✕·Esc·바깥 클릭·취소 버튼)
+    var api = { el: back, panel: panel, titleEl: titleEl, open: open, close: function (quiet) { close(quiet); }, dismiss: dismiss };
     return api;
   }
 

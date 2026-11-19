@@ -49,7 +49,7 @@ El.prototype = {
   get isConnected() { return true; },
   click() { (this.listeners.click || []).forEach(f => f({ preventDefault() {} })); }
 };
-global.document = { createElement: t => new El(t), createTextNode: s => new Text(s), body: new El('body'), addEventListener() {}, removeEventListener() {} };
+global.document = { createElement: t => new El(t), createElementNS: (ns, t) => new El(t), createTextNode: s => new Text(s), body: new El('body'), addEventListener() {}, removeEventListener() {} };
 global.window = { BHLogic: L };
 function h(tag, props) {
   const el = new El(tag);
@@ -85,7 +85,7 @@ function makeKit(routes, sessions) {
       return r instanceof Error ? Promise.reject(r) : Promise.resolve(typeof r === 'function' ? r(body, url) : r);
     },
     sessions: new Map((sessions || []).map(s => [s.id, s])), requests: new Map(),
-    icon() { return new El('svg'); }, link(href, p) { return h('a', Object.assign({ href }, p)); }, go() {},
+    icon() { return new El('svg'); }, link(href, p) { return h('a', Object.assign({ href }, p)); }, linkButton(href, o) { return window.UI.Button(Object.assign({ href }, o)); }, go() {},
     baseName: p => String(p || '').split(/[\\/]/).filter(Boolean).pop() || '', fmtSize: n => n + 'B', clock: v => String(v), safeHttp: u => /^https?:/.test(u) ? u : null,
     mergeSession() {}, refreshSession() {}, kindOf: () => 'permission', skillLabel: s => s, topline: () => h('div'),
     stateBox: () => h('div'), loadingBox: () => h('div'), loaded: () => true, conn: () => 'ok'
@@ -1417,22 +1417,24 @@ def test_theme_js_only_keeps_text_scale():
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
 def test_theme_js_saves_and_applies_theme():
-    # 테마 저장·적용(#1013): 기본 sauce, 모르는 값은 sauce, 바뀌면 이벤트
+    # 테마 저장·적용(#1013): 기본 Cozy Office(post), 모르는 값도 post, 저장된 값은 그대로, 바뀌면 이벤트
     r = _theme_run()
-    assert r["theme0"] == ["sauce", "sauce"]  # 기본은 Sauce, 첫 페인트 전에 html[data-theme] 으로 걸린다
+    assert r["theme0"] == ["post", "post"]  # 기본은 Cozy Office, 첫 페인트 전에 html[data-theme] 으로 걸린다
     assert r["themeIds"] == "sauce,post"
     assert r["themePost"] == ["post", "post", "post"]
     assert r["themeBad"] == ["post", "post", "post"]  # 모르는 값은 저장도 적용도 하지 않는다
-    assert r["events"] == "sauce,post"  # 바뀔 때 bh-theme 이벤트(장면이 새로 고침 없이 붙고 떨어진다)
+    assert r["events"] == "post,post"  # 바뀔 때 bh-theme 이벤트(장면이 새로 고침 없이 붙고 떨어진다)
     assert _theme_run({"bh-theme": "post"})["theme0"] == ["post", "post"]
-    assert _theme_run({"bh-theme": "zzz"})["theme0"] == ["sauce", "sauce"]  # 모르는 저장값은 Sauce
+    assert _theme_run({"bh-theme": "sauce"})["theme0"] == ["sauce", "sauce"]  # 저장된 값이 있으면 그대로(Sauce 를 고른 사람은 Sauce)
+    assert _theme_run({"bh-theme": "zzz"})["theme0"] == ["post", "post"]  # 모르는 저장값은 기본(Cozy Office)
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
 def test_theme_js_saves_post_fx_and_mode():
     # Post 전용 설정(D단계): 효과 강도 0·1·2(기본 1) · 밝기 auto·light·dark(기본 auto = 테마 기본 = 밝게). Sauce 에는 data 속성이 걸리지 않는다.
     r = _theme_run()
-    assert r["attrs0"] == {}  # 기본 테마는 Sauce 라서 data-fx·data-mode 가 없다
+    assert r["attrs0"] == {"data-fx": "1", "data-mode": "light"}  # 기본 테마는 Cozy Office 라서 data-fx·data-mode 가 걸린다
+    assert _theme_run({"bh-theme": "sauce"})["attrs0"] == {}  # Sauce 를 골랐으면 없다
     assert r["prefs0"] == ["1", "auto", "light"]
     assert r["fx"] == ["2", "2", "2"]  # 고르면 저장하고 바로 건다(모르는 '9' 는 저장도 적용도 하지 않는다)
     assert r["mode"] == ["dark", "dark", "dark", "dark"]
@@ -1861,8 +1863,7 @@ def _session(sid, **extra):
 def _smoke(tmp_path, route, sessions, requests=None, extra=None, actions=None, ls=None):
     import json
     data = dict(extra or {})
-    if ls:
-        data["__ls"] = ls  # 새로고침 뒤 브라우저에 남아 있는 localStorage 흉내
+    data["__ls"] = {"bh-theme": "sauce", **(ls or {})}  # 새로고침 뒤 브라우저에 남아 있는 localStorage 흉내. 기본 테마가 Cozy Office 라 Sauce 를 시험하는 쪽은 저장값으로 Sauce 를 고른다
     data |= {"GET /api/sessions": {"sessions": sessions}, "GET /api/flows": {"flows": [{"id": "srs", "name": "요구사항", "steps": _STEPS}], "tools": []},
             "GET /api/approvals": {"state": "no"}, "GET /api/models": {"options": [{"value": "", "label": "기본"}], "effortOptions": [{"value": "", "label": "기본"}], "permissionOptions": [{"value": "", "label": "기본"}]},
             "GET /api/folders/recent": (extra or {}).get("GET /api/folders/recent", {"folders": ["C:/w/proj"]})}
@@ -1907,7 +1908,7 @@ def _chat_items(n):
 def test_chat_screen_folds_before_the_last_12_and_hides_report_when_chat_exists(tmp_path):
     got = _smoke(tmp_path, "s/s1", [_session("s1", chat=_chat_items(15), chatPartial=True)])
     text, dump = got["text"], got["dump"]
-    assert "… 앞 대화 3개 접힘" in text
+    assert "앞 대화 3개 펼치기" in text
     assert "대화00번" not in text and "대화02번" not in text and "대화03번" in text and "대화14번" in text
     assert dump.count("<div.me>") + dump.count("<div.ai>") == 12
     assert "터미널에서 한 대화는 내 말과 AI 마지막 답만 보여요." in text
@@ -3007,7 +3008,7 @@ def test_console_tells_when_requests_went_to_terminal_while_disconnected(tmp_pat
         return [{"es": "error"}, {"set": {"GET /api/sessions": {"sessions": [_session("s1", log=logs)]}}}, {"es": "open"}]
     got = _smoke(tmp_path, "", [_session("s1")], actions=gone([mark, mark]))
     seen = got["head"] + got["text"] + got["dump"]
-    assert "지난 질문" in seen and "Claude Code 화면에서 2번 물었어요" in seen and "data-handoff" not in got["dump"]  # 띠가 아니라 알림 목록(≡)에
+    assert "지난 질문" in seen and "Claude Code 화면에서 2번 물었어요" in seen and "data-handoff" not in got["dump"]  # 띠가 아니라 알림 목록(종 버튼)에
     # 옛 기록 글(터미널로 넘겼어요)도 센다
     oldmark = dict(mark, text="콘솔이 연결돼 있지 않아 터미널로 넘겼어요: Bash")
     legacy = _smoke(tmp_path, "", [_session("s1")], actions=gone([oldmark]))
@@ -3276,7 +3277,7 @@ def test_elicitation_url_shows_open_button(tmp_path):
     """#885 558 지적: url 모드 주소는 글자로 보이고, 누를 곳은 [주소 열기] 단추(pill)다. 열 수 없는 주소엔 단추가 없다."""
     sess = [_session("s1", pendingRequestIds=["e2"])]
     shown = _smoke(tmp_path, "r/e2", sess, [_elicit_url("https://example.com/login")])
-    assert "<a.pill.line>" in shown["dump"] and "주소 열기" in shown["text"] and "https://example.com/login" in shown["text"]
+    assert "<a.ui-btn.pill.line>" in shown["dump"] and "주소 열기" in shown["text"] and "https://example.com/login" in shown["text"]
     bad = _smoke(tmp_path, "r/e2", sess, [_elicit_url("javascript:alert(1)")])
     assert "주소 열기" not in bad["text"] and bad["links"] == [l for l in bad["links"] if l[0] != "javascript:alert(1)"]
 
@@ -3397,7 +3398,7 @@ def test_notice_popup_answers_permission_with_existing_answer_api(tmp_path):
     d = got["dialog"]
     assert "승인 요청 · 권한 일" in d and "touch a" in d and "이번만 허락" in d and "하지 않기" in d
     assert "다시 묻지 않기" not in d  # 추가될 규칙(suggestionText)을 못 보여 주면 이 단추를 두지 않는다(#1016 검토)
-    assert 'role="dialog"' not in d and "<div.nb-dialog>" in got["dialogDump"]
+    assert 'role="dialog"' not in d and "<div.ui-dialog.nb-dialog>" in got["dialogDump"]
     assert "1/" not in d  # 한 건이면 n/m 은 없다
     done = _smoke(tmp_path, "", [s], [p], extra={"POST /api/requests/p1/answer": {"ok": True}}, actions=[{"click": ".nb-say"}, {"click": "[data-k=allow]"}])
     assert ["POST", "/api/requests/p1/answer", '{"decision":"allow"}'] in done["posts"]  # 새 경로 없이 기존 응답 API
@@ -3603,7 +3604,7 @@ def test_post_notice_bubble_is_a_button_colored_by_kind():
     host = app[app.index("function noticeHost()"):app.index("function limitEl()")]
     assert "class: 'nb-ic'" in host and "class: 'nb-kind', text: it.word" in host and "class: 'nb-line', text: it.text" in host and "icon('chev', 14)" in host
     assert "legacy: 'nb-x'" in host and "text: '닫기'" in host and "onClick: dismissBubble" in host and "이 알림 닫기" not in app
-    assert "var NB_LATER = '말풍선에서만 접어요. 알림 목록(≡)에는 남아 있어요';" in app  # ✕ 가 하던 일(지우기·읽음이 아니라 이 탭에서 말풍선만 접기)을 이름표로
+    assert "var NB_LATER = '말풍선에서만 접어요. 알림 목록(종 버튼)에는 남아 있어요';" in app  # ✕ 가 하던 일(지우기·읽음이 아니라 이 탭에서 말풍선만 접기)을 이름표로
     assert "'data-color-role': it ? it.tone : null" in host and "'data-color-role': top.tone" in host  # 말풍선과 알림 단추 배지가 같은 역할 색
     assert "return ['attn', '오류로 멈춤', 'err'];" in app and "'data-color-role': eb[2] || (stt === 'turn' ? turnTone(s) || null : null)" in app  # API 오류로 멈춘 세션의 머리 줄 = 오류 빨강
     assert "'data-color-role': st.tone === 'attn' ? turnTone(s) || null : null, 'aria-label': say" in app and "tone: turnTone(s), station:" in app
@@ -3640,9 +3641,11 @@ def test_notice_assets_wired_and_css_uses_variables_only():
     assert "--bub-bg" in post and "--bub-ink" in post and "--bub-dot" in post  # Post 도 변수만 덮는다
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     nb = app[app.index("알림 말풍선 · 팝업 · 계정 한도(#1016)"):app.index("첫 화면 · 자동 점검 (시안 01)")]
-    assert "innerHTML" not in nb and 'role: \'dialog\'' in nb and "aria-modal" in nb and "'Escape'" in nb
+    ui = (STATIC / "ui.js").read_text(encoding="utf-8")
+    assert "innerHTML" not in nb and "UI.Dialog(" in nb and "titleId: 'nb-h'" in nb  # 알림 창은 UI.Dialog 로 만든다(aria-modal·Esc 는 ui.js 한 곳)
+    assert "role: 'dialog'" in ui and "aria-modal" in ui and "'Escape'" in ui and ui.count("aria-modal") == 2 and "aria-modal" not in app
     # 검토 반영: NodeList 에는 filter 가 없다(진짜 브라우저), 같은 알림이면 팝업을 통째로 다시 만들지 않는다, 답하는 동안은 넘기지 않는다
-    assert "window.BHTrap(nb.dlg" in nb and not re.search(r"querySelectorAll\([^)]*\)\.(filter|map)", nb)  # Tab 가둠·Esc·inert 는 BHTrap(flow-ui.js)이 맡는다
+    assert "UI.Dialog(" in nb and not re.search(r"querySelectorAll\([^)]*\)\.(filter|map)", nb)  # Tab 가둠·Esc·inert 는 UI.Dialog(ui.js)가 맡는다
     assert "patchChildren(nb.dlg" in nb and "clear(nb.dlg)" not in nb
     assert re.search(r"function nbMove\(step\) \{[^}]*nb\.busy", nb)
 
@@ -4423,7 +4426,7 @@ def test_cozy_office_display_name():
     assert "themeNow === 'post'" in app and "data-theme-opt" in app  # 내부 id 는 그대로
     assert "ptop-theme" not in app  # 위쪽 줄 테마 단추는 없다(설정에서 고른다)
     guide = (ROOT / "docs" / "guide" / "harness-guide.html").read_text(encoding="utf-8")
-    assert "테마(Sauce · Cozy Office)" in guide and "Cozy Office 를 고르면 새로 고침 없이" in guide
+    assert "테마(Sauce · Cozy Office)" in guide and "새로 고침 없이" in guide and "기본이 Cozy Office" in guide
     assert "Post" not in guide and "우체국" not in guide
     # 길잡이의 Cozy Office 장면 말은 사무실 말(창구·손님·편지는 다른 탭의 비유에만 있다)
     assert "1번 창구" not in guide and "검토 창구 직원" not in guide and "그 세션의 손님" not in guide and "요구분석팀 · 요구사항" in guide
@@ -4858,7 +4861,7 @@ def test_cozy_office_judge_j6_to_j14():
     # J11: 판정 전 폴더 알림은 판정 뒤(최대 5초), 터미널로 넘어간 요청 수·팀 기록은 고른 프로젝트, 파이프라인은 지금 폴더 결과만, 빈 홈은 고른 프로젝트
     assert "function repoPending(s)" in app and "flushNotify(false); if (notifyHeld.length) ensureRepos();" in app and "NOTIFY_HOLD_MS = 5000" in app
     assert "      ensureRepos();  // 새 폴더 판정을 바로 받으러 간다" in app  # 숨은 탭은 그리기가 돌지 않아 scheduleSide 로는 판정을 못 받는다(리뷰)
-    assert "padding: var(--s-1) var(--s-1) var(--s-2); }  /* 안쪽 여백" in css and "UI.Loading({ text: '불러오는 중이에요' })); tbTile.className = 'tile2'; }" in ui
+    assert "padding: var(--s-1) var(--s-1) var(--s-2); }  /* 안쪽 여백" in css and "UI.Loading({ inline: true, text: '불러오는 중이에요' })); tbTile.className = 'tile2'; }" in ui
     assert "scopedSessions().forEach(function (s) {  // Post 는 고른 프로젝트의 세션만(J11)" in app
     assert "troubleScope: troubleScope" in app and "if (!repos.tried) return 'wait';" in app
     assert "kit.qs({ limit: 1, status: 'open', project: ok.slug })" in ui and "if (stats.refresh) stats.refresh();" in home

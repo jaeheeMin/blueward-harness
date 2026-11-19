@@ -259,7 +259,7 @@ function h(tag,props){const el=new El(tag);Object.keys(props||{}).forEach(k=>{co
  const add=c=>{if(c==null||c===false)return;if(Array.isArray(c))return c.forEach(add);el.appendChild(typeof c==='object'?c:document.createTextNode(c));};for(let i=2;i<arguments.length;i++)add(arguments[i]);return el;}
 const list={loading:false,roots:1,projects:[{slug:'o/p',name:'p',ok:true},{slug:null,name:'b',ok:false,reason:'GitHub 로그인이 필요해요'}],authors:['sora'],stats:{total:1,month:1,open:1,solved:0,topStage:'SAP 운송'},matched:1,
  items:[{repo:'o/p',project:'p',number:1,title:'막힘',solved:false,author:'sora',createdAt:'2026-11-05T05:00:00Z',stage:'SAP 운송',pr:812,prTitle:'앱',tries:2,candidates:1,solvedNotes:0}]};
-const kit={h,clear:el=>{el.children=[];el._t=null;return el;},qs:o=>'',link:(href,p,...r)=>h('a',Object.assign({href},p),...r),go(){},safeHttp:u=>u,loadingBox:()=>h('div'),
+const kit={h,clear:el=>{el.children=[];el._t=null;return el;},qs:o=>'',link:(href,p,...r)=>h('a',Object.assign({href},p),...r),linkButton:(href,o)=>window.UI.Button(Object.assign({href},o)),go(){},safeHttp:u=>u,loadingBox:()=>h('div'),
  api:(m,u)=>Promise.resolve(u.indexOf('/api/trouble')===0?list:{})};
 const tb=T.create(kit); const root=h('div'); const v=tb.listView(root);
 setTimeout(()=>{const t=root.textContent; assert.ok(t.includes('팀이 겪은 문제와 푼 방법')&&t.includes('아직 안 풀림')&&t.includes('시도 2 · 후보 1'),t);
