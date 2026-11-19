@@ -339,6 +339,83 @@ def test_committed_sauce_baseline_file_is_readable():
     assert sum(load_baseline().values()) > 0
 
 
+# ---------------------------------------------------------------- 약속 속성(field-box·picker·badge·illust·toolbar) 판정
+def test_token_1_resolves_color_srgb_form_before_comparing_with_the_token_set():
+    ex = {"colors": [{"color": "color(srgb 0.0862745 0.105882 0.152941)", "kind": "bg", "sel": "header.top", "sample": "", "n": 1}], "tokenColors": {"--c-bg": "rgb(22, 27, 39)"}}
+    assert rules.r_token_1(_m(extra=ex)) == []  # 형식만 다르고 토큰과 같은 값
+    ex["colors"][0]["color"] = "color(srgb 0.0862745 0.105882 0.152941 / 0.9)"
+    v = rules.r_token_1(_m(extra=ex))
+    assert v and v[0].value == "rgba(22, 27, 39, 0.9)"  # 토큰에 없는 값이면 풀린 rgba 로 위반이 남는다(토큰 둘을 섞은 값은 앱이 고칠 일)
+    assert rules.norm_color("rgb(1, 2, 3)") == "rgb(1, 2, 3)"
+
+
+def _form(**kw):
+    f = {"ui": "", "sel": "input.x", "tag": "input", "type": "text", "h": 40, "w": 200, "padL": 12, "padR": 12, "radius": 10, "fs": 14, "fw": 400, "bw": 1, "name": "label", "hasPlaceholder": False}
+    f.update(kw)
+    return f
+
+
+def test_form_1_field_box_is_judged_on_the_box_and_textarea_box_needs_40_not_80():
+    assert rules.r_form_1(_m(extra={"forms": [_form(ui="field-box", tag="textarea", h=40)]})) == []
+    assert rules.r_form_1(_m(extra={"forms": [_form(tag="textarea", h=40)]}))  # 그냥 textarea 는 80
+    bad = rules.r_form_1(_m(extra={"forms": [_form(ui="field-box", h=24, padL=2, padR=2, radius=0, bw=0)]}))
+    assert {"높이 24 (40)", "선 없음"} <= {v.value for v in bad}
+
+
+def test_form_1_picker_has_its_own_spec_no_border_16_700_height_32_and_4x_padding():
+    ok = _form(ui="picker", sel="select.ptop-pick", tag="select", h=32.4, padL=8, padR=28, bw=0, fs=16, fw=700, radius=0)
+    assert rules.r_form_1(_m(extra={"forms": [ok]})) == []
+    assert any("선 없음" in v.value for v in rules.r_form_1(_m(extra={"forms": [dict(ok, bw=1)]})))
+    assert any("16/700" in v.value for v in rules.r_form_1(_m(extra={"forms": [dict(ok, fs=14, fw=400)]})))
+    assert any("32 이상" in v.value for v in rules.r_form_1(_m(extra={"forms": [dict(ok, h=30)]})))
+    assert any("4 배수" in v.value for v in rules.r_form_1(_m(extra={"forms": [dict(ok, padL=6)]})))
+    assert any("이름" in v.value for v in rules.r_form_1(_m(extra={"forms": [dict(ok, name="")]})))
+
+
+def _badge(**kw):
+    b = {"sel": "i.po-st", "text": "✓", "kind": "status", "w": 18, "h": 18, "radius": 999, "fs": 12, "fw": "600", "color": "#fff", "bg": "#0a0"}
+    b.update(kw)
+    return b
+
+
+def test_badge_1_status_is_an_18px_circle_and_count_is_a_16px_pill_with_label_text():
+    assert rules.r_badge_1(_m(visual={"badge": [_badge(), _badge(kind="count", text="3", w=20, h=16)]})) == []
+    assert rules.r_badge_1(_m(visual={"badge": [_badge(w=20, h=20)]}))
+    assert rules.r_badge_1(_m(visual={"badge": [_badge(radius=4)]}))
+    assert rules.r_badge_1(_m(visual={"badge": [_badge(kind="count", text="3", h=18)]}))
+    assert rules.r_badge_1(_m(visual={"badge": [_badge(fs=10)]}))
+
+
+def test_badge_1_same_symbol_must_be_the_same_color_across_screens():
+    a, b = _badge(), _badge(color="#f00", bg="#fee")
+    hits = rules.x_badge_1([("post-light", 1440, "G-01", _m(visual={"badge": [a]})), ("post-light", 1440, "G-02", _m(visual={"badge": [b]}))])
+    assert hits and all(h.rule == "R-BADGE-1" for h in hits)
+    assert rules.x_badge_1([("post-light", 1440, "G-01", _m(visual={"badge": [a]})), ("post-light", 1440, "G-02", _m(visual={"badge": [dict(a)]}))]) == []
+    other = _badge(text="✕", color="#f00", bg="#fee")  # 색이 다르면 기호도 다르다
+    assert rules.x_badge_1([("post-light", 1440, "G-01", _m(visual={"badge": [a, other]}))]) == []
+
+
+def test_type_1_badge_text_is_fixed_to_label_style_whatever_the_line_height():
+    t = {"sel": "i.po-st", "role": "배지", "fs": 12.0, "fw": "600", "lh": "18px", "ff": "x", "ls": "0", "half": "n", "sample": "✓", "n": 1}
+    assert rules.r_type_1(_m(visual={"type": [t]})) == []
+    assert rules.r_type_1(_m(visual={"type": [dict(t, fs=11.0)]}))
+
+
+def _tb(**kw):
+    t = {"sel": "div.tools-list[data-ui=toolbar]", "display": "flex", "wrap": "wrap", "jc": "flex-start", "rg": 8, "cg": 8, "dir": "row", "n": 4, "leftOff": 0, "multi": True}
+    t.update(kw)
+    return t
+
+
+def test_toolbar_is_judged_by_its_own_spec_and_leaves_the_right_edge_rule():
+    tools = [_btn("가", x=0, inToolbar=True, variant="secondary", dsize="sm", st=_st(h=32)), _btn("나", x=0, inToolbar=True, variant="secondary", dsize="sm", st=_st(h=32), rg=300, align="left")]
+    assert rules.r_btn_3(_m(tools, extra={"toolbars": [_tb()]})) == []  # 오른쪽 끝에서 떨어져 있어도 도구 줄은 R-BTN-3 그룹이 아니다
+    for kw in ({"wrap": "nowrap"}, {"jc": "flex-end"}, {"leftOff": 12}, {"cg": 12}, {"rg": 4}):
+        assert rules.r_btn_3(_m(tools, extra={"toolbars": [_tb(**kw)]})), kw
+    big = [_btn("가", x=0, inToolbar=True, variant="primary", st=_st(h=40))]
+    assert any("secondary sm" in v.desc for v in rules.r_btn_3(_m(big, extra={"toolbars": [_tb()]})))
+
+
 # ---------------------------------------------------------------- measure.js 조각 시험(브라우저 필요, 없으면 건너뜀)
 FRAGMENT = """<!doctype html><meta charset=utf-8><style>
 body{margin:0;font:14px/1.6 sans-serif} main.main{display:block;padding:16px}
@@ -394,6 +471,71 @@ def test_btn4_card_skips_panel_and_uses_nearest_card(frag):
     card = {r["text"]: r["cardSel"] for r in frag["buttons"]["rows"]}
     assert card["보내기"] == "div.ask"  # 패널 안 카드
     assert card["패널 버튼"] == ""  # 패널 전체를 카드로 치지 않는다
+
+
+PROMISES = """<!doctype html><meta charset=utf-8><style>
+body{margin:0;font:14px/1.6 sans-serif;background:#fff;color:#000} main.main{display:block;padding:16px}
+.box{border:1px solid #888;border-radius:10px;padding:0 11px;height:38px;display:flex;align-items:center;width:300px}
+.box input{border:0;outline:0;padding:0;background:transparent;font:14px sans-serif;width:100%}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.card{border:1px solid #888;padding:16px;margin:8px 0;width:420px}.wrap{padding:0;margin:8px 0;width:420px}
+.eb{font-size:12px} .badge{display:inline-flex;width:18px;height:18px;border-radius:999px;background:#0a0;color:#fff;font:600 12px/18px sans-serif;justify-content:center}
+.cnt{display:inline-block;height:16px;padding:0 4px;border-radius:999px;background:#00f;color:#fff;font:600 12px/16px sans-serif}
+.tl{display:flex;flex-wrap:wrap;gap:8px}
+</style><main class=main><div class=page>
+<div class=box id=bx data-ui=field-box><input id=in data-ui=field-inner aria-label=검색></div>
+<input class=sr-only type=checkbox id=sr aria-label=숨김><input class=sr-only id=sri aria-label=숨김2 value=x>
+<div data-ui=illust id=il style="width:40px;height:40px;border-radius:5px;background:rgb(1,2,3);box-shadow:1px 1px 3px rgb(5,6,7)"><span style="display:block;width:10px;height:10px;border-radius:3px;background:rgb(9,8,7)"></span></div>
+<i class=badge data-ui=badge id=b1>✓</i> <b class=cnt data-ui=badge id=b2>3</b>
+<div class="card q" id=cd><span class=eb id=eb1>칸 이름</span><p style="margin:0">본문 글</p></div>
+<div class=wrap><div class="card q" id=surfless style="border:0;padding:0;background:transparent;width:420px"><p style="margin:0">면 없는 칸</p></div></div>
+<div class=tl data-ui=toolbar id=tl><button class="ui-btn tool" data-ui=button data-variant=secondary data-size=sm>가</button><button class="ui-btn tool" data-ui=button data-variant=secondary data-size=sm>나</button></div>
+</div></main>"""
+
+
+@pytest.fixture(scope="module")
+def promised():
+    return _measure_fragment(PROMISES)
+
+
+def test_hidden_sr_only_inputs_are_not_measured_for_contrast(promised):
+    assert not [c for c in promised["visual"]["cont"] if "sr-only" in c["sel"]]
+
+
+def test_field_inner_is_skipped_and_field_box_is_measured_as_the_input(promised):
+    forms = promised["extra"]["forms"]
+    assert [f["ui"] for f in forms if f["sel"].startswith("input#in") or f["ui"] == "field-box"] == ["field-box"]
+    box = [f for f in forms if f["ui"] == "field-box"][0]
+    assert box["h"] == 40 and box["padL"] == 11 and box["radius"] == 10 and box["bw"] == 1 and box["name"]
+    ui_rows = [c for c in promised["visual"]["cont"] if c["kind"] == "ui"]
+    assert [c for c in ui_rows if "field-box" in c["sel"] or "div.box" in c["sel"]]  # 선 대비는 바깥 상자로 잰다
+    assert not [c for c in ui_rows if c["sel"].startswith("input#in") or c["sel"].startswith("input")]
+
+
+def test_illust_children_are_not_counted_for_colors_and_radii(promised):
+    ex = promised["extra"]
+    assert not [c for c in ex["colors"] if c["color"] in ("rgb(1, 2, 3)", "rgb(9, 8, 7)")]
+    assert not [r for r in ex["radii"] if r["radius"] in (5, 3)]
+    assert not [s for s in ex["shadows"] if "rgb(5, 6, 7)" in s["shadow"]]
+
+
+def test_badge_is_listed_as_badge_not_as_chip(promised):
+    bs = {b["text"]: b for b in promised["visual"]["badge"]}
+    assert bs["✓"]["kind"] == "status" and bs["✓"]["w"] == 18 and bs["3"]["kind"] == "count" and bs["3"]["h"] == 16
+    assert not [c for c in promised["visual"]["chip"] if c["sample"] in ("✓", "3")]
+
+
+def test_layout7_skips_cards_without_own_surface_and_counts_plain_eyebrow_as_text(promised):
+    cards = {c["text"]: c for c in promised["layout"]["cards"]}
+    assert not [t for t in cards if "면 없는 칸" in t]  # 면이 없는 칸은 카드가 아니다
+    c = [v for t, v in cards.items() if "칸 이름" in t][0]
+    assert c["textX"] - c["x"] == 17  # 안쪽 여백·바탕이 없는 .eb 글이 정렬선(1 + 16)
+
+
+def test_toolbar_is_measured_with_wrap_gap_and_left_offset(promised):
+    tb = promised["extra"]["toolbars"][0]
+    assert tb["wrap"] == "wrap" and tb["cg"] == 8 and tb["rg"] == 8 and tb["leftOff"] == 0 and tb["n"] == 2
+    assert [r["inToolbar"] for r in promised["buttons"]["rows"]] == [True, True]
 
 
 # ---------------------------------------------------------------- 전체 실행(브라우저 필요)
