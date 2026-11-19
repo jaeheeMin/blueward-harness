@@ -250,7 +250,7 @@ El.prototype={nodeType:1,appendChild(c){c.parentNode=this;this.children.push(c);
  set textContent(v){this.children=[];this._t=String(v);},get textContent(){return this._t!==null?this._t:this.children.map(c=>c.nodeType===3?c.text:c.textContent).join('');},
  set className(v){this.attrs['class']=v;},get className(){return this.attrs['class']||'';},get firstChild(){return this.children[0]||null;},removeChild(c){this.children.splice(this.children.indexOf(c),1);},get scrollHeight(){return 0;},get clientHeight(){return 0;}};
 global.document={createElement:t=>new El(t),createTextNode:s=>({nodeType:3,text:String(s)})};
-global.window={}; require(path.join(process.argv[1],'trouble.js'));
+global.window={}; require(path.join(process.argv[1],'ui.js')); require(path.join(process.argv[1],'trouble.js'));
 const T=window.BHTrouble;
 assert.strictEqual(T.itemHref('o/proj',7),'/troubles/o/proj/7');
 assert.strictEqual(T.counts({tries:2,candidates:1,solvedNotes:0}),'시도 2 · 후보 1'); assert.strictEqual(T.counts({}),'');

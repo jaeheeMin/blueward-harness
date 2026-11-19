@@ -85,6 +85,9 @@ function makeKit(routes, sessions) {
   return { kit, calls };
 }
 function loadUI(kit) {
+  if (!document.createElementNS) document.createElementNS = (ns, tag) => new El(tag);
+  delete require.cache[require.resolve(path.join(dir, 'ui.js'))];
+  require(path.join(dir, 'ui.js'));  // 버튼·칩·상태 표시 컴포넌트(window.UI)
   delete require.cache[require.resolve(path.join(dir, 'flow-ui.js'))];
   require(path.join(dir, 'flow-ui.js'));
   return window.BHFlowUI.create(kit);
@@ -381,27 +384,27 @@ const cases = {
     const sess = (kind, extra) => Object.assign({ id: 's1', cwd: '/w', flowId: 'srs', flowName: '요구사항', stepIndex: 0, status: 'idle', canSend: true,
       flowSteps: [{ id: 'a', name: '지금', kind, skill: kind === 'skill' ? 'srs' : undefined, state: 'active' }, { id: 'b', name: '다음', kind: 'skill', skill: 'deliver', state: 'pending' }] }, extra);
     const buttons = () => find(panel.el, e => e.tag === 'button').map(e => e.textContent);
-    panel.update(sess('skill')); assert.deepStrictEqual(buttons(), ['/harness:srs 다시 실행하기', '이 단계 건너뛰기']);
-    panel.update(sess('work')); assert.deepStrictEqual(buttons(), ['끝남으로 표시하기', '이 단계 건너뛰기']);
-    panel.update(sess('wait')); assert.deepStrictEqual(buttons(), ['다시 확인하기', '이 단계 건너뛰기']);
-    panel.update(sess('human')); assert.deepStrictEqual(buttons(), ['끝남으로 표시하기', '다시 확인하기', '이 단계 건너뛰기']);
+    panel.update(sess('skill')); assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '/harness:srs 다시 실행하기']);
+    panel.update(sess('work')); assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '끝남으로 표시하기']);
+    panel.update(sess('wait')); assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '다시 확인하기']);
+    panel.update(sess('human')); assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '다시 확인하기', '끝남으로 표시하기']);
     // 순서 막대: 지금 단계 하나만 강조
     assert.strictEqual(find(panel.el, e => e.tag === 'li' && e.attrs['aria-current'] === 'step').length, 1);
     assert.strictEqual(find(panel.el, e => e.tag === 'li' && (e.attrs['class'] || '').includes('step')).length, 2);
     // 끝난 갈래: 다음 갈래 버튼, 준비 중은 비활성
     panel.update(sess('skill', { flowFinished: true, nextFlow: { options: [{ flow: 'spec', label: '개발 Spec 만들기' }, { flow: null, disabled: true, label: '권한 양식' }] } }));
     const fin = find(panel.el, e => e.tag === 'button');
-    assert.deepStrictEqual(fin.map(b => b.textContent), ['새 세션에서 개발 Spec 시작하기', '넘길 내용 고치기', '여기서 계속하기', '권한 양식준비 중']);
-    assert.ok(!fin[0].disabled && fin[3].disabled === true);
+    assert.deepStrictEqual(fin.map(b => b.textContent), ['권한 양식준비 중', '여기서 계속하기', '넘길 내용 고치기', '새 세션에서 개발 Spec 시작하기']);
+    assert.ok(!fin[3].disabled && fin[0].disabled === true);
     assert.ok(panel.el.textContent.includes('개발 Spec 만들기 · 새 세션에서 시작하길 권해요') && panel.el.textContent.includes('새 세션에 넘길 것'));
     find(panel.el, e => e.attrs['data-next-stay'])[0].click();  // [여기서 계속] 은 이 세션에서 이어 가기(되돌리는 단추가 남는다)
     assert.ok(panel.el.textContent.includes('이 세션에서 계속 이어 가는 중이에요') && find(panel.el, e => e.attrs['data-next-again']).length === 1);
     // 시안 G-09: 올릴 차례는 질문 한 줄 + 단추 둘, 건너뛰기는 같은 줄의 글자 단추. [아직] 은 카드를 접는다
     panel.update(Object.assign(sess('skill'), { flowSteps: [{ id: 'd', name: '올리고 검토 요청하기', kind: 'skill', skill: 'deliver', state: 'pending' }] }));
-    assert.deepStrictEqual(buttons(), ['올리고 검토 요청하기', '아직 올리지 않기', '이 단계 건너뛰기']);
+    assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '아직 올리지 않기', '올리고 검토 요청하기']);
     assert.ok(panel.el.textContent.includes('GitHub에 올려서 검토 요청(PR)을 만들까요?') && panel.el.textContent.includes('답 기다림'));
     find(panel.el, e => e.attrs['data-ask-later'])[0].click();
-    assert.deepStrictEqual(buttons(), ['올리고 검토 요청하기', '이 단계 건너뛰기']);
+    assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '올리고 검토 요청하기']);
     // 질문이 떠 있으면 같은 일의 할 일 카드를 두지 않고, 승인을 기다리는 동안에도 두지 않는다(시안 G-10·13)
     panel.update(sess('skill', { pendingRequestIds: ['q1'] })); assert.deepStrictEqual(buttons(), []);
     panel.update(sess('wait', { phase: 'approval' })); assert.deepStrictEqual(buttons(), []);
@@ -533,7 +536,7 @@ const cases = {
     const panel = ui.flowPanel({ compact: true });
     panel.update({ id: 's1', cwd: '/w', flowId: 'srs', flowName: '요구사항', stepIndex: 0, status: 'idle', canSend: true,
       flowSteps: [{ id: 'a', name: '지금', kind: 'skill', skill: 'srs', state: 'active' }, { id: 'b', name: '다음', kind: 'skill', skill: 'deliver', state: 'pending' }] });
-    assert.deepStrictEqual(find(panel.el, e => e.tag === 'button').map(e => e.textContent), ['/harness:srs 다시 실행하기', '이 단계 건너뛰기']);
+    assert.deepStrictEqual(find(panel.el, e => e.tag === 'button').map(e => e.textContent), ['이 단계 건너뛰기', '/harness:srs 다시 실행하기']);
     assert.strictEqual(find(panel.el, e => e.tag === 'ol').length, 0);
     assert.ok(!panel.el.textContent.includes('요구사항') && panel.el.textContent.includes('지금 할 일 · 지금'));
     panel.destroy();
@@ -1190,7 +1193,7 @@ const cases = {
   attach_textarea_keys() {
     // 이어서 요청 칸: 여러 줄 textarea. Enter 보내기, Shift+Enter 줄바꿈, 한글 조합 중 Enter 는 안 보냄, 자동완성 목록이 열려 있으면 안 보냄
     delete require.cache[require.resolve(path.join(dir, 'attach.js'))];
-    const A = require(path.join(dir, 'attach.js'));
+    require(path.join(dir, 'ui.js')); const A = require(path.join(dir, 'attach.js'));
     let sent = 0, blocked = false, typed = null;
     const c = A.composer(h, { id: 'follow', placeholder: '예', onInput: v => { typed = v; }, onSend: () => { sent++; }, isBlocked: () => blocked });
     assert.strictEqual(c.field.tag, 'textarea'); assert.strictEqual(c.field.attrs.id, 'follow'); assert.strictEqual(c.field.attrs.rows, '1');
@@ -1207,7 +1210,7 @@ const cases = {
   attach_plain_option_for_new_task_field() {
     // 새 작업 입력칸(#1038): 같은 composer 를 쓰되 Enter 는 줄바꿈(보내지 않음)이고 높이는 바깥 CSS 가 정한다. 칸 모양은 cls·rows 로 고른다.
     delete require.cache[require.resolve(path.join(dir, 'attach.js'))];
-    const A = require(path.join(dir, 'attach.js'));
+    require(path.join(dir, 'ui.js')); const A = require(path.join(dir, 'attach.js'));
     window.FileReader = function () { this.readAsDataURL = (f) => { this.result = 'data:' + f.type + ';base64,QUJD'; setTimeout(() => this.onload(), 0); }; };
     let sent = 0, typed = null;
     const c = A.composer(h, { id: 'brief', cls: 'textarea', rows: '3', plain: true, placeholder: '', onInput: v => { typed = v; }, onSend() { sent++; } });
@@ -1228,7 +1231,7 @@ const cases = {
   },
   attach_chips_limits_and_remove() {
     delete require.cache[require.resolve(path.join(dir, 'attach.js'))];
-    const A = require(path.join(dir, 'attach.js'));
+    require(path.join(dir, 'ui.js')); const A = require(path.join(dir, 'attach.js'));
     window.FileReader = function () { this.readAsDataURL = (f) => { this.result = 'data:' + f.type + ';base64,QUJD'; setTimeout(() => this.onload(), 0); }; };
     const c = A.composer(h, { id: 'f', placeholder: '', onSend() {} });
     const chips = () => find(c.chips, e => e.className === 'attach-chip');
@@ -1264,7 +1267,7 @@ const cases = {
   },
   attach_paste_drop_and_file_button() {
     delete require.cache[require.resolve(path.join(dir, 'attach.js'))];
-    const A = require(path.join(dir, 'attach.js'));
+    require(path.join(dir, 'ui.js')); const A = require(path.join(dir, 'attach.js'));
     window.FileReader = function () { this.readAsDataURL = (f) => { this.result = 'data:' + f.type + ';base64,QUJD'; setTimeout(() => this.onload(), 0); }; };
     const c = A.composer(h, { id: 'f', placeholder: '', onSend() {} });
     const fire = (el, name, ev) => { let prevented = false; (el.listeners[name] || []).forEach(f => f(Object.assign({ preventDefault() { prevented = true; } }, ev))); return prevented; };
@@ -4215,7 +4218,7 @@ def test_post_shared_flow_text_fixes():
     assert ": failed ? h('span', { class: 'sub', text: '자동 검사가 잘못을 찾았어요. 고쳐서 다시 올려야 넘어가요.' })" in flow
     # 4. 이미 다음 세션으로 넘긴 세션의 끝난 갈래 카드는 넘기기 단추 대신 새 세션 보기(Post 만)
     assert "if (nx.options.length && s.handedOffTo && postTheme()) {" in flow
-    assert "'data-next-handed': '1', text: '새 세션 보기'" in flow
+    assert "attrs: { 'data-next-handed': '1' }, text: '새 세션 보기'" in flow
     assert flow.index("if (nx.options.length && s.handedOffTo && postTheme()) {") < flow.index("'data-next-start': '1'")
 
 
@@ -4808,7 +4811,7 @@ def test_cozy_office_judge_j6_to_j14():
     # J11: 판정 전 폴더 알림은 판정 뒤(최대 5초), 터미널로 넘어간 요청 수·팀 기록은 고른 프로젝트, 파이프라인은 지금 폴더 결과만, 빈 홈은 고른 프로젝트
     assert "function repoPending(s)" in app and "flushNotify(false); if (notifyHeld.length) ensureRepos();" in app and "NOTIFY_HOLD_MS = 5000" in app
     assert "      ensureRepos();  // 새 폴더 판정을 바로 받으러 간다" in app  # 숨은 탭은 그리기가 돌지 않아 scheduleSide 로는 판정을 못 받는다(리뷰)
-    assert "padding: 4px 4px 6px; }  /* 안쪽 여백" in css and "'불러오는 중이에요'; tbTile.className = 'tile2'; }" in ui
+    assert "padding: 4px 4px 6px; }  /* 안쪽 여백" in css and "UI.Loading({ text: '불러오는 중이에요' })); tbTile.className = 'tile2'; }" in ui
     assert "scopedSessions().forEach(function (s) {  // Post 는 고른 프로젝트의 세션만(J11)" in app
     assert "troubleScope: troubleScope" in app and "if (!repos.tried) return 'wait';" in app
     assert "kit.qs({ limit: 1, status: 'open', project: ok.slug })" in ui and "if (stats.refresh) stats.refresh();" in home
