@@ -541,7 +541,7 @@
               prChip(s)));
             el.appendChild(stepBar(s, true));
           }
-          (s.flowUnknown || []).forEach(function (u) { el.appendChild(h('p', { class: 'note-attn', role: 'status', text: '판정 불능 · ' + (typeof u === 'string' ? u : u.reason || JSON.stringify(u)) })); });
+          (s.flowUnknown || []).forEach(function (u) { el.appendChild(h('p', { class: 'note-attn', role: 'status', text: '확인하지 못했어요 · ' + (typeof u === 'string' ? u : u.reason || JSON.stringify(u)) })); });
           // 질문이 떠 있으면 그 질문이 네 차례 카드라 겹치지 않게 뺀다(G-13). 승인을 기다리는 동안은 할 일 카드 대신 대화 쪽 안내(G-10).
           if (hold) drawHold(s, hold); else if (apiHold && !s.flowFinished) drawApiHold(s, apiHold); else if (s.flowFinished) drawFinished(s); else if (!(s.pendingRequestIds || []).length && s.phase !== 'approval') drawAction(s);
         }
@@ -1205,7 +1205,7 @@
           });
         } else if (merged.state === 'unknown') {
           if (!compact) box.appendChild(h('span', { class: 'eb blk', text: '내가 승인할 PR' }));
-          box.appendChild(h('span', { class: 'note-attn blk', role: 'status', text: '승인할 PR 판정 불능 · ' + (merged.reason || '이유를 읽지 못했어요.') }));
+          box.appendChild(h('span', { class: 'note-attn blk', role: 'status', text: '승인할 PR 을 확인하지 못했어요 · ' + (merged.reason || '이유를 읽지 못했어요.') }));
         }
       });
     }

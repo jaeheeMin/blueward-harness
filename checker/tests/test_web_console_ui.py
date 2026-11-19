@@ -407,7 +407,7 @@ const cases = {
     panel.update(sess('wait', { phase: 'approval' })); assert.deepStrictEqual(buttons(), []);
     // 판정 불능 사유를 숨기지 않는다
     panel.update(sess('wait', { flowUnknown: ['gh 를 못 읽음'] }));
-    assert.ok(panel.el.textContent.includes('판정 불능 · gh 를 못 읽음'));
+    assert.ok(panel.el.textContent.includes('확인하지 못했어요 · gh 를 못 읽음'));
     panel.destroy();
   },
   async dom_flow_picker_hides_by_exposure() {
@@ -582,7 +582,7 @@ const cases = {
     // 판정 불능은 사유와 함께 보인다
     const { kit: k3 } = makeKit({ 'GET /api/approvals': { state: 'unknown', reason: 'gh 로그인 안 됨' } }, sessions);
     const root3 = h('div'); loadUI(k3).homeView(root3); await tick(); await tick();
-    assert.ok(root3.textContent.includes('판정 불능 · gh 로그인 안 됨'));
+    assert.ok(root3.textContent.includes('승인할 PR 을 확인하지 못했어요 · gh 로그인 안 됨'));
     assert.ok(find(root3, e => e.attrs['data-pr-tile'])[0].textContent.includes('확인 못 함'));
     // 답을 기다리는 일가 없으면 노랑 카드가 없다
     const { kit: k4 } = makeKit({ 'GET /api/approvals': { state: 'no' } }, [sessions[1]]);
