@@ -2189,7 +2189,7 @@
       if (!mine || mine.phase === 'checking' || mine.phase === 'doing') {
         var busy = !!mine;
         wrap.appendChild(UI.Row({ legacy: 'acts end', justify: 'end', children: [
-          Button({ variant: 'ghost', legacy: 'skiplink', attrs: { 'data-rewind-open': '1' }, disabled: blocked || busy,
+          Button({ variant: 'secondary', legacy: 'skiplink', attrs: { 'data-rewind-open': '1' }, disabled: blocked || busy,
             text: mine && mine.phase === 'checking' ? '바뀔 파일 확인하는 중…' : mine && mine.phase === 'doing' ? '되돌리는 중…' : '이 요청 이전으로 되돌리기',
             onClick: function () { rewindCheck(c.uuid); } })] }));
         return wrap;
@@ -2217,7 +2217,7 @@
       }
       return UI.Row({ legacy: 'acts end rewind-result', attrs: { 'data-rewind-result': mine.phase }, children: [
         h('span', { class: 'quiet', text: mine.msg || '' }),
-        Button({ variant: 'ghost', legacy: 'skiplink ui-row-end', text: '닫기', onClick: close })] });
+        Button({ variant: 'secondary', legacy: 'skiplink ui-row-end', text: '닫기', onClick: close })] });
     }
 
     function eyebrowFor(s) {
@@ -2469,7 +2469,7 @@
       var body = h('div', { class: 'report-body' + (long && !reportOpen ? ' clip' : ''), tabindex: long ? '0' : null });
       body.appendChild(window.BHMarkdown.render(String(text)));
       box.appendChild(body);
-      if (long) box.appendChild(Button({ variant: 'ghost', size: 'sm', legacy: 'disclose', icon: 'chev', attrs: { 'aria-expanded': String(reportOpen) }, text: reportOpen ? '접기' : '전체 보기', onClick: function () { reportOpen = !reportOpen; paintMsgs(cur()); } }));
+      if (long) box.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: 'disclose', icon: 'chev', attrs: { 'aria-expanded': String(reportOpen) }, text: reportOpen ? '접기' : '전체 보기', onClick: function () { reportOpen = !reportOpen; paintMsgs(cur()); } }));
       return box;
     }
 
@@ -2502,7 +2502,7 @@
       var body = h('div', { class: 'report-body' + (long && !open ? ' clip' : ''), tabindex: long ? '0' : null });
       body.appendChild(window.BHMarkdown.render(text));
       box.appendChild(body);
-      if (long) box.appendChild(Button({ variant: 'ghost', size: 'sm', legacy: 'disclose', icon: 'chev', attrs: { 'aria-expanded': String(open) }, text: open ? '접기' : '전체 보기', onClick: function () { chatOpen[key] = !open; paintMsgs(cur()); } }));
+      if (long) box.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: 'disclose', icon: 'chev', attrs: { 'aria-expanded': String(open) }, text: open ? '접기' : '전체 보기', onClick: function () { chatOpen[key] = !open; paintMsgs(cur()); } }));
       return box;
     }
     var qc = questionCards(function () { draw(); }, function () { refetchSoon(); });
@@ -2621,7 +2621,7 @@
       var out = [], hidden = chatAll ? 0 : Math.max(0, items.length - CHAT_FOLD);
       if (s.chatPartial) out.push(h('p', { class: 'quiet', 'data-chat-partial': '1', text: '터미널에서 한 대화는 내 말과 AI 마지막 답만 보여요.' }));
       if (items.length > CHAT_FOLD) {
-        out.push(Button({ variant: 'ghost', size: 'sm', legacy: 'disclose', icon: 'chev', attrs: { 'data-chat-fold': '1', 'aria-expanded': String(chatAll) },
+        out.push(Button({ variant: 'secondary', size: 'sm', legacy: 'disclose', icon: 'chev', attrs: { 'data-chat-fold': '1', 'aria-expanded': String(chatAll) },
           text: chatAll ? '앞 대화 접기' : '… 앞 대화 ' + hidden + '개 접힘', onClick: function () { chatAll = !chatAll; paintMsgs(cur()); } }));
       }
       items.slice(hidden).forEach(function (c) {
@@ -2755,7 +2755,7 @@
       if (!log.length) sec.appendChild(UI.EmptyState({ legacy: 'note-muted', text: '아직 기록이 없어요.' }));
       else {
         sec.appendChild(h('ul', { class: 'logs' }, shown.map(function (l) { return h('li', null, h('time', { text: clock(l.time) }), h('span', { text: MS(l.text) })); })));
-        if (log.length > shown.length) sec.appendChild(Button({ variant: 'ghost', size: 'sm', legacy: 'disclose', icon: 'chev', text: '이전 기록 ' + (log.length - shown.length) + '개 더 보기', onClick: function () { logAll = true; paintLog(cur()); } }));
+        if (log.length > shown.length) sec.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: 'disclose', icon: 'chev', text: '이전 기록 ' + (log.length - shown.length) + '개 더 보기', onClick: function () { logAll = true; paintLog(cur()); } }));
       }
       regions.log.replaceChildren(sec);
     }

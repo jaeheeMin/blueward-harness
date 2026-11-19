@@ -85,7 +85,9 @@ function makeKit(routes, sessions) {
   return { kit, calls };
 }
 function loadUI(kit) {
-  require(path.join(dir, 'ui.js'));  // window.UI (flow-ui.js 의 카드 단추)
+  if (!document.createElementNS) document.createElementNS = (ns, tag) => new El(tag);
+  delete require.cache[require.resolve(path.join(dir, 'ui.js'))];
+  require(path.join(dir, 'ui.js'));  // 버튼·칩·상태 표시 컴포넌트(window.UI)
   delete require.cache[require.resolve(path.join(dir, 'flow-ui.js'))];
   require(path.join(dir, 'flow-ui.js'));
   return window.BHFlowUI.create(kit);
@@ -393,7 +395,7 @@ const cases = {
     panel.update(sess('skill', { flowFinished: true, nextFlow: { options: [{ flow: 'spec', label: '개발 Spec 만들기' }, { flow: null, disabled: true, label: '권한 양식' }] } }));
     const fin = find(panel.el, e => e.tag === 'button');
     assert.deepStrictEqual(fin.map(b => b.textContent), ['권한 양식준비 중', '여기서 계속하기', '넘길 내용 고치기', '새 세션에서 개발 Spec 시작하기']);
-    assert.ok(fin[0].disabled === true && !fin[3].disabled);
+    assert.ok(!fin[3].disabled && fin[0].disabled === true);
     assert.ok(panel.el.textContent.includes('개발 Spec 만들기 · 새 세션에서 시작하길 권해요') && panel.el.textContent.includes('새 세션에 넘길 것'));
     find(panel.el, e => e.attrs['data-next-stay'])[0].click();  // [여기서 계속] 은 이 세션에서 이어 가기(되돌리는 단추가 남는다)
     assert.ok(panel.el.textContent.includes('이 세션에서 계속 이어 가는 중이에요') && find(panel.el, e => e.attrs['data-next-again']).length === 1);
@@ -1191,7 +1193,7 @@ const cases = {
   attach_textarea_keys() {
     // 이어서 요청 칸: 여러 줄 textarea. Enter 보내기, Shift+Enter 줄바꿈, 한글 조합 중 Enter 는 안 보냄, 자동완성 목록이 열려 있으면 안 보냄
     delete require.cache[require.resolve(path.join(dir, 'attach.js'))];
-    const A = require(path.join(dir, 'attach.js'));
+    require(path.join(dir, 'ui.js')); const A = require(path.join(dir, 'attach.js'));
     let sent = 0, blocked = false, typed = null;
     const c = A.composer(h, { id: 'follow', placeholder: '예', onInput: v => { typed = v; }, onSend: () => { sent++; }, isBlocked: () => blocked });
     assert.strictEqual(c.field.tag, 'textarea'); assert.strictEqual(c.field.attrs.id, 'follow'); assert.strictEqual(c.field.attrs.rows, '1');
@@ -1208,7 +1210,7 @@ const cases = {
   attach_plain_option_for_new_task_field() {
     // 새 작업 입력칸(#1038): 같은 composer 를 쓰되 Enter 는 줄바꿈(보내지 않음)이고 높이는 바깥 CSS 가 정한다. 칸 모양은 cls·rows 로 고른다.
     delete require.cache[require.resolve(path.join(dir, 'attach.js'))];
-    const A = require(path.join(dir, 'attach.js'));
+    require(path.join(dir, 'ui.js')); const A = require(path.join(dir, 'attach.js'));
     window.FileReader = function () { this.readAsDataURL = (f) => { this.result = 'data:' + f.type + ';base64,QUJD'; setTimeout(() => this.onload(), 0); }; };
     let sent = 0, typed = null;
     const c = A.composer(h, { id: 'brief', cls: 'textarea', rows: '3', plain: true, placeholder: '', onInput: v => { typed = v; }, onSend() { sent++; } });
@@ -1229,7 +1231,7 @@ const cases = {
   },
   attach_chips_limits_and_remove() {
     delete require.cache[require.resolve(path.join(dir, 'attach.js'))];
-    const A = require(path.join(dir, 'attach.js'));
+    require(path.join(dir, 'ui.js')); const A = require(path.join(dir, 'attach.js'));
     window.FileReader = function () { this.readAsDataURL = (f) => { this.result = 'data:' + f.type + ';base64,QUJD'; setTimeout(() => this.onload(), 0); }; };
     const c = A.composer(h, { id: 'f', placeholder: '', onSend() {} });
     const chips = () => find(c.chips, e => e.className === 'attach-chip');
@@ -1265,7 +1267,7 @@ const cases = {
   },
   attach_paste_drop_and_file_button() {
     delete require.cache[require.resolve(path.join(dir, 'attach.js'))];
-    const A = require(path.join(dir, 'attach.js'));
+    require(path.join(dir, 'ui.js')); const A = require(path.join(dir, 'attach.js'));
     window.FileReader = function () { this.readAsDataURL = (f) => { this.result = 'data:' + f.type + ';base64,QUJD'; setTimeout(() => this.onload(), 0); }; };
     const c = A.composer(h, { id: 'f', placeholder: '', onSend() {} });
     const fire = (el, name, ev) => { let prevented = false; (el.listeners[name] || []).forEach(f => f(Object.assign({ preventDefault() { prevented = true; } }, ev))); return prevented; };
@@ -2133,7 +2135,7 @@ def test_plan_card_shows_plan_markdown_with_two_buttons_and_reason(tmp_path):
     # 계획 글이 없으면(실측: 계획 파일을 안 쓰면 input 이 {}) 계획 카드에 "계획 본문이 없어" 를 사실대로 적는다. 빈 계획을 보여 주는 척하지 않는다
     for odd_input in ({}, {"plan": 3}, {"plan": "  "}):
         odd = _smoke(tmp_path, "r/pl1", sess, [dict(plan, toolInput=odd_input)])
-        assert "계획 본문이 없어" in odd["text"] and "<p.warn-line>" in odd["dump"] and "이 계획대로 진행" in odd["text"] and "이번만 허락" not in odd["text"]
+        assert "계획 본문이 없어" in odd["text"] and "<div.ui-empty.warn-line>" in odd["dump"] and "이 계획대로 진행" in odd["text"] and "이번만 허락" not in odd["text"]
     assert "계획 본문이 없어" not in got["text"]
     # 긴 계획은 접어 두고 [계획 전체 보기] 로 연다
     longp = dict(plan, toolInput={"plan": "\n".join(f"- 할 일 {i}" for i in range(60))})
@@ -2249,7 +2251,7 @@ def test_session_screen_api_error_card_side_and_ann(tmp_path):
     home = _smoke(tmp_path, "", [_session("s1", status="ended", apiIssue=issue)], extra=_start())
     assert "<span.tagx.err>" in home["dump"] and "⚠ 오류 · 로그인이 풀렸어" in home["text"] and "<span.tag.ok>" not in home["dump"]
     # 혼자 있는 [자세히] 는 테두리 단추로 보인다(#900: quiet-edge 는 밝은 판에서 글자만 보였다)
-    assert "<button.pill.line>" in got["dump"] and "<button.pill.line.quiet-edge>" not in got["dump"].split("apierr", 1)[1].split("</div", 1)[0]
+    assert "<button.ui-btn.pill.line>" in got["dump"] and "<button.ui-btn.pill.line.quiet-edge>" not in got["dump"].split("apierr", 1)[1].split("</div", 1)[0]
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
@@ -2524,7 +2526,7 @@ def test_settings_ask_range_has_three_steps_tied_to_server_and_default_permissio
     # 시안 G-19: 설정엔 "AI가 묻는 범위" 하나만. 권한 모드(계획만·auto 포함)는 새 작업 고급 설정에서 고른다
     assert "기본 권한" not in text and "data-perm-opt" not in dump
     new = _smoke(tmp_path, "new", [], extra=perms)
-    assert "권한 모드" in new["text"] and "<select.input>" in new["dump"]  # 새 작업 고급 설정의 권한 모드 고르기(선택지는 /api/models 의 permissionOptions)
+    assert "권한 모드" in new["text"] and "<select.ui-field.input>" in new["dump"]  # 새 작업 고급 설정의 권한 모드 고르기(선택지는 /api/models 의 permissionOptions)
     assert "GET /api/settings/ask" in got["calls"]
     assert text.count("꼭 필요할 때만") == 1
     # 단계를 누르면 서버에 저장한다
@@ -2695,7 +2697,7 @@ def test_question_and_permission_screens_show_chat_and_say_box(tmp_path):
     dump, text = got["dump"], got["text"]
     assert "구매오더 앱 써 줘" in text and "두 가지만 물어볼게." in text and "AI에게 말하기" in text
     assert text.index("구매오더 앱 써 줘") < text.index("얼마나 급해?") < text.index("답 보내기") < text.index("AI에게 말하기")  # 대화 -> 질문 카드 -> 답 보내기 -> 말하기
-    assert "<input.input.q-other>" in dump and "<label.sr-only>" in dump and "다른 답이 있으면 직접 적어 주세요" in text  # 보이는 글 없이 입력칸 하나(label 은 sr-only)
+    assert "<input.ui-field.input.q-other>" in dump and "<label.sr-only>" in dump and "다른 답이 있으면 직접 적어 주세요" in text  # 보이는 글 없이 입력칸 하나(label 은 sr-only)
     # 보낼 수 없는 세션은 입력창이 막히고 이유가 보인다
     no = _smoke(tmp_path, "r/q1", [_session("s1", pendingRequestIds=["q1"], chat=chat, canSend=False, cannotSendReason="터미널에서 연 세션이라 콘솔에서 말할 수 없어.")], [q])
     assert "터미널에서 연 세션이라 콘솔에서 말할 수 없어." in no["text"]
@@ -2822,7 +2824,7 @@ def test_chat_draws_hook_block_cards_two_kinds_and_fix_button(tmp_path):
     # 시안 G-16 단추: 막힘 [그렇게 고치기] [직접 보기] [검사 원문] / 확인 못 함 [검사 다시 돌리기] [관리자에게 알리기]
     assert text.count("그렇게 고치기") == 1 and "직접 보기" in text and "검사 원문" in text
     assert "검사 다시 돌리기" in text and "관리자에게 알리기" in text
-    assert "<button.pill.dark>" in dump and "<button.pill.dark.sm>" not in dump  # 보내는 단추는 시안의 진한 단추(보통 크기)
+    assert "<button.ui-btn.pill.dark>" in dump and "<button.ui-btn.pill.dark.sm>" not in dump  # 보내는 단추는 시안의 진한 단추(보통 크기)
     unsent = _smoke(tmp_path, "s/s1", [_session("s1", chat=chat, canSend=False)])
     assert "그렇게 고치기" not in unsent["text"] and "검사 다시 돌리기" not in unsent["text"] and "✕ 막힘" in unsent["text"]
     assert "직접 보기" in unsent["text"] and "관리자에게 알리기" in unsent["text"]  # 보내지 않는 단추는 남는다
@@ -4216,7 +4218,7 @@ def test_post_shared_flow_text_fixes():
     assert ": failed ? h('span', { class: 'sub', text: '자동 검사가 잘못을 찾았어요. 고쳐서 다시 올려야 넘어가요.' })" in flow
     # 4. 이미 다음 세션으로 넘긴 세션의 끝난 갈래 카드는 넘기기 단추 대신 새 세션 보기(Post 만)
     assert "if (nx.options.length && s.handedOffTo && postTheme()) {" in flow
-    assert "'data-next-handed': '1', text: '새 세션 보기'" in flow
+    assert "attrs: { 'data-next-handed': '1' }, text: '새 세션 보기'" in flow
     assert flow.index("if (nx.options.length && s.handedOffTo && postTheme()) {") < flow.index("'data-next-start': '1'")
 
 
@@ -4809,7 +4811,7 @@ def test_cozy_office_judge_j6_to_j14():
     # J11: 판정 전 폴더 알림은 판정 뒤(최대 5초), 터미널로 넘어간 요청 수·팀 기록은 고른 프로젝트, 파이프라인은 지금 폴더 결과만, 빈 홈은 고른 프로젝트
     assert "function repoPending(s)" in app and "flushNotify(false); if (notifyHeld.length) ensureRepos();" in app and "NOTIFY_HOLD_MS = 5000" in app
     assert "      ensureRepos();  // 새 폴더 판정을 바로 받으러 간다" in app  # 숨은 탭은 그리기가 돌지 않아 scheduleSide 로는 판정을 못 받는다(리뷰)
-    assert "padding: 4px 4px 6px; }  /* 안쪽 여백" in css and "'불러오는 중이에요'; tbTile.className = 'tile2'; }" in ui
+    assert "padding: 4px 4px 6px; }  /* 안쪽 여백" in css and "UI.Loading({ text: '불러오는 중이에요' })); tbTile.className = 'tile2'; }" in ui
     assert "scopedSessions().forEach(function (s) {  // Post 는 고른 프로젝트의 세션만(J11)" in app
     assert "troubleScope: troubleScope" in app and "if (!repos.tried) return 'wait';" in app
     assert "kit.qs({ limit: 1, status: 'open', project: ok.slug })" in ui and "if (stats.refresh) stats.refresh();" in home

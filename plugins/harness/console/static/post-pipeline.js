@@ -5,6 +5,7 @@
    순수 함수(numsIn·laneOf·board·groups·summary)는 DOM 을 만지지 않는다(node 로 시험한다). app.js 가 create(kit) 로 한 번 만들고 view(root) 를 부른다. */
 (function (root) {
   'use strict';
+  var UI = typeof window !== 'undefined' ? window.UI : null;  // 순수 함수는 node 에서 DOM 없이도 시험한다
 
   var LANES = ['요구사항(SRS)', '개발 Spec', '개발', '검토(PR)', '합쳐짐'];
   var LABEL = { turn: '답 기다림', blocked: '막힘', unk: '확인 못 함', run: '일하는 중', wait: '승인 기다림', done: '끝남', idle: '쉬는 중' };  // post-logic.js LABEL·장면 번들과 같은 상태 이름(node 시험이 이 파일만 읽어 따로 둔다)
@@ -157,6 +158,7 @@
         var key = g.key + '#' + i, closed = narrow && !!shut[key];
         var bits = [h('span', { class: 'po-pl-no', text: String(i + 1) }), h('span', { class: 'po-pl-nm', text: LANES[i] }), h('b', { text: String(cards.length) })];
         var head = narrow
+          // ui-allow R-BTN-1: 칸 머리 전체(번호·이름·개수·화살표)가 눌리는 접기 머리라 한 줄 글자 버튼 규격이 안 맞는다
           ? h('button', { type: 'button', class: 'po-pl-lh', 'aria-expanded': closed ? 'false' : 'true', onClick: function () { shut[key] = !shut[key]; draw(); } }, bits, chev())
           : h('div', { class: 'po-pl-lh' }, bits);
         return h('div', { class: 'po-pl-lane' + (closed ? ' shut' : ''), 'data-lane': String(i + 1) }, h('h3', null, head), h('ul', null, cards.map(card)));
@@ -222,9 +224,10 @@
         shown.forEach(function (g) { page.push(panel(g, narrow)); });
         if (!shown.length) {
           page.push(h('section', { class: 'light po-panel po-pl po-pl-empty', 'aria-labelledby': 'po-pl-empty-h' },
+            // ui-allow R-FEEDBACK-1: 빈 상태 표시가 아니라 이 칸의 제목 h2 이다(설명은 아래 EmptyState)
             h('header', { class: 'po-ph' }, h('h2', { id: 'po-pl-empty-h', text: res.length ? '보일 요구사항이 없어요' : '아직 연 프로젝트 폴더가 없어요' })),
-            note(res.length ? 'origin/main 에 SRS(docs/ssot/SRS.md)나 진행 원장(audit/ledger/)이 있는 프로젝트 폴더에서 세션을 열면 요구사항이 여기 칸별로 보여요.'
-              : '프로젝트 폴더에서 새 작업을 시작하면 그 폴더의 요구사항이 여기 칸별로 보여요.'),
+            UI.EmptyState({ legacy: 'po-pl-note', text: res.length ? 'origin/main 에 SRS(docs/ssot/SRS.md)나 진행 원장(audit/ledger/)이 있는 프로젝트 폴더에서 세션을 열면 요구사항이 여기 칸별로 보여요.'
+              : '프로젝트 폴더에서 새 작업을 시작하면 그 폴더의 요구사항이 여기 칸별로 보여요.' }),
             res.length ? null : h('div', { class: 'acts' }, kit.link('/new', { class: 'btn', text: '새 작업' }))));
         }
         if (skipped.length) page.push(note('SRS·진행 원장이 없는 폴더는 뺐어요: ' + skipped.join(', '), 'skip'));

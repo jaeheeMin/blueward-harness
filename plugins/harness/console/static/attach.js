@@ -3,6 +3,7 @@
    미리보기용 그림(data:)은 이 탭 메모리에만 두고, 서버 대화 기록에는 이름·형식·크기만 간다. */
 (function (root) {
   'use strict';
+  var UI = typeof window !== 'undefined' ? window.UI : null;  // 순수 함수는 node 에서 DOM 없이도 시험한다
 
   var MB = 1 << 20;
   var MAX_COUNT = 5, MAX_IMAGE = 5 * MB, MAX_PDF = 20 * MB, MAX_TOTAL = 20 * MB, MAX_FIELD_PX = 132;
@@ -56,7 +57,7 @@
       isImg && thumb ? h('img', { class: 'attach-thumb', src: thumb, alt: a.name }) : h('span', { class: 'attach-kind', text: isImg ? '그림' : 'PDF' }),
       h('span', { class: 'attach-name', text: a.name }),
       a.size ? h('span', { class: 'attach-size', text: sizeText(a.size) }) : null,
-      onRemove ? h('button', { type: 'button', class: 'attach-x', 'aria-label': '빼기: ' + a.name, text: '×', onClick: onRemove }) : null);
+      onRemove ? UI.Button({ variant: 'secondary', size: 'sm', legacy: 'attach-x', attrs: { 'aria-label': '빼기: ' + a.name }, text: '×', onClick: onRemove }) : null);
   }
 
   // 대화 판에 내 말과 함께 보이는 첨부(빼기 없음). attachments: 서버 기록 [{name, type, size}]
@@ -85,7 +86,7 @@
     var chips = h('div', { class: 'attach-box', 'data-attach-box': '1', hidden: true });
     var input = h('input', { type: 'file', class: 'sr-only', multiple: true, accept: 'image/png,image/jpeg,image/gif,image/webp,application/pdf', tabindex: '-1', 'aria-hidden': 'true',
       onChange: function (e) { add(fileList(e.target)); e.target.value = ''; } });
-    var btn = h('button', { type: 'button', class: 'attach-btn', 'aria-label': '이미지나 PDF 붙이기', title: '이미지·PDF 붙이기 (붙여 넣기·끌어 놓기도 돼요)', text: '첨부', onClick: function () { input.click(); } });
+    var btn = UI.Button({ variant: 'secondary', size: 'sm', legacy: 'attach-btn', attrs: { 'aria-label': '이미지나 PDF 붙이기', title: '이미지·PDF 붙이기 (붙여 넣기·끌어 놓기도 돼요)' }, text: '첨부', onClick: function () { input.click(); } });
     var pick = h('span', { class: 'attach-pick' }, btn, input);
 
     function grow() {

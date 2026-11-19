@@ -1,6 +1,17 @@
 /* 문제·해결 기록 화면 셋(시안 G-20 목록 · G-21 한 건 · G-22 새 기록, #733). 서버 API 는 trouble.py. 글은 모두 textContent 로만 넣는다. */
 (function () {
   'use strict';
+  var UI = window.UI;
+  var CHIP_ROLE = { ok: 'success', warn: 'warning', unk: 'unknown', err: 'danger', fail: 'danger' };  // 옛 태그 톤 -> Chip 역할. 글에 기호가 이미 있어 Chip 이 기호를 더 붙이지 않는다(symbol '')
+  function chipOf(tone, text, legacy) { return UI.Chip({ role: CHIP_ROLE[tone] || 'neutral', symbol: '', text: text, legacy: legacy }); }
+  // 눌린 것 하나가 보이는 선택 단추(세그먼트·고르기 칩): 고른 것만 primary, 나머지 secondary. 고른 것이 하나뿐이라 ButtonGroup 순서 규칙의 대상이 아니다.
+  function pickBtn(on, text, legacy, attrs, onClick) { return UI.Button({ variant: on ? 'primary' : 'secondary', size: 'sm', legacy: legacy, attrs: attrs, text: text, onClick: onClick }); }
+  function goClick(go) {  // app.js onLinkClick 과 같은 약속(수정키·가운데 단추는 브라우저에 맡긴다)
+    return function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault(); go(e.currentTarget.getAttribute('href'));
+    };
+  }
 
   var STAGES = ['개발', '문서 검사', 'SAP 운송', '배포', '기타'];
   var KIND = {
@@ -41,7 +52,7 @@
     var filter = { status: 'all', q: '', project: '', author: '' };
     var carry = { warnings: [], landed: '' };  /* 방금 올린 기록의 경고를 한 건 화면이 한 번 보여 준다 */
 
-    function chip(done) { return h('span', { class: done ? 'tag ok' : 'tag', text: done ? '해결됨' : '아직 안 풀림' }); }
+    function chip(done) { return UI.Chip({ role: done ? 'success' : 'neutral', symbol: '', text: done ? '해결됨' : '아직 안 풀림', legacy: done ? 'tag ok' : 'tag' }); }
     function waitFor(fetch, draw, state) {
       var tries = 0, mine = state.seq = (state.seq || 0) + 1;  // 찾기·거르기를 잇달아 하면 늦게 온 옛 응답이 새 결과를 덮지 않게 마지막 요청만 그린다
       function once() {
@@ -76,7 +87,7 @@
     }
     function errBox(e, title) {
       var msg = e && e.status === 404 ? e.message : (e && e.message) || '읽지 못했어요';
-      return h('div', { class: 'tb-empty tb-unk' }, h('span', { class: 'tb-unk-t', text: '? 확인 못 함' }), ' · ' + (title || '') + msg);
+      return UI.Notice({ role: 'unknown', legacy: 'tb-empty tb-unk', children: [h('span', { class: 'tb-unk-t', text: '? 확인 못 함' }), ' · ' + (title || '') + msg] });
     }
     function selectPill(label, value, options, onPick) {
       var sel = h('select', { class: 'tb-selnat', 'aria-label': label }, h('option', { value: '', text: '전체' }),
@@ -128,11 +139,11 @@
           h('div', null, h('span', { class: 'eb', text: '많이 겪은 단계' }), h('span', { class: 'x', text: st.topStage || '-' }))));
         var light = h('section', { class: 'light tb-light' });
         var seg = h('span', { class: 'seg', role: 'radiogroup', 'aria-label': '상태' }, [['all', '전체'], ['open', '아직'], ['solved', '해결됨']].map(function (o) {
-          return h('button', { type: 'button', role: 'radio', 'aria-checked': String(filter.status === o[0]), text: o[1], onClick: function () { filter.status = o[0]; reload(false); } });
+          return pickBtn(filter.status === o[0], o[1], null, { role: 'radio', 'aria-checked': String(filter.status === o[0]) }, function () { filter.status = o[0]; reload(false); });
         }));
         light.appendChild(h('div', { class: 'tb-bar' },
           h('div', { class: 'comp tb-find' }, h('label', { for: 'tb-q', class: 'sr-only', text: '기록 찾기' }), input,
-            h('button', { type: 'button', class: 'pill dark', text: '찾기', onClick: search })),
+            UI.Button({ variant: 'primary', legacy: 'pill dark', text: '찾기', onClick: search })),
           seg,
           h('div', { class: 'qo' },
             selectPill('프로젝트', filter.project, ok.map(function (p) { return { value: p.slug, text: p.name }; }), function (v) { filter.project = v; reload(false); }),
@@ -151,13 +162,13 @@
           var msg = !d.roots ? '아직 열어 본 프로젝트 폴더가 없어요. 새 작업을 시작하면 그 폴더의 기록이 여기 모여요.'
             : !st.total && !bad.length ? '아직 기록이 없어요. 문제를 겪으면 [+ 새 기록] 으로 남겨 주세요.'
             : st.total ? '조건에 맞는 기록이 없어요.' : '';
-          if (msg) rows.appendChild(h('div', { class: 'tb-empty', text: msg }));
+          if (msg) rows.appendChild(UI.EmptyState({ legacy: 'tb-empty', text: msg }));
         }
-        if (d.loading && !d.items.length) rows.appendChild(h('div', { class: 'tb-empty', role: 'status', text: 'GitHub 에서 읽는 중이에요…' }));
+        if (d.loading && !d.items.length) rows.appendChild(UI.Loading({ legacy: 'tb-empty', text: 'GitHub 에서 읽는 중이에요…' }));
         light.appendChild(rows);
         bad.forEach(function (p) {
-          light.appendChild(h('div', { class: 'tb-empty' }, h('span', { class: 'tb-unk-t', text: '? 확인 못 함' }), ' · ' + p.name + (isPostNow() ? ' · ' : ' · 확인 못 함 · ') + p.reason + ' ',  // Post: 앞 표시(? 확인 못 함)와 같은 말을 한 줄에 두 번 쓰지 않는다
-            h('button', { type: 'button', class: 'tb-again', text: '다시 확인하기', onClick: function () { reload(true); } })));
+          light.appendChild(UI.Row({ legacy: 'tb-empty', children: [h('span', { class: 'tb-unk-t', text: '? 확인 못 함' }), ' · ' + p.name + (isPostNow() ? ' · ' : ' · 확인 못 함 · ') + p.reason + ' ',  // Post: 앞 표시(? 확인 못 함)와 같은 말을 한 줄에 두 번 쓰지 않는다
+            UI.Button({ variant: 'secondary', size: 'sm', legacy: 'tb-again ui-row-end', text: '다시 확인하기', onClick: function () { reload(true); } })] }));
         });
         if (d.items.length || ok.length) {
           light.appendChild(h('span', { class: 'tb-foot', text: '최근 순 ' + d.items.length + '건을 보는 중' + (d.matched > d.items.length ? ' (맞는 ' + d.matched + '건 중)' : '') +
@@ -191,6 +202,7 @@
         api('GET', '/api/trouble/item' + qs({ repo: repo, number: number })).then(function (d) { if (!state.dead) draw(d); }, function (e) {
           if (state.dead) return;
           clear(page);
+          // ui-allow R-FEEDBACK-1: 빈 상태 표시가 아니라 이 화면의 제목 h1 이다(오류 설명은 아래 errBox)
           page.appendChild(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '기록 번호 #' + number }), h('h1', { text: e.status === 404 ? '이 기록을 찾지 못했어요' : '기록을 읽지 못했어요' })));
           page.appendChild(h('section', { class: 'light' }, errBox(e, ''), link('/troubles', { class: 'linkbtn', text: '목록으로' })));
         });
@@ -217,14 +229,14 @@
         title = '기록 #' + d.number + ' ' + M(d.title);
         clear(page);
         var meta = h('div', { class: 'tb-meta' }, chip(d.solved));
-        if (d.prNumber) meta.appendChild(h('span', { class: 'tag tb-dk', text: 'PR #' + d.prNumber + (d.prTitle ? ' ' + d.prTitle : '') }));
-        meta.appendChild(h('span', { class: 'tag tb-dk', text: '단계 ' + (d.stage || '-') }));
+        if (d.prNumber) meta.appendChild(UI.Chip({ role: 'neutral', symbol: '', text: 'PR #' + d.prNumber + (d.prTitle ? ' ' + d.prTitle : ''), legacy: 'tag tb-dk' }));
+        meta.appendChild(UI.Chip({ role: 'neutral', symbol: '', text: '단계 ' + (d.stage || '-'), legacy: 'tag tb-dk' }));
         meta.appendChild(h('span', { class: 'tb-by', text: d.author + ' · ' + dateText(d.createdAt) }));
         page.appendChild(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '기록 번호 #' + d.number + ' · 프로젝트 ' + d.project }), h('h1', { text: M(d.title) }), meta));
 
         var left = h('div', { class: 'tb-left' }), right = h('div', { class: 'tb-right' });
         if (carry.warnings.length) {
-          left.appendChild(h('div', { class: 'tb-bad', role: 'status' }, h('span', { class: 'tagx fail', text: '! 일부만 됐어요' }), h('span', { text: carry.warnings.join(' · ') })));
+          left.appendChild(h('div', { class: 'tb-bad', role: 'status' }, chipOf('fail', '! 일부만 됐어요', 'tagx fail'), h('span', { text: carry.warnings.join(' · ') })));
           carry.warnings = [];
         }
         left.appendChild(h('div', { class: 'lt' }, h('span', { class: 'eb', text: '요약' }),
@@ -235,14 +247,14 @@
         var hist = h('div', { class: 'lt' }, h('span', { class: 'eb', text: '이력' }));
         d.history.forEach(function (c) {
           var k = KIND[c.kind] || KIND.note, text = h('span');
-          if (k.tag) { text.appendChild(h('span', { class: 'tagx ' + k.cls, text: k.tag })); text.appendChild(h('br')); }
+          if (k.tag) { text.appendChild(chipOf(k.cls, k.tag, 'tagx ' + k.cls)); text.appendChild(h('br')); }
           text.appendChild(document.createTextNode(M(c.text)));
           if (c.kind === 'candidate' && !d.solved) {
-            text.appendChild(h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill dark tb-small', text: '이걸로 해결하기', disabled: compose.busy, onClick: function (ev) {
+            text.appendChild(UI.ButtonGroup({ legacy: 'acts', children: [UI.Button({ variant: 'primary', size: 'sm', legacy: 'pill dark tb-small', text: '이걸로 해결하기', disabled: compose.busy, onClick: function (ev) {
               compose.busy = true; compose.note = '';
               after = 'resolve:' + [].indexOf.call(page.querySelectorAll('button.tb-small'), ev.currentTarget);
               post('/api/trouble/resolve', { repo: repo, number: Number(number), commentId: c.id }).then(afterWrite, failed);
-            } })));
+            } })] }));
           }
           hist.appendChild(h('div', { class: 'tl' }, h('span', null, h('b', { text: dateText(c.createdAt) }), h('small', { text: c.author })), h('i', { class: 'tb-dot ' + k.dot }), text));
         });
@@ -250,11 +262,11 @@
 
         var kinds = [['try', '시도해 봤어요'], ['candidate', '해결 후보'], ['solved', '해결됐어요']];
         var ta = h('textarea', { class: 'tb-fld', rows: 3, placeholder: '무엇을 해 봤는지, 어떻게 됐는지 적어 주세요. 비밀번호·키는 빼고요.', value: compose.text, 'aria-label': '내 이야기' });
-        var send = h('button', { type: 'button', class: 'pill dark', text: '올리기' });
+        var send = UI.Button({ variant: 'primary', legacy: 'pill dark', text: '올리기' });
         var kindName = (kinds.filter(function (o) { return o[0] === compose.kind; })[0] || kinds[1])[1];
         var hint = h('span', { class: 'tb-lm tb-hint', role: 'status', text: compose.note || "'" + kindName + "' 로 올라가요. 다르면 위에서 골라 주세요." });
         var opts = h('span', { class: 'qo' }, kinds.map(function (o) {
-          return h('button', { type: 'button', class: 'qopt', 'aria-pressed': String(compose.kind === o[0]), text: o[1], onClick: function () { compose.text = ta.value; compose.kind = o[0]; draw(d); } });
+          return pickBtn(compose.kind === o[0], o[1], 'qopt', { 'aria-pressed': String(compose.kind === o[0]) }, function () { compose.text = ta.value; compose.kind = o[0]; draw(d); });
         }));
         function sync() {
           var m = M(ta.value);
@@ -273,7 +285,7 @@
 
         var pr = d.pr;
         var prCard = h('div', { class: 'lt' }, h('span', { class: 'eb', text: '관련 PR' }));
-        if (!d.prNumber) prCard.appendChild(h('span', { class: 'tb-lm', text: '이 기록에는 PR 이 없어요' }));
+        if (!d.prNumber) prCard.appendChild(UI.EmptyState({ legacy: 'tb-lm', text: '이 기록에는 PR 이 없어요' }));
         else if (pr && pr.state === 'ok') {
           prCard.appendChild(h('b', { class: 'tb-b6', text: '#' + pr.number + ' ' + pr.title }));
           prCard.appendChild(h('div', { class: 'tb-row' }, h('span', { text: '상태' }), h('span', { class: pr.label === '합쳐짐' ? 'tag ok' : 'tag', text: pr.label })));
@@ -292,7 +304,7 @@
         }
         right.appendChild(prCard);
         var sim = h('div', { class: 'lt' }, h('span', { class: 'eb', text: '비슷한 기록' }));
-        if (d.similarOk === false) sim.appendChild(h('span', null, h('span', { class: 'tb-unk-t', text: '? ' }), h('span', { class: 'tb-lm', text: '비슷한 기록을 확인하지 못했어요. 목록을 읽지 못했어요' })));
+        if (d.similarOk === false) sim.appendChild(UI.Notice({ role: 'unknown', children: [h('span', { class: 'tb-unk-t', text: '? ' }), h('span', { class: 'tb-lm', text: '비슷한 기록을 확인하지 못했어요. 목록을 읽지 못했어요' })] }));
         else if (!d.similar.length) sim.appendChild(h('span', { class: 'tb-lm', text: '비슷한 기록이 아직 없어요' }));
         d.similar.forEach(function (s) {
           sim.appendChild(link(itemHref(s.repo, s.number), { class: 'tb-row tb-simrow' }, h('span', { text: '#' + s.number + ' ' + M(s.title) }), chip(s.solved)));
@@ -404,16 +416,16 @@
       }
       function radios(list, current, onPick) {
         return h('span', { class: 'qo' }, list.map(function (o) {
-          return h('button', { type: 'button', class: 'qopt', 'aria-pressed': String(current === o.value), text: o.text, onClick: function () { onPick(o.value); } });
+          return pickBtn(current === o.value, o.text, 'qopt', { 'aria-pressed': String(current === o.value) }, function () { onPick(o.value); });
         }));
       }
       function drawPrChip() {
         var s = slots.prchip; if (!s) return; clear(s);
         if (!f.pr.trim() || !prInfo) return;
         if (prInfo.state === 'loading') s.appendChild(h('span', { class: 'tb-lm', text: '확인하는 중…' }));
-        else if (prInfo.state === 'ok') s.appendChild(h('span', { class: 'tag ok', text: '✓ #' + prInfo.number + ' ' + prInfo.title + ' · ' + (prInfo.checks === 'fail' ? '검사 실패' : prInfo.label) }));
-        else if (prInfo.state === 'missing') s.appendChild(h('span', { class: 'tag tb-tag-err', text: '✕ ' + prInfo.reason }));  // 없는 PR = 오류 역할(Cozy Office 는 빨강, theme-post.css)
-        else s.appendChild(h('span', { class: 'tag tb-tag-unk', text: '? 확인 못 함 · ' + prInfo.reason }));  // 확인 못 함 = 보라 점선(통과도 없음도 아니다)
+        else if (prInfo.state === 'ok') s.appendChild(chipOf('ok', '✓ #' + prInfo.number + ' ' + prInfo.title + ' · ' + (prInfo.checks === 'fail' ? '검사 실패' : prInfo.label), 'tag ok'));
+        else if (prInfo.state === 'missing') s.appendChild(chipOf('err', '✕ ' + prInfo.reason, 'tag tb-tag-err'));  // 없는 PR = 오류 역할(Cozy Office 는 빨강, theme-post.css)
+        else s.appendChild(chipOf('unk', '? 확인 못 함 · ' + prInfo.reason, 'tag tb-tag-unk'));  // 확인 못 함 = 보라 점선(통과도 없음도 아니다)
       }
       function lines(k) { return (f[k] || '').split('\n'); }
       // 이미 `••••••••` 로 가린 줄(시안 G-22 의 비밀 줄 카드를 이 줄로 보인다, #827). 가린 값은 비밀로 치지 않으니 올리기는 잠그지 않는다.
@@ -446,7 +458,7 @@
         var s = slots.bad; if (!s) return; clear(s);
         var real = hits.filter(function (x) { return !x.unknown; });
         if (hits.some(function (x) { return x.unknown; })) {
-          s.appendChild(h('div', { class: 'tb-empty tb-unk' }, h('span', { class: 'tb-unk-t', text: '? 확인 못 함' }), ' · ' + hits[0].label));
+          s.appendChild(UI.Notice({ role: 'unknown', legacy: 'tb-empty tb-unk', children: [h('span', { class: 'tb-unk-t', text: '? 확인 못 함' }), ' · ' + hits[0].label] }));
         }
         var names = { title: '제목', symptom: '증상', cause: '원인', solution: '해결 방법', text: '댓글' };
         function where(list) { var first = list[0]; return (names[first.field] || first.field) + ' ' + first.line + '번째 줄'; }
@@ -454,22 +466,22 @@
         var masked = real.length ? [] : maskedLines();
         if (slots.mask) slots.mask.textContent = masked.length ? '' : maskNote;  // 가린 줄 카드가 보이면 아래 알림 줄은 겹치니 비운다
         if (masked.length) {
-          s.appendChild(h('div', { class: 'tb-bad tb-masked' }, h('span', { class: 'tagx warn', text: '! 확인하고 올려 주세요' }),
+          s.appendChild(h('div', { class: 'tb-bad tb-masked' }, chipOf('warn', '! 확인하고 올려 주세요', 'tagx warn'),
             h('b', { class: 'tb-b15', text: '비밀번호·키처럼 보이는 글이 있어요 · 가렸어요' }),
             h('span', { class: 'tb-s135', text: where(masked) + '의 값을 ' + ((window.BHLogic && window.BHLogic.MASK) || '••••••••') + ' 로 바꿨어요.' + more(masked) + ' 필요 없는 줄이면 지워 주세요.' }),
-            h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill line', text: masked.length > 1 ? '그 줄들 지우기' : '그 줄 지우기', onClick: function () {
+            UI.ButtonGroup({ legacy: 'acts', children: [UI.Button({ variant: 'danger', legacy: 'pill line', text: masked.length > 1 ? '그 줄들 지우기' : '그 줄 지우기', onClick: function () {
               dropLines(masked); maskNote = ''; draw(); recheck(); focusField(masked[0].field);
-            } }))));
+            } })] })));
           return;
         }
         if (!real.length) return;
         var first = real[0];
-        s.appendChild(h('div', { class: 'tb-bad' }, h('span', { class: 'tagx fail', text: '✕ 올리기 전에 지워 주세요' }),
+        s.appendChild(h('div', { class: 'tb-bad' }, chipOf('fail', '✕ 올리기 전에 지워 주세요', 'tagx fail'),
           h('b', { class: 'tb-b15', text: '비밀번호·키처럼 보이는 글이 있어요' }),
           h('span', { class: 'tb-s135', text: where(real) + " '" + first.label + "'." + more(real) + ' 지우고 올려 주세요.' }),
-          h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill line', text: real.length > 1 ? '그 줄들 지우기' : '그 줄 지우기', onClick: function () {
+          UI.ButtonGroup({ legacy: 'acts', children: [UI.Button({ variant: 'danger', legacy: 'pill line', text: real.length > 1 ? '그 줄들 지우기' : '그 줄 지우기', onClick: function () {
             dropLines(real); hits = []; draw(); recheck(); focusField(first.field);
-          } }))));
+          } })] })));
       }
       // Post: [그 줄 지우기] 를 누르면 카드째 사라져 포커스가 body 로 떨어진다. 줄을 지운 칸으로 옮긴다(제목은 '제목', 나머지는 칸 이름이 aria-label). 커서는 칸 끝에.
       function focusField(k) {
@@ -484,7 +496,7 @@
         var s = slots.similar; if (!s) return; clear(s);
         var it = similarList[0];
         if (!it) {
-          if (simFail) s.appendChild(h('span', { class: 'tb-s125' }, h('span', { class: 'tb-unk-t', text: '? ' }), '비슷한 기록을 확인하지 못했어요. 목록을 읽지 못했어요'));
+          if (simFail) s.appendChild(UI.Notice({ role: 'unknown', legacy: 'tb-s125', children: [h('span', { class: 'tb-unk-t', text: '? ' }), '비슷한 기록을 확인하지 못했어요. 목록을 읽지 못했어요'] }));
           return;
         }
         s.appendChild(h('div', { class: 'lt' }, h('span', { class: 'eb', text: '이미 있는 비슷한 기록' }), h('b', { class: 'tb-b6', text: '#' + it.number + ' ' + M(it.title) }),
@@ -541,11 +553,11 @@
       function drawErr() {
         var s = slots.err; if (!s) return; clear(s);
         if (!err) return;
-        if (err.kind === 'unsure') s.appendChild(h('div', { class: 'tb-empty tb-unk', role: 'alert' }, h('span', { class: 'tb-unk-t', text: '? 올렸는지 확인 못 함' }), ' · ' + err.text + ' ',
-          h('button', { type: 'button', class: 'tb-again', text: '목록 보기', onClick: function () { go('/troubles'); } })));
-        else s.appendChild(h('div', { class: 'tb-bad', role: 'alert' }, h('span', { class: 'tagx fail', text: err.kind === 'label' ? '✕ 라벨이 없어요' : err.kind === 'save' ? '✕ 저장하지 않았어요' : '✕ 올리지 못했어요' }),
+        if (err.kind === 'unsure') s.appendChild(UI.Row({ legacy: 'tb-empty tb-unk', attrs: { role: 'alert' }, children: [h('span', { class: 'tb-unk-t', text: '? 올렸는지 확인 못 함' }), ' · ' + err.text + ' ',
+          UI.Button({ variant: 'secondary', size: 'sm', legacy: 'tb-again ui-row-end', text: '목록 보기', onClick: function () { go('/troubles'); } })] }));
+        else s.appendChild(h('div', { class: 'tb-bad', role: 'alert' }, chipOf('fail', err.kind === 'label' ? '✕ 라벨이 없어요' : err.kind === 'save' ? '✕ 저장하지 않았어요' : '✕ 올리지 못했어요', 'tagx fail'),
           h('span', { class: 'tb-s135', text: err.text }),
-          err.kind === 'label' ? h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill line', text: '다시 시도하기', onClick: submit })) : null));
+          err.kind === 'label' ? UI.ButtonGroup({ legacy: 'acts', children: [UI.Button({ variant: 'secondary', legacy: 'pill line', text: '다시 시도하기', onClick: submit })] }) : null));
       }
 
       function draw() {
@@ -556,8 +568,9 @@
       function drawNow() {
         clear(page);
         if (!projects.length) {
+          // ui-allow R-FEEDBACK-1: 빈 상태 표시가 아니라 이 화면(새 기록)의 제목 h1 이다
           page.appendChild(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '새 기록' }), h('h1', { text: '기록을 남길 프로젝트가 없어요' })));
-          page.appendChild(h('section', { class: 'light' }, h('div', { class: 'tb-empty', text: 'GitHub 저장소를 읽은 프로젝트가 없어서 지금은 올릴 수 없어요. 목록에서 확인하지 못한 이유를 봐 주세요.' }), link('/troubles', { class: 'linkbtn', text: '목록으로' })));
+          page.appendChild(h('section', { class: 'light' }, UI.EmptyState({ legacy: 'tb-empty', text: 'GitHub 저장소를 읽은 프로젝트가 없어서 지금은 올릴 수 없어요. 목록에서 확인하지 못한 이유를 봐 주세요.' }), link('/troubles', { class: 'linkbtn', text: '목록으로' })));
           return;
         }
         page.appendChild(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '새 기록' }), h('h1', { text: '어떤 문제였어요?' })));
@@ -581,17 +594,18 @@
         var left = h('div', { class: 'tb-left' }, form, slot('bad'));
         var right = h('div', { class: 'tb-right tb-right280' }, slot('similar'), slot('preview'));
         light.appendChild(h('div', { class: 'tb-split' }, left, right));
-        var submitBtn = h('button', { type: 'button', class: 'pill acc tb-submit', text: 'GitHub 에 올리기', onClick: submit });
+        var submitBtn = UI.Button({ variant: 'primary', legacy: 'pill acc tb-submit', text: 'GitHub 에 올리기', onClick: submit });
         slots.submit = submitBtn;
         light.appendChild(slot('err'));
         slots.why = h('span', { class: 'tb-note125', role: 'status' });
-        light.appendChild(h('div', { class: 'tb-actions' }, submitBtn, slots.why,
-          h('button', { type: 'button', class: 'pill line', text: '나중에 쓰기', onClick: function () {
+        light.appendChild(h('div', { class: 'tb-actions' }, slots.why, UI.ButtonGroup({ children: [
+          UI.Button({ variant: 'secondary', legacy: 'pill line tb-quiet', text: '취소하기', onClick: function () { go('/troubles'); } }),
+          UI.Button({ variant: 'secondary', legacy: 'pill line', text: '나중에 쓰기', onClick: function () {
             if (hits.some(function (x) { return !x.unknown; })) { err = { kind: 'save', text: '비밀번호·키처럼 보이는 글이 있어 저장하지 않았어요. 그 줄을 지우고 저장해 주세요.' }; drawErr(); return; }
             var ok = store(DRAFT_KEY, JSON.stringify(f));
             if (ok) go('/troubles'); else { err = { kind: 'save', text: '이 브라우저에서는 저장할 수 없어서 나중에 쓰기를 못 했어요.' }; drawErr(); }
           } }),
-          h('button', { type: 'button', class: 'pill line tb-quiet', text: '취소하기', onClick: function () { go('/troubles'); } })));
+          submitBtn] })));
         slots.note = h('span', { class: 'tb-note125' });
         light.appendChild(slots.note);
         slots.mask = h('span', { class: 'tb-note125 tb-masknote', role: 'status', text: maskNote });
@@ -651,7 +665,7 @@
         st.err ? h('span', { class: 'sub tb-askerr', role: 'alert', text: st.err }) : null,
         window.UI.ButtonGroup({ legacy: 'acts', children: [
           window.UI.Button({ variant: 'secondary', legacy: 'pill line', disabled: st.busy, text: '기록하지 않기', attrs: { 'data-trouble-skip': '1' }, onClick: function () { skip(); redraw(); } }),
-          st.err ? window.UI.Button({ variant: 'secondary', legacy: 'pill line', href: '/troubles/new', text: '빈 칸으로 쓰기', attrs: { 'data-trouble-blank': '1' }, onClick: function (e) { if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); go('/troubles/new'); } }) : null,
+          st.err ? window.UI.Button({ variant: 'secondary', legacy: 'pill line', href: '/troubles/new', text: '빈 칸으로 쓰기', attrs: { 'data-trouble-blank': '1' }, onClick: goClick(go) }) : null,
           window.UI.Button({ variant: 'primary', legacy: 'pill acc', disabled: st.busy, text: st.busy ? '초안 쓰는 중…' : '기록하기', attrs: { 'data-trouble-write': '1' }, onClick: write })] }));
     }
 

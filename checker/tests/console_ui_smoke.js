@@ -39,6 +39,8 @@ El.prototype = {
   replaceChildren() { this.children.forEach(c => { c.parentNode = null; }); this.children = []; this._text = null; for (const c of arguments) this.appendChild(c); },
   setAttribute(k, v) { this.attrs[k] = String(v); },
   getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+  get id() { return this.attrs.id || ""; },
+  set id(v) { this.attrs.id = String(v); },
   hasAttribute(k) { return k in this.attrs; },
   removeAttribute(k) { delete this.attrs[k]; },
   get attributes() { return Object.keys(this.attrs).map(name => ({ name, value: this.attrs[name] })); },
