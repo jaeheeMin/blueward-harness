@@ -1503,7 +1503,7 @@ def test_post_home_field_memo_layout():
         assert needle in home
     # 메모 자리: 번들의 onFocus 좌표를 받고, 볼 사람이 바뀌면 scene.focus(세션 id | null — 장면이 스스로 고름). 옛 번들(focus 없음)도 동작
     assert "onFocus: onFocus" in home and "typeof sc.focus === 'function'" in home and "sc.focus(want)" in home
-    assert "matchMedia(NARROW)" in home and "(max-width: 760px)" in home
+    assert "matchMedia(NARROW)" in home and "(max-width: 768px)" in home
     # 장면 칸 밖: 덱·팀 요약 줄은 그대로. 범례는 숫자를 붙인 정리 줄(po-sum)이 됐고, 숫자 카드 줄·인사 문장은 없앴다(요약 정리 — test_cozy_summary_one_place)
     for keep in ("paintDeck()", "po-sum", "po-teams"):
         assert keep in home
@@ -1522,7 +1522,7 @@ def test_post_home_field_memo_layout():
     scene = (STATIC / "theme-post.js").read_text(encoding="utf-8")
     assert "office.attach(host, opts)" in scene and "typeof o.focus === 'function'" in scene and "focus: function (id)" in scene
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
-    for needle in (".po-memo", ".po-memo.is-flip::before", ".po-stagew.is-office", "@media (max-width: 760px)", ".po-tiles .tile2", ".po-sum", ".po-teams"):
+    for needle in (".po-memo", ".po-memo.is-flip::before", ".po-stagew.is-office", "@media (max-width: 768px)", ".po-tiles .tile2", ".po-sum", ".po-teams"):
         assert needle in css
     for need in (".po-kyul", ".po-kyulc", ".po-stc-blocked", "ul.po-mine", "columns: 2", "columns: 1", ".po-memo.is-loose::before", ".po-stagew:has(.bh-office-away) .po-memo"):
         assert need in css  # 두 단·1100px 이하 한 단·결재란 자리·꼬리 없는 메모·작은 창(PiP) 중 메모 숨김
@@ -1548,7 +1548,7 @@ def test_post_home_memo_follows_scene_bundle():
         assert need in home, need
     assert "memo.classList.toggle('is-pip', !!w)" in home
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
-    assert '.po-memo.is-pip { position: absolute;' in css and ".po-memo.is-pip .po-memo-q" in css  # 작은 창 문서가 760px 이하여도 아래 블록(@media)이 되지 않는다
+    assert '.po-memo.is-pip { position: absolute;' in css and ".po-memo.is-pip .po-memo-q" in css  # 작은 창 문서가 768px 이하여도 아래 블록(@media)이 되지 않는다
 
 
 def test_main_scroller_is_containing_block_for_sr_only():
@@ -1716,7 +1716,7 @@ def test_post_scripts_loaded_in_order_and_use_shared_logic():
     assert "PL.personOf(s.id)" in scene and "i % WHO.length" not in scene  # 손님은 세션 id 로 고정(목록 순번 아님)
     assert "BHPostScene = {" in scene and "avatar: avatar" in scene
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
-    for needle in (".prail", ".ptop-", ".po-av", ".po-dc", "@container shell (max-width: 760px)", '#app[data-intro="1"]'):
+    for needle in (".prail", ".ptop-", ".po-av", ".po-dc", "@container shell (max-width: 768px)", '#app[data-intro="1"]'):
         assert needle in css, needle
 
 
@@ -4349,7 +4349,7 @@ def test_post_regress_sweep_fixes():
     # 2. 좁은 화면에서 붙어 있는 위 메뉴줄(z 5)을 스크롤할 때 머리 줄 말풍선(.nb-bubble 40)·도장(.po-seal 6)이 덮었다
     #    → 메뉴줄을 그 위로, 대화상자·알림 창·연결 끊김 띠(.conn, 전처럼 메뉴줄 위)는 그보다 위
     acss = (STATIC / "app.css").read_text(encoding="utf-8")
-    narrow = [b for b in css.split("@container shell (max-width: 760px) {")[1:] if '#app > .prail { position: sticky;' in b.split("\n}", 1)[0]]
+    narrow = [b for b in css.split("@container shell (max-width: 768px) {")[1:] if '#app > .prail { position: sticky;' in b.split("\n}", 1)[0]]
     assert len(narrow) == 1
     block = narrow[0].split("\n}", 1)[0]
     def z(text, sel):

@@ -16,7 +16,7 @@
   /* 사무실 장면(office-post.js) 아래 팀 요약. 갈래(flowId) → 팀 표는 post-logic.js 에 있다(세션 화면 안내판과 같은 표). 갈래가 없거나 팀이 없는 갈래의 세션은 끝에 "팀 없음" 으로 따로 센다(paintTeams). */
   var TEAMS = window.BHPostLogic.TEAMS, teamOf = window.BHPostLogic.teamOf;
   var MY_PRS_POLL_MS = 20000;  // 열린 PR 상태를 확인하는 간격. 읽기는 flow-ui.js 가 60초 캐시로 막아 주고(고른 칸만 다시 그리고 네트워크는 안 부른다), 그 캐시를 여기서 비울 수 없어서 Sauce 홈의 61초 한 번 대신 짧게 자주 본다 — 캐시가 풀린 뒤 최대 20초 안에 새로 읽는다
-  var NARROW = '(max-width: 760px)';  // 이 폭 이하에서는 메모가 장면 아래로 내려온다(시안 media query)
+  var NARROW = '(max-width: 768px)';  // 이 폭 이하에서는 메모가 장면 아래로 내려온다(시안 media query)
   var UNDER_W = 720;  // 장면 틀이 이 폭보다 좁아도 메모를 장면 아래에 둔다(번들이 버튼 글자를 빼는 폭과 같다). 틀 높이가 300px 아래라 떠 있는 메모가 아래 버튼 줄을 덮고, 사람 양옆 어디에도 자리가 없다
   var CALM_MAX = 12;  // 차분 목록에 처음 보이는 세션 수(나머지는 "더 보기")
   /* 장면 번들과 같은 규칙(ai-office-iso src/diorama/seating.ts isAsk·timeOf, office-post.ts lead): 손 든 사람은 내 차례·막힘·확인 못 함, 가장 오래 기다린 사람이 먼저 */
@@ -599,7 +599,7 @@
       redrawNow = function () { if (!gone) draw(); };
       function onPref(ev) { if (ev && ev.detail === 'fx') redrawNow(); }  // 효과 강도가 바뀌면 장면 ↔ 목록
       document.addEventListener('bh-pref', onPref);
-      var ro = typeof ResizeObserver === 'function' ? new ResizeObserver(function () { placeMemo(); }) : null;  // 폭이 바뀌면(창 크기·760px 경계) 메모 자리를 다시 잡는다
+      var ro = typeof ResizeObserver === 'function' ? new ResizeObserver(function () { placeMemo(); }) : null;  // 폭이 바뀌면(창 크기·768px 경계) 메모 자리를 다시 잡는다
       if (ro) ro.observe(stageFrame);
       draw();
 
