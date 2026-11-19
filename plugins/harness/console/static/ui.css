@@ -61,7 +61,7 @@
   box-sizing: border-box; width: auto; max-width: 100%; margin: var(--s-2) 0 0;  /* 위 내용과 16 = 이 여백 8 + 감싼 쪽 row-gap 8(아래 :has 규칙). 오른쪽 끝은 감싼 영역 내용 끝선(패딩은 감싼 쪽 것을 그대로) */
 }
 /* 줄 오른쪽 끝에 딸린 버튼(R-BTN-4) */
-:root[data-theme="post"] .ui-row-end { margin-left: auto; }
+:root[data-theme="post"] .ui-row-end, :root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn.ui-row-end { margin-left: auto; }  /* 버튼의 margin: 0 (겹쳐 쓴 specificity)이 이기지 않게 */
 
 /* ---------- 배치 ---------- */
 :root[data-theme="post"] [data-ui="row"][data-ui] { display: flex; flex-direction: row; gap: var(--ui-gap, var(--s-2)); align-items: center; min-width: 0; }
@@ -203,3 +203,7 @@
 /* 대화 칸 맨 아래 묶음: 위 대화 목록의 아래 여백을 걷고 묶음 여백으로 위 내용과 --s-4 */
 :root[data-theme="post"] .po-stream > .msgs:has(~ [data-ui="button-group"]:not([hidden])) { padding-bottom: var(--s-0); }
 :root[data-theme="post"] .po-stream > [data-ui="button-group"] { margin-top: var(--s-4); }
+:root[data-theme="post"] .ui-field.ui-field.tb-selbox { width: auto; flex: none; cursor: pointer; }  /* 팀 기록 걸러보기 칸: 줄 폭을 다 쓰지 않고 글만큼 */
+/* 단추 그룹 위 여백: 위 내용과 16 = 감싼 쪽 gap 12 + 4. 기본 그룹 여백 8(위)은 gap 8 인 칸용이라, gap 12 인 칸은 4 로 줄인다 */
+:root[data-theme="post"] :is(.ui-dialog, .intro-box[data-pick], .nb-body) > [data-ui="button-group"][data-ui] { margin-top: var(--s-1); }
+:root[data-theme="post"] .po-memo > .po-memo-acts[data-ui="button-group"][data-ui] { margin-top: var(--s-4); }  /* 내 차례 메모는 gap 0 이라 여백이 곧 16 */

@@ -73,7 +73,7 @@
   function render(src) {
     var root = el('div', 'md');
     var lines = String(src == null ? '' : src).replace(/\r\n?/g, '\n').split('\n');
-    var i = 0, para = [], lastLevel = 2;  // 제목은 h3 부터 시작하고(바깥 카드·화면 제목이 h1·h2), 한 번에 한 단계씩만 깊어진다(R-TYPE-2)
+    var i = 0, para = [], lastLevel = 1;  // 제목은 h2 부터 시작하고(바깥 화면 제목이 h1), 한 번에 한 단계씩만 깊어진다(R-TYPE-2)
     function flush() {
       if (!para.length) return;
       var p = el('p');
@@ -94,7 +94,7 @@
       }
       if ((m = /^(#{1,6})\s+(.*)$/.exec(line))) {
         flush();
-        var lv = Math.min(6, m[1].length + 2, lastLevel + 1); lastLevel = lv;
+        var lv = Math.min(6, m[1].length + 1, lastLevel + 1); lastLevel = lv;
         var hd = el('h' + lv, 'md-h');
         inline(hd, m[2].trim()); root.appendChild(hd); i++;
         continue;
