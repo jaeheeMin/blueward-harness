@@ -90,6 +90,10 @@
       return UI.Notice({ role: 'unknown', legacy: 'tb-empty tb-unk', children: [h('span', { class: 'tb-unk-t', text: '? 확인 못 함' }), ' · ' + (title || '') + msg] });
     }
     function selectPill(label, value, options, onPick) {
+      if (isPostNow()) {  // Post: 규격 입력칸(UI.Select). 글에 「이름 · 값」 을 같이 적어 보이는 이름이 곧 칸의 이름이다
+        return UI.Select({ label: label, value: value, legacy: 'tb-selbox', onChange: function (e) { onPick(e.target.value); },
+          options: [{ value: '', label: label + ' · 전체' }].concat(options.map(function (o) { return { value: o.value, label: label + ' · ' + o.text }; })) });
+      }
       var sel = h('select', { class: 'tb-selnat', 'aria-label': label }, h('option', { value: '', text: '전체' }),
         options.map(function (o) { return h('option', { value: o.value, text: o.text }); }));
       sel.value = value;

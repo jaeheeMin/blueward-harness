@@ -2129,7 +2129,7 @@ def test_plan_card_shows_plan_markdown_with_two_buttons_and_reason(tmp_path):
     for need in ("계획", "고칠 순서", "문서 먼저", "이 계획대로 진행하기", "고쳐 달라고 하기", "자세히 (도구 입력 전체)", "계획 파일", "AI에게 말하기", "답 기다림"):
         assert need in text, need
     assert "<div.bad.plan>" in dump
-    assert "# 고칠 순서" not in text.split("자세히")[0] and "<h3.md-h>고칠 순서</h3>" in dump  # 마크다운으로 그려진다. Windows 계획 파일 맨 앞의 BOM 이 제목을 깨뜨리지 않는다(실측). 원문은 "자세히" 안에만
+    assert "# 고칠 순서" not in text.split("자세히")[0] and "<h2.md-h>고칠 순서</h2>" in dump  # 마크다운으로 그려진다. Windows 계획 파일 맨 앞의 BOM 이 제목을 깨뜨리지 않는다(실측). 원문은 "자세히" 안에만
     assert "이번만 허락" not in text and "확인 필요" not in text  # 일반 승인 카드가 아니다
     assert "이유 적기" not in text and "고쳐 달라고 보내기" not in text  # 사유 칸은 [고쳐 달라고 하기] 를 눌러야 열린다
     ok = _smoke(tmp_path, "r/pl1", sess, [plan], extra={"POST /api/requests/pl1/answer": {}}, actions=[{"click": "[data-decide=allow]"}])

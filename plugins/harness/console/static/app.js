@@ -1226,7 +1226,7 @@
       list,
       h('span', { class: 'eb', text: '사용 방법' }),
       h('div', { class: 'num3' }, steps.map(function (s) {
-        return h('div', { class: 'n3' }, h('span', { class: 'eb', text: s[0] }), UI.Title({ level: 3, text: s[1] }), h('span', { class: 'lm sm', text: s[2] }));
+        return h('div', { class: 'n3' }, h('span', { class: 'eb', text: s[0] }), UI.Title({ level: 2, text: s[1] }), h('span', { class: 'lm sm', text: s[2] }));
       })),
       ButtonGroup({ legacy: 'acts end', children: acts })));
   }
@@ -4031,7 +4031,7 @@
       put('label', post ? null : h('label', { for: 'brief', class: 'field-label', text: '하고 싶은 일을 한두 줄로' }));
       // 입력칸은 첨부(고르기·붙여 넣기·끌어 놓기)를 함께 받는 attach.js 입력칸이다. 다시 그리기 전의 첨부와 글을 새 칸으로 옮긴다.
       var kept = newComp ? newComp.keep() : [], keptNote = newComp ? newComp.keptNote() : '';
-      newComp =window.BHAttach.composer(h, { id: 'brief', cls: 'textarea', rows: '3', plain: true, dedupe: post, label: post ? '하고 싶은 일을 한두 줄로' : null, required: true, placeholder: '예: 구매요청을 올리면 팀장에게 승인 메일이 가면 좋겠어  (/ 로 스킬, @ 로 파일)',
+      newComp =window.BHAttach.composer(h, { id: 'brief', cls: 'textarea', inner: post, rows: '3', plain: true, dedupe: post, label: post ? '하고 싶은 일을 한두 줄로' : null, required: true, placeholder: '예: 구매요청을 올리면 팀장에게 승인 메일이 가면 좋겠어  (/ 로 스킬, @ 로 파일)',
         onInput: function (v) { draft.text = v; attachMsg = ''; said.attach = said.terr = ''; if (textErr) { textErr = false; var m = root.querySelector('[data-terr]'); if (m) m.hidden = true; newComp.field.removeAttribute('aria-invalid'); newComp.field.removeAttribute('aria-describedby'); } } });
       newComp.restore(kept, draft.text, keptNote);
       var brief = newComp.field;
