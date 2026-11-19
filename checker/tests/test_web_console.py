@@ -5094,12 +5094,12 @@ def test_config_flow_starts_with_the_dev_number_configures_then_delivers_and_end
         m = sess(c, "n1")
         assert m["stepIndex"] == 1 and m["flowSteps"][1]["kind"] == "work" and "Configuration Considerations" in m["flowSteps"][1]["hint"]
         assert "Status" in m["flowSteps"][2]["hint"] and "ssot-approval" in m["flowSteps"][3]["hint"]
-        assert "자동으로 병합" not in m["flowSteps"][3]["hint"]  # SRS PR 은 사람 승인이 병합 조건이다(자동 병합 설명은 dev·fix 에만)
+        assert "자동으로 머지" not in m["flowSteps"][3]["hint"]  # SRS PR 은 사람 승인이 병합 조건이다(자동 병합 설명은 dev·fix 에만)
         std = set_flow(c, "n1", "standard", reason="표준 DEV-003")[1]  # 표준 플로우는 설정과 같은 모양(#718)
         assert std["flowName"] == "표준 기능으로 처리하기" and [st["id"] for st in std["flowSteps"]] == ["start", "document", "deliver", "merge"]
         assert "Status" in std["flowSteps"][2]["hint"] and "ssot-approval" in std["flowSteps"][3]["hint"]
         dev = set_flow(c, "n1", "dev")[1]
-        assert "자동으로 병합" in dev["flowSteps"][3]["hint"] and "자동으로 병합" in set_flow(c, "n1", "fix")[1]["flowSteps"][3]["hint"]
+        assert "자동으로 머지" in dev["flowSteps"][3]["hint"] and "자동으로 머지" in set_flow(c, "n1", "fix")[1]["flowSteps"][3]["hint"]
         assert m["nextFlow"] is None and not any(st["skill"] == "atc" for st in m["flowSteps"])
     finally:
         c.close()
@@ -5111,7 +5111,7 @@ def test_dev_deliver_step_hint_explains_branch_only_push_and_flow_has_no_atc_ste
         c.event("h1", "SessionStart")
         m = set_flow(c, "h1", "dev")[1]
         assert [st["id"] for st in m["flowSteps"]] == ["start", "implement", "deliver", "merge"]
-        assert "브랜치에만 올리기" in m["flowSteps"][2]["hint"] and "정상 경로" in m["flowSteps"][2]["hint"]
+        assert "브랜치에만 푸시하기" in m["flowSteps"][2]["hint"] and "정상 경로" in m["flowSteps"][2]["hint"]
         fix = set_flow(c, "h1", "fix")[1]
         assert "DEV 번호" in fix["flowSteps"][0]["hint"]
     finally:

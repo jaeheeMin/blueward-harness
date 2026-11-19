@@ -63,7 +63,7 @@ def test_console_passes_step_short_to_the_screen():
     state = {"id": "srs", "name": srs["name"], "reason": "", "stepIndex": 0, "finished": False, "unknown": [],
              "steps": [{"id": s["id"], "name": s["name"], "kind": s["kind"]} for s in srs["steps"]]}
     out = flows.public_fields({"flowState": state}, data)
-    assert [st["short"] for st in out["flowSteps"]] == ["쓰기", "올리기", "승인·합치기"]
+    assert [st["short"] for st in out["flowSteps"]] == ["쓰기", "푸시하기", "승인·머지"]
 
 
 def test_every_step_flow_next_tool_and_condition_has_a_basis():

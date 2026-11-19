@@ -56,13 +56,13 @@
     return 'idle';
   }
 
-  /* 단계 번호 k = 0~4 (가이드 6.1). 갈래의 지금 단계 이름에 "올리고 검토 요청하기"·"합쳐지기 기다리기" 가 있고 PR 이 열려 있으면 검토(리뷰 룸)다. */
+  /* 단계 번호 k = 0~4 (가이드 6.1). 갈래의 지금 단계 이름에 "푸시하고 PR 만들기"·"머지 기다리기" 가 있고 PR 이 열려 있으면 검토(리뷰 룸)다. */
   var FLOW_STATION = { srs: 0, 'srs-export': 0, spec: 1, dev: 2, config: 2, standard: 2, fix: 2 };
   function stationOf(s, L) {
     if (!s) return 2;
     if (prState(s) === 'MERGED' || s.flowFinished || s.phase === 'finished') return 4;
     var step = L && L.currentStep ? L.currentStep(s) : null, name = step ? String(step.name || step.id || '') : '';
-    if (s.phase === 'approval' || (prState(s) === 'OPEN' && /올리고|합쳐지기/.test(name))) return 3;
+    if (s.phase === 'approval' || (prState(s) === 'OPEN' && /푸시하고|올리고|머지 기다리기/.test(name))) return 3;
     var tf = teamFlowOf(s);  // 콘솔 갈래가 없는 세션은 근거·쓴 갈래 스킬로 정한 팀(J15)
     if (tf && FLOW_STATION[tf] != null) return FLOW_STATION[tf];
     return 2;

@@ -1165,7 +1165,7 @@ TERMS = [
      re.compile(r'대화 판|입력 판|순서 판|밝은 판|한 판'), '"판"(버전 뜻) 대신 "버전"'),
     (re.compile(r'단추'), None, '"단추" 대신 "버튼"'),
     (re.compile(r'합치|합쳐|합친|합쳤|병합'), re.compile(r'합쳐서 20MB|합친 한 값|합쳐 읽|합쳐 보'), '합치기·병합 대신 "머지"(PR 머지 뜻일 때)'),
-    (re.compile(r'갈래'), re.compile(r'두 갈래'), '"갈래"(플로우 뜻) 대신 "플로우"'),
+    (re.compile(r'갈래'), None, '"갈래"(플로우 뜻) 대신 "플로우"'),
     (re.compile(r'갈라서 이어|갈라 이어'), None, '"갈라서 이어 가기" 대신 "포크"'),
     (re.compile(r'기억 ?\{|기억과 한도|기억 사용량|기억을 요약|기억 요약|세션 기억|단계 · 기억|^기억$'), None,
      '"기억"(대화 컨텍스트 뜻) 대신 "컨텍스트"'),
@@ -1235,6 +1235,35 @@ def copy_checks(rel, rows, is_py=False, in_component=None, in_heading=None):
             if kind:
                 out.append(vio(rel, ln, 'R-FEEDBACK-1', '%s 문구를 컴포넌트 밖에서 직접 그림: "%s". EmptyState/Loading/ErrorState/Notice 로' % (kind, txt.strip()[:40])))
     return out
+
+
+WORKFLOW_JSON = 'plugins/harness/workflow.json'
+# workflow.json 에서 화면에 안 그리는 키(문서 설명, 근거 인용). 나머지 문자열은 화면에 나가므로 용어(R-COPY-3)를 본다.
+WORKFLOW_NON_SCREEN = {'doc', 'basis', 'quote', 'file', 'id', 'skill', 'helperSkill', 'kind', 'done', 'onlyIf', 'flow', 'version'}
+
+
+def workflow_term_checks(rel, src, not_checked):
+    """workflow.json 의 화면 문구에서 용어 규칙(R-COPY-3)만 본다. 읽지 못하면 검사 불능으로 남긴다."""
+    try:
+        data = json.loads(src)
+    except ValueError as e:
+        not_checked['파일:' + rel] = 'JSON 을 읽지 못해 화면 문구를 못 봄(%s)' % e
+        return []
+    rows = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k not in WORKFLOW_NON_SCREEN:
+                    walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+        elif isinstance(o, str):
+            idx = src.find(json.dumps(o, ensure_ascii=False)[1:-1])
+            rows.append((rel, src.count('\n', 0, idx) + 1 if idx >= 0 else 1, 0, 'key:text', o))
+    walk(data)
+    return [v for v in copy_checks(rel, rows, is_py=False) if v.rule in ('R-COPY-3', 'R-COPY-5')]
 
 
 def top_positions(expr, targets):
@@ -1569,6 +1598,9 @@ def check_sources(sources, strict_layout=False, md_text=None, render_ids=None):
             raw += copy_checks(rel, py_rows(src, rel), is_py=True)
         except SyntaxError as e:
             not_checked['파일:' + rel] = '파이썬 문법 오류로 문구를 못 읽음(%s)' % e
+    for rel, src in sorted(sources.items()):
+        if rel == WORKFLOW_JSON:
+            raw += workflow_term_checks(rel, src, not_checked)
     # R-BTN-6
     if ui_src is None:
         not_checked['R-BTN-6'] = 'static/ui.js 가 없어 ICON_MEANINGS 표와 IconButton 짝을 대조하지 못함'
@@ -1657,6 +1689,7 @@ def collect_sources(root, errors, notes):
                 read(rel)
     if os.path.exists(os.path.join(sdir, 'index.html')):
         read(STATIC + '/index.html')
+    read(WORKFLOW_JSON) if os.path.exists(os.path.join(root, WORKFLOW_JSON)) else notes.append('%s 없음(건너뜀)' % WORKFLOW_JSON)
     cdir = os.path.join(root, CONSOLE)
     for fn in sorted(os.listdir(cdir)) if os.path.isdir(cdir) else []:
         if fn.endswith('.py'):
