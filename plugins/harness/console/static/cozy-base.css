@@ -898,9 +898,9 @@
 :where(:root[data-theme="post"]) .pickrow input[type=checkbox] { appearance: none; -webkit-appearance: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin: 0 var(--s-2) 0 0; border: var(--line-w-2) solid var(--lline); border-radius: var(--r-sm); background: transparent; vertical-align: -3px; font-size: var(--t-caption-size); line-height: var(--t-caption-lh); }
 :where(:root[data-theme="post"]) .pickrow input[type=checkbox]:checked { border-color: var(--lightink); background: var(--lightink); color: var(--accent); }
 :where(:root[data-theme="post"]) .pickrow input[type=checkbox]:checked::after { content: '\2713'; }
-:where(:root[data-theme="post"]) .srow2 .qval { min-width: 0; text-align: right; }
-:where(:root[data-theme="post"]) .srow2 .qin { width: 100%; min-width: 140px; padding: var(--s-1) 0; border: 0; border-bottom: var(--line-w) solid var(--lline); border-radius: 0; background: transparent; color: var(--lightink); font: inherit; text-align: right; resize: vertical; }
-:where(:root[data-theme="post"]) .srow2 .qval .qin { width: auto; min-width: 120px; margin-left: var(--s-2); }
+:where(:root[data-theme="post"]) .srow2 .qval { min-width: 0; text-align: right; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--s-2); }
+:where(:root[data-theme="post"]) .srow2 .qin { width: 100%; min-width: 140px; padding: var(--s-1) 0; border: 0; border-bottom: var(--line-w) solid var(--lline); border-radius: 0; background: transparent; color: var(--lightink); font: inherit; text-align: left; resize: vertical; }
+:where(:root[data-theme="post"]) .srow2 .qval .qin { width: auto; min-width: 120px; margin-left: 0; }
 :where(:root[data-theme="post"]) .srow2 .qin:focus { outline: none; border-bottom-color: var(--lightink); }
 :where(:root[data-theme="post"]) .srow2.more-row { justify-content: flex-start; font-size: var(--t-caption-size); color: var(--lmuted); line-height: var(--t-caption-lh); }
 :where(:root[data-theme="post"]) .flowpanel.compact { margin: 0; padding: 0; border: 0; background: transparent; }

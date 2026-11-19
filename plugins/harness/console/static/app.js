@@ -4225,7 +4225,7 @@
         var id = 'xq' + i, opts = (q.options || []).map(function (o) { return typeof o === 'string' ? o : o.label; });
         var right = h('span', { class: 'qval' });
         opts.forEach(function (o, k) {
-          if (k) right.appendChild(document.createTextNode(' · '));
+          if (k && !isPostTheme()) right.appendChild(document.createTextNode(' · '));  // Sauce 는 글자 단추 사이 점, Cozy 는 버튼이라 간격(.qval gap)으로
           right.appendChild(Option({ legacy: 'textbtn qo', size: 'sm', selected: draft.answers[q.question] === o, text: o, onClick: function () { draft.answers[q.question] = draft.answers[q.question] === o ? '' : o; draw(); schedulePreview(); } }));
         });
         var typed = draft.answers[q.question] && opts.indexOf(draft.answers[q.question]) < 0;
@@ -4233,7 +4233,7 @@
           right.appendChild(Input({ legacy: 'qin', value: draft.answers[q.question] || '', placeholder: opts.length ? '직접 입력' : '몰라도 괜찮아요. 비워 두면 Claude Code가 다시 물어요.', label: q.question, attrs: { id: id, autocomplete: 'off' },
             onInput: function (e) { draft.answers[q.question] = e.target.value; schedulePreview(); }, onChange: function () { if (opts.length) draw(); } }));
         } else {
-          right.appendChild(document.createTextNode(' · '));
+          if (!isPostTheme()) right.appendChild(document.createTextNode(' · '));
           right.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: 'textbtn', text: '직접 쓰기', onClick: function () { customQ[q.question] = true; draw(); var f = document.getElementById(id); if (f) f.focus(); } }));
         }
         qsec.appendChild(h('div', { class: 'srow2 qrow' }, h('label', { class: 'lm', for: id, text: q.question }), right));
