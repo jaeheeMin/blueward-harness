@@ -46,8 +46,7 @@
   box-shadow: 0 2px 0 var(--c-disabled-line); transform: none; opacity: 1; cursor: not-allowed;  /* ui-allow R-SHAPE-1: 위와 같은 모양, 색만 --c-disabled-line */
 }
 
-/* 남색 판(.ask: 다음 할 일 카드) 위: 선·그림자가 바탕에 묻히지 않게 같은 모양에 그림자 색만 바꾼다(--sh-btn 을 이 판 안에서만 다시 정함) */
-:root[data-theme="post"] .ask { --sh-btn: 0 2px 0 var(--c-line-strong); }  /* 남색 판 위에서 남색 그림자가 묻혀서 판 안에서만 색을 바꿈(tokens.css 에 표면용 토큰으로 두는 것이 맞음) */
+/* 남색 판(.ask: 다음 할 일 카드) 위: 선이 바탕에 묻히지 않게 주 단추 선만 밝게(그림자는 모든 단추가 --sh-btn 하나) */
 :root[data-theme="post"] .ask .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="primary"]:not(:disabled):not([aria-disabled="true"]) { border-color: var(--c-primary-on); }
 
 /* 아이콘 버튼: 정사각, 알림 건수 점(.nb-dot)을 얹을 수 있게 relative */
@@ -115,7 +114,7 @@
 
 /* ---------- 대화상자 ---------- */
 :root[data-theme="post"] .ui-dialog-back { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: var(--s-4);
-  background: var(--c-text); background: color-mix(in srgb, var(--c-text) 45%, transparent); }
+  background: var(--c-scrim); }
 :root[data-theme="post"] .ui-dialog { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--s-3); width: 100%; max-width: var(--w-box); max-height: 100%; overflow: auto; padding: var(--s-4);
   border: var(--line-w) solid var(--c-line); border-radius: var(--r-lg); background: var(--c-card); color: var(--c-text); box-shadow: var(--sh-pop); }
 :root[data-theme="post"] .ui-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
