@@ -201,6 +201,48 @@ def test_sauce_gets_only_breakage_rules():
     assert not any(h.rule == "R-BTN-1" for h in hits)
 
 
+# ---------------------------------------------------------------- 선택 컨트롤(R-STATE-1)
+def _sel_ctl(kind="option", selected="false", text="고르기", x=0, st=None, look=None, **kw):
+    lk = {"bg": "rgb(255, 255, 255)", "color": "rgb(0, 0, 0)", "bc": "rgb(200, 200, 200)", "fw": "400", "inner": ""}
+    lk.update(look or {})
+    r = _btn(text, x=x, st=st or _st(h=40, fw="400"), selUi=kind, dataUi=kind, selected=selected, selLook=lk, **kw)
+    r["group"] = 7
+    return r
+
+
+def test_selection_controls_are_not_button_rules():
+    """data-ui 가 option·segment·switch·radio·row-button 인 것은 버튼 높이·그림자·그룹 규칙(R-BTN-1·3·4)에서 빠진다."""
+    rows = [_sel_ctl(kind=k, st=_st(h=57, fs="13px", fw="400", radius="6px", shadow="none"), x=i * 100) for i, k in enumerate(rules.SEL_UI)]
+    m = _m(rows)
+    assert rules.r_btn_1(m) == [] and rules.r_btn_2(m) == [] and rules.r_btn_3(m) == [] and rules.r_btn_4(m) == [] and rules.r_btn_5(m) == []
+
+
+def test_state_1_selected_look_is_one_and_must_differ_from_unselected():
+    on = {"bg": "rgb(36, 48, 74)", "color": "rgb(255, 252, 246)", "bc": "rgb(36, 48, 74)"}
+    ok = _m([_sel_ctl(selected="true", look=on), _sel_ctl(selected="true", look=on, x=100), _sel_ctl(selected="false", x=200)])
+    assert rules.r_state_1(ok) == []
+    two = _m([_sel_ctl(selected="true", look=on), _sel_ctl(selected="true", look={**on, "bg": "rgb(1, 2, 3)"}, x=100)])
+    assert any("가지" in v.desc for v in rules.r_state_1(two))
+    same = _m([_sel_ctl(selected="true"), _sel_ctl(selected="false", x=100)])
+    assert any("같아 보임" in v.desc for v in rules.r_state_1(same))
+
+
+def test_state_1_needs_aria_state_and_button_height():
+    no_aria = _m([_sel_ctl(kind="switch", selected="")])
+    assert any("aria" in v.desc for v in rules.r_state_1(no_aria))
+    short = _m([_sel_ctl(st=_st(h=30, fw="400"))])
+    assert any("높이" in v.desc for v in rules.r_state_1(short))
+    sm = _m([_sel_ctl(st=_st(h=32, fw="400"), dsize="sm")])
+    assert rules.r_state_1(sm) == []
+
+
+def test_state_1_look_must_match_across_screens():
+    a = {"bg": "rgb(36, 48, 74)", "color": "rgb(255, 252, 246)", "bc": "rgb(36, 48, 74)"}
+    ms = [("post-light", 1440, "G-05", _m([_sel_ctl(selected="true", look=a)])), ("post-light", 1440, "G-06", _m([_sel_ctl(selected="true", look={**a, "bg": "rgb(9, 9, 9)"})]))]
+    assert any(h.rule == "R-STATE-1" for h in rules.x_state_1(ms))
+    assert rules.x_state_1(ms[:1]) == []
+
+
 # ---------------------------------------------------------------- 전체 실행(브라우저 필요)
 def _browser_or_skip():
     # 전체 실측은 10분 넘게 걸려 기본 시험에서 빼고, 화면을 고치는 PR 이 CONSOLE_UI_CHECK=1 로 직접 돌린다(console_mockup 과 같은 방식).

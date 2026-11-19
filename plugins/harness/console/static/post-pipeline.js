@@ -158,8 +158,7 @@
         var key = g.key + '#' + i, closed = narrow && !!shut[key];
         var bits = [h('span', { class: 'po-pl-no', text: String(i + 1) }), h('span', { class: 'po-pl-nm', text: LANES[i] }), h('b', { text: String(cards.length) })];
         var head = narrow
-          // ui-allow R-BTN-1: 칸 머리 전체(번호·이름·개수·화살표)가 눌리는 접기 머리라 한 줄 글자 버튼 규격이 안 맞는다
-          ? h('button', { type: 'button', class: 'po-pl-lh', 'aria-expanded': closed ? 'false' : 'true', onClick: function () { shut[key] = !shut[key]; draw(); } }, bits, chev())
+          ? UI.RowButton({ legacy: 'po-pl-lh', attrs: { 'aria-expanded': closed ? 'false' : 'true' }, onClick: function () { shut[key] = !shut[key]; draw(); }, children: [bits, chev()] })
           : h('div', { class: 'po-pl-lh' }, bits);
         return h('div', { class: 'po-pl-lane' + (closed ? ' shut' : ''), 'data-lane': String(i + 1) }, h('h3', null, head), h('ul', null, cards.map(card)));
       }));

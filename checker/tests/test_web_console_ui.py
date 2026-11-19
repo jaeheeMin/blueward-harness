@@ -1929,7 +1929,7 @@ def test_chat_screen_draws_waiting_request_once_in_place_and_answers_as_one_line
     assert dump.count("<div.qgroup>") == 1  # 질문은 대화 안 자리에서 한 번만, 그 자리에서 바로 고른다(시안 G-13). 머리 글에도 같은 말이 있어 글자 수는 세지 않는다
     assert dump.count("<div.reqnote>") == 3 and dump.index("<div.reqnote>") < dump.index("<div.qgroup>")
     # 시안 G-07: 보기 + 콘솔이 더하는 '직접 적기'. 하나만 고르는 질문 하나라 [답 보내기] 는 '직접 적기' 를 고를 때만 생긴다
-    assert dump.count("<button.qopt>") == 2 and "직접 적기" in text and "직접 적어 답하기" not in text and "답 보내기" not in text
+    assert dump.count("<button.ui-option.qopt>") == 2 and "직접 적기" in text and "직접 적어 답하기" not in text and "답 보내기" not in text
     assert "질문: 색은? → Red" in text and "승인 요청: Bash 사용 → 허락함" in text
     assert "승인 요청: Edit 사용 → 처리 결과를 알 수 없어요" in text  # 답이 없고 대기도 아니면 지어내지 않는다
     assert text.index("시작해 줘") < text.index("질문: 색은? → Red")
@@ -1982,7 +1982,7 @@ def test_work_screen_question_shows_each_sentence_once(tmp_path):
     assert text.startswith("요구사항 만들기·바꾸기 · 답 기다림구매오더 조회 앱 요구사항")
     for need in ("질문 · 우선순위", "반드시 필요", "중요이번 달 안에", "다른 답이 있으면 직접 적어 주세요", "답 보내기"):
         assert need in text, need
-    assert got["dump"].count("<button.qopt>") == 2 and "<div.q>" in got["dump"]
+    assert got["dump"].count("<button.ui-option.qopt>") == 2 and "<div.q>" in got["dump"]
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
@@ -2291,7 +2291,7 @@ def test_work_screen_new_task_has_kinds_flow_and_advanced_fold(tmp_path):
     assert text.startswith("새 작업무엇을 할까요?")
     for kind in ("요구사항정의서", "개발 Spec", "사용자 매뉴얼", "CTS 관리대장", "Role 정리", "개발하기", "설정하기", "ATC 지적 고치기", "작은 수정", "잘 모르겠어"):
         assert kind in text, kind
-    assert got["dump"].count("<button.kind") == 9  # 시안 G-05 의 아홉 칸. 설정하기·표준 기능은 "그 밖의 종류" 줄(칸 줄 수가 시안과 같게)
+    assert got["dump"].count("<button.ui-row-button.kind") == 9  # 시안 G-05 의 아홉 칸. 설정하기·표준 기능은 "그 밖의 종류" 줄(칸 줄 수가 시안과 같게)
     assert "그 밖의 종류" in text and "<div.kinds-more" in got["dump"]
     for need in ("하고 싶은 일을 한두 줄로", "참고 파일(회의록 · 고객 메일 · 기존 양식)", "진행 순서", "작업 폴더는 이 프로젝트로 자동으로 정해져요.", "작업 시작하기", "고급 설정 (모델 · 생각 깊이 · 권한)", "권한 모드"):
         assert need in text, need
@@ -2514,10 +2514,10 @@ def test_settings_screen_matches_design(tmp_path):
     text, dump = got["text"], got["dump"]
     for need in ("보기와 알림", "글자 크기", "작게", "보통", "크게", "AI가 묻는 범위", "연결 상태", "GitHub", "하네스 버전", "프로젝트", "고급", "AI 모델", "생각 깊이"):
         assert need in text, need
-    assert dump.count("<button.scale>") == 3 and dump.count("<button.radio>") >= 1  # 시안 .seg / .radio 모양, 기본 위젯 없음
+    assert dump.count("<button.ui-segment.scale>") == 3 and dump.count("<button.ui-radio.radio>") >= 1  # 시안 .seg / .radio 모양, 기본 위젯 없음
     assert "<select" not in dump and "<input" not in dump
     assert "화면 밝기" not in text  # 다크 한 벌뿐이라 넣지 않았다
-    assert dump.count("<button.swrow>") == 4 and "답을 기다리는 일이 생기면" in text and "헤더에 계정 한도 보이기" in text  # 알림 스위치 셋(#651, 별도 시험에서 본다) + 한도 표시 하나(#1039)
+    assert dump.count("<button.ui-switch.swrow>") == 4 and "답을 기다리는 일이 생기면" in text and "헤더에 계정 한도 보이기" in text  # 알림 스위치 셋(#651, 별도 시험에서 본다) + 한도 표시 하나(#1039)
     assert "연결돼 있어" in text and "준비 여부 확인 못 함" in text  # 조건 값이 없으면 준비됐다고 단정하지 않는다
 
 
@@ -2952,11 +2952,11 @@ def test_settings_notify_group_shows_three_switches_and_permission_line(tmp_path
     text, dump = got["text"], got["dump"]
     for need in ("알림", "답을 기다리는 일이 생기면", "막히거나 확인 못 한 일이 생기면", "AI가 일을 끝낼 때마다", "브라우저 알림 · 허용됨", "콘솔 탭이 열려 있을 때만"):
         assert need in text, need
-    assert dump.count("<button.swrow>") == 4 and "<input" not in dump  # 기본 checkbox 가 아니라 스위치 모양(알림 셋 + 한도 표시 하나(#1039))
-    assert dump.count("<i.sw.on>") == 1  # 서버에 저장된 값(turn)만 켜져 있다
+    assert dump.count("<button.ui-switch.swrow>") == 4 and "<input" not in dump  # 기본 checkbox 가 아니라 스위치 모양(알림 셋 + 한도 표시 하나(#1039))
+    assert dump.count("<i.ui-switch-track.sw.on>") == 1  # 서버에 저장된 값(turn)만 켜져 있다
     assert "GET /api/settings/notify" in got["calls"]
     default = _smoke(tmp_path, "settings", [_session("s1")], extra=_notify_env("default"))
-    assert "아직 안 물음" in default["text"] and "<i.sw.on>" not in default["dump"]
+    assert "아직 안 물음" in default["text"] and "<i.ui-switch-track.sw.on>" not in default["dump"]
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
@@ -2965,9 +2965,9 @@ def test_settings_notify_first_switch_asks_permission_and_saves_only_when_grante
     sw = [{"click": "button[data-notify-key=turn]"}]
     ok = _smoke(tmp_path, "settings", [_session("s1")], extra=dict(_notify_env("default", ask="granted"), **saved), actions=sw)
     assert ok["asked"] == 1 and any(p[0] == "PUT" and p[1] == "/api/settings/notify" and '"turn":true' in p[2].replace(" ", "") for p in ok["posts"])
-    assert ok["dump"].count("<i.sw.on>") == 1
+    assert ok["dump"].count("<i.ui-switch-track.sw.on>") == 1
     no = _smoke(tmp_path, "settings", [_session("s1")], extra=dict(_notify_env("default", ask="denied"), **saved), actions=sw)
-    assert no["asked"] == 1 and not [p for p in no["posts"] if p[0] == "PUT"] and "<i.sw.on>" not in no["dump"]  # 막히면 켠 채 두지 않는다
+    assert no["asked"] == 1 and not [p for p in no["posts"] if p[0] == "PUT"] and "<i.ui-switch-track.sw.on>" not in no["dump"]  # 막히면 켠 채 두지 않는다
     assert "브라우저가 알림을 막았어요 · 주소창 왼쪽 자물쇠에서 알림을 허용해 주세요" in no["text"]
     denied = _smoke(tmp_path, "settings", [_session("s1")], extra=dict(_notify_env("denied"), **saved), actions=sw)
     assert denied["asked"] == 0 and not [p for p in denied["posts"] if p[0] == "PUT"] and "주소창 왼쪽 자물쇠" in denied["text"]
@@ -2983,11 +2983,11 @@ def test_settings_notify_state_line_tells_waiting_dismissed_denied_and_granted_a
     saved = {"PUT /api/settings/notify": dict(_OFF, turn=True)}
     # 허용창에 답 없이 닫으면(default 로 돌아옴) 켜진 걸로 보이지 않고 닫았다고 말한다
     shut = _smoke(tmp_path, "settings", [_session("s1")], extra=dict(_notify_env("default", ask="default"), **saved), actions=sw)
-    assert "허용창을 답 없이 닫았어요 (아직 안 켜졌어요)" in shut["text"] and "<i.sw.on>" not in shut["dump"] and not [p for p in shut["posts"] if p[0] == "PUT"]
+    assert "허용창을 답 없이 닫았어요 (아직 안 켜졌어요)" in shut["text"] and "<i.ui-switch-track.sw.on>" not in shut["dump"] and not [p for p in shut["posts"] if p[0] == "PUT"]
     # 막힘: 켜는 법 한 줄. 서버엔 켜 둔 값이 있어도 켜짐으로 그리지 않고 따로 경고한다
     denied = _smoke(tmp_path, "settings", [_session("s1")], extra=_notify_env("denied", dict(_OFF, turn=True)))
     assert "막힘 · 알림이 오지 않아" in denied["text"] and "브라우저 설정의 사이트 알림" in denied["text"]
-    assert "<i.sw.on>" not in denied["dump"] and "data-notify-stale" not in denied["dump"] and "알림은 오지 않아" in denied["text"]
+    assert "<i.ui-switch-track.sw.on>" not in denied["dump"] and "data-notify-stale" not in denied["dump"] and "알림은 오지 않아" in denied["text"]
     # 허용됨: 스위치가 켜졌는지까지 구분
     on = _smoke(tmp_path, "settings", [_session("s1")], extra=_notify_env("granted", dict(_OFF, done=True)))
     assert "허용됨 · 켜져 있어" in on["text"] and "알림은 오지 않아" not in on["text"]
@@ -3247,7 +3247,7 @@ def test_elicitation_form_draws_fields_and_send_needs_required(tmp_path):
     for need in ("연결 도구(asksrv)가 묻는 것", "좋아하는 색과 팀 인원을 알려 줘", "필수", "선택", "빨강", "파랑", "팀 인원", "메모", "동의", "예", "아니오", "보내기", "거절", "닫기",
                  "답 기다림", "아직 채우지 못한 항목이 1개 있어요."):
         assert need in text, need
-    assert dump.count("<button.qopt>") == 4 and "<div.qgroup>" in dump and "<div.q>" in dump and "<input.input.q-other>" in dump
+    assert dump.count("<button.ui-option.qopt>") == 4 and "<div.qgroup>" in dump and "<div.q>" in dump and "<input.input.q-other>" in dump
     assert "보내기" in got["disabledButtons"] and "거절" not in got["disabledButtons"] and "닫기" not in got["disabledButtons"]
     picked = _smoke(tmp_path, "r/e1", sess, [_ELICIT_FORM], actions=[{"click": ".qopt", "index": 1}])
     assert "보내기" not in picked["disabledButtons"] and "아직 채우지 못한 항목" not in picked["text"]
@@ -3319,7 +3319,7 @@ def test_elicitation_waiting_in_chat_is_drawn_in_place_as_form(tmp_path):
             {"t": 3, "role": "req", "id": "e0", "kind": "elicitation", "title": "연결 도구(asksrv)가 묻는 것: 지난 질문", "answer": "보냄: color=red"}]
     got = _smoke(tmp_path, "s/s1", [_session("s1", chat=chat, pendingRequestIds=["e1"], status="waiting")], [_ELICIT_FORM])
     text, dump = got["text"], got["dump"]
-    assert dump.count("<div.qgroup>") == 1 and "연결 도구(asksrv)가 묻는 것" in text and dump.count("<button.qopt>") == 4
+    assert dump.count("<div.qgroup>") == 1 and "연결 도구(asksrv)가 묻는 것" in text and dump.count("<button.ui-option.qopt>") == 4
     assert "연결 도구(asksrv)가 묻는 것: 지난 질문 → 보냄: color=red" in text and "승인 요청:" not in text
 
 
@@ -3941,7 +3941,7 @@ def test_post_verify_B2_memo_count_teams_and_session_fixes():
     assert "when: when ? when.replace(/^오늘 /, '') : '', source: w.source || ''," in notice
     # 사이드 목록: 접기 단추 포커스 되돌림, 지금 세션 줄을 목록 창 안으로, 걸러보기 탭 방향키·roving tabindex, 글자 아바타에 이름을 넘김
     assert "function postSideAfter(cur)" in app and "sideMode = col; sideShownFor = '';" in app and "foldRefocus" in app and "function onPostFilterKey(e)" in app and "sideEl.addEventListener('keydown', onPostFilterKey);" in app
-    assert "tabindex: postFilter === f.id ? '0' : '-1'" in app and "{ size: 'sm', name: sessionTitle(s) }" in app
+    assert "legacy: 'po-ftabs', value: postFilter" in app and "{ size: 'sm', name: sessionTitle(s) }" in app
     # 요청 화면: 도장 튕김이 다시 그리기로 끊기지 않게(STAMP_ANIM_MS 안에는 still 이 아니고, 지난 시간만큼 앞당겨 이어서), 여기서 답하지 않은 요청은 체크 없이
     assert "still: st.shown && Date.now() - st.at.getTime() >= STAMP_ANIM_MS" in app
     sess = (STATIC / "post-session.js").read_text(encoding="utf-8")
@@ -4368,7 +4368,7 @@ def test_post_regress_sweep_fixes():
     # 판정 E1 나: 걸러보기 네 칸 같은 폭, 보이는 글 「찾는 사람」, 읽는 이름 그대로, 지금 보는 세션은 실선
     _css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
     assert "grid-template-columns: repeat(4, minmax(0, 1fr)) 28px" in _css and '.srow[aria-current="page"] { border-color: var(--btn-edge); border-style: solid;' in _css
-    assert "'aria-label': f.label + ' ' + cnt[f.id], text: (f.short || f.label)" in (STATIC / "app.js").read_text(encoding="utf-8")
+    assert "text: (f.short || f.label) + ' ' + cnt[f.id], attrs: { 'data-pf': f.id, 'aria-label': f.label + ' ' + cnt[f.id] }" in (STATIC / "app.js").read_text(encoding="utf-8")
     assert "railShort = '찾는 사람'" in rail and "text: railShort || railName, 'aria-hidden': 'true'" in rail  # 판정 C2: 좁은 칸 보이는 글만 한 줄로, 읽는 이름은 그대로
     assert rail.index("var n = d.todo.length") < rail.index("if (isPostTheme()")  # Sauce 는 요청 수 그대로
     # 2. 좁은 화면에서 붙어 있는 위 메뉴줄(z 5)을 스크롤할 때 머리 줄 말풍선(.nb-bubble 40)·도장(.po-seal 6)이 덮었다

@@ -5,6 +5,7 @@
   /* ---------- 작은 도구 ---------- */
   var UI = window.UI, h = UI.h, add = UI.add;  // h·icon 은 ui.js 로 옮겼다(동작 같게)
   var Button = UI.Button, ButtonGroup = UI.ButtonGroup, IconButton = UI.IconButton;
+  var Option = UI.Option, Segmented = UI.Segmented, Switch = UI.Switch, Radio = UI.Radio, RowButton = UI.RowButton;  // 선택 컨트롤(R-STATE-1)
   var Row = UI.Row, EmptyState = UI.EmptyState, Loading = UI.Loading, ErrorState = UI.ErrorState, Notice = UI.Notice;
   function withKids(el) { for (var i = 1; i < arguments.length; i++) add(el, arguments[i]); return el; }  // 컴포넌트가 돌려준 요소에 안쪽 조각을 붙인다
   function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
@@ -988,13 +989,12 @@
       if (!(isPostTheme() && qs_.length === 1 && q.question && q.question === it.title)) out.push(h('b', { class: 'nb-q', text: (qs_.length > 1 ? (i + 1) + '/' + qs_.length + ' · ' : '') + (q.question || q.header || '질문이 있어요') }));
       out.push(h('div', { class: 'qo', role: 'group', 'aria-label': q.question || '보기' }, (q.options || []).map(function (o, j) {
         var label = typeof o === 'string' ? o : o.label, on = (nb.picked[i] || []).indexOf(label) >= 0;
-        // ui-allow R-BTN-1: 질문 보기를 고르는 선택 카드(aria-pressed). 글 아래 설명이 붙는 여러 줄 카드라 동작 버튼 모양이 아니다
-        return h('button', { type: 'button', class: 'qopt', 'data-k': 'opt-' + i + '-' + j, 'aria-pressed': instant ? null : String(on), disabled: nb.busy, onClick: function () {
+        return Option({ legacy: 'qopt', attrs: { 'data-k': 'opt-' + i + '-' + j }, selected: instant ? null : on, disabled: nb.busy, onClick: function () {
           if (instant) { var a = {}; a[q.question] = label; nbAnswer(it, { answers: a }, '세션에 답을 전했어요.'); return; }
           var cur = nb.picked[i] || [], on = cur.indexOf(label) >= 0;  // 머리줄·본문은 달라진 곳만 고치므로 누른 때의 값을 다시 읽는다
           nb.picked[i] = q.multiSelect ? (on ? cur.filter(function (x) { return x !== label; }) : cur.concat(label)) : (on ? [] : [label]);
           drawNotice();
-        } }, h('span', { class: 't', text: label }), o && o.description ? h('small', { text: o.description }) : null);
+        }, children: [h('span', { class: 't', text: label }), o && o.description ? h('small', { text: o.description }) : null] });
       })));
     });
     var acts = [];
@@ -1177,15 +1177,13 @@
         h('span', { class: 'lm', text: (recent === null ? '' : recent.length ? '최근에 쓴 폴더예요. 처음이면 ' : '쓴 폴더가 아직 없어요. ') + 'GitHub에서 받은 고객사 저장소 폴더를 골라 주세요.' }));
       (recent || []).forEach(function (f) {
         var nm = nameOf(f.path), c = readyChip(f);
-        // ui-allow R-BTN-1: 폴더를 고르는 선택 카드(aria-pressed). 이름·경로·준비 칩이 든 여러 칸 카드라 동작 버튼 모양이 아니다
-        box.appendChild(h('button', { type: 'button', class: 'folder-opt proj', 'data-pick-folder': f.path, 'aria-pressed': String(f.path === sel), title: f.path, onClick: function () { sel = f.path; msg = ''; draw(); } },
+        box.appendChild(RowButton({ legacy: 'folder-opt proj', attrs: { 'data-pick-folder': f.path, title: f.path }, selected: f.path === sel, onClick: function () { sel = f.path; msg = ''; draw(); }, children: [
           h('span', { class: 'pi', 'aria-hidden': 'true', text: initials(nm) }),
           h('span', { class: 'pn' }, h('b', { text: nm }), h('small', { class: 'mono', text: shortPath(f.path) })),
-          h('span', { class: ('chip2 ' + c.cls).trim(), 'data-ready': f.ready || 'unknown', text: c.text })));
+          h('span', { class: ('chip2 ' + c.cls).trim(), 'data-ready': f.ready || 'unknown', text: c.text })] }));
       });
-      // ui-allow R-BTN-1: 폴더 카드 목록의 마지막 카드(위 선택 카드와 같은 모양)
-      box.appendChild(h('button', { type: 'button', class: 'folder-opt proj add', 'data-pick-browse': '1', disabled: browseBusy, onClick: browse },
-        h('span', { class: 'pi', 'aria-hidden': 'true', text: '+' }), h('span', { class: 'pn' }, h('span', { text: browseBusy ? '창 여는 중' : '다른 폴더 찾아보기' }))));
+      box.appendChild(RowButton({ legacy: 'folder-opt proj add', attrs: { 'data-pick-browse': '1' }, disabled: browseBusy, onClick: browse, children: [
+        h('span', { class: 'pi', 'aria-hidden': 'true', text: '+' }), h('span', { class: 'pn' }, h('span', { text: browseBusy ? '창 여는 중' : '다른 폴더 찾아보기' }))] }));
       if (browseBusy) box.appendChild(h('p', { class: 'note-muted', role: 'status', text: '폴더 선택 창을 열었어요. 창이 보이지 않으면 작업 표시줄을 확인해 주세요.' }));
       // 시안 G-02 엔 경로 입력칸이 없다(폴더는 "다른 폴더 찾아보기" 의 OS 선택 창으로 고른다). 선택 창을 못 열었을 때만 대신 입력칸을 보인다.
       if (typing) {
@@ -1490,10 +1488,9 @@
     var L = window.BHLogic, PL = window.BHPostLogic, PS = window.BHPostScene, guest = postGuest(rows);
     var states = rows.map(function (s) { return PL.stateOf(s, L); }), cnt = PL.filterCounts(states), tags = projectScope().tag;
     if (guest) { tags = Object.assign({}, tags); tags[guest.s.id] = guest.tag; }
-    var tabs = h('div', { class: 'po-ftabs', role: 'tablist', 'aria-label': '세션 걸러보기' }, PL.FILTERS.map(function (f) {
-      // ui-allow R-BTN-1: 세션 걸러보기 탭(role=tab, aria-selected). 동작 버튼이 아니라 탭 목록의 한 칸이다
-      return h('button', { type: 'button', role: 'tab', 'data-pf': f.id, 'aria-selected': String(postFilter === f.id), tabindex: postFilter === f.id ? '0' : '-1', 'aria-label': f.label + ' ' + cnt[f.id], text: (f.short || f.label) + ' ' + cnt[f.id] });  // 보이는 글은 짧게(판정 E1 나 — 접힌 목록과 같은 「찾는 사람」), 읽는 이름은 그대로
-    }), foldBtn(false));
+    var tabs = Segmented({ label: '세션 걸러보기', role: 'tablist', legacy: 'po-ftabs', value: postFilter, after: foldBtn(false), options: PL.FILTERS.map(function (f) {
+      return { value: f.id, text: (f.short || f.label) + ' ' + cnt[f.id], attrs: { 'data-pf': f.id, 'aria-label': f.label + ' ' + cnt[f.id] } };  // 보이는 글은 짧게(판정 E1 나 — 접힌 목록과 같은 「찾는 사람」), 읽는 이름은 그대로
+    }) });
     var list = h('div', { class: 'nav-list', role: 'tabpanel' });
     var shown = 0;
     if (guest) { rows = [guest.s].concat(rows); states = [PL.stateOf(guest.s, L)].concat(states); }
@@ -1787,13 +1784,12 @@
         if (!opts.some(function (o) { return (typeof o === 'string' ? o : o.label) === OTHER; })) opts.push(OTHER);
         var list = h('div', { class: 'qo' }, opts.map(function (o) {
           var label = typeof o === 'string' ? o : o.label, on = (st.picked[i] || []).indexOf(label) >= 0;
-          // ui-allow R-BTN-1: 질문 보기를 고르는 선택 카드(aria-pressed)
-          return h('button', { type: 'button', class: 'qopt', 'aria-pressed': String(on), disabled: st.busy, title: o && o.description || null, onClick: function () {
+          return Option({ legacy: 'qopt', selected: on, disabled: st.busy, attrs: { title: o && o.description || null }, onClick: function () {
             var p = st.picked[i] || [];
             st.picked[i] = q.multiSelect ? (on ? p.filter(function (x) { return x !== label; }) : p.concat(label)) : (on ? [] : [label]);
             if (label === OTHER && !on) st.focus = i;
             if (!multi && !q.multiSelect && st.picked[i].length && !usesOther(i)) send(); else redraw();
-          } }, h('span', { class: 't', text: label }));
+          }, children: h('span', { class: 't', text: label }) });
         }));
         var box = h('div', { class: 'q', role: 'group', 'data-q': rid, 'aria-labelledby': 'iq-' + rid + '-' + i },
           h('span', { class: 'eb', text: (multi ? '질문 ' + (i + 1) + ' / ' + qsList.length : '질문') + (q.header ? ' · ' + q.header : '') + (q.multiSelect ? ' · 여러 개 선택' : '') }),
@@ -1963,16 +1959,8 @@
         tabs.querySelectorAll('[role="tab"]').forEach(function (t, n) { t.setAttribute('aria-selected', String(n === i)); t.tabIndex = n === i ? 0 : -1; if (focus && n === i) t.focus(); });
         panels.forEach(function (pn, n) { pn.hidden = n !== i; });
       }
-      var tabs = h('div', { class: 'po-itabs', role: 'tablist', 'aria-label': '점검' }, PL.INSP.map(function (t, i) {
-        // ui-allow R-BTN-1: 탭은 Button 이 아니라 탭 컴포넌트(선택은 aria-selected)
-        return h('button', { type: 'button', role: 'tab', id: 'po-tab-' + i, 'aria-controls': 'po-pan-' + i, 'aria-selected': String(i === inspTab), tabindex: i === inspTab ? '0' : '-1', text: t,
-          onClick: function () { pick(i); },
-          onKeydown: function (e) {
-            var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-            if (e.key === 'Home') { e.preventDefault(); pick(0, true); } else if (e.key === 'End') { e.preventDefault(); pick(PL.INSP.length - 1, true); }
-            else if (d) { e.preventDefault(); pick((i + d + PL.INSP.length) % PL.INSP.length, true); }
-          } });
-      }));
+      var tabs = Segmented({ label: '점검', role: 'tablist', legacy: 'po-itabs', value: PL.INSP[inspTab], onChange: function (v, i, byKey) { pick(i, byKey); },
+        options: PL.INSP.map(function (t, i) { return { value: t, text: t, attrs: { id: 'po-tab-' + i, 'aria-controls': 'po-pan-' + i } }; }) });
       var insp = h('aside', { class: 'po-insp', 'aria-label': '점검' }, tabs, panels);
       regions.pickInsp = function (i) { pick(i, true); insp.scrollIntoView({ block: 'nearest' }); };  // 대화의 PR 메모 단추(J9): 그 탭을 열고 초점을 옮긴다(좁은 화면은 점검 칸이 대화 아래라 그리로 내려간다)
       while (page.firstChild) page.removeChild(page.firstChild);
@@ -2907,12 +2895,11 @@
         var opts = f.type === 'boolean' ? [{ value: true, label: '예' }, { value: false, label: '아니오' }] : (f.options || []);
         box.appendChild(h('div', { class: 'qo' }, opts.map(function (o) {
           var on = f.type === 'multi' ? (v || []).indexOf(o.value) >= 0 : v === o.value;
-          // ui-allow R-BTN-1: 선택지(옵션 고르기, aria-pressed)는 Button 이 아니라 선택지 컴포넌트
-          return h('button', { type: 'button', class: 'qopt', 'aria-pressed': String(on), disabled: st.busy, onClick: function () {
+          return Option({ legacy: 'qopt', selected: on, disabled: st.busy, onClick: function () {
             if (f.type === 'multi') { var p = v || []; st.vals[f.key] = on ? p.filter(function (x) { return x !== o.value; }) : p.concat(o.value); }
             else st.vals[f.key] = on ? undefined : o.value;
             redraw();
-          } }, h('span', { class: 't', text: o.label }));
+          }, children: h('span', { class: 't', text: o.label }) });
         })));
       } else {
         var hint = isNum(f) ? '숫자로 적어 주세요' + (f.minimum != null || f.maximum != null ? ' (' + (f.minimum != null ? f.minimum : '') + '~' + (f.maximum != null ? f.maximum : '') + ')' : '') : (FORMAT_HINT[f.format] || '');
@@ -3278,12 +3265,11 @@
         var list = h('div', { class: 'qo' + (hasPrev ? ' col' : '') });
         opts.forEach(function (o) {
           var label = typeof o === 'string' ? o : o.label, on = picked[i].indexOf(label) >= 0;
-          // ui-allow R-BTN-1: 선택지 버튼(aria-pressed 로 선택 표시, R-STATE-1). 동작 버튼이 아니라 Button 을 쓰지 않는다
-          list.appendChild(h('button', { type: 'button', class: 'qopt', 'aria-pressed': String(on), disabled: !open || busy, onClick: function () {
+          list.appendChild(Option({ legacy: 'qopt', selected: on, disabled: !open || busy, onClick: function () {
             if (q.multiSelect) { picked[i] = on ? picked[i].filter(function (x) { return x !== label; }) : picked[i].concat(label); }
             else { picked[i] = on ? [] : [label]; otherTexts[i] = ''; }
             draw();
-          } }, h('span', { class: 't', text: label }), o && o.description ? h('small', { text: o.description }) : null));
+          }, children: [h('span', { class: 't', text: label }), o && o.description ? h('small', { text: o.description }) : null] }));
         });
         if (hasPrev) {
           var sel = opts.filter(function (o) { return o && o.label === picked[i][picked[i].length - 1]; })[0];
@@ -3987,12 +3973,11 @@
       var box = h('div', { class: 'folder-pick' });
       (recent || []).forEach(function (f) {
         var nm = baseName(f.path) || f.path;
-        // ui-allow R-BTN-1: 폴더 고르기 선택지(aria-pressed 로 선택 표시). 안에 두 줄 글과 칩이 있어 Button 을 쓰지 않는다
-        box.appendChild(h('button', { type: 'button', class: 'folder-opt proj', 'aria-pressed': String(f.path === draft.cwd), onClick: function () { useFolder(f.path); } },
+        box.appendChild(RowButton({ legacy: 'folder-opt proj', selected: f.path === draft.cwd, onClick: function () { useFolder(f.path); }, children: [
           h('span', { class: 'pi', 'aria-hidden': 'true', text: nm.replace(/[^A-Za-z0-9가-힣]/g, '').slice(0, 2).toUpperCase() || '··' }),
           h('span', { class: 'pn' }, h('b', { text: nm }), h('small', { class: 'mono', title: isPostTheme() ? f.path : null, text: f.path }),  // Post 는 경로를 두 줄로 자른다(theme-post.css)
             f.ready === 'yes' && f.formsMissing === 'yes' ? h('small', { class: 'forms-hint', 'data-forms-missing': '1', title: BL.FORMS_MISSING_TEXT, text: BL.FORMS_MISSING_SHORT }) : null),
-          (function () { var c = readyChip(f); return h('span', { class: ('chip2 ' + c.cls).trim(), 'data-ready': f.ready || 'unknown', text: c.text }); })()));
+          (function () { var c = readyChip(f); return h('span', { class: ('chip2 ' + c.cls).trim(), 'data-ready': f.ready || 'unknown', text: c.text }); })()] }));
       });
       if (recent && !recent.length) box.appendChild(EmptyState({ legacy: 'note-muted', text: '최근에 쓴 폴더가 없어요. 아래에 경로를 적어 주세요.' }));
       box.appendChild(withKids(Button({ variant: 'secondary', legacy: 'folder-opt proj add', attrs: { id: 'folder-browse' }, disabled: browseBusy, onClick: browseFolder }),  // 시안 G-02: 점선 "다른 폴더 찾아보기" 줄
@@ -4024,10 +4009,9 @@
       function put(slot, el) { if (el) parts.push([slot, el]); }
       function kindBtn(k, i) {
         var hint = BL.kindHint(k[2], ready);  // 판정 대상이 아니거나 확인 못 하면 null 이라 예전 그대로
-        // ui-allow R-BTN-1: 종류 고르기 선택지(aria-pressed 로 선택 표시). 제목·설명 카드라 Button 을 쓰지 않는다
-        return h('button', { type: 'button', class: 'kind' + (hint ? ' ' + hint.tone : ''), 'data-kind': k[0], 'aria-pressed': String(draft.kind === i), onClick: function () { pickKind(i); } },
+        return RowButton({ legacy: 'kind' + (hint ? ' ' + hint.tone : ''), attrs: { 'data-kind': k[0] }, selected: draft.kind === i, onClick: function () { pickKind(i); }, children: [
           post ? h('span', { class: 'kind-ic', 'aria-hidden': 'true' }, icon(KIND_ICONS[i] || 'doc', 18)) : null,
-          h('b', { text: k[0] }), h('small', { text: k[1] }), hint ? h('small', { class: 'khint', 'data-hint': k[2], text: hint.text }) : null);
+          h('b', { text: k[0] }), h('small', { text: k[1] }), hint ? h('small', { class: 'khint', 'data-hint': k[2], text: hint.text }) : null] });
       }
       // 시안 G-05 의 아홉 개만 칸으로 두고, 나머지(설정하기·표준 기능)는 단추 줄 아래 한 줄에 둔다(칸 줄 수가 시안과 같게)
       put('kinds', h('div', { class: 'kinds', role: 'group', 'aria-label': '하고 싶은 일의 종류' }, KINDS.slice(0, KINDS_GRID).map(function (k, i) { return kindBtn(k, i); })));
@@ -4076,10 +4060,10 @@
       put('terr', h('p', { id: 'brief-err', class: 'note-attn', 'data-terr': '1', role: alertRole(), 'data-alert': '1', text: TERR, hidden: !textErr }));
       // 참고 파일 점선 칸(작업 폴더 파일 목록을 여는 단추): Post 는 시안 글자, Sauce 는 예전 글자. 둘 다 "작업 폴더에서 고르기" 임을 먼저 말한다.
       var refText = post ? '작업 폴더에서 고르기 (회의록 · 고객 메일 · 기존 양식)' : '작업 폴더에서 고르기: 참고 파일(회의록 · 고객 메일 · 기존 양식)은 여기를 눌러 골라 넣으세요';
-      // ui-allow R-BTN-1: 칸 너비를 채우는 점선 칸 모양(시안·Sauce 가 그 모양)이라 Button 규격(늘어나지 않음, R-LAYOUT-4)과 맞지 않는다
-      put('ref', h('button', { type: 'button', class: 'refbox', 'data-ref-pick': '1', 'aria-label': '작업 폴더에서 참고 파일 고르기', title: '작업 폴더의 파일 목록을 열어 참고 파일을 골라요. 내 컴퓨터의 그림·PDF 는 옆의 첨부 버튼으로 붙여요.',
-        onMousedown: function (e) { e.preventDefault(); },  // 입력칸의 초점을 뺏지 않는다(초점이 빠지면 목록이 닫혀 누른 뒤 @ 만 남는다)
-        onClick: function () { briefAssist.toggleFiles(); } }, post ? icon('clip', 16) : null, refText));
+      var refBox = RowButton({ legacy: 'refbox', attrs: { 'data-ref-pick': '1', 'aria-label': '작업 폴더에서 참고 파일 고르기', title: '작업 폴더의 파일 목록을 열어 참고 파일을 골라요. 내 컴퓨터의 그림·PDF 는 옆의 첨부 버튼으로 붙여요.' },
+        onClick: function () { briefAssist.toggleFiles(); }, children: [post ? icon('clip', 16) : null, refText] });
+      refBox.addEventListener('mousedown', function (e) { e.preventDefault(); });  // 입력칸의 초점을 뺏지 않는다(초점이 빠지면 목록이 닫혀 누른 뒤 @ 만 남는다)
+      put('ref', refBox);
       // 그림·PDF 첨부(내 컴퓨터에서): 고르기 단추 + 한 줄 안내. Post 는 단추 줄에, Sauce 는 점선 칸 아래 한 줄에 둔다.
       var attachHint = h('p', { class: 'attach-hint note-muted', 'data-attach-hint': '1', text: ATTACH_HINT });
       put('attachpick', post ? newComp.pick : null);
@@ -4096,8 +4080,7 @@
       var startBtn = Button({ variant: 'primary', legacy: 'pill dark big', icon: post ? 'send' : null, text: '작업 시작하기', onClick: begin });
       put('bottom', post ? null : h('div', { class: 'bottom' }, folderLine, h('span', { class: 'sp' }), startBtn));
       if (KINDS.length > KINDS_GRID) put('more', h('div', { class: 'kinds-more', role: 'group', 'aria-label': '그 밖의 종류' }, h('span', { class: 'lm', text: '그 밖의 종류' }),
-        // ui-allow R-BTN-1: 그 밖의 종류 고르기 선택지(aria-pressed 로 선택 표시)
-        KINDS.slice(KINDS_GRID).map(function (k, j) { var i = KINDS_GRID + j; return h('button', { type: 'button', class: 'chip', 'data-kind': k[0], title: k[1], 'aria-pressed': String(draft.kind === i), text: k[0], onClick: function () { pickKind(i); } }); })));
+        KINDS.slice(KINDS_GRID).map(function (k, j) { var i = KINDS_GRID + j; return Option({ legacy: 'chip', size: 'sm', attrs: { 'data-kind': k[0], title: k[1] }, selected: draft.kind === i, text: k[0], onClick: function () { pickKind(i); } }); })));
       var adv = h('details', { class: 'more', open: advOpen, onToggle: function (e) { advOpen = e.target.open; } }, h('summary', { text: '고급 설정 (모델 · 생각 깊이 · 권한)' }));
       adv.appendChild(h('div', { class: 'field-pair' },
         h('div', { class: 'field' },
@@ -4190,8 +4173,7 @@
         var right = h('span', { class: 'qval' });
         opts.forEach(function (o, k) {
           if (k) right.appendChild(document.createTextNode(' · '));
-          // ui-allow R-BTN-1: 미리 답 고르기 선택지(aria-pressed 로 선택 표시)
-          right.appendChild(h('button', { type: 'button', class: 'textbtn qo', 'aria-pressed': String(draft.answers[q.question] === o), text: o, onClick: function () { draft.answers[q.question] = draft.answers[q.question] === o ? '' : o; draw(); schedulePreview(); } }));
+          right.appendChild(Option({ legacy: 'textbtn qo', size: 'sm', selected: draft.answers[q.question] === o, text: o, onClick: function () { draft.answers[q.question] = draft.answers[q.question] === o ? '' : o; draw(); schedulePreview(); } }));
         });
         var typed = draft.answers[q.question] && opts.indexOf(draft.answers[q.question]) < 0;
         if (!opts.length || typed || customQ[q.question]) {
@@ -4342,10 +4324,8 @@
     function limitsSection() {
       var c = limCfg, on = !!(c && c.enabled);
       function cmdBox(label, text) { return h('div', { class: 'lcmd' }, h('span', { text: label }), h('code', { 'data-limits-cmd': label, text: text })); }
-      // ui-allow R-BTN-1: 켜고 끄는 스위치(role=switch, aria-checked 로 상태 표시)
-      var body = [h('button', { type: 'button', role: 'switch', class: 'swrow', 'aria-checked': String(on), 'data-limits-switch': '1', disabled: !c || limBusy || (!on && !c.canEnable) || (isPostTheme() && on && !c.canEnable),  // Post: 켜진 채 되돌릴 수 없으면(원래 값 기억 파일 없음) 눌러도 같은 말이 한 번 더 뜰 뿐이라 막는다
-        onClick: function () { if (on) saveLimits(false); else { limAsk = !limAsk; limNote = ''; draw(); } } },
-        h('i', { class: 'sw' + (on ? ' on' : ''), 'aria-hidden': 'true' }), h('b', { text: '헤더에 계정 한도 보이기' }))];
+      var body = [Switch({ legacy: 'swrow', checked: on, label: '헤더에 계정 한도 보이기', attrs: { 'data-limits-switch': '1' }, disabled: !c || limBusy || (!on && !c.canEnable) || (isPostTheme() && on && !c.canEnable),  // Post: 켜진 채 되돌릴 수 없으면(원래 값 기억 파일 없음) 눌러도 같은 말이 한 번 더 뜰 뿐이라 막는다
+        onChange: function () { if (on) saveLimits(false); else { limAsk = !limAsk; limNote = ''; draw(); } } })];
       if (c) body.push(h('p', { class: 'note-muted', 'data-limits-path': '1', text: '바꾸는 파일 · ' + c.settingsPath }));
       if (c && c.problem) body.push(h('p', { class: 'note-attn', role: 'alert', 'data-limits-problem': '1', text: limText(c.problem) }));
       if (c && limAsk && !on && c.canEnable) {
@@ -4399,30 +4379,25 @@
       page.appendChild(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '설정' }), h('h1', { text: '보기와 알림' })));
       var sec = h('section', { class: 'light setbox' });
 
-      var seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': '글자 크기' }, BH.SCALES.map(function (z) {
-        // ui-allow R-BTN-1: 세그먼트 라디오(role=radio, aria-checked 로 선택 표시)
-        return h('button', { type: 'button', role: 'radio', class: 'scale', 'aria-checked': String(z[1] === scale), text: z[0], onClick: function () { BH.setScale(z[1]); draw(); } });
-      }));
+      var seg = Segmented({ label: '글자 크기', legacy: 'seg', optionLegacy: 'scale', value: scale, onChange: function (v) { BH.setScale(v); draw(); },
+        options: BH.SCALES.map(function (z) { return { value: z[1], text: z[0] }; }) });
       sec.appendChild(set('글자 크기', seg));
 
       /* 테마(#1013): 글자 크기와 같은 방식(브라우저에 저장, 바로 적용). 미리보기 칸은 테마가 바뀌어도 제 색이라 색을 그대로 적는다. */
       var themeNow = BH.getTheme();
       var themeGrid = h('div', { class: 'theme-grid', role: 'radiogroup', 'aria-label': '테마' }, BH.THEMES.map(function (th) {
-        // ui-allow R-BTN-1: 테마 고르기 라디오 카드(role=radio, aria-checked)
-        return h('button', { type: 'button', role: 'radio', class: 'theme-card', 'aria-checked': String(th.id === themeNow), 'data-theme-opt': th.id,
-          onClick: function () { BH.setTheme(th.id); draw(); } },
+        return Radio({ name: 'theme', legacy: 'theme-card', checked: th.id === themeNow, attrs: { 'data-theme-opt': th.id },
+          onChange: function () { BH.setTheme(th.id); draw(); }, children: [
           h('span', { class: 'tc-prev tc-' + th.id, 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
-          h('b', { text: th.name }), h('small', { text: th.tagline }));
+          h('b', { text: th.name }), h('small', { text: th.tagline })] });
       }));
       sec.appendChild(set('테마', themeGrid));
 
       /* Post 전용(D단계): 효과 강도 · 밝기. 다른 테마에는 이 칸이 없다. 둘 다 브라우저에 저장하고 바로 적용한다(bh-fx · bh-mode). */
       if (themeNow === 'post') {
         var postSeg = function (label, list, cur, apply) {
-          return h('div', { class: 'seg', role: 'radiogroup', 'aria-label': label }, list.map(function (o) {
-            // ui-allow R-BTN-1: 세그먼트 라디오(role=radio, aria-checked 로 선택 표시)
-            return h('button', { type: 'button', role: 'radio', class: 'scale', 'aria-checked': String(o[0] === cur), 'data-post-opt': o[0], text: o[1], onClick: function () { apply(o[0]); draw(); } });
-          }));
+          return Segmented({ label: label, legacy: 'seg', optionLegacy: 'scale', value: cur, onChange: function (v) { apply(v); draw(); },
+            options: list.map(function (o) { return { value: o[0], text: o[1], attrs: { 'data-post-opt': o[0] } }; }) });
         };
         sec.appendChild(set('효과 강도', h('div', null, postSeg('효과 강도', BH.FX, BH.getFx(), BH.setFx),
           h('p', { class: 'note-muted', text: '차분은 장면 대신 세션 목록을 보이고 움직임을 모두 끄고, 화려는 창문 구름까지 움직여요. 운영체제의 동작 줄이기도 차분처럼 따라가요.' }))));
@@ -4433,11 +4408,8 @@
       /* 시안 19 "AI가 묻는 범위": 서버 ask.json 과 이어진다. 읽기 전(askCfg 없음)에는 고르지 못한다. */
       var askNow = askCfg && askCfg.level;
       var askRadios = h('div', { class: 'radios', role: 'radiogroup', 'aria-label': 'AI가 묻는 범위' }, ASK_OPTIONS.map(function (o) {
-        var on = o.value === askNow;
-        // ui-allow R-BTN-1: 라디오(role=radio, aria-checked 로 선택 표시)
-        return h('button', { type: 'button', role: 'radio', class: 'radio', 'aria-checked': String(on), 'data-ask-opt': o.value, disabled: !askCfg,
-          onClick: function () { saveAsk(o.value); } },
-          h('i', { class: 'rd' + (on ? ' on' : ''), 'aria-hidden': 'true' }), h('span', null, h('b', { text: o.label }), o.desc ? h('small', { text: o.desc }) : null));
+        return Radio({ name: 'ask', legacy: 'radio', label: o.label, desc: o.desc, checked: o.value === askNow, attrs: { 'data-ask-opt': o.value }, disabled: !askCfg,
+          onChange: function () { saveAsk(o.value); } });
       }));
       sec.appendChild(set('AI가 묻는 범위', h('div', null, askRadios,
         askErr ? h('p', { class: 'note-attn', role: 'alert', text: askErr }) : null,
@@ -4459,10 +4431,8 @@
       sec.appendChild(set('알림', h('div', null,
         h('div', { class: 'stack', role: 'group', 'aria-label': '알림' }, rows.map(function (r) {
           var on = !!(notifyCfg && notifyCfg[r[0]]) && perm === 'granted';
-          // ui-allow R-BTN-1: 켜고 끄는 스위치(role=switch, aria-checked 로 상태 표시)
-          return h('button', { type: 'button', role: 'switch', class: 'swrow', 'aria-checked': String(on), 'data-notify-key': r[0], disabled: !notifyCfg || perm === 'unsupported',
-            onClick: function () { toggleNotify(r[0], !on); } },
-            h('i', { class: 'sw' + (on ? ' on' : ''), 'aria-hidden': 'true' }), h('b', { text: r[1] }));
+          return Switch({ legacy: 'swrow', checked: on, label: r[1], attrs: { 'data-notify-key': r[0] }, disabled: !notifyCfg || perm === 'unsupported',
+            onChange: function () { toggleNotify(r[0], !on); } });
         })),
         h('p', { class: 'note-muted', 'data-notify-perm': perm, role: 'status', text: permText }),
         perm === 'denied' ? h('p', { class: 'note-attn', role: 'alert', text: '브라우저가 알림을 막았어요 · 주소창 왼쪽 자물쇠에서 알림을 허용해 주세요 (안 보이면 브라우저 설정의 사이트 알림에서 켤 수 있어요)' }) : null,

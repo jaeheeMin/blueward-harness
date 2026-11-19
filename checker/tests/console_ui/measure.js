@@ -146,6 +146,14 @@ function buttons() {
   function cardText(b) { var n = cardEl(b); return n ? (n.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 160) : ''; }
   function cardPad(b) { var n = cardEl(b); if (!n) return null; var c = getComputedStyle(n); return [parseFloat(c.paddingLeft), parseFloat(c.paddingTop), parseFloat(c.paddingRight)]; }
   function cardRect(b) { var n = cardEl(b); if (!n) return null; var r = n.getBoundingClientRect(), br = b.getBoundingClientRect(); return [Math.round(br.left - r.left), Math.round(br.top - r.top), Math.round(r.right - br.right), Math.round(r.bottom - br.bottom), Math.round(r.width), Math.round(r.height)]; }
+  // 선택 컨트롤(Option·Segmented·Switch·Radio·RowButton, R-STATE-1): 버튼 규칙(R-BTN-1·3·4)이 아니라 R-STATE-1 로 본다
+  var SEL_UI = ['option', 'segment', 'switch', 'radio', 'row-button'];
+  function selKind(b) { var n = b.closest('[data-ui]'); var d = n ? n.getAttribute('data-ui') : ''; return d === 'segmented' ? 'segment' : (SEL_UI.indexOf(d) >= 0 ? d : ''); }
+  function selState(b) { var a = ['aria-pressed', 'aria-selected', 'aria-checked']; for (var i = 0; i < a.length; i++) { var v = b.getAttribute(a[i]); if (v === 'true' || v === 'false') return v; } return ''; }
+  function selLook(b) {
+    var c = getComputedStyle(b), i = b.querySelector('.ui-radio-dot, .ui-switch-track'), ic = i ? getComputedStyle(i) : null;
+    return { bg: c.backgroundColor, color: c.color, bc: parseFloat(c.borderTopWidth) > 0 ? c.borderTopColor : '', fw: c.fontWeight, inner: ic ? ic.backgroundColor + ' ' + ic.backgroundImage.slice(0, 40) + ' ' + ic.borderTopColor : '' };
+  }
   var all = Array.from(document.querySelectorAll(SEL)).filter(vis);
   // 안에 다른 단추를 품은 [role=button] 은 겹침 방지
   all = all.filter(function (e) { return !all.some(function (o) { return o !== e && e.contains(o); }); });
@@ -241,7 +249,7 @@ function buttons() {
           label: (b.getAttribute('aria-label') || '') + '', title: (b.getAttribute('title') || '') + '', inner: (b.innerText || '').trim().slice(0, 12),
           svgD: (function () { var sv = b.querySelector('svg'); if (!sv) return ''; return Array.from(sv.querySelectorAll('path')).map(function (x) { return x.getAttribute('d'); }).join('|').slice(0, 200) + '#' + sv.querySelectorAll('circle').length; })(),
           groupUi: P.getAttribute('data-ui') || '', above: aboveOf(P),
-          dataUi: b.getAttribute('data-ui') || '', variant: b.getAttribute('data-variant') || '', dsize: b.getAttribute('data-size') || '', iconAttr: b.getAttribute('data-icon') || (b.querySelector('[data-icon]') ? b.querySelector('[data-icon]').getAttribute('data-icon') : ''),
+          selUi: selKind(b), selected: selState(b), selLook: selLook(b), dataUi: b.getAttribute('data-ui') || '', variant: b.getAttribute('data-variant') || '', dsize: b.getAttribute('data-size') || '', iconAttr: b.getAttribute('data-icon') || (b.querySelector('[data-icon]') ? b.querySelector('[data-icon]').getAttribute('data-icon') : ''),
           peerLinks: Array.prototype.filter.call(P.children, function (x) { var q = x.getBoundingClientRect(); return x.tagName === 'A' && x.getAttribute('href') && vis(x) && !set.has(x) && Math.min(q.bottom, L.rect.bottom) - Math.max(q.top, L.rect.top) > 2; }).map(function (x) { return (x.innerText || '').trim().slice(0, 20); }),
           cardSel: cardOf(b), cardText: cardText(b), cardPad: cardPad(b), cardRect: cardRect(b)
         });
@@ -510,6 +518,7 @@ function visual() {
   }
   function isChip(e) {
     if (e.getAttribute && e.getAttribute('data-ui') === 'chip') return true;
+    if (e.getAttribute && /^(option|segment|switch|radio|row-button)$/.test(e.getAttribute('data-ui') || '')) return false;  // 선택 컨트롤은 칩이 아니라 R-STATE-1 로 본다(옛 class 이름이 chip 이어도)
     var cl = (typeof e.className === 'string' ? e.className : '').split(/\s+/);
     return cl.some(function (c) { return CHIP_CLASS.test(c); });
   }

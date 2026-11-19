@@ -32,6 +32,7 @@ RULES: dict[str, str] = {
     "R-BTN-5": "밑줄 모양 button, 그룹 안에 버튼과 링크가 섞임",
     "R-BTN-6": "아이콘 버튼 크기·aria-label·title·아이콘 뜻이 표와 어긋남",
     "R-CHIP-1": "칩 모양이 24px·좌우 8px·pill·12/600 이 아님",
+    "R-STATE-1": "선택 컨트롤(Option·Segmented·Switch·Radio·RowButton)의 고른 모양이 하나가 아님·고른 것이 안 보임·상태가 aria 로 안 달림·크기(40/32) 미달",
     "R-STATE-2": "Tab 으로 닿는 요소에 포커스 고리가 없음",
     "R-FORM-1": "입력칸 규격(높이 40, 좌우 12, 모서리 10, 14px)이나 이름(label)이 어긋남",
     "R-A11Y-1": "글자 대비 4.5:1(큰 글자 3:1)·경계 3:1·누름 크기 24px·div 에 손 모양 커서",
@@ -103,13 +104,21 @@ def _rows(m) -> list[dict]:
     return (m.get("buttons") or {}).get("rows") or []
 
 
+SEL_UI = ("option", "segment", "switch", "radio", "row-button")
+
+
+def _selctl(r) -> bool:
+    """선택 컨트롤(data-ui=option·segmented·switch·radio·row-button 또는 그 안의 칸). 버튼 규칙이 아니라 R-STATE-1 로 본다."""
+    return (r.get("selUi") or r.get("dataUi")) in SEL_UI or r.get("dataUi") == "segmented"
+
+
 def _is_tab_like(r) -> bool:
     return bool(re.search(r"tab|seg|kind|radio|swrow|(^|\s)row(\s|$)|nb-x|fold-btn", r.get("cls", "")))
 
 
 def _action(r, header_ok=True) -> bool:
     """모양·그룹 판정 대상인 동작 버튼(아이콘·카드형·분할 탭 제외)."""
-    if r.get("iconOnly") or r.get("card") or r.get("pattern") == "segmented-fill" or _is_tab_like(r):
+    if _selctl(r) or r.get("iconOnly") or r.get("card") or r.get("pattern") == "segmented-fill" or _is_tab_like(r):
         return False
     return header_ok or r.get("region") not in ("header", "nav")
 
@@ -361,7 +370,7 @@ def r_btn_5(m) -> list[V]:
         by_group[r["group"]].append(r)
     for gid, g in by_group.items():
         for r in g:
-            if r.get("iconOnly") or r.get("region") in ("header", "nav") or r.get("pattern") == "segmented-fill":
+            if _selctl(r) or r.get("iconOnly") or r.get("region") in ("header", "nav") or r.get("pattern") == "segmented-fill":
                 continue
             if r.get("linklike") and r["tag"] == "button":
                 peers = [x for x in g if x is not r and not x.get("linklike") and not x.get("iconOnly")]
@@ -628,6 +637,60 @@ def r_layout_7(m) -> list[V]:
 
 
 # ---------------------------------------------------------------- 상태·폼·접근성
+
+# ---------------------------------------------------------------- 선택 컨트롤
+def _look_key(r, inner: bool = False) -> tuple:
+    """고른 모양 = 바탕·글자·선. inner(스위치 트랙·라디오 점)는 '고른 것이 달라 보이는가' 를 볼 때만 보탠다."""
+    lk = r.get("selLook") or {}
+    return (lk.get("bg"), lk.get("color"), lk.get("bc")) + ((lk.get("inner"),) if inner else ())
+
+
+def r_state_1(m) -> list[V]:
+    """선택 컨트롤: 상태는 aria 로, 고른 것은 안 고른 것과 다르게 보이고, 크기는 버튼 규격(md 40 · sm 32)."""
+    out = []
+    ctl = [r for r in _rows(m) if r.get("selUi")]
+    by_kind = defaultdict(list)
+    for r in ctl:
+        by_kind[r["selUi"]].append(r)
+    for kind, rs in by_kind.items():
+        for r in rs:
+            if kind in ("segment", "switch", "radio") and not r.get("selected"):
+                out.append(V("R-STATE-1", _sel(r), "aria 상태 없음", f"{kind} '{(r['text'] or r['label'])[:12]}' 에 aria-selected/checked 가 없음"))
+            h = r["st"]["h"]
+            if kind == "option":
+                want = 32 if r.get("dsize") == "sm" else 40
+                if h < want - 0.6:
+                    out.append(V("R-STATE-1", _sel(r), f"높이 {h:g}", f"선택지 '{(r['text'] or r['label'])[:12]}' 높이 {h:g} < {want}"))
+            elif kind == "segment" and h < 31.4:
+                out.append(V("R-STATE-1", _sel(r), f"높이 {h:g}", f"세그먼트 '{(r['text'] or r['label'])[:12]}' 높이 {h:g} < 32"))
+        on = [r for r in rs if r.get("selected") == "true" and not r.get("disabled")]
+        off = [r for r in rs if r.get("selected") == "false" and not r.get("disabled")]
+        looks = {_look_key(r) for r in on}
+        if len(looks) > 1:
+            out.append(V("R-STATE-1", _sel(on[0]), f"{len(looks)}가지", f"{kind} 의 고른 모양이 한 화면에서 {len(looks)}가지(하나여야 함)"))
+        if on and off and {_look_key(r, True) for r in on} & {_look_key(r, True) for r in off}:
+            out.append(V("R-STATE-1", _sel(on[0]), "같은 모양", f"{kind}: 고른 것이 안 고른 것과 같아 보임('{(on[0]['text'] or on[0]['label'])[:12]}')"))
+    return out
+
+
+def x_state_1(ms) -> list[Hit]:
+    """화면이 달라도 컴포넌트마다 고른 모양(바탕·글자·선)은 테마 안에서 하나."""
+    out = []
+    by = defaultdict(lambda: defaultdict(list))
+    for theme, width, screen, m in ms:
+        for r in _rows(m):
+            if r.get("selUi") and r.get("selected") == "true" and not r.get("disabled"):
+                by[(theme, r["selUi"])][_look_key(r)].append((screen, width, r))
+    for (theme, kind), looks in by.items():
+        if len(looks) < 2:
+            continue
+        summary = " vs ".join(f"{k[0]}/{k[1]}/{k[2]}({len(v)}개)" for k, v in looks.items())
+        for k, v in looks.items():
+            screen, width, r = v[0]
+            out.append(Hit(theme, width, screen, "R-STATE-1", _sel(r), f"{kind} {k[0]}", f"{kind} 의 고른 모양이 화면마다 다름: {summary}"))
+    return out
+
+
 def r_state_2(m) -> list[V]:
     out = []
     for st in m.get("tab") or []:
@@ -755,7 +818,7 @@ def x_btn_1(ms) -> list[Hit]:
 ONE: dict[str, list[Callable]] = defaultdict(list)
 ALL: dict[str, list[Callable]] = defaultdict(list)
 for _fn in (r_token_1, r_space_1, r_type_1, r_type_2, r_shape_1, r_layout_2, r_layout_4, r_layout_5, r_layout_6, r_layout_7, r_btn_1, r_btn_2, r_btn_3, r_btn_4, r_btn_5, r_btn_6,
-            r_chip_1, r_state_2, r_form_1, r_a11y_1, r_dialog_1, r_dialog_2, r_sauce_1):
+            r_chip_1, r_state_1, r_state_2, r_form_1, r_a11y_1, r_dialog_1, r_dialog_2, r_sauce_1):
     ONE["R-" + _fn.__name__[2:].upper().replace("_", "-", 1).replace("_", "-")].append(_fn)
-for _fn in (x_btn_1, x_btn_2, x_btn_4, x_token_3, x_shape_1, x_layout_3):
+for _fn in (x_btn_1, x_btn_2, x_btn_4, x_state_1, x_token_3, x_shape_1, x_layout_3):
     ALL["R-" + _fn.__name__[2:].upper().replace("_", "-", 1).replace("_", "-")].append(_fn)

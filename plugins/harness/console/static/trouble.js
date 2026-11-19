@@ -4,8 +4,8 @@
   var UI = window.UI;
   var CHIP_ROLE = { ok: 'success', warn: 'warning', unk: 'unknown', err: 'danger', fail: 'danger' };  // 옛 태그 톤 -> Chip 역할. 글에 기호가 이미 있어 Chip 이 기호를 더 붙이지 않는다(symbol '')
   function chipOf(tone, text, legacy) { return UI.Chip({ role: CHIP_ROLE[tone] || 'neutral', symbol: '', text: text, legacy: legacy }); }
-  // 눌린 것 하나가 보이는 선택 단추(세그먼트·고르기 칩): 고른 것만 primary, 나머지 secondary. 고른 것이 하나뿐이라 ButtonGroup 순서 규칙의 대상이 아니다.
-  function pickBtn(on, text, legacy, attrs, onClick) { return UI.Button({ variant: on ? 'primary' : 'secondary', size: 'sm', legacy: legacy, attrs: attrs, text: text, onClick: onClick }); }
+  // 고르기 칩(선택지): 고른 것은 aria-pressed 로 표시한다(Option, R-STATE-1)
+  function pickBtn(on, text, legacy, onClick) { return UI.Option({ size: 'sm', legacy: legacy, selected: on, text: text, onClick: onClick }); }
   function goClick(go) {  // app.js onLinkClick 과 같은 약속(수정키·가운데 단추는 브라우저에 맡긴다)
     return function (e) {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -138,9 +138,8 @@
           h('div', null, h('span', { class: 'eb', text: '해결됨' }), h('span', { class: 'x', text: String(st.solved) })),
           h('div', null, h('span', { class: 'eb', text: '많이 겪은 단계' }), h('span', { class: 'x', text: st.topStage || '-' }))));
         var light = h('section', { class: 'light tb-light' });
-        var seg = h('span', { class: 'seg', role: 'radiogroup', 'aria-label': '상태' }, [['all', '전체'], ['open', '아직'], ['solved', '해결됨']].map(function (o) {
-          return pickBtn(filter.status === o[0], o[1], null, { role: 'radio', 'aria-checked': String(filter.status === o[0]) }, function () { filter.status = o[0]; reload(false); });
-        }));
+        var seg = UI.Segmented({ label: '상태', legacy: 'seg', value: filter.status, onChange: function (v) { filter.status = v; reload(false); },
+          options: [['all', '전체'], ['open', '아직'], ['solved', '해결됨']].map(function (o) { return { value: o[0], text: o[1] }; }) });
         light.appendChild(h('div', { class: 'tb-bar' },
           h('div', { class: 'comp tb-find' }, h('label', { for: 'tb-q', class: 'sr-only', text: '기록 찾기' }), input,
             UI.Button({ variant: 'primary', legacy: 'pill dark', text: '찾기', onClick: search })),
@@ -266,7 +265,7 @@
         var kindName = (kinds.filter(function (o) { return o[0] === compose.kind; })[0] || kinds[1])[1];
         var hint = h('span', { class: 'tb-lm tb-hint', role: 'status', text: compose.note || "'" + kindName + "' 로 올라가요. 다르면 위에서 골라 주세요." });
         var opts = h('span', { class: 'qo' }, kinds.map(function (o) {
-          return pickBtn(compose.kind === o[0], o[1], 'qopt', { 'aria-pressed': String(compose.kind === o[0]) }, function () { compose.text = ta.value; compose.kind = o[0]; draw(d); });
+          return pickBtn(compose.kind === o[0], o[1], 'qopt', function () { compose.text = ta.value; compose.kind = o[0]; draw(d); });
         }));
         function sync() {
           var m = M(ta.value);
@@ -416,7 +415,7 @@
       }
       function radios(list, current, onPick) {
         return h('span', { class: 'qo' }, list.map(function (o) {
-          return pickBtn(current === o.value, o.text, 'qopt', { 'aria-pressed': String(current === o.value) }, function () { onPick(o.value); });
+          return pickBtn(current === o.value, o.text, 'qopt', function () { onPick(o.value); });
         }));
       }
       function drawPrChip() {

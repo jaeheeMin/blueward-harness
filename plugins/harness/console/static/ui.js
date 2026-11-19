@@ -299,14 +299,129 @@
     return api;
   }
 
+  /* ---------- 선택 컨트롤(R-STATE-1) ---------- */
+  /* 고른 상태는 aria-pressed / aria-selected / aria-checked 로만 표시한다(class 로 표시 금지).
+     Sauce 의 옛 선택 class(.on)가 모양에 꼭 필요한 자리는 legacyOn 으로 받아 aria 와 함께 달아 준다(Cozy 는 안 쓴다). */
+  function fill(el, o) {
+    if (o.children != null) add(el, o.children);
+    else if (o.text != null) el.appendChild(document.createTextNode(String(o.text)));
+  }
+  function mark(el, attr, on, legacyOn) {
+    el.setAttribute(attr, on ? 'true' : 'false');
+    if (on && legacyOn) el.className = cls(el.className, legacyOn);
+  }
+  function sizeOf(name, o, dflt) {
+    var size = o.size || dflt;
+    if (size !== 'md' && size !== 'sm') { problem(name + ': 모르는 size', size); size = dflt; }
+    return size;
+  }
+  /* Option({ text|children, selected, onClick, legacy, legacyOn, attrs, size, disabled }): 여러 개 중 고르는 선택지(aria-pressed).
+     selected 를 안 주면(null) 누르면 바로 실행되는 선택지라 aria-pressed 를 달지 않는다. size: md 40 · sm 32. */
+  function optionBtn(o) {
+    o = o || {};
+    var el = h('button', { type: 'button', class: cls('ui-option', o.legacy), 'data-ui': 'option', 'data-size': sizeOf('Option', o, 'md') });
+    setAttrs(el, o.attrs);
+    if (o.selected != null) mark(el, 'aria-pressed', !!o.selected, o.legacyOn);
+    fill(el, o);
+    if (o.disabled) el.disabled = true;
+    if (typeof o.onClick === 'function') el.addEventListener('click', o.onClick);
+    return el;
+  }
+  /* RowButton({ children, onClick, legacy, legacyOn, attrs, selected, disabled }): 줄·카드 전체가 눌리는 것(폴더·종류·문서 줄·접기 머리).
+     모양은 카드라 버튼 규격(R-BTN-1·3·4)에서 빠진다(data-ui="row-button"). selected 를 주면 고르는 줄(aria-pressed). */
+  function rowButton(o) {
+    o = o || {};
+    var el = h('button', { type: 'button', class: cls('ui-row-button', o.legacy), 'data-ui': 'row-button' });
+    setAttrs(el, o.attrs);
+    if (o.selected != null) mark(el, 'aria-pressed', !!o.selected, o.legacyOn);
+    fill(el, o);
+    if (o.disabled) el.disabled = true;
+    if (typeof o.onClick === 'function') el.addEventListener('click', o.onClick);
+    return el;
+  }
+  /* Segmented({ label, options: [{ value, text, attrs, legacy }], value, onChange, legacy, optionLegacy, role, attrs, after, size })
+     role 'radiogroup'(기본, 칸마다 role=radio·aria-checked) 또는 'tablist'(role=tab·aria-selected). 칸 하나만 Tab 으로 닿고(roving) 화살표·Home·End 로 옮긴다.
+     onChange(value, index, byKey) 를 주면 화살표 이동도 고름으로 친다. 안 주면 바깥에서 따로 받는다(위임). after: 칸 뒤에 덧붙일 것. */
+  function segmented(o) {
+    o = o || {};
+    var tabs = o.role === 'tablist', opts = o.options || [];
+    var el = h('div', { class: cls('ui-segmented', o.legacy), 'data-ui': 'segmented', role: tabs ? 'tablist' : 'radiogroup', 'aria-label': o.label || null, 'data-size': sizeOf('Segmented', o, 'sm') });
+    if (!o.label) problem('Segmented: label(aria-label)이 필요해요');
+    setAttrs(el, o.attrs);
+    var cur = -1;
+    opts.forEach(function (op, i) { if (op.value === o.value) cur = i; });
+    var btns = opts.map(function (op, i) {
+      var on = i === cur;
+      var b = h('button', { type: 'button', role: tabs ? 'tab' : 'radio', class: cls('ui-segment', o.optionLegacy, op.legacy), 'data-ui': 'segment' });
+      setAttrs(b, op.attrs);
+      mark(b, tabs ? 'aria-selected' : 'aria-checked', on);
+      b.tabIndex = on || (cur < 0 && i === 0) ? 0 : -1;
+      b.appendChild(document.createTextNode(String(op.text == null ? '' : op.text)));
+      if (op.disabled) b.disabled = true;
+      b.addEventListener('click', function () { if (typeof o.onChange === 'function') o.onChange(op.value, i, false); });
+      b.addEventListener('keydown', function (e) {
+        if (typeof o.onChange !== 'function' || !opts.length) return;
+        var to = e.key === 'Home' ? 0 : e.key === 'End' ? opts.length - 1
+          : e.key === 'ArrowRight' || (!tabs && e.key === 'ArrowDown') ? (i + 1) % opts.length
+          : e.key === 'ArrowLeft' || (!tabs && e.key === 'ArrowUp') ? (i - 1 + opts.length) % opts.length : -1;
+        if (to < 0) return;
+        e.preventDefault();
+        o.onChange(opts[to].value, to, true);
+        // 다시 그리지 않는 쪽도 맞게 보이게, 여기서 표시·초점을 같이 옮긴다
+        btns.forEach(function (x, n) { mark(x, tabs ? 'aria-selected' : 'aria-checked', n === to); x.tabIndex = n === to ? 0 : -1; });
+        if (btns[to]) btns[to].focus();
+      });
+      return b;
+    });
+    btns.forEach(function (b) { el.appendChild(b); });
+    add(el, o.after);
+    return el;
+  }
+  /* Switch({ label, checked, onChange, legacy, legacyOn, attrs, disabled }): 켜고 끄는 스위치(role=switch, aria-checked). 상태는 바깥이 쥔다(누르면 onChange). */
+  function switchBtn(o) {
+    o = o || {};
+    var el = h('button', { type: 'button', role: 'switch', class: cls('ui-switch', o.legacy), 'data-ui': 'switch' });
+    setAttrs(el, o.attrs);
+    mark(el, 'aria-checked', !!o.checked);
+    var track = h('i', { class: 'ui-switch-track sw', 'aria-hidden': 'true' });
+    // Sauce 옛 class(.sw.on)가 켜진 모양이라 aria-checked 와 함께 단다. Cozy 는 aria-checked 로만 그린다
+    if (o.checked && o.legacyOn !== false) track.className = cls(track.className, 'on');
+    el.appendChild(track);
+    if (o.children != null) add(el, o.children); else if (o.label != null) el.appendChild(h('b', { text: o.label }));
+    if (o.disabled) el.disabled = true;
+    if (typeof o.onChange === 'function') el.addEventListener('click', o.onChange);
+    return el;
+  }
+  /* Radio({ name, label, desc, checked, onChange, legacy, attrs, children, disabled }): 라디오(role=radio, aria-checked). 묶음은 바깥 role=radiogroup.
+     children 을 주면 안쪽 그림(점·글)을 그걸로 바꾼다(테마 고르기 카드처럼). */
+  function radio(o) {
+    o = o || {};
+    var el = h('button', { type: 'button', role: 'radio', class: cls('ui-radio', o.legacy), 'data-ui': 'radio', 'data-name': o.name || null });
+    setAttrs(el, o.attrs);
+    mark(el, 'aria-checked', !!o.checked);
+    if (o.children != null) add(el, o.children);
+    else {
+      var dot = h('i', { class: 'ui-radio-dot rd', 'aria-hidden': 'true' });
+      // Sauce 옛 class(.rd.on)가 고른 점이라 aria-checked 와 함께 단다. Cozy 는 aria-checked 로만 그린다
+      if (o.checked) dot.className = cls(dot.className, 'on');
+      el.appendChild(dot);
+      el.appendChild(h('span', null, h('b', { text: o.label == null ? '' : o.label }), o.desc ? h('small', { text: o.desc }) : null));
+    }
+    if (o.disabled) el.disabled = true;
+    if (typeof o.onChange === 'function') el.addEventListener('click', o.onChange);
+    return el;
+  }
+
   var UI = {
     h: h, add: add, icon: icon, ICON_MEANINGS: ICON_MEANINGS,
     button: button, buttonGroup: buttonGroup, iconButton: iconButton, row: row, stack: stack, chip: chip,
     input: input, textarea: textarea, select: select, dialog: dialog,
-    emptyState: emptyState, loading: loading, errorState: errorState, notice: notice
+    emptyState: emptyState, loading: loading, errorState: errorState, notice: notice,
+    option: optionBtn, rowButton: rowButton, segmented: segmented, switchBtn: switchBtn, radio: radio
   };
   UI.Button = button; UI.ButtonGroup = buttonGroup; UI.IconButton = iconButton; UI.Row = row; UI.Stack = stack; UI.Chip = chip;
   UI.Input = input; UI.Textarea = textarea; UI.Select = select; UI.Dialog = dialog;
   UI.EmptyState = emptyState; UI.Loading = loading; UI.ErrorState = errorState; UI.Notice = notice;
+  UI.Option = optionBtn; UI.RowButton = rowButton; UI.Segmented = segmented; UI.Switch = switchBtn; UI.Radio = radio;
   window.UI = UI;
 })();
