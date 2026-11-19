@@ -978,13 +978,13 @@
 :where(:root[data-theme="post"]) .dhead .sp { flex: 1; }
 :where(:root[data-theme="post"]) .dresult { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: var(--s-4); }
 :where(:root[data-theme="post"]) .dresult .pi { width: 44px; height: 44px; border-radius: var(--r-lg); font-size: var(--t-caption-size); line-height: var(--t-caption-lh); }
-:where(:root[data-theme="post"]) .dresult .dn > * { display: block; line-height: 21px; } /* ui-allow R-TYPE-1: 시안 치수에 맞춘 px 줄 높이(줄 상자 높이가 화면 높이를 정한다) */
+:where(:root[data-theme="post"]) .dresult .dn > * { display: block; line-height: var(--t-body-lh); }
 :where(:root[data-theme="post"]) .dresult .dn small { font-size: var(--t-caption-size); line-height: var(--t-caption-lh); }
 :where(:root[data-theme="post"]) .dresult .pill.line { font-size: var(--t-body-size); line-height: var(--t-body-lh); }
 :where(:root[data-theme="post"]) .dresult a.pill.dark:hover { color: var(--accent); }
 /* 시안 G-14·G-15: 제목 아래 16px, 제목 줄은 21px 줄 상자, 목록 줄은 이름 한 줄(고른 줄만 진하게) */
 :where(:root[data-theme="post"]) .docs-page > * + * { margin-top: var(--s-4); }
-:where(:root[data-theme="post"]) .docs-page .ptitle .eb, :where(:root[data-theme="post"]) .docs-page .ptitle .line { line-height: 21px; } /* ui-allow R-TYPE-1: 시안 치수에 맞춘 px 줄 높이(줄 상자 높이가 화면 높이를 정한다) */
+:where(:root[data-theme="post"]) .docs-page .ptitle .eb, :where(:root[data-theme="post"]) .docs-page .ptitle .line { line-height: var(--t-body-lh); }
 :where(:root[data-theme="post"]) .ptitle-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
 :where(:root[data-theme="post"]) .ptitle-row .ptitle { flex: 1 1 320px; min-width: 0; }
 :where(:root[data-theme="post"]) .dres { gap: var(--s-4); }
@@ -1106,7 +1106,7 @@
 :where(:root[data-theme="post"]) .pill.quiet-edge { border-color: transparent; }
 :where(:root[data-theme="post"]) .prcard .crow.wait .mk::after { content: ''; }
 :where(:root[data-theme="post"]) .prcard .crow.wait .mk { border-color: var(--attn); background: var(--attn); }
-:where(:root[data-theme="post"]) .page.sess .ptitle > .eb, :where(:root[data-theme="post"]) .page.sess .ptitle .line { line-height: 21px; }  /* 시안 제목 블록: 눈썹·상태 줄이 21px 줄 상자 안에 앉는다(제목 블록 높이 72) */ /* ui-allow R-TYPE-1: 시안 치수에 맞춘 px 줄 높이(줄 상자 높이가 화면 높이를 정한다) */
+:where(:root[data-theme="post"]) .page.sess .ptitle > .eb, :where(:root[data-theme="post"]) .page.sess .ptitle .line { line-height: var(--t-body-lh); }
 :where(:root[data-theme="post"]) .talk .acts .skiplink { min-height: 0; margin: 0 0 0 var(--s-1); }
 :where(:root[data-theme="post"]) .msgs .ask .eb, :where(:root[data-theme="post"]) .msgs .handoff .eb { line-height: 16px; }  /* 시안 카드 눈썹 줄 16px */ /* ui-allow R-TYPE-1: 시안 치수에 맞춘 px 줄 높이(줄 상자 높이가 화면 높이를 정한다) */
 :where(:root[data-theme="post"]) .handoff-list { padding-bottom: var(--s-1); }
@@ -1213,8 +1213,8 @@
 :where(:root[data-theme="post"]) .tb-page { display: flex; flex-direction: column; gap: var(--s-4); }
 :where(:root[data-theme="post"]) .tb-sp { flex: 1; }
 /* 시안의 제목 묶음은 글줄 틀(21px) 안에 앉아 있어 .ptitle 보다 6px 높다 */
-:where(:root[data-theme="post"]) .tb-page .ptitle .eb { display: block; line-height: 21px; } /* ui-allow R-TYPE-1: 시안 치수에 맞춘 px 줄 높이(줄 상자 높이가 화면 높이를 정한다) */
-:where(:root[data-theme="post"]) .tb-page .ptitle .line { line-height: 21px; } /* ui-allow R-TYPE-1: 시안 치수에 맞춘 px 줄 높이(줄 상자 높이가 화면 높이를 정한다) */
+:where(:root[data-theme="post"]) .tb-page .ptitle .eb { display: block; line-height: var(--t-body-lh); }
+:where(:root[data-theme="post"]) .tb-page .ptitle .line { line-height: var(--t-body-lh); }
 :where(:root[data-theme="post"]) .tb-lm { color: var(--lmuted); }
 :where(:root[data-theme="post"]) .tb-light { gap: var(--s-4); }
 :where(:root[data-theme="post"]) .tb-light > div:empty, :where(:root[data-theme="post"]) .tb-left > div:empty, :where(:root[data-theme="post"]) .tb-right > div:empty { display: none; }

@@ -36,7 +36,7 @@
 
   /* 표면·글자·선 */
   --c-page: #F6F1E7; --c-panel: #EFE7D8; --c-card: #FFFCF6; --c-field: #FFFFFF;
-  --c-line: #D9CDB8; --c-line-strong: #8A8FA3;
+  --c-line: #D9CDB8; --c-line-strong: #80869A;
   --c-text: #24304A; --c-text-2: #445069; --c-text-muted: #5B647D;
 
   /* 화면 덮개(대화상자·알림 창 뒤) */
