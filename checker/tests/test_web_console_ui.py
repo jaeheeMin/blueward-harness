@@ -3462,8 +3462,8 @@ def test_notice_popup_closes_with_esc_and_keeps_focus_inside(tmp_path):
     close = _smoke(tmp_path, "", [s, s2], [p, q], actions=[{"click": ".nb-btn"}, {"click": "[data-k=close]"}])
     assert close["dialog"] == ""
     # Tab 이 끝 단추에서 처음으로, Shift+Tab 이 처음에서 끝으로 돈다(팝업 밖으로 초점이 나가지 않는다)
-    assert _smoke(tmp_path, "", [s, s2], [p, q], actions=[{"click": ".nb-btn"}, {"focus": "[data-k=detail]"}, {"key": "Tab"}])["activeK"] == "prev"
-    assert _smoke(tmp_path, "", [s, s2], [p, q], actions=[{"click": ".nb-btn"}, {"focus": "[data-k=prev]"}, {"key": "Tab", "shift": True}])["activeK"] == "detail"
+    assert _smoke(tmp_path, "", [s, s2], [p, q], actions=[{"click": ".nb-btn"}, {"focus": ".nb-dialog pre"}, {"key": "Tab"}])["activeK"] == "prev"
+    assert _smoke(tmp_path, "", [s, s2], [p, q], actions=[{"click": ".nb-btn"}, {"focus": "[data-k=prev]"}, {"key": "Tab", "shift": True}])["activeK"] == "box scroll"  # 끝 칸은 Tab 으로 닿는 긴 글 상자(pre tabindex=0)
     empty = _smoke(tmp_path, "", [_session("s1")], actions=[{"click": ".nb-btn"}])
     assert "지금은 알릴 게 없어요." in empty["dialog"]
 
@@ -3522,7 +3522,7 @@ def test_post_colors_are_assigned_by_role():
     # 버튼 말씨: 남색 선 + 아래 단단한 그림자, 승인(초록)·위험(빨강)은 역할 속성으로만
     assert "border: 1.5px solid var(--btn-edge); background: var(--btn-face); color: var(--text); box-shadow: 0 2px 0 var(--btn-drop);" in css
     assert '.pill[data-color-role="ok"] { border-color: var(--ok-fill); background: var(--ok-fill);' in css and '.pill[data-color-role="err"] { border-color: var(--err-fill); background: var(--err-fill);' in css
-    assert ':root[data-theme="post"] :focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }' in css
+    assert ':root[data-theme="post"] :focus-visible { outline: 2px solid var(--c-focus, var(--focus)); outline-offset: 2px; }' in css
     # 답을 기다리는 표시는 알림(파랑), 그 안에서 승인·계획은 경고, PR 검사 실패는 오류
     assert ".po-st-turn { background: var(--ask-fill); color: var(--on-ask); }" in css and '.po-st-turn[data-color-role="warn"] { background: var(--warn-fill);' in css and '.po-st-turn[data-color-role="err"] { background: var(--err-fill);' in css
     assert ".po-stc-err { color: var(--err); }" in css and ".prail-badge { position: absolute; top: 8px; right: 16px; width: 10px; height: 10px; border-radius: 50%; background: var(--ask-fill); }" in css
@@ -3542,7 +3542,7 @@ def test_post_notice_bubble_is_a_button_colored_by_kind():
         assert f'.top .nb-bubble[data-color-role="{tone}"] {{ --bub-bg:' in css, tone
     assert ".top .nb-say:hover span { text-decoration: none; }" in css  # 링크처럼 밑줄이 생기지 않는다
     assert ".top .nb-bubble:has(.nb-say:hover) { transform: translateY(-1px);" in css and ".top .nb-bubble:has(.nb-say:active) { transform: translateY(2px);" in css  # 올리면 뜨고 누르면 내려간다
-    assert ".top .nb-bubble :focus-visible { outline: 2.5px solid var(--focus);" in css
+    assert ".top .nb-bubble :focus-visible { outline: 2px solid var(--c-focus, var(--focus));" in css
     nb = css.split("알림 말풍선: 위쪽 줄 안", 1)[1].split("새 작업(시안 new)", 1)[0]
     assert not re.findall(r"#[0-9a-fA-F]{6}\b", re.sub(r"--bub-hover: #[0-9A-Fa-f]{6}", "", re.sub(r"/\*.*?\*/", "", nb, flags=re.S)))  # 색은 역할 변수로만(올렸을 때 채움 넷은 예외)
     root = css.split(':root[data-theme="post"] {', 1)[1].split("\n}", 1)[0]
@@ -3598,7 +3598,7 @@ def test_notice_assets_wired_and_css_uses_variables_only():
     nb = app[app.index("알림 말풍선 · 팝업 · 계정 한도(#1016)"):app.index("첫 화면 · 자동 점검 (시안 01)")]
     assert "innerHTML" not in nb and 'role: \'dialog\'' in nb and "aria-modal" in nb and "'Escape'" in nb
     # 검토 반영: NodeList 에는 filter 가 없다(진짜 브라우저), 같은 알림이면 팝업을 통째로 다시 만들지 않는다, 답하는 동안은 넘기지 않는다
-    assert "Array.prototype.slice.call(nb.dlg.querySelectorAll" in nb and not re.search(r"querySelectorAll\([^)]*\)\.(filter|map)", nb)
+    assert "window.BHTrap(nb.dlg" in nb and not re.search(r"querySelectorAll\([^)]*\)\.(filter|map)", nb)  # Tab 가둠·Esc·inert 는 BHTrap(flow-ui.js)이 맡는다
     assert "patchChildren(nb.dlg" in nb and "clear(nb.dlg)" not in nb
     assert re.search(r"function nbMove\(step\) \{[^}]*nb\.busy", nb)
 
@@ -3951,7 +3951,7 @@ def test_post_new_task_extra_cases_X1():
     # 아주 긴 폴더 이름: 제목·눈썹은 어디서든 줄을 바꾸고, 위쪽 줄은 알림·테마 단추 대신 이름만 줄어든다
     assert ':root[data-theme="post"] .ptitle .eb, :root[data-theme="post"] .ptitle h1 { overflow-wrap: anywhere; }' in css
     assert ':root[data-theme="post"] #app > .top > :not(.ptop-proj):not(.sp):not(.ptop-lim) { flex-shrink: 0; }' in css and ".ptop-proj b { flex: 0 1 auto; min-width: 0;" in css
-    assert ':root[data-theme="post"] #new-title:focus, :root[data-theme="post"] main h1[tabindex="-1"]:focus' in css
+    assert ':root[data-theme="post"] #new-title:focus:not(:focus-visible), :root[data-theme="post"] main h1[tabindex="-1"]:focus:not(:focus-visible)' in css
 
 
 def test_post_new_task_extra_cases_X3():
@@ -4009,7 +4009,7 @@ def test_post_x2_data_screens_source_and_css():
     # Tab 건너뛰기 링크: Post 만(Sauce 에서는 hidden), 레일보다도 앞, 목록 맨 앞에 하나 더, 포커스가 올 때만 보임
     assert "var on = isPostTheme(), r = document.getElementById('root');" in app and "document.addEventListener('bh-theme', syncSkip);" in app and "skipEl.parentNode.removeChild(skipEl)" in app  # Sauce 에는 붙이지 않는다
     assert "root.appendChild(appEl); syncSkip();" in app and "text: '세션 목록 건너뛰기' }), tabs, list," in app and "text: '본문으로 건너뛰기'" in app
-    assert ":root[data-theme=\"post\"] .po-skip:not(:focus) { position: absolute; width: 1px; height: 1px;" in css and ":root[data-theme=\"post\"] #main:focus { outline: none; }" in css
+    assert ":root[data-theme=\"post\"] .po-skip:not(:focus) { position: absolute; width: 1px; height: 1px;" in css and ":root[data-theme=\"post\"] #main:focus:not(:focus-visible) { outline: none; }" in css
 
 
 def test_post_x2_docs_old_versions_stay_open_when_picked():

@@ -189,7 +189,7 @@
                  (불러오는 중·세션 0개로 메모가 잠깐 없어졌다 돌아와도 같은 사람이면 닫힌 채다).
          over: 「전체 보기」 중. 아무도 보지 않으니 메모가 없고, 사용자가 누군가를 고를 때까지 장면을 돌리지 않는다.
          told: 장면에 마지막으로 알린 것(세션 id | null = 스스로 고르기). undefined 면 다음에 꼭 다시 알린다. */
-      var pickId = null, pickKind = '', shutId = null, over = false, told = null, saidOpen = false;
+      var memoOpener = null, pickId = null, pickKind = '', shutId = null, over = false, told = null, saidOpen = false;
       var approvals = h('div', { class: 'approvals light po-panel po-mini' });
       var recent = h('div', { class: 'light po-panel po-mini', 'data-recent': '1' });
       /* 이번 주에 뽑은 산출물 수: 숫자 칸 줄에 따로 있던 것을 최근 산출물 칸 머리 바로 아래로 옮겼다(recentCard 가 머리를 그린 직후 부른다). 0 개와 확인 못 함은 그 칸의 문장이 이미 말한다 */
@@ -401,6 +401,7 @@
         memoId = next;
         inScene = !!(next && inList(next));
         memo.hidden = memoHidden();
+        if (!memo.hidden) { var ae = memo.ownerDocument.activeElement; if (ae && ae !== memo.ownerDocument.body && !memo.contains(ae)) memoOpener = ae; }  // 메모를 연 곳(장면의 사람·버튼). 닫을 때 초점을 여기로 돌려준다
         syncFocus(pickId ? pickId : lead ? null : next);
         if (ps) personMemo(ps);
         if (!it) { if (!ps) placeMemo(); announceMemo(); if (ps) focusIn(fi); reconcile(); return; }
@@ -439,7 +440,8 @@
         if (memo.hidden || !memoId || memo.style.visibility === 'hidden' || !memo.getClientRects().length) return false;  // 안 보이는 메모(자리를 기다리는 중 · 장면이 작은 창에 가 있음)는 닫을 것이 없다
         var had = memo.contains(memo.ownerDocument.activeElement);
         shutId = memoId; memo.hidden = true; refocus = -1; tellOpen();
-        if (had) { var b = slots.sceneHost.querySelector('.of-btn.is-ask:not(:disabled)') || slots.sceneHost.querySelector('.of-btn:not(:disabled)'); if (b) b.focus({ preventScroll: true }); }
+        if (had && memoOpener && memoOpener.isConnected && !memoOpener.disabled) memoOpener.focus({ preventScroll: true });
+        else if (had) { var b = slots.sceneHost.querySelector('.of-btn.is-ask:not(:disabled)') || slots.sceneHost.querySelector('.of-btn:not(:disabled)'); if (b) b.focus({ preventScroll: true }); }
         return true;
       }
       function closeBtn() {

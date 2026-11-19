@@ -81,8 +81,8 @@
 .tb-paper { border: 1px solid var(--lline); border-radius: 14px; background: #fff; color: #14201e; }
 .tb-ptool { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid #e3e8e6; font-size: 12.5px; }
 .tb-pbody { display: flex; flex-direction: column; gap: 6px; padding: 20px 26px; font-size: 13.5px; line-height: 1.75; overflow-wrap: anywhere; }
-.tb-pbody h3 { margin: 8px 0 0; font-size: 14px; font-weight: 600; }
-.tb-pbody h3:first-child { margin-top: 0; }
+.tb-pbody :is(h2, h3) { margin: 8px 0 0; font-size: 14px; font-weight: 600; }
+.tb-pbody :is(h2, h3):first-child { margin-top: 0; }
 .tb-pbody .mono { font-size: 12px; }
 .tb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .tb-submit:disabled { opacity: .45; }
@@ -101,3 +101,9 @@
 .tb-simrow .tag { align-self: center; flex: none; }  /* 제목이 두 줄이어도 칩은 알약 그대로 */
 .ask .sub.tb-askerr { color: var(--attn); }
 
+/* 대화상자 머리(모든 테마): 제목 + 오른쪽 위 닫기(✕) */
+.modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.modal-head .modal-h { flex: 1 1 auto; min-width: 0; }
+.modal-x { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; margin: -6px -8px 0 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
+.modal-x:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.modal-h:focus:not(:focus-visible) { outline: none; }

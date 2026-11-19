@@ -44,7 +44,7 @@
 }
 :root[data-theme="post"] .ptitle h1 { font-weight: 800; letter-spacing: -.03em; }
 :root[data-theme="post"] .ptitle .eb, :root[data-theme="post"] .ptitle h1 { overflow-wrap: anywhere; }  /* 공백 없는 아주 긴 폴더 이름이 좁은 폭에서 화면 밖으로 밀지 않게 */
-:root[data-theme="post"] #new-title:focus, :root[data-theme="post"] main h1[tabindex="-1"]:focus, :root[data-theme="post"] .main h1[tabindex="-1"]:focus { outline: none; }
+:root[data-theme="post"] #new-title:focus:not(:focus-visible), :root[data-theme="post"] main h1[tabindex="-1"]:focus:not(:focus-visible), :root[data-theme="post"] .main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 :root[data-theme="post"] .newp .note-attn { overflow-wrap: anywhere; }  /* 오류 문구에 든 공백 없는 긴 파일·폴더 이름이 좁은 폭에서 화면 밖으로 밀지 않게 */
 :root[data-theme="post"] .ptitle h1.sess-title { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }  /* 긴 세션 제목은 한 줄(#1042) */
 
@@ -327,7 +327,7 @@
 :root[data-theme="post"] .po-dc-h .pill { flex: none; margin-left: auto; }
 :root[data-theme="post"] .po-dc[role="button"] { cursor: pointer; }
 :root[data-theme="post"] .po-dc[role="button"]:hover { border-color: var(--line2); background: var(--paper2); }
-:root[data-theme="post"] .po-dc[role="button"]:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+:root[data-theme="post"] .po-dc[role="button"]:focus-visible { outline: 2px solid var(--c-focus, var(--focus)); outline-offset: 2px; }
 :root[data-theme="post"] .po-dc-wait + .pill { margin-left: 0; }
 :root[data-theme="post"] .po-dc-b { display: grid; gap: 12px; margin-top: 14px; }
 :root[data-theme="post"] .po-dc-q { margin: 0; font-size: 17px; line-height: 1.4; font-weight: 700; letter-spacing: -.02em; overflow-wrap: anywhere; }
@@ -354,7 +354,7 @@
 /* 메모 닫기(×): 누르면 메모만 접힌다(장면의 줌·조명은 그대로). 테두리 없는 작은 단추, 올리면 바탕이 생긴다 */
 :root[data-theme="post"] .po-memo-x { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: -5px -8px -5px 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
 :root[data-theme="post"] .po-memo-x:hover { background: var(--surface); color: var(--text); }
-:root[data-theme="post"] .po-memo-x:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 1px; }
+:root[data-theme="post"] .po-memo-x:focus-visible { outline: 2px solid var(--c-focus, var(--focus)); outline-offset: 2px; }
 :root[data-theme="post"] .po-memo-q { margin: 8px 0 4px; font-size: 17px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; }
 :root[data-theme="post"] .po-memo-s { margin: 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 /* 장면 위에 뜬 메모는 높이를 묶는다(긴 질문·긴 제목이 아래 버튼 줄을 덮거나 틀 밖으로 잘리지 않게): 질문 세 줄, 제목 한 줄. 꼬리가 상자 밖에 있어 상자를 스크롤 칸으로 만들 수는 없다. 전체 글은 title 과 아래 덱 카드에 있다 */
@@ -584,7 +584,7 @@
 :root[data-theme="post"] .po-ipanel > * { min-width: 0; max-width: 100%; }
 :root[data-theme="post"] .po-ipanel .docs-wrap, :root[data-theme="post"] .po-ipanel .docs-pane, :root[data-theme="post"] .po-ipanel .docs-list { min-width: 0; max-width: 100%; }
 :root[data-theme="post"] .po-ipanel[hidden] { display: none; }
-:root[data-theme="post"] .po-ih { margin: 0; font-size: 13px; font-weight: 600; color: var(--lmuted); }
+:root[data-theme="post"] h2.po-ih, :root[data-theme="post"] .light h2.po-ih { margin: 0; font-size: 13px; font-weight: 600; color: var(--lmuted); }
 :root[data-theme="post"] .po-ipanel .docs > h2.eb { display: none; }  /* 탭 제목(.po-ih)이 이미 "만든 산출물" — 한 번만 */
 :root[data-theme="post"] .po-ipanel .empty,:root[data-theme="post"] .po-rside .empty { margin: 0; font-size: 13px; color: var(--lmuted); }
 :root[data-theme="post"] .po-ipanel .sess-side { max-width: none; flex: none; }
@@ -660,7 +660,7 @@
 :root[data-theme="post"] .po-rmain > details.more > summary { min-height: 44px; font-size: 13.5px; font-weight: 600; color: var(--sec); cursor: pointer; }
 :root[data-theme="post"] .po-rmain > details.more[open] { padding-bottom: 14px; }
 :root[data-theme="post"] .po-rside { position: sticky; top: 0; gap: 12px; padding: 20px; border-radius: var(--rc); background: var(--paper); }
-:root[data-theme="post"] .po-rside h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--lmuted); }
+:root[data-theme="post"] .po-rside h2.po-rh { margin: 0; font-size: 13px; font-weight: 600; color: var(--lmuted); }
 :root[data-theme="post"] .po-rside dl.tech { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin: 0; }
 :root[data-theme="post"] .po-rside dl.tech dt { font-size: 11.5px; color: var(--lmuted); }
 :root[data-theme="post"] .po-rside dl.tech dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
@@ -731,11 +731,11 @@
 :root[data-theme="post"] .pill.off, :root[data-theme="post"] .chip.off { border: 1.5px dashed var(--bd); background: transparent; color: var(--lmuted); box-shadow: none; }
 :root[data-theme="post"] .pill.quiet-edge { border-color: transparent; box-shadow: none; }
 /* 초점: 버튼 선이 남색이라 초점 고리는 파랑으로 따로 보인다 */
-:root[data-theme="post"] :focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+:root[data-theme="post"] :focus-visible { outline: 2px solid var(--c-focus, var(--focus)); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { :root[data-theme="post"] .btn, :root[data-theme="post"] .pill, :root[data-theme="post"] .prail-new, :root[data-theme="post"] .nb-bubble, :root[data-theme="post"] .nb-btn { transition: none; } }
 :root[data-theme="post"] .input, :root[data-theme="post"] .textarea, :root[data-theme="post"] .light .input, :root[data-theme="post"] .light .textarea, :root[data-theme="post"] .tb-fld { border: 1.5px solid var(--bd); background-color: var(--field); color: var(--text); border-radius: 10px; }
 :root[data-theme="post"] .textarea { border-radius: 12px; }
-:root[data-theme="post"] .input:focus, :root[data-theme="post"] .textarea:focus, :root[data-theme="post"] .tb-fld:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+:root[data-theme="post"] .input:focus, :root[data-theme="post"] .textarea:focus, :root[data-theme="post"] .tb-fld:focus { outline: 2px solid var(--c-focus, var(--focus)); outline-offset: 2px; }
 /* 드롭다운 화살표: background 줄임말(위 칸·app.css .light .input)이 그림·반복·자리를 지워 라이트에선 화살표가 없고 다크에선 그림이 칸 전체에 깔렸다 — 넷을 함께, .light 안에서도 이기게 */
 :root[data-theme="post"] select.input, :root[data-theme="post"] .light select.input { background-repeat: no-repeat; background-position: right 18px center; background-size: 12px 8px; }
 :root[data-theme="post"] select.input, :root[data-theme="post"] .light select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23445069' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
@@ -853,7 +853,7 @@
 :root[data-theme="post"] .top .nb-go { flex: none; margin-left: -2px; }
 :root[data-theme="post"] .top .nb-x { flex: none; display: inline-flex; align-items: center; width: auto; height: auto; padding: 0 11px 0 10px; border: 0; border-left: 1.5px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 0 8.5px 8.5px 0; background: transparent; color: inherit; font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 :root[data-theme="post"] .top .nb-x:hover { background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
-:root[data-theme="post"] .top .nb-bubble :focus-visible { outline: 2.5px solid var(--focus); outline-offset: 3px; }
+:root[data-theme="post"] .top .nb-bubble :focus-visible { outline: 2px solid var(--c-focus, var(--focus)); outline-offset: 2px; }
 @container shell (max-width: 760px) {
   :root[data-theme="post"] .top .nb-host:has(.nb-bubble:not([hidden])) { order: 9; flex: 1 1 100%; }
   :root[data-theme="post"] .top .nb-host .nb-bubble { flex: 1 1 auto; max-width: none; margin: 0; left: auto; right: auto; width: auto; min-width: 0; }
@@ -873,7 +873,7 @@
 :root[data-theme="post"] .po-launch { gap: 10px; padding: 14px; border-radius: calc(var(--rc) + 4px); }
 :root[data-theme="post"] .po-launch .assist-wrap { display: block; }
 :root[data-theme="post"] .po-launch #brief { min-height: 84px; padding: 6px 8px; border: 0; background: transparent; font-size: 18px; line-height: 1.5; border-radius: 0; resize: none; outline: none; box-shadow: none; }
-:root[data-theme="post"] .po-launch #brief::placeholder { color: var(--lmuted); }
+:root[data-theme="post"] .po-launch #brief::placeholder { color: var(--c-neutral-fg-muted); }
 :root[data-theme="post"] .po-compbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 :root[data-theme="post"] .po-compbar .sp { flex: 1 1 0; }
 :root[data-theme="post"] .po-compbar .refbox { display: inline-flex; align-items: center; gap: 8px; width: auto; max-width: 100%; padding: 8px 14px; border: 1.5px dashed var(--bd); border-radius: 10px; font-size: 13px; color: var(--sec); text-align: left; }
@@ -894,7 +894,7 @@
 :root[data-theme="post"] .po-nleft .kinds-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 :root[data-theme="post"] .po-nleft .kinds-more .lm { color: var(--muted); }
 :root[data-theme="post"] .po-flow { align-self: start; gap: 14px; padding: 20px; border-radius: var(--rc); background: var(--paper); }
-:root[data-theme="post"] .po-fh { margin: 0; font-size: 13px; font-weight: 600; color: var(--lmuted); }
+:root[data-theme="post"] .light h2.po-fh { margin: 0; font-size: 13px; font-weight: 600; color: var(--lmuted); }
 :root[data-theme="post"] .po-flow .flow { display: grid; gap: 0; }
 :root[data-theme="post"] .po-flow .fs { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 8px 0; border: 0; border-radius: 0; background: transparent; font-size: 13px; }
 :root[data-theme="post"] .po-flow .fs:not(:last-child)::after { content: ""; position: absolute; left: 11.5px; top: 32px; bottom: -8px; width: 1px; background: var(--bd); }
@@ -1117,7 +1117,7 @@
 :root[data-theme="post"] .attach-note::before { content: "! "; font-weight: 800; }
 :root[data-theme="post"] .comp { border: 1.5px solid var(--bd); background: var(--field); }
 :root[data-theme="post"] .comp-in { color: var(--text); }
-:root[data-theme="post"] .comp:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+:root[data-theme="post"] .comp:focus-within, :root[data-theme="post"] .po-launch:focus-within { outline: 2px solid var(--c-focus, var(--focus)); outline-offset: 2px; }
 :root[data-theme="post"] .comp { position: relative; }
 :root[data-theme="post"] .comp .assist-wrap { position: static; }  /* `/`·`@` 목록이 입력칸(좁은 화면에서 200px 남짓)이 아니라 입력 줄 전체 너비를 쓴다 — 390 에서 설명이 한두 글자씩 끊겼다 */
 :root[data-theme="post"] .contbox .cont-in { border-color: var(--bd); color: var(--text); background: var(--field); }
@@ -1209,10 +1209,34 @@
 :root[data-theme="post"] .po-skip:not(:focus) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 :root[data-theme="post"] .po-skip { display: block; padding: 8px 14px; border: 1.5px solid var(--bd); border-radius: 10px; background: var(--paper); color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none; }
 :root[data-theme="post"] .po-skip-top:focus, :root[data-theme="post"] .po-skip-rail:focus { position: fixed; top: 8px; left: 8px; z-index: 200; }  /* 접힌 칸은 좁아 그 안에 펼치면 고리가 밀리니 위 링크와 같은 자리에 띄운다 */
-:root[data-theme="post"] #main:focus { outline: none; }
+:root[data-theme="post"] #main:focus:not(:focus-visible) { outline: none; }
 :root[data-theme="post"] #main { scroll-margin-top: 88px; }  /* 좁은 화면에서 건너뛰어 내려오면 위에 붙는 메뉴줄에 본문 머리가 가리지 않게(산출물 미리보기와 같은 값) */
 /* 노란 띠(MCP 연결 안 됨)는 어두운 모드에서도 밝은 노랑이라, 띠 안 「다시 연결하지 못했어」 는 어두운 모드의 밝은 --attn 대신 라이트와 같은 진한 갈색(6회차 실화면) */
 :root[data-theme="post"] .banner .mcp-err { color: #8A4B00; }  /* 노랑(#FFD66B) 위 4.5:1 이상. 밝은 모드의 --warn 과 같은 값 */
 /* 설정 · 계정 한도 켜기 확인의 「지금」「바꾼 뒤」 이름표: app.css 의 Sauce 색(#55625f)이라 어두운 바탕에서 거의 안 보였다 → Post 흐린 글 색. 아래 안내 문장이 명령 글에 붙어 있던 것도 위 문장과 같은 간격(7회차 실화면) */
 :root[data-theme="post"] .limits-confirm .lcmd > span { color: var(--lmuted); }
 :root[data-theme="post"] .limits-confirm .lcmd + p { margin-top: 10px; }
+
+/* 누를 수 있는 것은 24px 이상(R-A11Y-1). 문장 속 링크는 예외라 건드리지 않는다. 아이콘 단추는 32px 이상 */
+:root[data-theme="post"] a.ptop-ver,
+:root[data-theme="post"] a.po-dc-s,
+:root[data-theme="post"] a.lm,
+:root[data-theme="post"] a.tb-gh,
+:root[data-theme="post"] button.skiplink,
+:root[data-theme="post"] button.textbtn,
+:root[data-theme="post"] button.disclose,
+:root[data-theme="post"] button.tb-again { display: inline-flex; align-items: center; min-height: 24px; }
+:root[data-theme="post"] button.swrow { display: flex; }
+:root[data-theme="post"] summary { min-height: 24px; }
+:root[data-theme="post"] .comp-in { min-height: 24px; }
+:root[data-theme="post"] .pickrow input[type=checkbox], :root[data-theme="post"] .cand input[type=checkbox], :root[data-theme="post"] .browser input[type=checkbox] { min-width: 24px; min-height: 24px; }
+:root[data-theme="post"] .po-memo-x,
+:root[data-theme="post"] .nb-close,
+:root[data-theme="post"] .iconbtn,
+:root[data-theme="post"] .modal-x { min-width: 32px; min-height: 32px; }
+/* 대화상자 머리: 제목과 오른쪽 위 닫기(✕) */
+:root[data-theme="post"] select.input { font: inherit; }
+:root[data-theme="post"] .po-ftabs .fold-btn { min-width: 32px; min-height: 32px; }
+:root[data-theme="post"] a.po-link { display: inline-flex; align-items: center; min-height: 24px; }
+:root[data-theme="post"] .fixpr .ft a { display: inline-flex; align-items: center; min-height: 24px; }
+:root[data-theme="post"] button.textbtn { min-width: 24px; }
