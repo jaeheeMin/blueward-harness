@@ -4540,6 +4540,7 @@
     setTimeout(first, 1200);
     loadSessions().then(function () { connectEvents(); }, function (e) { if (e.status !== 401) { connectEvents(); scheduleRetryIfDown(); } });
     setInterval(function () { if (headEl && renderedOnce) renderHead(location.pathname); }, 60000);  // 한도 풀리는 시각이 지나면 값을 내린다
+    setInterval(function () { if (!document.hidden && renderedOnce) loadLimits(); }, 30000);  // 한도는 세션 이벤트가 없어도 다시 읽는다(상태줄이 새 값을 쓴 뒤에도 '한도 확인 못 함' 에 머물던 것)
     if (window.ResizeObserver) new ResizeObserver(function () { if (collapsed === null) scheduleSide(); }).observe(root);
   }
   function scheduleRetryIfDown() { if (conn.state === 'down') scheduleRetry(); }
