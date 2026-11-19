@@ -3527,7 +3527,7 @@ def test_post_colors_are_assigned_by_role():
     # 도장·결재란: 승인/성공 = 초록(전에는 강조색 빨강)
     assert "border: 4px double var(--ok-line); color: var(--ok);" in css and "box-shadow: inset 0 0 0 1.5px var(--ok-fill);" in css
     app = (STATIC / "app.js").read_text(encoding="utf-8")
-    assert "'data-color-role': N.allowRole(r)" in app and "'data-color-role': verbs[0] === '이번만 지우기' ? 'err' : 'ok'" in app and "'data-color-role': 'ok', disabled: busy, text: '이 계획대로 진행하기'" in app
+    assert "'data-color-role': N.allowRole(r)" in app and "'data-color-role': verbs[0] === '이번만 지우기' ? 'err' : 'ok'" in app and "'data-color-role': 'ok' }, disabled: busy, text: '이 계획대로 진행하기'" in app
     assert "function turnTone(s)" in app and "turnTone: turnTone" in app
     home = (STATIC / "post-home.js").read_text(encoding="utf-8")
     assert "function toneOf(it)" in home and "'data-color-role': toneOf(it)" in home
@@ -4119,7 +4119,7 @@ def test_post_sweep_design_fixes_css():
     assert ':root[data-theme="post"] .assist-item .nm { font-family: var(--code); flex: 0 0 auto; max-width: 60%; }' in css
     assert ':root[data-theme="post"] .comp { position: relative; }' in css and ':root[data-theme="post"] .comp .assist-wrap { position: static; }' in css
     # 설정 계정 한도 확인의 「바꾸기」는 주 단추, 홈 검토 요청 칸의 PR 링크는 밑줄
-    assert "class: 'pill', 'data-limits-confirm-yes': '1'" in app
+    assert "legacy: 'pill', attrs: { 'data-limits-confirm-yes': '1' }" in app
     yes = re.search(r"([^{}]*\.pill\[data-limits-confirm-yes\] \{)\s*border-color: var\(--pri\); background: var\(--pri\); color: var\(--on-pri\);", css)
     assert yes and ".pill.dark" in yes.group(1)  # 주 단추(.pill.dark)와 같은 규칙에 묶여 있다(역할 색: 주 = 남색)
     assert ':root[data-theme="post"] .po-prslot a.lm, :root[data-theme="post"] .approvals a.lm { color: var(--lightink); text-decoration: underline; text-underline-offset: 3px; }' in css
