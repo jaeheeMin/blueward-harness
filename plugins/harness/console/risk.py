@@ -813,7 +813,7 @@ def _uvx(args: list[str], ctx: dict):
     url = RULES.get("harness_engine_url")
     var = (ctx.get("engine_var") or "") if ctx.get("engine_seen") else ""
     if getattr(src, "esc", False) or not (var and src == "$" + var or isinstance(url, str) and re.fullmatch(url, src)):
-        return UNKNOWN, "엔진 주소가 하네스 저장소의 v숫자 판도 아니고, engine_spec.py 로 정한 값도 아니에요"
+        return UNKNOWN, "엔진 주소가 하네스 저장소의 v숫자 버전도 아니고, engine_spec.py 로 정한 값도 아니에요"
     m = re.fullmatch(r"checker\.([a-z_][a-z0-9_]*)", mod)
     modules = RULES.get("harness_modules")
     if not m or not isinstance(modules, dict) or m.group(1) not in modules:
@@ -835,9 +835,9 @@ def _segment(words: list[str], ctx: dict):
     var = ctx.get("engine_var")
     if var and list(words) == [f"{var}={_ENGINE_MARK}"]:
         if ctx.get("engine_seen"):
-            return UNKNOWN, "엔진 판 대입이 두 번이에요"
+            return UNKNOWN, "엔진 버전 대입이 두 번이에요"
         ctx["engine_seen"] = True  # 이 조각 뒤에서만 "$변수" 를 인정한다
-        return SAFE, "하네스 engine_spec.py 로 엔진 판을 정할 뿐이에요"
+        return SAFE, "하네스 engine_spec.py 로 엔진 버전을 정할 뿐이에요"
     # 앞에 붙은 환경변수(A=1 cmd)는 떼고 본다. 지우기·올리기는 그대로 위험이고, 읽기는 판정 못 함으로 낮춘다.
     skipped = 0
     while skipped < len(words) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[skipped]):
@@ -876,7 +876,7 @@ def _command(words: list[str], ctx: dict):
     if cmd == "[":
         var = ctx.get("engine_var")
         if var and ctx.get("engine_seen") and list(words) == ["[", "-n", "$" + var, "]"]:
-            return SAFE, "엔진 판이 정해졌는지만 확인해요"
+            return SAFE, "엔진 버전이 정해졌는지만 확인해요"
         return UNKNOWN, "[ 는 엔진 판 확인(`[ -n \"$변수\" ]`)만 판정해요"
     if cmd == "git":
         return _git(args, ctx)
@@ -941,10 +941,10 @@ def classify_bash(command: str, cwd: str = "", powershell: bool = False, harness
         ctx["idx"] = i
         if done:
             done -= 1
-            verdict, why = SAFE, "엔진 판을 못 정했을 때 멈추는 꼬리일 뿐이에요"
+            verdict, why = SAFE, "엔진 버전을 못 정했을 때 멈추는 꼬리일 뿐이에요"
         elif w[:1] == ["{"] and _engine_group_ok(segs, ops, i, ctx):
             done = 2
-            verdict, why = SAFE, "엔진 판을 못 정했을 때 멈추는 꼬리일 뿐이에요"
+            verdict, why = SAFE, "엔진 버전을 못 정했을 때 멈추는 꼬리일 뿐이에요"
         else:
             verdict, why = _segment(w, ctx)
         if verdict == SAFE:  # > · >> 로 파일에 쓰는 조각: 대상이 작업 폴더 안이고 쓰기 보호·비밀값 경로가 아닐 때만(Write 도구와 같은 기준, #1018)

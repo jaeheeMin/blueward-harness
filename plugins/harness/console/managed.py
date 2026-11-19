@@ -42,7 +42,7 @@ PERMISSION_LABELS = dict(PERMISSION_OPTIONS)
 # 살아 있는 세션에 set_permission_mode 를 보내고 control_response 를 기다리는 시간(초). 빈 값(기본)은 claude 쪽 이름 default 로 보낸다.
 MODE_REPLY_WAIT = 8.0
 AUTO_MODE = "auto"
-AUTO_UNAVAILABLE = ("auto 모드를 쓸 수 없는 것 같아요. 관리자가 꺼 뒀거나, 이 모델·Claude Code 판이 지원하지 않을 수 있어요. "
+AUTO_UNAVAILABLE = ("auto 모드를 쓸 수 없는 것 같아요. 관리자가 꺼 뒀거나, 이 모델·Claude Code 버전이 지원하지 않을 수 있어요. "
                     "그래서 다른 모드로 시작됐어요. 이유는 확인 못 함")
 DEFAULT_MODE_NAME = "default"
 # 플러그인 다시 불러오기: control_request(reload_plugins) 가 안 되면 user 메시지 /reload-plugins 로 대신한다(모델 비용 없는 합성 응답).
@@ -567,7 +567,7 @@ class Manager:
             time.sleep(RELOAD_POLL)
         text = proc.last_result
         if proc.last_error or not RELOADED.search(text):
-            return {"ok": False, "error": ("이 판은 지원하지 않는 듯해요: " + text.strip()[:100]) if text.strip() else "빈 응답이에요."}
+            return {"ok": False, "error": ("이 버전은 지원하지 않는 듯해요: " + text.strip()[:100]) if text.strip() else "빈 응답이에요."}
         errors = RELOAD_ERRORS.search(text)
         with self.store.lock:
             s = self.store.get(real)

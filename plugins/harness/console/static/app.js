@@ -832,7 +832,7 @@
     // 막지 않는 문제(하네스 새 판)는 홈을 그대로 열고 띠 한 줄로만 알린다. 내 차례 띠와 같이 있으면 둘 다 보인다.
     if (startData && startData.newVersion) {
       annEl.appendChild(link('/settings', { class: 'ann note', role: 'status' },
-        h('span', { text: '하네스 새 판 ' + startData.newVersion + '이 있어요 — 터미널에서 /harness:update 를 실행해 주세요' })));
+        h('span', { text: '하네스 새 버전 ' + startData.newVersion + '이 있어요 — 터미널에서 /harness:update 를 실행해 주세요' })));
     }
   }
 
@@ -884,8 +884,8 @@
       if (band) add({ id: 'merged:' + cs.id, kind: 'merged', sid: cs.id, href: '/s/' + encodeURIComponent(cs.id), sname: sessionTitle(cs), title: band, text: sessionTitle(cs) });
     }
     if (startData && startData.newVersion) {
-      add({ id: 'ver:' + startData.newVersion, kind: 'ver', sid: '', href: '/settings', sname: '', title: '하네스 ' + startData.newVersion + ' 판이 나왔어요',
-        text: startData.newVersion + ' 판이 나왔어요 — 터미널에서 /harness:update 를 실행해 주세요' });
+      add({ id: 'ver:' + startData.newVersion, kind: 'ver', sid: '', href: '/settings', sname: '', title: '하네스 ' + startData.newVersion + ' 버전이 나왔어요',
+        text: startData.newVersion + ' 버전이 나왔어요 — 터미널에서 /harness:update 를 실행해 주세요' });
     }
     items.forEach(function (it) { it.line = N ? N.bubbleLine(it, items.length) : it.title; });
     return items;
@@ -1246,7 +1246,7 @@
     return wrap;
   }
   function introView() {
-    var d = startData, blocking = d.blocking, names = { github: 'GitHub 연결', version: '하네스 판', claude: 'Claude Code 로그인' };
+    var d = startData, blocking = d.blocking, names = { github: 'GitHub 연결', version: '하네스 버전', claude: 'Claude Code 로그인' };
     if (introPage === 'project' && !blocking) return projectPickView();
     var rows = (d.checks && d.checks.length ? d.checks : ['github', 'version', 'claude'].map(function (id) { return { id: id, name: names[id], state: 'wait', detail: '확인하는 중이에요' }; }));
     var CL = { ok: 'ok', fail: 'fail', old: 'wait', unknown: 'unk', wait: 'wait' };
@@ -1376,7 +1376,7 @@
     out.appendChild(h('div', { class: 'ptop-proj' }, h('i', { class: 'ptop-dot', 'aria-hidden': 'true' }), pick || h('b', { text: proj || 'Blueward Harness' }), folder && folder !== (pick ? pj && pj.name : proj) ? h('small', { text: folder }) : null));
     out.appendChild(h('span', { class: 'sp' }));
     if (window.BHNotice) out.appendChild(postLimits());  // 계정 한도: 늘 보인다(#1016)
-    if (postVer) out.appendChild(link('/settings', { class: 'ptop-ver', title: startData && startData.newVersion ? '새 판 ' + startData.newVersion + ' 이 있어요 — 터미널에서 /harness:update 를 실행해 주세요' : '지금 판 ' + postVer, 'aria-label': '하네스 ' + postVer + (startData && startData.newVersion ? ' · 새 판 ' + startData.newVersion + ' 이 있어요' : '') },
+    if (postVer) out.appendChild(link('/settings', { class: 'ptop-ver', title: startData && startData.newVersion ? '새 버전 ' + startData.newVersion + ' 이 있어요 — 터미널에서 /harness:update 를 실행해 주세요' : '지금 버전 ' + postVer, 'aria-label': '하네스 ' + postVer + (startData && startData.newVersion ? ' · 새 버전 ' + startData.newVersion + ' 이 있어요' : '') },
       'v' + postVer, startData && startData.newVersion ? h('i', { class: 'ptop-vdot', 'aria-hidden': 'true' }) : null));
     if (window.BHNotice) out.appendChild(noticeHost());
     out.appendChild(h('button', { type: 'button', class: 'ptop-theme', title: '테마 바꾸기 · 누르면 ' + nx.name, 'aria-label': '테마 ' + (cur ? cur.name : '') + ' · 누르면 ' + nx.name + '(으)로 바뀌어요', onClick: function () { var n = nextTheme(); window.BH.setTheme(n.id); } },
@@ -1679,7 +1679,7 @@
     }));
     var acts = [h('button', { type: 'button', class: 'pill dark', 'data-wn-ok': '1', text: '확인', onClick: function () {
       api('POST', '/api/whats-new/seen', {}).then(function () { whatsNew = null; whatsNote = ''; drawWhatsNew(); },
-        function (e) { whatsNote = '본 판을 남기지 못했어요 · ' + (e && e.message || ''); drawWhatsNew(); });
+        function (e) { whatsNote = '본 버전을 남기지 못했어요 · ' + (e && e.message || ''); drawWhatsNew(); });
     } })];
     if (cut < items.length) acts.unshift(h('button', { type: 'button', class: 'pill ghost', 'data-wn-more': '1', 'aria-expanded': String(whatsMore), text: whatsMore ? '접기' : '더 보기', onClick: function () { whatsMore = !whatsMore; drawWhatsNew(); } }));
     slot.appendChild(h('section', { class: 'wn', 'data-whats-new': '1' },
@@ -4330,7 +4330,7 @@
     // 확인할 폴더는 세션 목록이 온 뒤에 정해진다. 목록이 오거나 첫 세션의 폴더가 바뀌면 다시 읽는다.
     function loadConn(first) {
       var cwd = cwdNow();
-      if (first) api('GET', '/api/health').then(function (d) { conn.ver = d && d.version ? d.version + ' (이 콘솔이 실린 판)' : '확인 못 함'; },
+      if (first) api('GET', '/api/health').then(function (d) { conn.ver = d && d.version ? d.version + ' (이 콘솔이 실린 버전)' : '확인 못 함'; },
         function (e) { conn.ver = '확인 못 함 · ' + e.message; }).then(paintConn);
       if (!cwd && !loadedOnce) return;
       lastCwd = cwd || '';
@@ -4493,7 +4493,7 @@
 
       sec.appendChild(limitsSection());
 
-      sec.appendChild(set('연결 상태', h('div', null, crow('GitHub', conn.gh), crow('하네스 판', conn.ver), crow('프로젝트', conn.proj))));
+      sec.appendChild(set('연결 상태', h('div', null, crow('GitHub', conn.gh), crow('하네스 버전', conn.ver), crow('프로젝트', conn.proj))));
 
       sec.appendChild(set('처음 화면', h('div', null,
         h('button', { type: 'button', class: 'pill line', 'data-intro-again': '1', text: '처음 화면 다시 보기', onClick: function () { introForce = true; introSkip = false; introPage = 'welcome'; lsSet('bh-intro-page', null); if (!startData) startData = { firstRun: false, blocking: false, checks: [] }; renderRoute(); loadStart(false); } }),

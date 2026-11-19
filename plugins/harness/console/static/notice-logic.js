@@ -33,7 +33,7 @@
     perm: { tone: 'warn', word: '승인 요청', icon: 'shield' }, plan: { tone: 'warn', word: '계획 확인', icon: 'doc' },
     fix: { tone: 'err', word: '검사 실패', icon: 'wrench' }, blocked: { tone: 'err', word: '막혔어요', icon: 'close' }, api: { tone: 'err', word: '오류', icon: 'warn' },
     cannot: { tone: 'unk', word: '확인하지 못했어요', icon: 'help' },
-    merged: { tone: 'ok', word: '합쳐졌어요', icon: 'check' }, ver: { tone: 'info', word: '새 판', icon: 'bell' }
+    merged: { tone: 'ok', word: '합쳐졌어요', icon: 'check' }, ver: { tone: 'info', word: '새 버전', icon: 'bell' }
   };
   var KIND_UNKNOWN = { tone: 'info', word: '알림', icon: 'bell' };
   function kindMeta(kind) { return Object.prototype.hasOwnProperty.call(KIND, kind) ? KIND[kind] : KIND_UNKNOWN; }

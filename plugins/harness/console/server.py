@@ -161,11 +161,11 @@ def judge_version(loaded: str, latest: str | None) -> dict:
     """실린 판과 원격 최신 판 비교. old 는 막지 않는 문제, 원격을 못 읽으면 unknown(문제로 치지 않는다)."""
     mine, newest = parse_version(loaded), parse_version(latest)
     if mine is None:
-        return {"state": "unknown", "detail": "확인 못 함 · 실린 판을 읽지 못했어요"}
+        return {"state": "unknown", "detail": "확인 못 함 · 실린 버전을 읽지 못했어요"}
     if newest is None:
-        return {"state": "unknown", "detail": loaded + " · 최신 판은 확인 못 함"}
+        return {"state": "unknown", "detail": loaded + " · 최신 버전은 확인 못 함"}
     if mine < newest:
-        return {"state": "old", "detail": f"{loaded} → 새 판 {latest}", "latest": latest,
+        return {"state": "old", "detail": f"{loaded} → 새 버전 {latest}", "latest": latest,
                 "fix": "터미널에서 /harness:update 를 하면 돼요."}
     return {"state": "ok", "detail": loaded}
 
@@ -1261,7 +1261,7 @@ class App:
         rc, out = self.check_run(["gh", "api", "user", "--jq", ".login"], home)
         gh = dict(judge_github(rc, out, self.gh_installed()), id="github", name="GitHub 연결")
         ver = judge_version(self.version, self.remote_latest())
-        ver = dict(ver, id="version", name="하네스 최신 판" if ver["state"] == "ok" else "하네스 판")  # 시안 G-01: 최신이면 "하네스 최신 판"
+        ver = dict(ver, id="version", name="하네스 최신 버전" if ver["state"] == "ok" else "하네스 버전")  # 시안 G-01: 최신이면 "하네스 최신 버전"
         try:
             base = self.claude_cmd()
         except Exception:  # noqa: BLE001 - 못 찾으면 확인 못 함
@@ -1290,7 +1290,7 @@ class App:
                 got = self.cached(("remote-latest",), lambda: {"latest": self.remote_latest()})
                 ver = judge_version(loaded, got.get("latest") if isinstance(got, dict) else None)
                 state = CHECK_DONE if ver["state"] == "ok" else CHECK_FAIL if ver["state"] == "old" else CHECK_UNKNOWN
-                reason = f"더 새 판이 있어요({ver['latest']})" if state == CHECK_FAIL else "" if state == CHECK_DONE else str(ver.get("detail") or "")
+                reason = f"더 새 버전이 있어요({ver['latest']})" if state == CHECK_FAIL else "" if state == CHECK_DONE else str(ver.get("detail") or "")
                 with self.store.lock:
                     target = self.store.get(real)
                     if target is not None:
@@ -1351,19 +1351,19 @@ class App:
         seen = self.read_seen_version()
         cur_key = parse_version(current)
         if cur_key is None:
-            return 200, {"current": current, "seen": seen, "items": [], "reason": "콘솔이 실린 판을 몰라서 바뀐 점을 보여 줄 수 없어요"}
+            return 200, {"current": current, "seen": seen, "items": [], "reason": "콘솔이 실린 버전을 몰라서 바뀐 점을 보여 줄 수 없어요"}
         if seen is None or parse_version(seen) is None:  # 이 PC 에서 처음 — 첫 화면이 따로 있으니 옛 변경을 쏟지 않는다
             try:
                 self.save_seen_version(current)
             except OSError as e:
-                return 200, {"current": current, "seen": None, "items": [], "reason": f"본 판을 남기지 못했어요: {e}"}
+                return 200, {"current": current, "seen": None, "items": [], "reason": f"본 버전을 남기지 못했어요: {e}"}
             return 200, {"current": current, "seen": current, "items": []}
         seen_key = parse_version(seen)
         if seen_key > cur_key:  # 판을 내렸다
             try:
                 self.save_seen_version(current)
             except OSError as e:
-                return 200, {"current": current, "seen": seen, "items": [], "reason": f"본 판을 남기지 못했어요: {e}"}
+                return 200, {"current": current, "seen": seen, "items": [], "reason": f"본 버전을 남기지 못했어요: {e}"}
             return 200, {"current": current, "seen": current, "items": []}
         try:
             data = json.loads((self.plugin_root / "console" / WHATS_NEW_FILE).read_text(encoding="utf-8"))
@@ -1412,11 +1412,11 @@ class App:
 
     def a_whats_new_seen(self, g, q, b):
         if parse_version(self.version) is None:
-            raise HttpError(409, "콘솔이 실린 판을 몰라서 본 판을 남길 수 없어요.")
+            raise HttpError(409, "콘솔이 실린 버전을 몰라서 본 버전을 남길 수 없어요.")
         try:
             self.save_seen_version(self.version)
         except OSError as e:
-            raise HttpError(500, f"본 판을 남기지 못했어요: {e}")
+            raise HttpError(500, f"본 버전을 남기지 못했어요: {e}")
         return 200, {"seen": self.version}
 
     def a_flow_set(self, g, q, b):

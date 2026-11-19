@@ -250,7 +250,7 @@
           return;
         }
         if (e.key !== 'j' && e.key !== 'k') return;
-        e.preventDefault(); step(e.key === 'j' ? 1 : -1);
+        e.preventDefault(); step(e.key === 'k' ? 1 : -1);  // J 이전 · K 다음(사용자 2026-11-19)
       }
       document.addEventListener('keydown', onKey);
 
@@ -444,7 +444,7 @@
         if (!items.some(function (it) { return it.id === topId; })) topId = items[0] ? items[0].id : null;
         // 머리에는 숫자를 두지 않는다: 몇 명인지는 장면 아래 정리 줄(상태별)과 장면 버튼 「나를 찾는 사람 N」 이 말한다. 이름은 그 버튼과 같다(같은 사람들, 같은 순서)
         var head = h('header', { class: 'po-ph' }, h('h2', { text: '나를 찾는 사람' }),
-          items.length > 1 ? h('span', { class: 'po-hint', text: 'J · K 다음 · 이전' }) : null);
+          items.length > 1 ? h('span', { class: 'po-hint', text: 'J · K 이전 · 다음' }) : null);
         var stack = h('div', { class: 'po-stack' });
         if (!items.length) stack.appendChild(h('p', { class: 'quiet', text: '지금은 나를 찾는 사람이 없어요.' }));
         items.forEach(function (it) {
@@ -454,10 +454,12 @@
           var w = kit.waited(from);
           var attrs = it.kind === 'turn' ? { 'data-call': s.id } : { 'data-call-block': s.id, 'data-block-kind': it.kind === 'unk' ? 'cannot_check' : 'blocked' };
           var hd = h('div', { class: 'po-dc-h' }, PS.avatar(s.id, st), stMark(it.kind, toneOf(it)),
-            h('span', { class: 'po-dc-kind', text: kindLabel(it) }), kit.link(href, { class: 'po-dc-s', text: name }),
+            h('span', { class: 'po-dc-kind', text: kindLabel(it) }), top ? kit.link(href, { class: 'po-dc-s', text: name }) : h('span', { class: 'po-dc-s', text: name }),
             it.more || w ? h('span', { class: 'po-dc-wait', text: [it.more ? '요청 +' + it.more : '', w].filter(Boolean).join(' · ') }) : null,  // 한 묶음(좁은 폭에서 시각만 다음 줄로 떨어져 왼쪽에 붙지 않게)
-            top ? null : h('button', { type: 'button', class: 'pill line sm', 'aria-expanded': 'false', 'aria-label': name + ' 펼치기', text: '열기', onClick: function () { pickTop(it.id); } }));
-          stack.appendChild(h('article', Object.assign({ class: 'po-dc po-dc-' + it.kind + (top ? ' is-top' : ''), 'data-color-role': toneOf(it) }, attrs), hd, top ? cardBody(it) : null));
+            null);  // 「열기」 단추 대신 줄 전체를 누른다(사용자 2026-11-19)
+          var pick = top ? {} : { role: 'button', tabindex: '0', 'aria-expanded': 'false', 'aria-label': name + ' · ' + kindLabel(it) + ' 펼치기',
+            onClick: function () { pickTop(it.id); }, onKeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickTop(it.id); } } };
+          stack.appendChild(h('article', Object.assign({ class: 'po-dc po-dc-' + it.kind + (top ? ' is-top' : ''), 'data-color-role': toneOf(it) }, attrs, pick), hd, top ? cardBody(it) : null));
         });
         deckSlot.appendChild(h('section', { class: 'light po-panel po-deck', 'aria-label': '나를 찾는 사람' }, head, stack));
         focusBack(mark);

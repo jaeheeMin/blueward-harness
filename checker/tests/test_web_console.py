@@ -1931,14 +1931,14 @@ def test_stop_waits_until_port_is_released_and_start_retries_while_in_use(tmp_pa
     ({"app": "harness-console", "version": "1.2.3", "pending": 0}, "same", ""),
     ({"app": "harness-console", "version": "1.2.2", "pending": 0}, "restart", "1.2.2 → 1.2.3"),
     ({"app": "harness-console", "version": "1.2.2", "pending": 2}, "keep", "2건"),
-    ({"app": "harness-console", "version": "1.2.2"}, "keep", "옛 판"),  # 옛 판이어도 대기 수를 모르면 끄지 않는다(0.10.164 가 이 모양)
+    ({"app": "harness-console", "version": "1.2.2"}, "keep", "옛 버전"),  # 옛 버전이어도 대기 수를 모르면 끄지 않는다(0.10.164 가 이 모양)
     ({"app": "harness-console", "version": "1.2.2", "pending": "x"}, "keep", "확인하지 못"),
-    ({"app": "harness-console", "version": "1.3.0", "pending": 0}, "same", ""),  # 서버가 더 새 판이면 그대로 쓴다(폴더마다 플러그인 판이 다를 수 있다)
+    ({"app": "harness-console", "version": "1.3.0", "pending": 0}, "same", ""),  # 서버가 더 새 버전이면 그대로 쓴다(폴더마다 플러그인 판이 다를 수 있다)
     ({"app": "harness-console", "version": "1.3.0", "pending": 4}, "same", ""),
     ({"app": "harness-console", "version": "1.2.10", "pending": 0}, "same", ""),  # 숫자로 비교한다(문자열이면 1.2.10 < 1.2.3)
-    ({"app": "harness-console"}, "keep", "판을 확인하지 못"),  # 판이 없으면 옛 판인지 알 수 없다
+    ({"app": "harness-console"}, "keep", "버전을 확인하지 못"),  # 판이 없으면 옛 버전인지 알 수 없다
     ({"app": "harness-console", "version": "abc", "pending": 0}, "keep", "확인하지 못"),
-    (None, "keep", "판을 확인하지 못"),
+    (None, "keep", "버전을 확인하지 못"),
 ])
 def test_open_judge_running(health, action, needle):
     got, text = console_open.judge_running(health, "1.2.3")
@@ -2158,7 +2158,7 @@ def test_follow_up_prompt_does_not_replace_session_title(browser):
     ("[Pasted text #1 +20 lines]\n이 로그 분석해줘", "이 로그 분석해줘"),
     ('<cross-session-message from="uds:abc">PR 병합했어</cross-session-message>', "다른 세션: PR 병합했어"),
     ('<cross-session-message from="uds:abc">  </cross-session-message>', ""),
-    ('<cross-session-message from="uds:\\\\.\\pipe\\LOCAL\\cc-msg-3c6d1', ""),  # 옛 판이 60자로 잘라 저장한 이름
+    ('<cross-session-message from="uds:\\\\.\\pipe\\LOCAL\\cc-msg-3c6d1', ""),  # 옛 버전이 60자로 잘라 저장한 이름
     ('<cross-session-message from="uds:x">\n#685 검사 끝났어\n</cross-session-message>', "다른 세션: #685 검사 끝났어"),
     ("<task-notification>\n<task-id>1</task-id>\n</task-notification>", ""),
     ("<task-notification>끝까지 닫히지 않음\n본문", ""),
@@ -6242,7 +6242,7 @@ def test_start_checks_follow_skill_events_and_can_be_skipped(mconsole):
     ids = ["sync", "version", "update", "reload"]
     got = c.call("GET", f"/api/sessions/{sid}")[1]["startChecks"]
     assert [x["id"] for x in got] == ids and [x["state"] for x in got if x["id"] != "version"] == ["pending"] * 3
-    assert [x["state"] for x in got if x["id"] == "version"] == ["unknown"]  # 하네스 판은 init 에서 판정된다(시험 콘솔은 원격 최신 판을 못 읽는다, #1059)
+    assert [x["state"] for x in got if x["id"] == "version"] == ["unknown"]  # 하네스 버전은 init 에서 판정된다(시험 콘솔은 원격 최신 판을 못 읽는다, #1059)
     c.event(sid, "PreToolUse", tool_name="Skill", tool_input={"skill": "harness:sync"})
     c.event(sid, "UserPromptExpansion", command_name="harness:version")
     states_ = {x["id"]: x["state"] for x in c.call("GET", f"/api/sessions/{sid}")[1]["startChecks"]}
@@ -6582,7 +6582,7 @@ def test_flow_next_needs_flow_data(tmp_path, monkeypatch, request):
 
 
 # ---- 첫 화면 · 자동 점검 (시안 01, #636) ----
-# 점검 판정(gh 로그인 · 하네스 판 · Claude 로그인)과 첫 실행 표시 파일을 본다.
+# 점검 판정(gh 로그인 · 하네스 버전 · Claude 로그인)과 첫 실행 표시 파일을 본다.
 
 CLAUDE_OK = (0, '{"loggedIn": true, "authMethod": "claude.ai", "email": "x@example.com"}\n')
 
@@ -9349,11 +9349,11 @@ def test_start_version_check_compares_session_version_with_remote_latest(mconsol
     c.app.remote_latest = lambda: asked.append(1) or "0.10.5"
     _version_session(c, "v1", [{"name": "harness", "version": "0.10.1"}, {"name": "other", "version": "9.0.0"}])
     c.app.check_start_version("v1")
-    assert _check_states(c, "v1")["version"] == ("fail", "더 새 판이 있어요(0.10.5)")
+    assert _check_states(c, "v1")["version"] == ("fail", "더 새 버전이 있어요(0.10.5)")
     _version_session(c, "v2", [{"name": "harness", "version": "0.10.5"}])
     c.app.check_start_version("v2")
     assert _check_states(c, "v2")["version"] == ("done", "")
-    assert len(asked) == 1  # 원격 최신 판은 기억해 두고 쓴다(ls-remote 는 느리다)
+    assert len(asked) == 1  # 원격 최신 버전은 기억해 두고 쓴다(ls-remote 는 느리다)
 
 
 def test_start_version_check_uses_console_version_when_session_reports_none_and_unknown_when_unreadable(mconsole):
@@ -9367,7 +9367,7 @@ def test_start_version_check_uses_console_version_when_session_reports_none_and_
     _version_session(c, "v4")
     c.app.check_start_version("v4")
     state, reason = _check_states(c, "v4")["version"]
-    assert state == "unknown" and "최신 판은 확인 못 함" in reason  # 못 읽은 것을 낡았다고도 최신이라고도 하지 않는다
+    assert state == "unknown" and "최신 버전은 확인 못 함" in reason  # 못 읽은 것을 낡았다고도 최신이라고도 하지 않는다
     c.app.cache.clear()
 
     def boom():
@@ -9395,7 +9395,7 @@ def test_start_version_check_ignores_sessions_without_checks_or_already_decided(
 
 @pytest.mark.parametrize("latest,want", [("9.9.9", "done"), ("9.9.99", "fail")])
 def test_managed_session_init_triggers_version_check_and_hook_result_lands_on_it(tmp_path, monkeypatch, latest, want):
-    """콘솔이 새로 띄운 세션: init 에서 하네스 판 점검이 판정되고, 훅의 최신 받기 결과도 같은 세션에 붙는다."""
+    """콘솔이 새로 띄운 세션: init 에서 하네스 버전 점검이 판정되고, 훅의 최신 받기 결과도 같은 세션에 붙는다."""
     c = Console(tmp_path, monkeypatch, claude_cmd=fake_cmd)
     c.app.remote_latest = lambda: latest
     c.login()

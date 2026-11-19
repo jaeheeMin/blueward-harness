@@ -293,18 +293,18 @@ const cases = {
   start_checks() {
     assert.deepStrictEqual(L.startChecks({}), []);
     const got = L.startChecks({ startChecks: [{ id: 'reload', state: 'todo' }, { id: 'sync', state: 'ok' }, { id: 'update', state: 'running' }, { id: 'version', state: 'fail' }] });
-    // 시안 G-13: 새 세션이 스스로 하는 점검은 최신 내용 받기·하네스 판 두 줄뿐(갱신·다시 불러오기는 도구 줄)
+    // 시안 G-13: 새 세션이 스스로 하는 점검은 최신 내용 받기·하네스 버전 두 줄뿐(갱신·다시 불러오기는 도구 줄)
     assert.deepStrictEqual(got.map(c => c.id), ['sync', 'version']);
     assert.deepStrictEqual(got.map(c => c.state), ['done', 'fail']);
-    assert.deepStrictEqual(got.map(c => c.name), ['최신 내용 받기', '하네스 판']);
+    assert.deepStrictEqual(got.map(c => c.name), ['최신 내용 받기', '하네스 버전']);
     assert.strictEqual(L.autoChecksOpen({ startChecks: [{ id: 'sync', state: 'done' }, { id: 'version', state: 'pending' }] }), true);
     assert.strictEqual(L.autoChecksOpen({ startChecks: [{ id: 'sync', state: 'done' }, { id: 'version', state: 'skipped' }, { id: 'update', state: 'pending' }] }), false);
     assert.strictEqual(L.autoChecksOpen({}), false);
   },
   start_checks_unknown_and_fail_with_reason() {
     // 훅·판 확인 결과: 확인 못 함(unknown)·다시 필요(fail)와 사유(#1059). 점검이 끝나지 않은 것(pending)과는 다르다
-    const got = L.startChecks({ startChecks: [{ id: 'sync', state: 'unknown', reason: '원격이 없어' }, { id: 'version', state: 'fail', reason: '더 새 판이 있어요(0.10.9)' }] });
-    assert.deepStrictEqual(got.map(c => [c.state, c.label, c.reason]), [['unknown', '확인 못 함', '원격이 없어'], ['fail', '다시 필요', '더 새 판이 있어요(0.10.9)']]);
+    const got = L.startChecks({ startChecks: [{ id: 'sync', state: 'unknown', reason: '원격이 없어' }, { id: 'version', state: 'fail', reason: '더 새 버전이 있어요(0.10.9)' }] });
+    assert.deepStrictEqual(got.map(c => [c.state, c.label, c.reason]), [['unknown', '확인 못 함', '원격이 없어'], ['fail', '다시 필요', '더 새 버전이 있어요(0.10.9)']]);
     assert.strictEqual(L.startChecks({ startChecks: [{ id: 'sync', state: 'pending' }] })[0].label, '아직');
     assert.strictEqual(L.startChecks({ startChecks: [{ id: 'sync', state: 'done' }] })[0].reason, '');
   },
@@ -328,7 +328,7 @@ const cases = {
     assert.strictEqual(L.normPreview({ image: { url: '/x.png' } }).url, '/x.png');
     assert.strictEqual(L.normPreview({ kind: 'none' }).kind, 'none'); assert.strictEqual(L.normPreview(null).kind, 'none');
     assert.deepStrictEqual(L.versionPaths({ versions: ['v0.1.xlsx', { path: 'v0.2.xlsx' }, {}] }).map(v => v.path), ['v0.1.xlsx', 'v0.2.xlsx']);
-    // 서버 versions 는 대표(최신) 파일도 담는다 -> 이전 판 목록에서는 빠진다
+    // 서버 versions 는 대표(최신) 파일도 담는다 -> 이전 버전 목록에서는 빠진다
     assert.deepStrictEqual(L.versionPaths({ path: 'a_v0.2.md', versions: [{ path: 'a_v0.2.md' }, { path: 'a_v0.1.md' }] }).map(v => v.path), ['a_v0.1.md']);
     assert.deepStrictEqual(L.versionPaths({ path: 'a_v0.1.md', versions: [{ path: 'a_v0.1.md' }] }), []);
   },
@@ -981,7 +981,7 @@ const cases = {
     assert.ok(sentTo().length === 1 && sentTo()[0][2].text.includes('out/BW_Backlog_v0.1.xlsx') && sentTo()[0][2].text.includes('비어 있는 칸') && sentTo()[0][2].text.includes('출처는 구매팀'));
     // '문서 목록 보기' → 목록에는 양식 파일(xlsx·pptx·docx)만. md·기록 폴더 파일·pdf 는 없다(#1067)
     btn('문서 목록 보기').click(); for (let i = 0; i < 4; i++) await tick();
-    for (const need of ['내가 만든 문서', '고객 양식', 'BW_Backlog', 'v0.1 · xlsx', '매뉴얼', '검토 중', '안 올림', '이전 판 1개', '안 올림 = 내 PC에만 · 검토 중 = 승인 기다림 · 합쳐짐 = 팀 공용본']) assert.ok(root.textContent.includes(need), need);
+    for (const need of ['내가 만든 문서', '고객 양식', 'BW_Backlog', 'v0.1 · xlsx', '매뉴얼', '검토 중', '안 올림', '이전 버전 1개', '안 올림 = 내 PC에만 · 검토 중 = 승인 기다림 · 합쳐짐 = 팀 공용본']) assert.ok(root.textContent.includes(need), need);
     for (const no of ['요구사항 · 설계', '기록', 'SRS', 'log.md', 'note.pdf', '고객 양식으로 뽑았어요', '확인 못 함 = 알 수 없음']) assert.ok(!root.textContent.includes(no), no);
     assert.deepStrictEqual(find(root, e => (e.attrs['class'] || '').includes('drow') && !(e.attrs['class'] || '').includes('sub')).map(e => e.attrs['data-path']).sort(), ['out/BW_Backlog_v0.1.xlsx', 'out/매뉴얼_v0.1.pptx']);
     assert.ok(!btn('xlsx로 뽑기') && !btn('열기'));
@@ -1028,9 +1028,9 @@ const cases = {
     assert.strictEqual(find(p.el, e => e.tag === 'button').length, 0);  // 스스로 하는 줄이라 버튼이 없다(잘못됐을 때만 다시 하기)
     p.update({ id: 's1', canSend: true, startChecks: [{ id: 'sync', state: 'done' }, { id: 'version', state: 'fail' }] });
     assert.deepStrictEqual(find(p.el, e => e.tag === 'button').map(b => b.textContent), ['다시 하기']);
-    p.update({ id: 's1', canSend: true, startChecks: [{ id: 'sync', state: 'unknown', reason: '원격이 없어' }, { id: 'version', state: 'fail', reason: '더 새 판이 있어요(0.10.9)' }] });
+    p.update({ id: 's1', canSend: true, startChecks: [{ id: 'sync', state: 'unknown', reason: '원격이 없어' }, { id: 'version', state: 'fail', reason: '더 새 버전이 있어요(0.10.9)' }] });
     assert.deepStrictEqual(find(p.el, e => e.attrs['data-check']).map(e => e.attrs['data-check'] + ':' + e.attrs['class']), ['sync:crow unk', 'version:crow fail']);
-    assert.ok(p.el.textContent.includes('확인 못 함') && p.el.textContent.includes('원격이 없어') && p.el.textContent.includes('다시 필요') && p.el.textContent.includes('더 새 판이 있어요(0.10.9)'));
+    assert.ok(p.el.textContent.includes('확인 못 함') && p.el.textContent.includes('원격이 없어') && p.el.textContent.includes('다시 필요') && p.el.textContent.includes('더 새 버전이 있어요(0.10.9)'));
     p.update({ id: 's1', startChecks: [] }); assert.ok(p.el.hidden);
     p.destroy();
     // 검사 실패는 ✕ 막혔어요, 결과를 못 읽으면 ? 확인하지 못했어요, 통과·진행 중에는 둘 다 없다
@@ -1096,7 +1096,7 @@ const cases = {
     ['question', 'elicit', 'req', 'turn', 'perm', 'plan', 'fix', 'blocked', 'api', 'cannot', 'merged', 'ver'].forEach(k => { const m = N.kindMeta(k); assert.ok(m.word && m.icon && !/답을 기다리는 일/.test(m.word), k); });  // 색만으로 전하지 않게 이름표·아이콘이 늘 있다
     assert.strictEqual(N.bubbleLine({ kind: 'perm', text: '권한 일 · 파일 만들기' }, 3), '승인 요청 · 권한 일 · 파일 만들기 외 2건');
     assert.strictEqual(N.bubbleLine({ kind: 'turn', text: '질문 일' }, 1), '답을 기다려요 · 질문 일');
-    assert.strictEqual(N.bubbleLine({ kind: 'ver', text: '' }, 1), '새 판');
+    assert.strictEqual(N.bubbleLine({ kind: 'ver', text: '' }, 1), '새 버전');
     assert.strictEqual(N.bubbleLine(null, 3), '');
     assert.strictEqual(N.apiLine('auth'), '로그인이 풀렸어요');
     assert.strictEqual(N.apiLine('mystery'), '알 수 없는 오류예요');  // 모르는 오류를 아는 오류로 뭉개지 않는다
@@ -1944,7 +1944,7 @@ def test_work_screen_finished_session_shows_handoff_card(tmp_path):
     got = _smoke(tmp_path, "s/s2", [_session("s2", flowFinished=True, phase="finished", group="idle", stepIndex=2, flowSteps=steps, flowPr=dict(_PR, state="MERGED"), nextFlow=nxt)])
     text = got["text"]
     for need in ("→ 다음: 개발 Spec", "요구사항 만들기·바꾸기 · 끝났어요", "PR #6이 합쳐졌어요. 다음 갈래는 개발 Spec이에요", "다음 일", "개발 Spec 만들기 — 새 세션에서 시작하길 권해요", "새 세션에 넘길 것",
-                 "REQ-001 — DEV-001 번호로 개발 Spec 하기", "새 세션에서 개발 Spec 시작", "넘길 내용 고치기", "여기서 계속", "새 세션은 최신 내용 받기와 플러그인 판 확인을 스스로 해", "권한 양식준비 중",
+                 "REQ-001 — DEV-001 번호로 개발 Spec 하기", "새 세션에서 개발 Spec 시작", "넘길 내용 고치기", "여기서 계속", "새 세션은 최신 내용 받기와 플러그인 버전 확인을 스스로 해", "권한 양식준비 중",
                  "요구사항REQ-001 확정", "개발 번호DEV-001", "단계3 / 3 끝", "PR #6 합쳐짐"):
         assert need in text, need
     assert "<div.nextflow.handoff>" in got["dump"] and "<ol.stepbar.big>" in got["dump"]
@@ -2493,7 +2493,7 @@ def test_docs_screen_groups_files_and_has_menu(tmp_path):
 def test_settings_screen_matches_design(tmp_path):
     got = _smoke(tmp_path, "settings", [_session("s1")])
     text, dump = got["text"], got["dump"]
-    for need in ("보기와 알림", "글자 크기", "작게", "보통", "크게", "AI가 묻는 범위", "연결 상태", "GitHub", "하네스 판", "프로젝트", "고급", "AI 모델", "생각 깊이"):
+    for need in ("보기와 알림", "글자 크기", "작게", "보통", "크게", "AI가 묻는 범위", "연결 상태", "GitHub", "하네스 버전", "프로젝트", "고급", "AI 모델", "생각 깊이"):
         assert need in text, need
     assert dump.count("<button.scale>") == 3 and dump.count("<button.radio>") >= 1  # 시안 .seg / .radio 모양, 기본 위젯 없음
     assert "<select" not in dump and "<input" not in dump
@@ -2584,7 +2584,7 @@ def test_work_screen_css_blocks_and_responsive_rules():
 
 # 첫 화면(시안 01) 시험용 점검 결과
 _OK_CHECKS = [{"id": "github", "name": "GitHub 연결", "state": "ok", "detail": "me"},
-              {"id": "version", "name": "하네스 판", "state": "ok", "detail": "0.10.168"},
+              {"id": "version", "name": "하네스 버전", "state": "ok", "detail": "0.10.168"},
               {"id": "claude", "name": "Claude Code 로그인", "state": "unknown", "detail": "확인하지 못했어요 · 콘솔이 로그인 상태를 읽을 수 없어"}]
 
 
@@ -2596,7 +2596,7 @@ def _start(**kw):
 def test_intro_screen_first_run_and_blocking(tmp_path):
     got = _smoke(tmp_path, "", [_session("s1")], extra=_start(firstRun=True))
     text, dump = got["text"], got["dump"]
-    for need in ("처음 열었어요", "Blueward Harness에 온 걸 환영해요", "GitHub 연결", "하네스 판", "Claude Code 로그인", "확인하지 못했어요", "이렇게 써요", "프로젝트 고르기", "시작하기"):
+    for need in ("처음 열었어요", "Blueward Harness에 온 걸 환영해요", "GitHub 연결", "하네스 버전", "Claude Code 로그인", "확인하지 못했어요", "이렇게 써요", "프로젝트 고르기", "시작하기"):
         assert need in text, need
     assert "<div.crow.ok>" in dump and "<div.crow.unk>" in dump and "다시 점검" not in text  # 확인 못 함은 ? 줄, 문제로 치지 않는다
     assert "<div.ptitle>" not in dump and "<section.light.intro-box>" in dump  # 홈을 그리지 않고 가운데 판 하나(헤더·목록은 CSS 가 숨긴다)
@@ -2614,7 +2614,7 @@ def test_intro_not_shown_after_first_run_and_old_version_is_a_strip(tmp_path):
     assert "처음 열었어요" not in got["text"] and "시작하기" not in got["text"]  # 이미 본 PC 는 홈이 그대로 열린다
     got = _smoke(tmp_path, "", [_session("s1", pendingRequestIds=["q1"])], extra=_start(newVersion="0.10.169"),
                  requests=[{"id": "q1", "sessionId": "s1", "kind": "permission", "status": "pending", "toolName": "Bash", "toolInput": {"command": "ls"}}])
-    assert "하네스 새 판 0.10.169" in got["ann"] and "/harness:update" in got["ann"] and "답을 기다리는 일" in got["ann"]  # 답을 기다리는 일 띠와 함께 둘 다 보인다
+    assert "하네스 새 버전 0.10.169" in got["ann"] and "/harness:update" in got["ann"] and "답을 기다리는 일" in got["ann"]  # 답을 기다리는 일 띠와 함께 둘 다 보인다
     got = _smoke(tmp_path, "settings", [_session("s1")], extra=_start())
     assert "처음 화면 다시 보기" in got["text"]
 
@@ -4068,7 +4068,7 @@ def test_post_x2b_regression_source_and_css():
     tb = (STATIC / "trouble.js").read_text(encoding="utf-8")
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
-    # 산출물: 문서 줄만이 아니라 시트 탭·이전 판 칸·단추(폴더에서 보기)·입력칸도 다시 그린 뒤(세션이 움직여 다시 모을 때 포함) 포커스 유지, 누르던 곳이 없어지면 고른 문서 줄로
+    # 산출물: 문서 줄만이 아니라 시트 탭·이전 버전 칸·단추(폴더에서 보기)·입력칸도 다시 그린 뒤(세션이 움직여 다시 모을 때 포함) 포커스 유지, 누르던 곳이 없어지면 고른 문서 줄로
     draw = ui[ui.index("function sameAs(tag, cls, text)"):ui.index("function drawNow()")]
     assert "if (!isPost() || !a || a === page || !page.contains(a)) return null;" in draw and "if (a.id) return { id: a.id };" in draw
     assert "sameAs(a.tagName, a.className, a.textContent).indexOf(a)" in draw and "t = page.querySelector('.drow.on') || page.querySelector('.drow');" in draw
@@ -4258,7 +4258,7 @@ def test_post_x2c_remaining_defects_source():
     er = app[app.index("function elicitRes(action, info)"):app.index("var FORMAT_HINT")]
     assert "info.mode === 'url' && isPostTheme()" in er and "return ELICIT_RES[action];" in er and "'마쳤다고 알렸어요.'" in er
     assert "ELICIT_RES[action][0]" not in app and "ELICIT_RES[code]) { var er = elicitRes(code, req.elicitation)" in app
-    # 8) 「이전 판 N개」 접는 칸은 판이 늘어 글이 바뀌어도 어느 문서 것인지(data-sumkey)로 포커스를 되찾는다
+    # 8) 「이전 버전 N개」 접는 칸은 판이 늘어 글이 바뀌어도 어느 문서 것인지(data-sumkey)로 포커스를 되찾는다
     assert "k.sum ? [].filter.call(page.querySelectorAll('summary'), function (n) { return n.getAttribute('data-sumkey') === k.sum; })[0]" in ui
 
 

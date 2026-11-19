@@ -16,7 +16,7 @@
   ];
   var NO_FLOW_ID = 'none';  // 갈래 없이 도구만 쓰는 일(서버 analysis.NO_FLOW 와 같다)
   var CHECK_ORDER =['sync', 'version', 'update', 'reload'];
-  var CHECK_NAMES = { sync: '최신 내용 받기', version: '하네스 판', update: '갱신', reload: '다시 불러오기' };
+  var CHECK_NAMES = { sync: '최신 내용 받기', version: '하네스 버전', update: '갱신', reload: '다시 불러오기' };
   // 시안 G-13: 새 세션이 스스로 하는 점검은 이 두 줄뿐이다. 갱신·다시 불러오기는 도구 줄(자세히)에서 직접 한다.
   var AUTO_CHECKS = ['sync', 'version'];
   var CHECK_STATES = { done: ['ok', 'done', 'pass', 'passed', 'fresh', 'same'], run: ['running', 'active', 'doing'], fail: ['fail', 'failed', 'error', 'stale', 'differs', 'old'], unknown: ['unknown'] };

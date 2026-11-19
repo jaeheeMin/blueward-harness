@@ -173,21 +173,21 @@ def judge_running(health: dict | None, mine: str) -> tuple[str, str]:
     health = health or {}
     ver, pending = health.get("version"), health.get("pending")
     if version_key(mine) is None:
-        return "keep", "웹 콘솔 서버 판을 확인하지 못했어요(플러그인 판을 읽지 못함). 떠 있는 서버를 그대로 열었어요."
+        return "keep", "웹 콘솔 서버 버전을 확인하지 못했어요(플러그인 버전을 읽지 못함). 떠 있는 서버를 그대로 열었어요."
     if not isinstance(ver, str) or not ver:
         # health 에 판이 없다. 이 판의 서버는 항상 판을 내므로 이전 형식이거나 판을 못 읽은 것이다. 옛 판인지 새 판인지 알 수 없어 확인 못 함으로 둔다.
-        return "keep", "웹 콘솔 서버 판을 확인하지 못했어요(응답에 판이 없음). 떠 있는 서버를 그대로 열었어요."
+        return "keep", "웹 콘솔 서버 버전을 확인하지 못했어요(응답에 버전이 없음). 떠 있는 서버를 그대로 열었어요."
     if version_key(ver) is None:
-        return "keep", f"웹 콘솔 서버 판 '{ver}' 을 읽지 못해 확인하지 못했어요. 떠 있는 서버를 그대로 열었어요."
+        return "keep", f"웹 콘솔 서버 버전 '{ver}' 을 읽지 못해 확인하지 못했어요. 떠 있는 서버를 그대로 열었어요."
     if version_key(ver) >= version_key(mine):
         return "same", ""
     if isinstance(pending, bool) or not isinstance(pending, int):
         # 판은 있는데 대기 수가 없는 서버(0.10.164 등 pending 을 넣기 전 판)도 여기로 온다
-        return "keep", f"웹 콘솔 서버가 옛 판이에요({ver} → {mine}). 대기 중인 요청 수를 확인하지 못해 끄지 않았어요. 대기 요청을 처리한 뒤 open.py --stop 후 다시 열어 주세요."
+        return "keep", f"웹 콘솔 서버가 옛 버전이에요({ver} → {mine}). 대기 중인 요청 수를 확인하지 못해 끄지 않았어요. 대기 요청을 처리한 뒤 open.py --stop 후 다시 열어 주세요."
     if pending > 0:
-        return "keep", (f"웹 콘솔 서버가 옛 판이에요({ver} → {mine}). 대기 중인 승인·질문 {pending}건이 있어 다시 띄우지 않았어요. "
+        return "keep", (f"웹 콘솔 서버가 옛 버전이에요({ver} → {mine}). 대기 중인 승인·질문 {pending}건이 있어 다시 띄우지 않았어요. "
                         "처리한 뒤 open.py --stop 으로 끄고 /harness:open 을 다시 해 주세요.")
-    return "restart", f"웹 콘솔 서버가 옛 판이라({ver} → {mine}) 새 판으로 다시 띄웠어요."
+    return "restart", f"웹 콘솔 서버가 옛 버전이라({ver} → {mine}) 새 버전으로 다시 띄웠어요."
 
 
 def ensure_server(port: int, wait: float = 20.0) -> str | None:
@@ -203,7 +203,7 @@ def ensure_server(port: int, wait: float = 20.0) -> str | None:
             return None
         stopped = stop_server(port)
         if probe(port) == "ours":  # 못 껐다 -> 옛 서버를 그대로 열고 알린다
-            notices.append(f"웹 콘솔 서버가 옛 판이지만 끄지 못해 다시 띄우지 못했어요({stopped}). 떠 있는 서버를 그대로 열었어요.")
+            notices.append(f"웹 콘솔 서버가 옛 버전이지만 끄지 못해 다시 띄우지 못했어요({stopped}). 떠 있는 서버를 그대로 열었어요.")
             return None
         notices.append(text)
         state = probe(port)

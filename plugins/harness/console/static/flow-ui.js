@@ -483,7 +483,7 @@
               else row.appendChild(h('span', { class: 'sub', text: o.label }));
             });
             box.appendChild(row);
-            box.appendChild(h('span', { class: 'fine', text: '새 세션은 최신 내용 받기와 플러그인 판 확인을 스스로 해요. 문제가 있을 때만 알려 줄게요.' }));
+            box.appendChild(h('span', { class: 'fine', text: '새 세션은 최신 내용 받기와 플러그인 버전 확인을 스스로 해요. 문제가 있을 때만 알려 줄게요.' }));
           }
         } else if (!nx.unknown && !nx.hint) { box.appendChild(h('span', { class: 'eb', text: '다음 일' })); box.appendChild(h('b', { text: '이 일은 끝났어요' })); box.appendChild(h('p', { class: 'sub', text: '이어서 할 일이 없어요.' })); }
         el.appendChild(box);
@@ -751,7 +751,7 @@
             box.appendChild(row(d, false));
             var olds = L.versionPaths(d.file);
             if (olds.length) {
-              var det = h('details', { class: 'more docs-old' }, h('summary', { 'data-sumkey': 'old|' + d.key, text: '이전 판 ' + olds.length + '개' }));
+              var det = h('details', { class: 'more docs-old' }, h('summary', { 'data-sumkey': 'old|' + d.key, text: '이전 버전 ' + olds.length + '개' }));
               var oldKeys = olds.map(function (v) { return d.key.split('|')[0] + '|' + v.path.toLowerCase(); });
               olds.forEach(function (v, i) { det.appendChild(row({ key: oldKeys[i], file: v, session: d.session, chip: null }, true)); });
               if (isPost()) {  // 다시 그려도(이전 판을 고르면 미리보기를 읽고 새로 그린다) 연 채로 두고, 고른 이전 판이 접힌 칸 안에 숨지 않게 한다. 사람이 열고 닫은 것이 있으면 그대로(닫은 칸을 다시 그릴 때 저절로 열지 않는다)
@@ -846,7 +846,7 @@
         var f = entry.file, s = entry.session, olds = L.versionPaths(f), secs = [];
         if (olds.length) {  // 판 이력: 지금 판 + 파일명에 남은 이전 판(서버가 아는 것만)
           var items = [{ path: f.path, mtime: f.mtime, chip: entry.chip }].concat(olds);
-          secs.push(h('section', { class: 'dm-sec' }, h('h3', { text: '판 이력' }),
+          secs.push(h('section', { class: 'dm-sec' }, h('h3', { text: '버전 이력' }),
             h('ol', { class: 'vers' }, items.map(function (v, i) {
               var vl = L.docLabel(v.path), tx = [when(v.mtime), v.chip ? v.chip.text : ''].filter(Boolean).join(' · ');
               return h('li', { class: i === 0 ? 'on' : '' }, h('b', { text: vl.ver ? 'v' + vl.ver : kit.baseName(v.path) }), tx ? h('span', { text: tx }) : null);
@@ -1022,7 +1022,7 @@
           listBox.appendChild(item(f, false));
           var olds = L.versionPaths(f);
           if (olds.length) {
-            var det = h('details', { class: 'tech flat docs-old' }, h('summary', { 'data-sumkey': 'old|' + f.path, text: '이전 판 ' + olds.length + '개' }));
+            var det = h('details', { class: 'tech flat docs-old' }, h('summary', { 'data-sumkey': 'old|' + f.path, text: '이전 버전 ' + olds.length + '개' }));
             olds.forEach(function (v) { det.appendChild(item(v, true)); });
             listBox.appendChild(det);
           }
