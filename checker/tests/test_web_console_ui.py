@@ -3606,7 +3606,7 @@ def test_post_notice_bubble_is_a_button_colored_by_kind():
     assert "NoticeBubble(" in host and "Button(" not in host.replace("IconButton(", "")  # 말풍선은 버튼이 아니라 쪼갠 컴포넌트(ui-btn 규칙이 안 덮는다)
     assert "closeLegacy: 'nb-x'" in host and "closeText: '닫기'" in host and "onClose: dismissBubble" in host and "이 알림 닫기" not in app
     assert "var NB_LATER = '말풍선에서만 접어요. 알림 목록(종 버튼)에는 남아 있어요';" in app  # ✕ 가 하던 일(지우기·읽음이 아니라 이 탭에서 말풍선만 접기)을 이름표로
-    assert "'data-color-role': it ? it.tone : null" in host and "'data-color-role': top.tone" in host  # 말풍선과 알림 단추 배지가 같은 역할 색
+    assert "role: it.tone" in host and "'data-color-role': top.tone" in host  # 말풍선과 알림 단추 배지가 같은 역할 색
     assert "return ['attn', '오류로 멈춤', 'err'];" in app and "'data-color-role': eb[2] || (stt === 'turn' ? turnTone(s) || null : null)" in app  # API 오류로 멈춘 세션의 머리 줄 = 오류 빨강
     assert "'data-color-role': st.tone === 'attn' ? turnTone(s) || null : null, 'aria-label': say" in app and "tone: turnTone(s), station:" in app
 
