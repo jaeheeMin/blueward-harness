@@ -1,16 +1,16 @@
 /* Post 테마 파이프라인 탭(post-pipeline.js, 시안 pipeline-mockup/pipeline.html). 토큰은 theme-post.css 의 것을 쓰고 여기서 새로 정하지 않는다.
    판 틀(.light.po-panel·.po-ph)과 상태 글자(.po-st-*)는 theme-post.css 것 그대로, 칸·카드만 여기서 그린다. */
 :root[data-theme="post"] .po-pl-page { display: flex; flex-direction: column; gap: var(--s-5); max-width: var(--w-wide); margin: 0 auto; }
-:root[data-theme="post"] .po-pl-lead { font-size: var(--t-body-size); color: var(--sec); }
-:root[data-theme="post"] .po-pl-sub { font-size: var(--t-caption-size); color: var(--muted); }
-:root[data-theme="post"] .po-pl-note { margin: 0; font-size: var(--t-body-size); color: var(--sec); }
+:root[data-theme="post"] .po-pl-lead { font-size: var(--t-body-size); color: var(--sec); line-height: var(--t-body-lh); }
+:root[data-theme="post"] .po-pl-sub { font-size: var(--t-caption-size); color: var(--muted); line-height: var(--t-caption-lh); }
+:root[data-theme="post"] .po-pl-note { margin: 0; font-size: var(--t-body-size); color: var(--sec); line-height: var(--t-body-lh); }
 :root[data-theme="post"] .po-pl-note.unk { color: var(--st-unk-ink); }
-:root[data-theme="post"] .po-pl-note.skip { font-size: var(--t-caption-size); color: var(--muted); overflow-wrap: anywhere; }
+:root[data-theme="post"] .po-pl-note.skip { font-size: var(--t-caption-size); color: var(--muted); overflow-wrap: anywhere; line-height: var(--t-caption-lh); }
 
 /* 칸(시안 .lanes .lane) */
 :root[data-theme="post"] .po-pl-lanes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-3); align-items: start; }
 :root[data-theme="post"] .po-pl-lane { min-width: 0; padding: var(--s-3); border: var(--line-w) solid var(--line); border-radius: var(--r-md); background: var(--surface); }
-:root[data-theme="post"] .po-pl-lane h3 { margin: 0; font-size: var(--t-label-size); font-weight: var(--t-label-weight); color: var(--sec); }
+:root[data-theme="post"] .po-pl-lane h3 { margin: 0; font-size: var(--t-label-size); font-weight: var(--t-label-weight); color: var(--sec); line-height: var(--t-label-lh); }
 :root[data-theme="post"] .po-pl-lh { display: flex; align-items: center; gap: var(--s-2); width: 100%; padding: var(--s-1) var(--s-1) var(--s-3); border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 :root[data-theme="post"] button.po-pl-lh { cursor: pointer; }
 :root[data-theme="post"] .po-pl-nm { flex: 0 1 auto; }
@@ -28,12 +28,12 @@
 :root[data-theme="post"] .po-pl-req.turn { border-color: color-mix(in srgb, var(--ask-line) 60%, transparent); }  /* 답을 기다리는 건: 알림 */
 :root[data-theme="post"] .po-pl-req.turn[data-color-role="warn"] { border-color: color-mix(in srgb, var(--warn-line) 70%, transparent); }
 :root[data-theme="post"] .po-pl-req.turn[data-color-role="err"], :root[data-theme="post"] .po-pl-req.blocked { border-color: color-mix(in srgb, var(--st-fail) 60%, transparent); }
-:root[data-theme="post"] .po-pl-req > .po-st { grid-row: span 2; width: 14px; height: 14px; font-size: 9px; } /* ui-allow R-TYPE-1: 상태 기호는 원·네모 칸 안에 맞춘 글리프 크기라 글자 스타일이 아니다 */
+:root[data-theme="post"] .po-pl-req > .po-st { grid-row: span 2; }
 :root[data-theme="post"] .po-pl-req > .po-st-idle { border: var(--line-w-2) solid var(--line2); }
 :root[data-theme="post"] .po-pl-rid { font: var(--t-caption-size) var(--font); color: var(--muted); overflow-wrap: anywhere; }
 :root[data-theme="post"] .po-pl-t { grid-column: 2; font-weight: var(--t-subheading-weight); font-size: var(--t-subheading-size); line-height: var(--t-subheading-lh); overflow-wrap: anywhere; }
-:root[data-theme="post"] .po-pl-kind { grid-column: 2; justify-self: start; display: inline-flex; align-items: center; height: 18px; padding: 0 var(--s-2); border-radius: var(--r-pill); background: var(--surface); color: var(--sec); font-size: var(--t-label-size); font-weight: var(--t-label-weight); }
-:root[data-theme="post"] .po-pl-sess { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s-2); margin-top: var(--s-2); padding-top: var(--s-2); border-top: var(--line-w) solid var(--bd2); font-size: var(--t-caption-size); color: var(--sec); }
+:root[data-theme="post"] .po-pl-kind { grid-column: 2; justify-self: start; display: inline-flex; align-items: center; height: 18px; padding: 0 var(--s-2); border-radius: var(--r-pill); background: var(--surface); color: var(--sec); font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); }
+:root[data-theme="post"] .po-pl-sess { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s-2); margin-top: var(--s-2); padding-top: var(--s-2); border-top: var(--line-w) solid var(--bd2); font-size: var(--t-caption-size); color: var(--sec); line-height: var(--t-caption-lh); }
 /* PR 검사 실패 줄(판정 P2): 오류 글자색 */
 :root[data-theme="post"] .po-pl-sess.err { color: var(--err); font-weight: var(--t-label-weight); }
 /* 세션도 PR 도 없는 일은 한 줄 카드(판정 P3): 기호 · 번호 · 제목(넘치면 … , 전체는 title) · 종류 */

@@ -39,6 +39,11 @@
   --c-line: #D9CDB8; --c-line-strong: #8A8FA3;
   --c-text: #24304A; --c-text-2: #445069; --c-text-muted: #5B647D;
 
+  /* 화면 덮개(대화상자·알림 창 뒤) */
+  --c-scrim: rgba(36,48,74,.4);
+  /* 어두운 판(남색 질문 카드 따위) 위 글자: 낮밤 같은 밝은 값 */
+  --c-inverse-fg: #D5DBE8; --c-inverse-fg-muted: #C9D0E0; --c-inverse-fg-strong: #FFFFFF;
+
   /* 여백(4px 스케일) */
   --s-0: 0; --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px;
 
@@ -55,7 +60,8 @@
   --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-pill: 999px;
   --sh-card: 0 1px 0 #E8DFCF, 0 10px 24px -18px rgba(36,48,74,.35);
   --sh-pop: 0 1px 0 #E8DFCF, 0 14px 28px -14px rgba(36,48,74,.5);
-  --sh-btn: 0 2px 0 #24304A;
+  --c-shadow-solid: #24304A;  /* 버튼·메모 바닥의 단단한 그림자 색 */
+  --sh-btn: 0 2px 0 var(--c-shadow-solid);
 
   /* 본문 폭·선 두께 */
   --w-wide: 1296px; --w-narrow: 640px; --w-box: 560px;
@@ -88,7 +94,9 @@
   --c-line: #2F384E; --c-line-strong: #7C849A;
   --c-text: #F3EEE3; --c-text-2: #CFC8B8; --c-text-muted: #9CA3B5;
 
+  --c-scrim: rgba(8,11,18,.6);
   --sh-card: none;
   --sh-pop: 0 1px 0 #2A3245, 0 14px 28px -14px rgba(0,0,0,.6);
-  --sh-btn: 0 2px 0 #0A0D14;
+  --c-shadow-solid: #0A0D14;
+  --sh-btn: 0 2px 0 var(--c-shadow-solid);
 }
