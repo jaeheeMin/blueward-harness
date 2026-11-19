@@ -251,7 +251,7 @@ function buttons() {
           st: styleOf(b, cs2), stDis: disStyle(b), linklike: linklike(b, cs2), tag: b.tagName.toLowerCase(),
           label: (b.getAttribute('aria-label') || '') + '', title: (b.getAttribute('title') || '') + '', inner: (b.innerText || '').trim().slice(0, 12),
           svgD: (function () { var sv = b.querySelector('svg'); if (!sv) return ''; return Array.from(sv.querySelectorAll('path')).map(function (x) { return x.getAttribute('d'); }).join('|').slice(0, 200) + '#' + sv.querySelectorAll('circle').length; })(),
-          groupUi: P.getAttribute('data-ui') || '', above: aboveOf(P),
+          groupUi: P.getAttribute('data-ui') || '', above: aboveOf(P), inToolbar: !!b.closest('[data-ui=toolbar]'),
           selUi: selKind(b), selected: selState(b), selLook: selLook(b), dataUi: b.getAttribute('data-ui') || '', variant: b.getAttribute('data-variant') || '', dsize: b.getAttribute('data-size') || '', iconAttr: b.getAttribute('data-icon') || (b.querySelector('[data-icon]') ? b.querySelector('[data-icon]').getAttribute('data-icon') : ''),
           peerLinks: Array.prototype.filter.call(P.children, function (x) { var q = x.getBoundingClientRect(); return x.tagName === 'A' && x.getAttribute('href') && vis(x) && !set.has(x) && Math.min(q.bottom, L.rect.bottom) - Math.max(q.top, L.rect.top) > 2; }).map(function (x) { return (x.innerText || '').trim().slice(0, 20); }),
           cardSel: cardOf(b), cardText: cardText(b), cardPad: cardPad(b), cardRect: cardRect(b)
@@ -415,9 +415,15 @@ function layout() {
   out.interactiveCount = els.length;
 
   // 5) 왼쪽 기준선(카드 안 콘텐츠 x 시작점)
-  var CARD = '.light, .q, .call, .bad, .ask, .banner, .po-panel, .po-dc, .tile2, .kind, .nextstep, .contbox, .docs-pane, .tiles2 > *, .ann, .strip, .state, .startchecks, .nextflow, .intro-box, .po-memo';
+  var CARD = '.light, .q, .call, .bad, .ask, .banner, .po-panel, .po-dc, .tile2, .kind, .nextstep, .contbox, .docs-pane, .tiles2 > *, .ann, .strip, .state, .startchecks, .nextflow, .intro-box, .po-memo, .focus-card';
   var INLINE_UI = '[data-ui=button], [data-ui=icon-button], [data-ui=chip], [data-ui=option], [data-ui=segmented], [data-ui=switch], [data-ui=radio], [data-ui=row-button], button, [role=button], [role=tab], summary, svg, .tagx, .tag, .eb, .chip, [class*=chip], .pill, .glyph, .ico, .icon, .badge, i';  // .eb = 눈썹 라벨 칩, i = 아이콘 글자
-  var cardEls = main ? Array.prototype.filter.call(main.querySelectorAll(CARD), function (e) { var r = e.getBoundingClientRect(); return visible(e) && r.width >= T.CARD_MIN_W && r.height >= T.CARD_MIN_H; }) : [];
+  function hasSurface(e) {  // 카드는 자기 면(바탕·선·그림자)이 있어야 한다. 면이 없는 칸(안쪽 묶음·바탕 투명한 줄 묶음)은 카드가 아니라 글 묶음이다
+    var c = cs(e), bg = c.backgroundColor.match(/rgba?\(([^)]+)\)/), a = bg ? (bg[1].split(/[ ,\/]+/).filter(Boolean).length > 3 ? parseFloat(bg[1].split(/[ ,\/]+/).filter(Boolean)[3]) : 1) : 0;
+    if (a >= 0.02) return true;
+    if (c.boxShadow !== 'none' || (c.backgroundImage && c.backgroundImage !== 'none')) return true;
+    return ['Top', 'Right', 'Bottom', 'Left'].some(function (d) { return parseFloat(c['border' + d + 'Width']) > 0 && c['border' + d + 'Style'] !== 'none'; });
+  }
+  var cardEls = main ? Array.prototype.filter.call(main.querySelectorAll(CARD), function (e) { var r = e.getBoundingClientRect(); return visible(e) && r.width >= T.CARD_MIN_W && r.height >= T.CARD_MIN_H && hasSurface(e); }) : [];
   var rows = [];
   cardEls.forEach(function (e) {
     var r = e.getBoundingClientRect(), c = cs(e);
@@ -429,7 +435,12 @@ function layout() {
       if (!n.nodeValue.trim()) continue;
       var pe = n.parentElement; if (!pe || !visible(pe) || pe.closest('script,style')) continue;
       // 칩·아이콘·버튼·배지 안의 글은 그 칩의 안쪽 여백만큼 밀려 시작하므로 카드 안 일반 글의 시작 x 만 잰다(정렬선은 글 블록 기준)
-      var sk = pe.closest(INLINE_UI); if (sk && sk !== e && e.contains(sk)) continue;
+      var sk = pe.closest(INLINE_UI);
+      if (sk && sk.matches('.eb') && sk !== e) {  // 눈썹 글(.eb)이 자기 칩 모양(안쪽 여백·바탕·선)이 없으면 일반 글이다(칸 이름 글이 정렬선이다)
+        var ec = cs(sk), ebg = ec.backgroundColor.match(/rgba?\(([^)]+)\)/), eparts = ebg ? ebg[1].split(/[ ,\/]+/).filter(Boolean) : [], ea = eparts.length > 3 ? parseFloat(eparts[3]) : (ebg ? 1 : 0);
+        if (parseFloat(ec.paddingLeft) === 0 && ea < 0.02 && parseFloat(ec.borderLeftWidth) === 0) sk = sk.parentElement ? sk.parentElement.closest(INLINE_UI) : null;
+      }
+      if (sk && sk !== e && e.contains(sk)) continue;
       if (pe.closest('.sr-only')) continue;  // 화면 읽기용 숨김 글은 1px 로 잘라 둔 것이라 정렬선이 아니다
       rg.selectNodeContents(n); var q = rg.getClientRects()[0]; if (!q || q.width < 1) continue;
       // 정렬선 = 일반 글 블록들이 시작하는 가장 왼쪽 x(오른쪽에 붙은 말풍선·들여쓴 목록 줄이 첫 줄이어도 흔들리지 않는다)
@@ -521,6 +532,7 @@ function visual() {
       if (s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0') return false;
     }
     var d = e.closest('details'); if (d && !d.open && !e.closest('summary')) return false;
+    if (e.closest('.sr-only')) return false;  // 보이지 않게 숨긴 요소(화면 읽기용)는 글자·경계 대비를 재지 않는다
     return true;
   }
   function sel(e) {
@@ -529,6 +541,7 @@ function visual() {
     return s + (cl.length ? '.' + cl.join('.') : '');
   }
   function isChip(e) {
+    if (e.getAttribute && e.getAttribute('data-ui') === 'badge') return false;  // 상태 기호·개수 배지는 칩이 아니라 R-BADGE-1 로 본다
     if (e.getAttribute && e.getAttribute('data-ui') === 'chip') return true;
     if (e.getAttribute && /^(option|segment|switch|radio|row-button)$/.test(e.getAttribute('data-ui') || '')) return false;  // 선택 컨트롤은 칩이 아니라 R-STATE-1 로 본다(옛 class 이름이 chip 이어도)
     var cl = (typeof e.className === 'string' ? e.className : '').split(/\s+/);
@@ -591,6 +604,7 @@ function visual() {
     if (tag === 'h1') role = '화면제목(h1)';
     else if (/^h[2-6]$/.test(tag)) role = '제목(' + tag + ')';
     else if (isBtn(e) || e.closest('button,[role=button]')) role = '단추';
+    else if (e.closest('[data-ui=badge]')) role = '배지';
     else if (chip) role = '칩·배지';
     else if (mono || /^(code|pre|kbd|samp)$/.test(tag) || e.closest('code,pre')) role = '코드';
     else if (e.closest('.topnav, header.top nav, .top')) role = '내비·헤더';
@@ -619,7 +633,9 @@ function visual() {
   all.forEach(function (e) {
     if (!visSet.get(e)) return;
     var tag = e.tagName.toLowerCase();
-    if (!/^(input|textarea|select)$/.test(tag) && !isBtn(e)) return;
+    var du = e.getAttribute('data-ui') || '';
+    if (du === 'field-inner' || du === 'picker') return;  // 안쪽 입력칸은 선이 없고 바깥 상자가 선을 맡는다. 프로젝트 고르기는 선 없는 picker 규격(R-FORM-1)
+    if (!/^(input|textarea|select)$/.test(tag) && !isBtn(e) && du !== 'field-box') return;
     if (/^(checkbox|radio|hidden)$/.test(e.type || '') && tag === 'input') { /* 체크 상자는 따로 */ }
     var s = getComputedStyle(e), bd = backdrop(e, false);
     var bw = parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle !== 'none' ? parse(s.borderTopColor) : null, bg = parse(s.backgroundColor);
@@ -675,7 +691,7 @@ function visual() {
         var hb = parse(s.backgroundColor), hs = sideInfo(s).filter(Boolean).length;
         heur = (hb && hb[3] >= 0.05 && parseFloat(s.borderTopLeftRadius) >= 4) || (hs >= 3 && parseFloat(s.borderTopLeftRadius) >= 4);
       }
-      var asChip = visSet.get(e) && (isChip(e) || heur) && r.width >= 2;
+      var asChip = visSet.get(e) && (isChip(e) || heur) && r.width >= 2 && !e.closest('[data-ui=badge]');
       if (ok) {
         var bg = parse(s.backgroundColor), bdp = backdrop(e, false), sd = sideInfo(s), nb = sd.filter(Boolean).length;
         var shadow = s.boxShadow !== 'none' ? s.boxShadow : '', img = hasImg(s) ? 'img' : '';
@@ -719,6 +735,16 @@ function visual() {
     kids.forEach(function (k) { walk(k, d); });
   }
   walk(document.body, 0);
+  // 상태 기호·개수 배지(data-ui=badge): 모양을 재서 R-BADGE-1 로 판정한다
+  out.badge = [];
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ui=badge]'), function (e) {
+    if (!vis(e)) return;
+    var r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    if (r.width < 2 || r.height < 2) return;
+    var t = (e.textContent || '').replace(/\s+/g, ' ').trim(), bg = parse(s.backgroundColor);
+    out.badge.push({ sel: sel(e), text: t.slice(0, 12), kind: /^\d+\+?$/.test(t) ? 'count' : 'status', w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, radius: parseFloat(s.borderTopLeftRadius), fs: parseFloat(s.fontSize), fw: s.fontWeight,
+      color: fmtc(parse(s.color)), bg: bg && bg[3] > 0 ? fmtc(bg) : 'none' });
+  });
   out.meta.maxDepth = maxDepth; out.meta.deepSel = deepSel;
 
   // ---- 루트 토큰(지금 테마에서 풀린 값)
@@ -808,16 +834,17 @@ function extra() {
         put(sp, se + '|' + p + '|' + v, { sel: se, prop: p, value: v, sample: txt(e) });
       });
     }
+    var ill = !!e.closest('[data-ui=illust]');  // 그림(일러스트)은 색·모양 규칙(R-TOKEN-1·R-SHAPE-1) 밖
     function addColor(c, kind) {
-      if (!c || /^rgba\(\d+, \d+, \d+, 0\)$/.test(c) || c === 'transparent') return;
+      if (ill || !c || /^rgba\(\d+, \d+, \d+, 0\)$/.test(c) || c === 'transparent') return;
       put(col, c + '|' + kind, { color: c, kind: kind, sel: se, sample: txt(e) });
     }
     if (ownText(e) || /^(input|textarea|select)$/.test(tag)) addColor(s.color, 'text');
     addColor(s.backgroundColor, 'bg');
     ['Top', 'Right', 'Bottom', 'Left'].forEach(function (d) { if (parseFloat(s['border' + d + 'Width']) > 0 && s['border' + d + 'Style'] !== 'none') addColor(s['border' + d + 'Color'], 'border'); });
     var br = parseFloat(s.borderTopLeftRadius);
-    if (br > 0 && e.getBoundingClientRect().width >= 8) put(rad, se + '|' + br, { sel: se, radius: br, sample: txt(e), w: Math.round(e.getBoundingClientRect().width), h: Math.round(e.getBoundingClientRect().height) });
-    if (s.boxShadow !== 'none') put(shd, s.boxShadow, { shadow: s.boxShadow, sel: se, sample: txt(e) });
+    if (!ill && br > 0 && e.getBoundingClientRect().width >= 8) put(rad, se + '|' + br, { sel: se, radius: br, sample: txt(e), w: Math.round(e.getBoundingClientRect().width), h: Math.round(e.getBoundingClientRect().height) });
+    if (!ill && s.boxShadow !== 'none') put(shd, s.boxShadow, { shadow: s.boxShadow, sel: se, sample: txt(e) });
   });
   out.spacing = Object.keys(sp).map(function (k) { return sp[k]; });
   out.colors = Object.keys(col).map(function (k) { return col[k]; });
@@ -848,9 +875,29 @@ function extra() {
     if (!vis(e) || e.closest(SCENE)) return;
     var s = cs(e), r = e.getBoundingClientRect(), ty = e.type || '';
     var ph = e.getAttribute('placeholder') != null && !e.value ? cs(e, '::placeholder') : null;
-    out.forms.push({ sel: sel(e), tag: e.tagName.toLowerCase(), type: ty, h: Math.round(r.height * 10) / 10, w: Math.round(r.width), padL: parseFloat(s.paddingLeft), padR: parseFloat(s.paddingRight),
+    var du = e.getAttribute('data-ui') || '';
+    if (du === 'field-inner') return;  // 겹친 입력칸의 안쪽 칸: 바깥 상자(field-box)가 입력칸 모양을 맡는다
+    out.forms.push({ ui: du, fw: parseInt(s.fontWeight, 10), sel: sel(e), tag: e.tagName.toLowerCase(), type: ty, h: Math.round(r.height * 10) / 10, w: Math.round(r.width), padL: parseFloat(s.paddingLeft), padR: parseFloat(s.paddingRight),
       radius: parseFloat(s.borderTopLeftRadius), fs: parseFloat(s.fontSize), ff: s.fontFamily.split(',')[0].replace(/["']/g, '').trim(), bw: parseFloat(s.borderTopWidth), name: accName(e), hasPlaceholder: e.getAttribute('placeholder') != null,
       required: e.required || e.getAttribute('aria-required') === 'true', invalid: e.getAttribute('aria-invalid') || '', hidden: false, inDialog: !!e.closest('[role=dialog],.nb-dialog,.modal') });
+  });
+  // 겹친 입력칸: 바깥 상자(data-ui=field-box)로 입력칸 규격을 잰다(안쪽 field-inner 는 위에서 건너뜀)
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ui=field-box]'), function (b) {
+    if (!vis(b) || b.closest(SCENE)) return;
+    var inn = b.querySelector('[data-ui=field-inner]') || b.querySelector('input:not([type=hidden]), textarea, select');
+    var s = cs(b), r = b.getBoundingClientRect(), si = inn ? cs(inn) : s;
+    out.forms.push({ ui: 'field-box', fw: parseInt(si.fontWeight, 10), sel: sel(b), tag: inn && inn.tagName.toLowerCase() === 'textarea' ? 'textarea' : 'input', type: inn ? (inn.type || '') : '', h: Math.round(r.height * 10) / 10, w: Math.round(r.width),
+      padL: parseFloat(s.paddingLeft) + (inn ? parseFloat(si.paddingLeft) : 0), padR: parseFloat(s.paddingRight) + (inn ? parseFloat(si.paddingRight) : 0), radius: parseFloat(s.borderTopLeftRadius), fs: parseFloat(si.fontSize), ff: si.fontFamily.split(',')[0].replace(/["']/g, '').trim(),
+      bw: parseFloat(s.borderTopWidth), name: inn ? accName(inn) : '', hasPlaceholder: !!(inn && inn.getAttribute('placeholder') != null), required: false, invalid: '', hidden: false, inDialog: !!b.closest('[role=dialog],.nb-dialog,.modal') });
+  });
+  // 도구 줄(data-ui=toolbar): 줄바꿈·정렬·간격
+  out.toolbars = [];
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ui=toolbar]'), function (b) {
+    if (!vis(b)) return;
+    var s = cs(b), r = b.getBoundingClientRect(), kids = Array.prototype.filter.call(b.children, vis);
+    var l0 = kids.length ? Math.min.apply(null, kids.map(function (k) { return k.getBoundingClientRect().left; })) : r.left;
+    out.toolbars.push({ sel: sel(b), display: s.display, wrap: s.flexWrap, jc: s.justifyContent, rg: parseFloat(s.rowGap) || 0, cg: parseFloat(s.columnGap) || 0, dir: s.flexDirection, n: kids.length,
+      leftOff: Math.round((l0 - r.left - parseFloat(s.paddingLeft) - parseFloat(s.borderLeftWidth)) * 10) / 10, multi: kids.length > 1 && new Set(kids.map(function (k) { return Math.round(k.getBoundingClientRect().top); })).size > 1 });
   });
   // 누를 수 있는 것의 크기, 의미 없는 요소의 손 모양 커서
   var INTER = 'button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=switch], [role=checkbox], [role=radio]';
@@ -932,6 +979,7 @@ window.__uiTab = function () {
     parentRing: par ? (function () { var s = getComputedStyle(par); return { os: s.outlineStyle, ow: s.outlineWidth, bs: s.boxShadow }; })() : null, inView: r.bottom > 0 && r.top < innerHeight };
   a.setAttribute('data-uitab', '1'); window.__uiPrev = a; return o;
 };
+try { window.scrollTo(0, 0); } catch (er) { /* 고정·붙는(sticky) 막대가 스크롤된 내용 위에 걸려 겹쳐 보이는 것을 막는다: 늘 맨 위에서 잰다 */ }
 return {
   meta: { theme: document.documentElement.getAttribute('data-theme') || '', mode: document.documentElement.getAttribute('data-mode') || '', W: innerWidth, H: innerHeight },
   buttons: buttons(), layout: layout(), visual: visual(), extra: extra()

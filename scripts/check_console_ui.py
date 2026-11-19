@@ -479,7 +479,7 @@ PY_SCREEN_KEYS = {'error', 'msg', 'message', 'detail', 'text', 'label', 'title',
                   'summary', 'cause', 'solution', 'symptom', 'fix', 'note', 'reason'}
 # 렌더 규칙(실측) 목록 대역: checker/tests/console_ui/ 에 RULES 상수가 없을 때 쓴다.
 RENDER_RULES = ['R-TOKEN-3', 'R-TYPE-2', 'R-LAYOUT-2', 'R-LAYOUT-3', 'R-LAYOUT-4', 'R-LAYOUT-6', 'R-LAYOUT-7',
-                'R-BTN-3', 'R-BTN-4', 'R-BTN-5', 'R-CHIP-1', 'R-A11Y-1', 'R-DIALOG-2']
+                'R-BTN-3', 'R-BTN-4', 'R-BTN-5', 'R-CHIP-1', 'R-BADGE-1', 'R-A11Y-1', 'R-DIALOG-2']
 HUMAN_RULES = set()
 META_RULES = {'R-META-1', 'R-META-2'}
 STATIC_RULES = ['R-TOKEN-1', 'R-TOKEN-2', 'R-SPACE-1', 'R-TYPE-1', 'R-SHAPE-1', 'R-LAYOUT-1', 'R-LAYOUT-5',

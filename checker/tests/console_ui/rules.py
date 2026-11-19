@@ -27,14 +27,15 @@ RULES: dict[str, str] = {
     "R-LAYOUT-7": "카드 안 일반 글(칩·아이콘·버튼 안 글 제외) 시작 x 가 카드 안쪽 여백(16px)이 아니거나, 같은 줄 카드가 높이를 맞추려 늘어남",
     "R-BTN-1": "버튼 모양이 변형 넷×크기 둘(높이 40/32) 밖, 그룹 안 크기 차이, 그림자 없음·모양(선 두께·모서리·그림자)이 하나가 아님",
     "R-BTN-2": "비활성 버튼이 활성과 모양이 다름(선·그림자 없음), 색이 하나가 아님, opacity·cursor",
-    "R-BTN-3": "버튼 그룹 오른쪽 끝이 영역 내용·위 카드 끝선과 다름, 간격 8px 이 아님, 위 내용과 16px 이 아님, 주요 버튼이 마지막 하나가 아님",
+    "R-BTN-3": "버튼 그룹 오른쪽 끝이 영역 내용·위 카드 끝선과 다름, 간격 8px 이 아님, 위 내용과 16px 이 아님, 주요 버튼이 마지막 하나가 아님. 도구 줄(Toolbar)은 왼쪽 정렬 줄바꿈·간격 8·secondary sm 만",
     "R-BTN-4": "텍스트 옆 버튼 배치가 줄 오른쪽 끝·카드 아래 그룹이 아님, 같은 뜻 카드끼리 배치가 다름",
     "R-BTN-5": "밑줄 모양 button, 그룹 안에 버튼과 링크가 섞임",
     "R-BTN-6": "아이콘 버튼 크기·aria-label·title·아이콘 뜻이 표와 어긋남",
-    "R-CHIP-1": "칩 모양이 24px·좌우 8px·pill·12/600 이 아님",
+    "R-CHIP-1": "칩 모양이 24px·좌우 8px·pill·12/600 이 아님(Badge 는 R-BADGE-1)",
+    "R-BADGE-1": "Badge 모양이 상태 기호 원 18px·개수 pill 높이 16·12/600 이 아님, 같은 기호가 화면마다 다른 색",
     "R-STATE-1": "선택 컨트롤(Option·Segmented·Switch·Radio·RowButton)의 고른 모양이 하나가 아님·고른 것이 안 보임·상태가 aria 로 안 달림·크기(40/32) 미달",
     "R-STATE-2": "Tab 으로 닿는 요소에 포커스 고리가 없음",
-    "R-FORM-1": "입력칸 규격(높이 40, 좌우 12, 모서리 10, 14px)이나 이름(label)이 어긋남",
+    "R-FORM-1": "입력칸 규격(높이 40, 좌우 12, 모서리 10, 14px)이나 이름(label)이 어긋남. 겹친 입력칸은 바깥 상자(field-box)로, 프로젝트 고르기(picker)는 선 없음·16/700·높이 32 이상·여백 4 배수로 잼",
     "R-A11Y-1": "글자 대비 4.5:1(큰 글자 3:1)·경계 3:1·누름 크기 24px·div 에 손 모양 커서",
     "R-DIALOG-1": "대화상자 키보드 약속(제목 포커스·Tab 가둠·Esc·포커스 복귀)이나 제목(h2)이 어긋남",
     "R-DIALOG-2": "danger 버튼이 확인 대화상자 밖에 있음",
@@ -277,9 +278,29 @@ def _disabled_shape(r):
     return None
 
 
+TOOLBAR_LEFT_BAD = ("flex-end", "end", "right", "center", "space-between", "space-around", "space-evenly")
+
+
 def r_btn_3(m) -> list[V]:
     out = []
-    for g in _groups(m, lambda r: _action(r, header_ok=False)):
+    for tb in (m.get("extra") or {}).get("toolbars") or []:
+        bad = []
+        if tb["display"] not in ("flex", "inline-flex") or tb["dir"] not in ("row", "row-reverse") or tb["wrap"] != "wrap":
+            bad.append(f"줄바꿈 가로 줄이 아님({tb['display']} {tb['dir']} {tb['wrap']})")
+        if tb["jc"] in TOOLBAR_LEFT_BAD or tb["leftOff"] > 1.5:
+            bad.append(f"왼쪽 정렬이 아님({tb['jc']}, 왼쪽 끝에서 {tb['leftOff']:g}px)")
+        if tb["n"] > 1 and abs(tb["cg"] - 8) > 0.6:
+            bad.append(f"가로 간격 {tb['cg']:g}px (8)")
+        if tb["multi"] and abs(tb["rg"] - 8) > 0.6:
+            bad.append(f"세로 간격 {tb['rg']:g}px (8)")
+        if bad:
+            out.append(V("R-BTN-3", tb["sel"], "; ".join(bad), "도구 줄(Toolbar)"))
+    for r in _rows(m):
+        if r.get("inToolbar") and not _selctl(r):
+            v, sz = variant(r), size_of(r)
+            if v != "secondary" or sz != "sm":
+                out.append(V("R-BTN-3", _sel(r), f"{v} {sz}", f"도구 줄 안 버튼은 secondary sm 만('{(r['text'] or r['label'])[:14]}')"))
+    for g in _groups(m, lambda r: _action(r, header_ok=False) and not r.get("inToolbar")):
         if len(g) < 2:
             continue
         r0, rl = g[0], g[-1]
@@ -470,6 +491,47 @@ def r_chip_1(m) -> list[V]:
     return out
 
 
+def r_badge_1(m) -> list[V]:
+    """Badge: 상태 기호는 원 18px 하나, 개수는 높이 16 pill, 글자는 label(12/600) 고정."""
+    out = []
+    for b in (m.get("visual") or {}).get("badge") or []:
+        bad = []
+        pill = b["radius"] * 2 >= b["h"] - 1
+        if b["kind"] == "status":
+            if abs(b["w"] - 18) > 0.6 or abs(b["h"] - 18) > 0.6:
+                bad.append(f"상태 기호는 18x18 원 {b['w']:g}x{b['h']:g}")
+            elif not pill:
+                bad.append(f"상태 기호는 원 모서리 {b['radius']:g}")
+        else:
+            if abs(b["h"] - 16) > 0.6:
+                bad.append(f"개수 배지 높이 {b['h']:g} (16)")
+            if not pill:
+                bad.append(f"개수 배지 모서리 {b['radius']:g} (pill)")
+        if b["fs"] != 12 or int(b["fw"] or 400) != 600:
+            bad.append(f"글자 {b['fs']:g}/{b['fw']} (12/600 고정)")
+        for x in bad:
+            out.append(V("R-BADGE-1", b["sel"], x, f"Badge '{b['text']}'({b['kind']}): {x}"))
+    return out
+
+
+def x_badge_1(ms) -> list[Hit]:
+    """같은 기호 = 같은 색(테마 안에서). 색이 다르면 기호도 달라야 한다."""
+    out = []
+    by_theme = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+    for theme, width, screen, m in ms:
+        for b in (m.get("visual") or {}).get("badge") or []:
+            if b["kind"] == "status" and b["text"]:
+                by_theme[theme][b["text"]][(b["color"], b["bg"])].append((screen, width, b))
+    for theme, syms in by_theme.items():
+        for t, combos in syms.items():
+            if len(combos) > 1:
+                summary = " vs ".join(f"글자 {k[0]} 바탕 {k[1]} ({len(v)}곳: {', '.join(sorted({s for s, _, _ in v})[:3])})" for k, v in combos.items())
+                for k, v in combos.items():
+                    screen, width, b = v[0]
+                    out.append(Hit(theme, width, screen, "R-BADGE-1", b["sel"], f"{k[0]}/{k[1]}", f"같은 기호 '{t}' 의 색이 다름(같은 기호 = 같은 색): {summary}"))
+    return out
+
+
 def x_token_3(ms) -> list[Hit]:
     out = []
     by_theme = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
@@ -489,15 +551,32 @@ def x_token_3(ms) -> list[Hit]:
 
 
 # ---------------------------------------------------------------- 토큰·여백·글자·모양
+def norm_color(c: str) -> str:
+    """색 문자열을 rgb()/rgba() 한 형식으로 맞춘다(color(srgb r g b / a) 로 계산된 값도 풀어서 토큰 집합과 같은 형식으로 견준다)."""
+    m = re.match(r"color\(srgb\s+([^)]*)\)", c or "")
+    if not m:
+        return c
+    parts = [x for x in re.split(r"[\s/]+", m.group(1).strip()) if x]
+    try:
+        v = [float(x) for x in parts]
+    except ValueError:
+        return c
+    if len(v) < 3:
+        return c
+    rgb = [int(round(x * 255)) for x in v[:3]]
+    a = v[3] if len(v) > 3 else 1.0
+    return f"rgb({rgb[0]}, {rgb[1]}, {rgb[2]})" if a >= 0.9995 else f"rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, {round(a, 3):g})"
+
+
 def r_token_1(m) -> list[V]:
     ex = m.get("extra") or {}
-    toks = set((ex.get("tokenColors") or {}).values())
+    toks = {norm_color(x) for x in (ex.get("tokenColors") or {}).values()}
     if not toks:
         return [V("R-TOKEN-1", ":root", "--c-* 토큰 없음", "역할 토큰이 정의돼 있지 않아 색이 토큰인지 가릴 수 없음(모든 색이 토큰 밖)")]
     out = []
     for c in ex.get("colors") or []:
-        if c["color"] not in toks:
-            out.append(V("R-TOKEN-1", c["sel"], c["color"], f"{c['kind']} 색이 토큰 값 집합 밖(예: '{c['sample'][:12]}', {c['n']}곳)"))
+        if norm_color(c["color"]) not in toks:
+            out.append(V("R-TOKEN-1", c["sel"], norm_color(c["color"]), f"{c['kind']} 색이 토큰 값 집합 밖(예: '{c['sample'][:12]}', {c['n']}곳)"))
     return out
 
 
@@ -519,6 +598,8 @@ def r_type_1(m) -> list[V]:
             continue  # 크기 0 글자(접어 둔 것)는 화면에 안 보인다
         ratio = _lh_ratio(t["lh"], fs)
         ok = any(fs == s and fw == w and ratio is not None and abs(ratio - l) <= 0.03 for s, w, l in TYPE_STYLES)
+        if not ok and t["role"] == "배지" and fs == 12 and fw == 600:
+            ok = True  # 기호·개수 배지는 줄높이를 원·pill 안에 맞춘다(R-BADGE-1: 글자 label 고정)
         if not ok and t["role"] == "단추" and ((fs == 14 and fw == 600) or (fs == 12 and fw == 600 and ratio is not None and abs(ratio - 1.3) <= 0.03)):
             ok = True
         if not ok:
@@ -750,7 +831,23 @@ def r_form_1(m) -> list[V]:
         if f["type"] in ("checkbox", "radio", "range", "file", "color", "hidden"):
             continue
         bad = []
+        if f.get("ui") == "picker":  # 프로젝트 고르기: 입력칸이 아니라 선 없는 picker 규격
+            if f["bw"] > 0:
+                bad.append(f"picker 는 선 없음({f['bw']:g}px)")
+            if f["fs"] != 16 or int(f.get("fw") or 400) != 700:
+                bad.append(f"picker 글자 {f['fs']:g}/{f.get('fw')} (16/700)")
+            if f["h"] < 32 - 0.6:
+                bad.append(f"picker 높이 {f['h']:g} (32 이상)")
+            if f["padL"] % 4 or f["padR"] % 4:
+                bad.append(f"picker 좌우 여백 {f['padL']:g}/{f['padR']:g} (4 배수)")
+            if not f["name"]:
+                bad.append("이름(label·aria-label) 없음")
+            for b in bad:
+                out.append(V("R-FORM-1", f["sel"], b, f"picker {f['tag']}: {b}"))
+            continue
         want_h = 80 if f["tag"] == "textarea" else 40
+        if f.get("ui") == "field-box" and f["tag"] == "textarea":
+            want_h = 40  # 겹친 입력칸은 바깥 상자 높이 40 이상(안쪽 textarea 가 자란다)
         if (f["h"] < want_h - 0.6) if f["tag"] == "textarea" else abs(f["h"] - want_h) > 0.6:
             bad.append(f"높이 {f['h']:g} ({'최소 ' if f['tag'] == 'textarea' else ''}{want_h})")
         if abs(f["padL"] - 12) > 0.6 or abs(f["padR"] - 12) > 0.6:
@@ -853,7 +950,7 @@ def x_btn_1(ms) -> list[Hit]:
 ONE: dict[str, list[Callable]] = defaultdict(list)
 ALL: dict[str, list[Callable]] = defaultdict(list)
 for _fn in (r_token_1, r_space_1, r_type_1, r_type_2, r_shape_1, r_layout_2, r_layout_4, r_layout_5, r_layout_6, r_layout_7, r_btn_1, r_btn_2, r_btn_3, r_btn_4, r_btn_5, r_btn_6,
-            r_chip_1, r_state_1, r_state_2, r_form_1, r_a11y_1, r_dialog_1, r_dialog_2, r_sauce_1):
+            r_chip_1, r_badge_1, r_state_1, r_state_2, r_form_1, r_a11y_1, r_dialog_1, r_dialog_2, r_sauce_1):
     ONE["R-" + _fn.__name__[2:].upper().replace("_", "-", 1).replace("_", "-")].append(_fn)
-for _fn in (x_btn_1, x_btn_2, x_btn_4, x_state_1, x_token_3, x_shape_1, x_layout_3):
+for _fn in (x_btn_1, x_btn_2, x_btn_4, x_state_1, x_token_3, x_badge_1, x_shape_1, x_layout_3):
     ALL["R-" + _fn.__name__[2:].upper().replace("_", "-", 1).replace("_", "-")].append(_fn)
