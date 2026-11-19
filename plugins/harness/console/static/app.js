@@ -3,28 +3,8 @@
   'use strict';
 
   /* ---------- 작은 도구 ---------- */
-  function h(tag, props) {
-    var el = document.createElement(tag);
-    if (props) {
-      Object.keys(props).forEach(function (k) {
-        var v = props[k];
-        if (v == null || v === false) return;
-        if (k === 'class') el.className = v;
-        else if (k === 'text') el.textContent = v;
-        else if (k.slice(0, 2) === 'on' && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
-        else if (k === 'value' || k === 'checked' || k === 'disabled' || k === 'open') el[k] = v;
-        else if (v === true) el.setAttribute(k, '');
-        else el.setAttribute(k, String(v));
-      });
-    }
-    for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
-    return el;
-  }
-  function add(parent, c) {
-    if (c == null || c === false) return;
-    if (Array.isArray(c)) { c.forEach(function (x) { add(parent, x); }); return; }
-    parent.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c)));
-  }
+  var UI = window.UI, h = UI.h, add = UI.add;  // h·icon 은 ui.js 로 옮겼다(동작 같게)
+  var Button = UI.Button, ButtonGroup = UI.ButtonGroup, IconButton = UI.IconButton;
   function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
   /* 부모의 자식들을 새 노드 목록 모양으로 고친다(#793). 같은 자리의 노드가 이미 같으면(isEqualNode) 손대지 않고, 다르면 안쪽만 고친다.
      이벤트가 올 때마다 목록을 통째로 지우고 다시 만들면 레이아웃·페인트가 매번 다시 돈다. 옛 노드의 이벤트 핸들러가 남으므로
@@ -53,41 +33,7 @@
     for (i = 0; i < nu.attributes.length; i++) { a = nu.attributes[i]; if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value); }
     patchChildren(old, Array.prototype.slice.call(nu.childNodes));
   }
-  var SVGNS = 'http://www.w3.org/2000/svg';
-  var ICONS = {
-    menu: { d: 'M4 7h16M4 12h16M4 17h10', w: 2 }, chev: { d: 'M9 5l7 7-7 7', w: 2 }, back: { d: 'M15 5l-7 7 7 7', w: 2 }, close: { d: 'M6 6l12 12M18 6L6 18', w: 2 },
-    brand: { d: 'M4 6l7 6-7 6M13 6l7 6-7 6', w: 2.2 },
-    settings: { d: 'M4 7h10M18 7h2M4 17h2M10 17h10', w: 1.8, extra: [['circle', { cx: 16, cy: 7, r: 2 }], ['circle', { cx: 8, cy: 17, r: 2 }]] },
-    folder: { d: 'M3 6h6l2 2h10v11H3z', w: 1.8 }, plus: { d: 'M12 5v14M5 12h14', w: 2 },
-    panel: { d: 'M4 5h16v14H4zM9 5v14', w: 1.8 }, warn: { d: 'M12 4l9 16H3zM12 10v4M12 17v.5', w: 1.6 },
-    plug: { d: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4', w: 1.6 },
-    // Post 레일·위쪽 줄
-    inbox: { d: 'M4 13l2-7h12l2 7v5H4zM4 13h5l1 2h4l1-2h5', w: 1.8 }, rows: { d: 'M4 6h16v5H4zM4 14h16v5H4z', w: 1.8 },
-    doc: { d: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5', w: 1.8 },
-    lifebuoy: { d: 'M5.6 5.6l3.5 3.5M14.9 14.9l3.5 3.5M18.4 5.6l-3.5 3.5M9.1 14.9l-3.5 3.5', w: 1.8, extra: [['circle', { cx: 12, cy: 12, r: 9 }], ['circle', { cx: 12, cy: 12, r: 3.5 }]] },
-    // Post 새 작업 종류 칩·참고 파일·보내기·찾기
-    clip: { d: 'M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.3 3.3 0 014.7 4.7L9.7 17.2a1.7 1.7 0 01-2.4-2.4L15 7', w: 1.8 }, send: { d: 'M21 3L10 14M21 3l-7 18-4-7-7-4z', w: 1.8 },
-    search: { d: 'M16 16l5 5', w: 1.8, extra: [['circle', { cx: 11, cy: 11, r: 6.5 }]] }, shield: { d: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z', w: 1.8 },
-    wrench: { d: 'M14.5 6.5a4 4 0 005 5l-9.7 9.7a2.1 2.1 0 01-3-3L16.5 8.5', w: 1.8 },
-    // 알림 말풍선·팝업의 종류 아이콘(notice-logic.js kindMeta)
-    chat: { d: 'M5 5h14a1 1 0 011 1v9a1 1 0 01-1 1h-7l-4.5 3.5V16H5a1 1 0 01-1-1V6a1 1 0 011-1z', w: 1.9 }, check: { d: 'M5 12.5l4.5 4.5L19 7.5', w: 2.4 },
-    bell: { d: 'M6 16.5v-5.5a6 6 0 0112 0v5.5l1.5 2h-15zM10 20.5a2.2 2.2 0 004 0', w: 1.8 }, help: { d: 'M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5M12 17.5v.5', w: 1.8, extra: [['circle', { cx: 12, cy: 12, r: 9 }]] },
-    route: { d: 'M6 9v3a3 3 0 003 3h6a3 3 0 013 3', w: 1.8, extra: [['circle', { cx: 6, cy: 6, r: 2.5 }], ['circle', { cx: 18, cy: 19, r: 2.5 }]] },
-    palette: { d: 'M12 3a9 9 0 100 18c1.6 0 2.2-1.1 1.6-2.2-.6-1.1 0-2.3 1.4-2.3h2a3 3 0 003-3c0-5.4-3.8-10.5-8-10.5z', w: 1.8, extra: [['circle', { cx: 8, cy: 11, r: .8 }], ['circle', { cx: 12, cy: 7.5, r: .8 }], ['circle', { cx: 16, cy: 10, r: .8 }]] }
-  };
-  function icon(name, size) {
-    var def = ICONS[name], s = document.createElementNS(SVGNS, 'svg');
-    s.setAttribute('aria-hidden', 'true'); s.setAttribute('width', size || 16); s.setAttribute('height', size || 16);
-    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
-    s.setAttribute('stroke-width', def.w); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
-    var p = document.createElementNS(SVGNS, 'path'); p.setAttribute('d', def.d); s.appendChild(p);
-    (def.extra || []).forEach(function (e) {
-      var n = document.createElementNS(SVGNS, e[0]);
-      Object.keys(e[1]).forEach(function (k) { n.setAttribute(k, e[1][k]); });
-      s.appendChild(n);
-    });
-    return s;
-  }
+  var icon = UI.icon;
   function toDate(v) {
     if (v == null || v === '') return null;
     if (typeof v === 'number') return new Date(v < 1e12 ? v * 1000 : v);

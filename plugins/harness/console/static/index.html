@@ -9,6 +9,8 @@
 <link rel="stylesheet" href="/attach.css">
 <link rel="stylesheet" href="/theme-post.css">
 <link rel="stylesheet" href="/post-pipeline.css">
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/ui.css">
 <!-- 테마(html[data-theme])는 첫 페인트 전에 걸려야 해서 head 에서 동기로 불러온다 -->
 <script src="/theme.js"></script>
 </head>
@@ -16,6 +18,8 @@
 <div id="root"></div>
 <noscript>이 화면은 JavaScript 가 켜져 있어야 보여요.</noscript>
 <script src="/md.js"></script>
+<!-- UI 컴포넌트(flow-ui.js·app.js 보다 먼저) -->
+<script src="/ui.js"></script>
 <script src="/flow-logic.js"></script>
 <script src="/api-notice.js"></script>
 <!-- 알림 말풍선·한도 순수 함수(api-notice.js 다음) -->
