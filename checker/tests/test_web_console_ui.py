@@ -3582,8 +3582,8 @@ def test_post_notice_bubble_is_a_button_colored_by_kind():
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
     for tone in ("ask", "warn", "err", "ok", "unk", "info"):
         assert f'.top .nb-bubble[data-color-role="{tone}"] {{ --bub-bg:' in css, tone
-    assert ".top .nb-say:hover span { text-decoration: none; }" in css  # 링크처럼 밑줄이 생기지 않는다
-    assert ".top .nb-bubble:has(.nb-say:hover) { transform: translateY(-1px);" in css and ".top .nb-bubble:has(.nb-say:active) { transform: translateY(2px);" in css  # 올리면 뜨고 누르면 내려간다
+    assert '.top [data-ui="bubble-main"]:hover span { text-decoration: none; }' in css  # 링크처럼 밑줄이 생기지 않는다
+    assert '.top .nb-bubble:has([data-ui="bubble-main"]:hover) { transform: translateY(-1px);' in css and '.top .nb-bubble:has([data-ui="bubble-main"]:active) { transform: translateY(2px);' in css  # 올리면 뜨고 누르면 내려간다
     assert ".top .nb-bubble :focus-visible { outline: var(--line-w-2) solid var(--c-focus, var(--focus));" in css
     nb = css.split("알림 말풍선: 위쪽 줄 안", 1)[1].split("새 작업(시안 new)", 1)[0]
     assert not re.findall(r"#[0-9a-fA-F]{6}\b", re.sub(r"--bub-hover: #[0-9A-Fa-f]{6}", "", re.sub(r"/\*.*?\*/", "", nb, flags=re.S)))  # 색은 역할 변수로만(올렸을 때 채움 넷은 예외)
@@ -3603,7 +3603,8 @@ def test_post_notice_bubble_is_a_button_colored_by_kind():
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     host = app[app.index("function noticeHost()"):app.index("function limitEl()")]
     assert "class: 'nb-ic'" in host and "class: 'nb-kind', text: it.word" in host and "class: 'nb-line', text: it.text" in host and "icon('chev', 14)" in host
-    assert "legacy: 'nb-x'" in host and "text: '닫기'" in host and "onClick: dismissBubble" in host and "이 알림 닫기" not in app
+    assert "NoticeBubble(" in host and "Button(" not in host.replace("IconButton(", "")  # 말풍선은 버튼이 아니라 쪼갠 컴포넌트(ui-btn 규칙이 안 덮는다)
+    assert "closeLegacy: 'nb-x'" in host and "closeText: '닫기'" in host and "onClick: dismissBubble" in host and "이 알림 닫기" not in app
     assert "var NB_LATER = '말풍선에서만 접어요. 알림 목록(종 버튼)에는 남아 있어요';" in app  # ✕ 가 하던 일(지우기·읽음이 아니라 이 탭에서 말풍선만 접기)을 이름표로
     assert "'data-color-role': it ? it.tone : null" in host and "'data-color-role': top.tone" in host  # 말풍선과 알림 단추 배지가 같은 역할 색
     assert "return ['attn', '오류로 멈춤', 'err'];" in app and "'data-color-role': eb[2] || (stt === 'turn' ? turnTone(s) || null : null)" in app  # API 오류로 멈춘 세션의 머리 줄 = 오류 빨강

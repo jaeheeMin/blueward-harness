@@ -821,7 +821,7 @@
    · unk 확인하지 못했어요(보라 점선) · ok 합쳐졌어요(초록) · info 새 판(종이). 색만으로 전하지 않게 아이콘과 이름표(.nb-kind)를 같이 둔다.
    오른쪽 「나중에」(.nb-x)는 이 알림을 말풍선에서만 접는다 — 알림 목록(≡)에는 남고, 다음 알림이 있으면 그게 뜬다. */
 :root[data-theme="post"] .top .nb-host { position: static; flex-direction: row-reverse; gap: var(--s-4); min-width: 0; }
-:root[data-theme="post"] .top .nb-bubble { position: relative; top: auto; right: auto; display: flex; align-items: stretch; gap: 0; box-sizing: border-box; height: 36px; max-width: min(460px, 36vw); padding: 0; border: var(--line-w-2) solid var(--btn-edge); border-radius: var(--r-md); background: var(--bub-bg); color: var(--bub-ink); box-shadow: var(--sh-btn); font-size: var(--t-body-size); line-height: var(--t-body-lh); transition: transform .08s, box-shadow .08s; }
+:root[data-theme="post"] .top .nb-bubble { position: relative; top: auto; right: auto; display: flex; align-items: stretch; gap: 0; box-sizing: border-box; height: var(--s-10); max-width: min(460px, 36vw); padding: 0; border: var(--line-w-2) solid var(--btn-edge); border-radius: var(--r-md); background: var(--bub-bg); color: var(--bub-ink); box-shadow: var(--sh-btn); font-size: var(--t-body-size); line-height: var(--t-body-lh); transition: transform .08s, box-shadow .08s; }
 :root[data-theme="post"] .top .nb-bubble[hidden] { display: none; }
 :root[data-theme="post"] .top .nb-bubble::before { top: calc(50% - 5.5px); right: calc(-1 * var(--s-2)); width: 10px; height: 10px; box-sizing: border-box; border-radius: 0 var(--r-sm) 0 0; background: var(--bub-bg); border-top: var(--line-w-2) solid var(--btn-edge); border-right: var(--line-w-2) solid var(--btn-edge); }  /* 꼬리: 알림 단추(≡)를 가리킨다 */ /* ui-allow R-SPACE-1: 꼬리·그림 기하(5.5px 는 꼬리 정사각형 반) */
 :root[data-theme="post"] .top .nb-bubble[data-color-role="ask"] { --bub-bg: var(--ask-fill); --bub-ink: var(--on-ask); --bub-hover: var(--c-info-hover); }
@@ -831,21 +831,21 @@
 :root[data-theme="post"] .top .nb-bubble[data-color-role="unk"] { --bub-bg: var(--unk-bg); --bub-ink: var(--unk); --bub-hover: var(--unk-bg); border-color: var(--unk-line); box-shadow: var(--sh-btn); }
 :root[data-theme="post"] .top .nb-bubble[data-color-role="unk"]::before { border-color: var(--unk-line); }
 :root[data-theme="post"] .top .nb-bubble[data-color-role="info"] { --bub-bg: var(--btn-face); --bub-ink: var(--text); --bub-hover: var(--btn-lift); }
-:root[data-theme="post"] .top .nb-bubble:has(.nb-say:hover) { transform: translateY(-1px); box-shadow: var(--sh-btn); }
-:root[data-theme="post"] .top .nb-bubble:has(.nb-say:active) { transform: translateY(2px); box-shadow: none; }
-:root[data-theme="post"] .top .nb-bubble[data-color-role="unk"]:has(.nb-say:hover) { box-shadow: var(--sh-btn); }
-:root[data-theme="post"] .top .nb-say { display: flex; align-items: center; gap: var(--s-2); flex: 1 1 auto; min-width: 0; padding: 0 var(--s-2) 0 var(--s-2); border: 0; border-radius: var(--r-md) 0 0 var(--r-md); background: transparent; color: inherit; font: inherit; font-weight: var(--t-label-weight); text-align: left; cursor: pointer; }
-:root[data-theme="post"] .top .nb-say:hover { background: var(--bub-hover, transparent); }
-:root[data-theme="post"] .top .nb-say:hover span { text-decoration: none; }  /* 링크가 아니라 버튼이다 */
-:root[data-theme="post"] .top .nb-say span { display: inline; overflow: visible; white-space: nowrap; }
+:root[data-theme="post"] .top .nb-bubble:has([data-ui="bubble-main"]:hover) { transform: translateY(-1px); box-shadow: var(--sh-btn); }
+:root[data-theme="post"] .top .nb-bubble:has([data-ui="bubble-main"]:active) { transform: translateY(2px); box-shadow: none; }
+:root[data-theme="post"] .top .nb-bubble[data-color-role="unk"]:has([data-ui="bubble-main"]:hover) { box-shadow: var(--sh-btn); }
+:root[data-theme="post"] .top [data-ui="bubble-main"] { display: flex; align-items: center; gap: var(--s-2); flex: 1 1 auto; min-width: 0; padding: 0 var(--s-2) 0 var(--s-2); border: 0; border-radius: var(--r-md) 0 0 var(--r-md); background: transparent; color: inherit; font: inherit; font-weight: var(--t-label-weight); text-align: left; cursor: pointer; }
+:root[data-theme="post"] .top [data-ui="bubble-main"]:hover { background: var(--bub-hover, transparent); }
+:root[data-theme="post"] .top [data-ui="bubble-main"]:hover span { text-decoration: none; }  /* 링크가 아니라 버튼이다 */
+:root[data-theme="post"] .top [data-ui="bubble-main"] span { display: inline; overflow: visible; white-space: nowrap; }
 :root[data-theme="post"] .top .nb-ic { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--r-pill); background: var(--bub-ink); color: var(--bub-bg); }
 :root[data-theme="post"] .top .nb-bubble[data-color-role="info"] .nb-ic { background: var(--ask-bg); color: var(--ask); }
 :root[data-theme="post"] .top .nb-bubble[data-color-role="unk"] .nb-ic { background: transparent; color: var(--unk); border: var(--line-w-2) solid var(--unk-line); box-sizing: border-box; }
 :root[data-theme="post"] .top .nb-kind { flex: none; font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); }
-:root[data-theme="post"] .top .nb-say span.nb-line { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: var(--t-body-weight); line-height: var(--t-body-lh); }
+:root[data-theme="post"] .top [data-ui="bubble-main"] span.nb-line { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: var(--t-body-weight); line-height: var(--t-body-lh); }
 :root[data-theme="post"] .top .nb-go { flex: none; margin-left: calc(-1 * var(--s-1)); }
-:root[data-theme="post"] .top .nb-x { flex: none; display: inline-flex; align-items: center; width: auto; height: auto; padding: 0 var(--s-3) 0 var(--s-3); border: 0; border-left: var(--line-w-2) solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 0 var(--r-md) var(--r-md) 0; background: transparent; color: inherit; font: inherit; font-size: var(--t-label-size); font-weight: var(--t-label-weight); white-space: nowrap; cursor: pointer; }
-:root[data-theme="post"] .top .nb-x:hover { background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
+:root[data-theme="post"] .top [data-ui="bubble-close"] { flex: none; display: inline-flex; align-items: center; width: auto; height: auto; padding: 0 var(--s-3) 0 var(--s-3); border: 0; border-left: var(--line-w-2) solid currentColor; border-radius: 0 var(--r-md) var(--r-md) 0; background: transparent; color: inherit; font: inherit; font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); white-space: nowrap; cursor: pointer; }
+:root[data-theme="post"] .top [data-ui="bubble-close"]:hover { background: var(--bub-hover, transparent); color: inherit; }
 :root[data-theme="post"] .top .nb-bubble :focus-visible { outline: var(--line-w-2) solid var(--c-focus, var(--focus)); outline-offset: 2px; }
 @container shell (max-width: 768px) {
   :root[data-theme="post"] .top .nb-host:has(.nb-bubble:not([hidden])) { order: 9; flex: 1 1 100%; }
@@ -1249,8 +1249,5 @@
 :root[data-theme="post"] .po-mini .lt, :root[data-theme="post"] .newbox .lt { padding-left: 0; padding-right: 0; }
 /* 메모 안 버튼은 그림자 없이(표면 겹 줄이기, R-LAYOUT-2) */
 :root[data-theme="post"] .po-memo .po-memo-acts .ui-btn { box-shadow: none; }
-/* 알림 말풍선 안 단추는 말풍선 바탕 그대로(안 그러면 단추 채움이 말풍선과 대비 부족) */
-:root[data-theme="post"] .top .nb-bubble .ui-btn.nb-say, :root[data-theme="post"] .top .nb-bubble .ui-btn.nb-x { background: transparent; border-color: transparent; box-shadow: none; }
-:root[data-theme="post"] .top .nb-bubble .ui-btn.nb-x { border-left: var(--line-w-2) solid currentColor; border-radius: 0 var(--r-md) var(--r-md) 0; }
 
 :root[data-theme="post"] button.tb-again.ui-btn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--s-3); border: var(--line-w-2) solid var(--btn-edge); border-radius: var(--r-md); background: var(--btn-face); color: var(--text); box-shadow: var(--sh-btn); font: var(--t-label-weight) var(--t-label-size)/var(--t-label-lh) var(--font); text-decoration: none; }
