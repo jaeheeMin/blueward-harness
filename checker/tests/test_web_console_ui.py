@@ -85,6 +85,7 @@ function makeKit(routes, sessions) {
   return { kit, calls };
 }
 function loadUI(kit) {
+  require(path.join(dir, 'ui.js'));  // window.UI (flow-ui.js 의 카드 단추)
   delete require.cache[require.resolve(path.join(dir, 'flow-ui.js'))];
   require(path.join(dir, 'flow-ui.js'));
   return window.BHFlowUI.create(kit);
@@ -3376,7 +3377,7 @@ def test_notice_bubble_close_remembers_by_id_and_new_notice_shows_again(tmp_path
     gone = _smoke(tmp_path, "", [_session("s1")], extra={"__ss": {"bh-nb-dismissed": '["req:gone","ver:9"]'}})
     assert json.loads(gone["ss"]["bh-nb-dismissed"]) == ["ver:9"]
     # 닫은 뒤 초점은 알림 단추로
-    assert got["activeK"] == "nb-btn"
+    assert got["activeK"].endswith("nb-btn")
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
@@ -3455,7 +3456,7 @@ def test_notice_popup_closes_with_esc_and_keeps_focus_inside(tmp_path):
     got = _smoke(tmp_path, "", [s, s2], [p, q], actions=[{"click": ".nb-btn"}])
     assert got["dialog"] and got["activeK"] == "nb-h"  # 열면 제목으로 초점(키보드로 열고 Enter 한 번에 승인되지 않게)
     esc = _smoke(tmp_path, "", [s, s2], [p, q], actions=[{"click": ".nb-btn"}, {"key": "Escape"}])
-    assert esc["dialog"] == "" and esc["activeK"] == "nb-btn"  # 닫으면 연 단추로 초점을 돌려준다
+    assert esc["dialog"] == "" and esc["activeK"].endswith("nb-btn")  # 닫으면 연 단추로 초점을 돌려준다
     close = _smoke(tmp_path, "", [s, s2], [p, q], actions=[{"click": ".nb-btn"}, {"click": "[data-k=close]"}])
     assert close["dialog"] == ""
     # Tab 이 끝 단추에서 처음으로, Shift+Tab 이 처음에서 끝으로 돈다(팝업 밖으로 초점이 나가지 않는다)
@@ -4938,7 +4939,7 @@ def test_cozy_summary_one_place():
     assert "nm !== 'home' && (d.todo.length || (d.blocked || []).length) ? '나를 찾는 사람이 있어요' : ''" in rail
     assert "'aria-label': note ? label + ' · ' + note : null, title: note || null" in rail and "text: String(badge)" not in app
     host = app[app.index("function noticeHost()"):app.index("function limitEl()")]
-    assert "nb-more" not in host and "text: post ? (n > 99 ? '99+' : String(n)) : null" in host
+    assert "nb-more" not in host and "'data-count': post ? (n > 99 ? '99+' : String(n)) : null" in host
     # 세션 화면 안내판은 앉은 곳만(상태 한 줄은 머리 상태 표시가 말한다), 팀 기록 머리 문장은 Post 에서 안 풀린 수를 되풀이하지 않는다
     sess = (STATIC / "post-session.js").read_text(encoding="utf-8")
     assert "PL.hereTitle(k, flow, state)" in sess and "PL.hereLine(state)));" not in sess

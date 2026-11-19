@@ -170,10 +170,12 @@
         failed ? h('span', { class: 'tagx fail', text: '✕ 막힘' }) : unsure ? h('span', { class: 'tagx unk', text: '? 확인 못 함' }) : null,
         closed ? h('span', { class: 'sub', text: '이 검토 요청(PR)은 합쳐지지 않고 닫혔어요. GitHub 에서 다시 열거나 새로 올려야 넘어가요.' })
           : failed ? h('span', { class: 'sub', text: '자동 검사가 잘못을 찾았어요. 고쳐서 다시 올려야 넘어가요.' }) : unsure ? h('span', { class: 'sub', text: '검사 결과를 못 읽었어요. 통과도 실패도 아니에요.' }) : null,
-        h('div', { class: 'qh' }, h('b', { text: label }), url ? h('a', { class: 'pill line sm', href: url, target: '_blank', rel: 'noopener noreferrer', text: 'GitHub에서 보기' }) : null),
+        h('div', { class: 'qh' }, h('b', { text: label })),
         lines.map(function (ln) {
           return h('div', { class: 'crow ' + ln.state, 'data-line': ln.id }, h('i', { class: 'mk', 'aria-hidden': 'true' }), h('span', { class: 'cn', text: ln.name }), h('span', { class: 'ct', text: ln.text }));
-        }));
+        }),
+        // 여러 줄 본문 카드의 동작은 카드 맨 아래 오른쪽 그룹(R-BTN-4)
+        url ? window.UI.ButtonGroup({ legacy: 'acts', children: [window.UI.Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', href: url, text: 'GitHub에서 보기', attrs: { target: '_blank', rel: 'noopener noreferrer' } })] }) : null);
     }
 
     /* ---------- 도구 실행 ---------- */
