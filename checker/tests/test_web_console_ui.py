@@ -4134,7 +4134,7 @@ def test_post_x2b_regression_source_and_css():
     # 산출물: 문서 줄만이 아니라 시트 탭·이전 버전 칸·단추(폴더에서 보기)·입력칸도 다시 그린 뒤(세션이 움직여 다시 모을 때 포함) 포커스 유지, 누르던 곳이 없어지면 고른 문서 줄로
     draw = ui[ui.index("function sameAs(tag, cls, text)"):ui.index("function drawNow()")]
     assert "if (!isPost() || !a || a === page || !page.contains(a)) return null;" in draw and "if (a.id) return { id: a.id };" in draw
-    assert "sameAs(a.tagName, a.className, a.textContent).indexOf(a)" in draw and "t = page.querySelector('.drow.on') || page.querySelector('.drow');" in draw
+    assert "sameAs(a.tagName, a.className, a.textContent).indexOf(a)" in draw and "t = page.querySelector('.drow[aria-current=\"true\"]') || page.querySelector('.drow');" in draw
     # 팀 기록 새 기록: [그 줄 지우기] 뒤 포커스는 줄을 지운 칸으로(Post)
     assert "focusField(masked[0].field);" in tb and "focusField(first.field);" in tb and "var label = k === 'title' ? '제목' : fieldLabel(k)" in tb
     assert "getTheme() === 'post'" in tb[tb.index("function focusField(k)"):tb.index("function drawSimilar()")]

@@ -705,9 +705,11 @@
     var cs = repos.folders ? projectChoices() : [];
     if (!cs.length) return null;
     var cur = postProject();
-    return h('select', { class: 'ptop-pick', 'aria-label': '보는 프로젝트 · 바꾸면 세션 목록과 오늘 화면이 그 프로젝트로 바뀌어요', title: '보는 프로젝트', onChange: onProjectPick },
-      cs.map(function (c) { return h('option', { value: c.key, selected: cur && cur.key === c.key ? 'selected' : null, text: c.label }); }),
-      h('option', { value: '*', selected: cur ? null : 'selected', text: '모든 저장소' }));
+    var pick = h('select', { class: 'ptop-pick', 'data-ui': 'picker', 'aria-label': '보는 프로젝트 · 바꾸면 세션 목록과 오늘 화면이 그 프로젝트로 바뀌어요', title: '보는 프로젝트', onChange: onProjectPick },
+      cs.map(function (c) { return h('option', { value: c.key, 'aria-selected': cur && cur.key === c.key ? 'true' : 'false', text: c.label }); }),
+      h('option', { value: '*', 'aria-selected': cur ? 'false' : 'true', text: '모든 저장소' }));
+    pick.value = cur ? cur.key : '*';  // 고른 칸은 값으로 맞춘다(옵션의 selected 속성 대신)
+    return pick;
   }
   function firstPending(s) {
     var ids = s.pendingRequestIds || [];
@@ -1008,7 +1010,7 @@
     var noSess = it.kind === 'ver' || it.kind === 'merged' || !it.sname;  // 지난 질문(handoff)도 세션이 여럿이면 이름 없이
     var out = [h('span', { class: 'eb nb-eb', 'data-color-role': it.tone },
       isPostTheme() ? h('i', { class: 'nb-ic', 'aria-hidden': 'true' }, icon(it.icon || 'bell', 14)) : null, h('span', { text: (it.kind === 'elicit' ? '연결 도구의 질문' : it.word || '알림') + (noSess ? '' : ' · ' + it.sname) })),
-      h('p', { class: 'nb-title', text: it.title })];
+      UI.Title({ tag: 'p', legacy: 'nb-title', text: it.title })];
     if (it.kind === 'perm' || it.kind === 'plan') return out.concat(nbPermBody(it));
     if (it.kind === 'question') return out.concat(nbQuestionBody(it));
     if (it.kind === 'req') return out.concat(Loading({ text: '요청을 불러오는 중이에요.', legacy: 'sub' }), nbActs([nbLink(it.href, '자세히 보기', 'secondary', 'detail', 'pill line sm')]));
@@ -1224,7 +1226,7 @@
       list,
       h('span', { class: 'eb', text: '사용 방법' }),
       h('div', { class: 'num3' }, steps.map(function (s) {
-        return h('div', { class: 'n3' }, h('span', { class: 'eb', text: s[0] }), h('b', { text: s[1] }), h('span', { class: 'lm sm', text: s[2] }));
+        return h('div', { class: 'n3' }, h('span', { class: 'eb', text: s[0] }), UI.Title({ level: 3, text: s[1] }), h('span', { class: 'lm sm', text: s[2] }));
       })),
       ButtonGroup({ legacy: 'acts end', children: acts })));
   }
@@ -1341,7 +1343,7 @@
        오늘 화면을 보는 동안은 화면이 직접 말하니 점도 두지 않는다. 뜻은 색이 아니라 aria-label·title 의 글로 전한다. */
     var calls = nm !== 'home' && (d.todo.length || (d.blocked || []).length) ? '나를 찾는 사람이 있어요' : '';
     function item(href, label, ic, on, note) {
-      return link(href, { class: 'prail-item', 'aria-current': on ? 'page' : null, 'aria-label': note ? label + ' · ' + note : null, title: note || null }, icon(ic, 22), h('span', { text: label }), note ? h('i', { class: 'prail-badge', 'aria-hidden': 'true' }) : null);
+      return link(href, { class: 'prail-item', 'aria-current': on ? 'page' : null, 'aria-label': note ? label + ' · ' + note : null, title: note || null }, icon(ic, 22), h('span', { text: label }), note ? h('i', { class: 'prail-badge', 'data-ui': 'badge', 'aria-hidden': 'true' }) : null);
     }
     patchChildren(railEl, [
       link('/', { class: 'prail-logo', 'aria-label': 'Blueward Harness 처음 화면' }, h('span', { class: 'prail-mark', 'aria-hidden': 'true' }), h('span', { class: 'prail-word', text: 'Blueward' })),
@@ -1420,7 +1422,7 @@
   });
   // 접기·펼치기 단추 하나: 접힌 칸과 펼친 칸 모두 목록 맨 위, 같은 자리·같은 크기. 화살표 방향만 반대다(SVG).
   function foldBtn(collapsed) {
-    return IconButton({ icon: collapsed ? 'chev' : 'back', label: collapsed ? '목록 펼치기' : '목록 접기', size: 32, legacy: 'fold-btn',
+    return IconButton({ icon: collapsed ? 'unfold' : 'fold', label: collapsed ? '목록 펼치기' : '목록 접기', size: 32, legacy: 'fold-btn',
       attrs: { title: (collapsed ? '목록 펼치기' : '목록 접기') + ' ( [ )', 'aria-expanded': String(!collapsed), 'aria-keyshortcuts': '[' }, onClick: function () { setCollapsed(!collapsed); } });
   }
   // 세션 기억 링(#648): % 를 알면 채워진 링(80% 초과 노랑, 90% 이상 빨강), 토큰 수만 알면 점선 링에 만 단위, 모르면 "?".
@@ -1509,7 +1511,7 @@
         PS.avatar(s.id, state, { size: 'sm', name: sessionTitle(s) }), memRing(s),
         h('span', { class: 'sinfo' },
           h('span', { class: 'n', text: sessionTitle(s) }),
-          h('small', { class: 'po-ss', title: st.text, 'data-color-role': state === 'turn' ? turnTone(s) || null : st.tone === 'err' ? 'err' : null }, h('i', { class: 'po-st po-st-' + state, 'data-color-role': state === 'turn' ? turnTone(s) || null : null, 'aria-hidden': 'true', text: PL.GLYPH[state] || '' }), PL.statusText(st.text), projectTagEl(s, tags)),
+          h('small', { class: 'po-ss', title: st.text, 'data-color-role': state === 'turn' ? turnTone(s) || null : st.tone === 'err' ? 'err' : null }, h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + state, 'data-color-role': state === 'turn' ? turnTone(s) || null : null, 'aria-hidden': 'true', text: PL.GLYPH[state] || '' }), PL.statusText(st.text), projectTagEl(s, tags)),
           bar)));
     });
     if (rows.length === (guest ? 1 : 0) && loadedOnce) list.appendChild(EmptyState({ legacy: 's-empty', text: guest ? '보는 프로젝트에는 아직 세션이 없어요.' : '아직 세션이 없어요. 새 작업을 시작하면 여기에 생겨요.' }));
@@ -1660,7 +1662,7 @@
     if (!postHome) postHome = window.BHPostHome.create({ h: h, clear: clear, link: link, linkButton: linkButton, L: window.BHLogic, home: ui.homeKit, questionCards: questionCards, kindOf: kindOf, isPlan: isPlan, turnTone: turnTone,
       sceneList: sceneList, projectTag: function (s) { return projectTagEl(s); }, requestTitle: requestTitle, skillLabel: skillLabel, waited: function (v) { var m = minutesSince(v); return m != null && m >= 1440 ? Math.floor(m / 1440) + '일째' : waitedText(v).replace(/^ · /, ''); }, projectOf: function () { var pj = postProject(); return pj ? pj.name : projectWant && projectWant.all ? '모든 저장소' : projectOf(); },  // 날짜 줄: 고른 프로젝트(#1070). 모든 저장소를 보면 그렇게(첫 세션 폴더 이름으로 채우지 않는다)  // Post 홈 덱·메모: 하루가 넘으면 "72시간째" 대신 "3일째"
       loaded: function () { return loadedOnce && (repos.tried || !isPostTheme()); }, conn: function () { return conn.state; }, stateBox: stateBox, loadingBox: loadingBox });  // 저장소 판정 전에는 거르기 전 숫자를 그리지 않는다(#1070)
-    var sceneHost = h('div', { class: 'po-stage', hidden: true });
+    var sceneHost = h('div', { class: 'po-stage', 'data-ui': 'illust', hidden: true });
     var hv = null;
     // 장면에서 사람·「나를 찾는 사람」·「끝낸 일」 을 누르면 세션으로 가지 않고 그 사람의 메모(post-home.js onPick), 메모의 링크로 간다. onPick 을 주면 번들은 onNavigate 를 작은 창 목록의 「가서 …」 버튼에서만 부른다(그때는 바로 세션으로)
     postScene = attachScene(sceneHost, { onFocus: function (f) { if (hv && hv.onFocus) hv.onFocus(f); },
@@ -1678,7 +1680,7 @@
     if (isPostTheme() && window.BHPostHome && window.BHPostScene) return postHomeView(root);
     whatsSlot = h('div', { class: 'wn-slot' });
     var rest = h('div');
-    var sceneHost = h('div', { class: 'po-stage', hidden: true });
+    var sceneHost = h('div', { class: 'po-stage', 'data-ui': 'illust', hidden: true });
     root.appendChild(sceneHost); root.appendChild(whatsSlot); root.appendChild(rest);
     postScene = window.BHPostScene ? attachScene(sceneHost) : null;
     drawWhatsNew();
@@ -1894,7 +1896,7 @@
       regions.follow = h('div', { class: 'followbox', 'data-r': 'follow' },
         h('label', { for: 'follow', class: 'sr-only', text: '이 작업에 이어서 요청' }),
         comp.chips,
-        h('div', { class: 'comp' }, followAssist.wrap, comp.pick, btn),
+        h('div', { class: 'comp', 'data-ui': 'field-box' }, followAssist.wrap, comp.pick, btn),
         h('p', { class: 'note-accent', 'data-note': '1', role: 'status' }),
         h('p', { class: 'note-muted', 'data-why': '1' }),
         buildCont());
@@ -2264,7 +2266,7 @@
       var ebText = (s.flowName ? s.flowName + ' · ' : '') + eb[1], ebCls = 'eb ' + (eb[0] === 'attn' ? 'attn' : eb[0] === 'accent' ? 'accent' : '');
       var stt = post ? window.BHPostLogic.stateOf(s, window.BHLogic) : '';  // Post: 눈썹 줄 앞에 상태 기호(색 + 모양)
       regions.head.replaceChildren(h('div', { class: 'ptitle' },
-        post ? h('span', { class: ebCls + ' po-eb', 'data-state': stt, 'data-color-role': eb[2] || (stt === 'turn' ? turnTone(s) || null : null) }, h('i', { class: 'po-st po-st-' + stt, 'data-color-role': stt === 'turn' ? turnTone(s) || null : null, 'aria-hidden': 'true', text: window.BHPostLogic.GLYPH[stt] || '' }), ebText) : h('span', { class: ebCls, text: ebText }),
+        post ? h('span', { class: ebCls + ' po-eb', 'data-state': stt, 'data-color-role': eb[2] || (stt === 'turn' ? turnTone(s) || null : null) }, h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + stt, 'data-color-role': stt === 'turn' ? turnTone(s) || null : null, 'aria-hidden': 'true', text: window.BHPostLogic.GLYPH[stt] || '' }), ebText) : h('span', { class: ebCls, text: ebText }),
         h('h1', { class: 'sess-title', title: tt, text: tt }),
         h('p', { class: 'line' }, live ? h('span', { class: 'live' }, h('i'), headline) : headline,
           el && s.status === 'running' ? h('span', { class: 'elapsed', 'data-elapsed': '1', text: ' · 경과 ' + el }) : null)));  // 모델·권한 줄은 시안에 없어 "자세히" 의 기술 정보(kv)에만 둔다
@@ -2518,7 +2520,7 @@
       var key = 'api:' + n.kind, open = !!chatOpen[key];
       var card = h('div', { class: 'bad q apierr ' + n.tone, 'data-chat': 'api', 'data-api-kind': n.kind, role: n.tone === 'err' ? 'alert' : 'status' });
       card.appendChild(h('span', { class: 'tagx', text: n.tag }));
-      card.appendChild(h('b', { class: 'bt', text: n.title }));
+      card.appendChild(UI.Title({ legacy: 'bt', text: n.title }));
       card.appendChild(h('span', { class: 'sm', 'data-api-body': '1', text: n.body }));
       if (n.raw) {
         if (open) card.appendChild(h('span', { class: 'sm mono', 'data-api-raw': '1', text: MS(n.raw) }));
@@ -2548,7 +2550,7 @@
       var rawShow = MS(dropped ? text : changed ? (head + (more ? '\n' + more : '') + (fix ? '\n고치는 법: ' + fix : '')).trim() : more);
       var card = h('div', { class: 'bad q ' + (cannot ? 'unsure' : 'blocked'), 'data-chat': 'block', 'data-block-kind': cannot ? 'cannot_check' : 'blocked' });
       card.appendChild(h('span', { class: 'tagx ' + (cannot ? 'unk' : 'fail'), text: cannot ? '? 확인 못 함' : '✕ 막힘' }));
-      card.appendChild(h('b', { class: 'bt', text: (cannot ? '검사를 못 해서 멈췄어요 · ' : '하네스 검사가 막았어요 · ') + name }));
+      card.appendChild(UI.Title({ legacy: 'bt', text: (cannot ? '검사를 못 해서 멈췄어요 · ' : '하네스 검사가 막았어요 · ') + name }));
       card.appendChild(h('span', { class: 'sm', 'data-block-head': '1', text: headShow }));
       if (rawShow && open) card.appendChild(h('span', { class: changed ? 'sm mono' : 'sm', 'data-block-more': '1', text: rawShow }));
       if (fix) card.appendChild(h('span', { class: 'sm', 'data-block-fix': '1', text: '고치는 법: ' + fixShow }));
@@ -2987,7 +2989,7 @@
     function sayBox() {
       var s = sessData(), can = !!sid() && s.canSend !== false && s.status !== 'ended', box = h('div', { class: 'followbox', 'data-say': '1' });
       var note = h('p', { class: 'note-accent', role: 'status', text: sayNote, hidden: !sayNote });
-      var input = withOn(Input({ legacy: 'comp-in', value: sayVal, placeholder: 'AI에게 말하기. 예: 잠깐, 이 파일은 지우지 말고 이름만 바꿔 줘  (/ 로 스킬, @ 로 파일)', disabled: !can, attrs: { id: 'say', autocomplete: 'off' },
+      var input = withOn(Input({ legacy: 'comp-in', value: sayVal, placeholder: 'AI에게 말하기. 예: 잠깐, 이 파일은 지우지 말고 이름만 바꿔 줘  (/ 로 스킬, @ 로 파일)', disabled: !can, attrs: { id: 'say', autocomplete: 'off', 'data-ui': 'field-inner' },
         onInput: function (e) { sayVal = e.target.value; sayNote = ''; note.textContent = ''; note.hidden = true; } }), 'keydown',
         function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && !(assist && assist.isOpen())) { e.preventDefault(); send(); } });
       var assist = withAssist(input, function () { return s.cwd || req.cwd; });
@@ -3000,7 +3002,7 @@
         }, function (e) { sayNote = '보내지 못했어요: ' + e.message; }).then(function () { sayBusy = false; btn.disabled = false; note.textContent = sayNote; note.hidden = !sayNote; });
       }
       box.appendChild(h('label', { for: 'say', class: 'sr-only', text: 'AI에게 말하기' }));
-      box.appendChild(h('div', { class: 'comp' }, assist.wrap, btn));
+      box.appendChild(h('div', { class: 'comp', 'data-ui': 'field-box' }, assist.wrap, btn));
       box.appendChild(note);
       if (!can) box.appendChild(h('p', { class: 'note-muted', 'data-say-why': '1', text: s.cannotSendReason || (sid() ? '이 세션에는 지금 말을 보낼 수 없어요.' : '세션을 알 수 없어 말을 보낼 수 없어요.') }));
       return box;
@@ -3021,7 +3023,7 @@
       if (away) line = resultOf().title;
       var awayEb = (s.flowName ? s.flowName + ' · ' : '') + (isQ ? '여기서 답하지 않은 질문' : !isQ && isPlan(req) ? '여기서 정하지 않은 계획' : '여기서 답하지 않은 승인 요청');
       page.appendChild(h('div', { class: 'ptitle' },
-        post ? h('span', { class: 'eb po-eb ' + (open ? 'attn' : ''), 'data-eb': '1', 'data-state': kind, 'data-color-role': open && !isQ ? 'warn' : null }, h('i', { class: 'po-st po-st-' + kind, 'data-color-role': open && !isQ ? 'warn' : null, 'aria-hidden': 'true', text: window.BHPostLogic.GLYPH[kind] || '' }), away ? awayEb : ebText(isQ))
+        post ? h('span', { class: 'eb po-eb ' + (open ? 'attn' : ''), 'data-eb': '1', 'data-state': kind, 'data-color-role': open && !isQ ? 'warn' : null }, h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + kind, 'data-color-role': open && !isQ ? 'warn' : null, 'aria-hidden': 'true', text: window.BHPostLogic.GLYPH[kind] || '' }), away ? awayEb : ebText(isQ))
           : h('span', { class: 'eb ' + (open ? 'attn' : ''), 'data-eb': '1', text: ebText(isQ) }),
         h('h1', { class: 'sess-title', title: s.title || '', text: s.title || baseName(s.cwd) || (isQ ? '질문' : '승인') }),
         h('p', { class: 'line', text: line })));
@@ -3114,7 +3116,7 @@
 
       var card = h('div', { class: 'bad' + (irrev ? ' irrev' : ''), 'data-risk': irrev ? 'irreversible' : null });
       card.appendChild(h('span', { class: 'tagx', text: irrev ? '확인 필요 · 되돌릴 수 없음' : '확인 필요' }));
-      card.appendChild(h('b', { class: 'bt', text: mcpInfo && !(irrev && req.riskNote) ? mcpAsk(mcpInfo) : req.title || (irrev && req.riskNote ? NOTICK(req.riskNote) : 'Claude Code가 ' + tool + ' 도구를 쓰려고 해요. 허락할까요?') }));  // MCP 는 서버 제목보다 쉬운 문장(#864)
+      card.appendChild(UI.Title({ legacy: 'bt', text: mcpInfo && !(irrev && req.riskNote) ? mcpAsk(mcpInfo) : req.title || (irrev && req.riskNote ? NOTICK(req.riskNote) : 'Claude Code가 ' + tool + ' 도구를 쓰려고 해요. 허락할까요?') }));  // MCP 는 서버 제목보다 쉬운 문장(#864)
       // 시안 17: 하네스 안내 줄은 강조 없이 연한 보통 글. 그 밖의 경고(req.risk 글)는 예전처럼 강조한다.
       if (risk) card.appendChild(h('span', { class: irrev ? 'muted-line' : 'warn-line', text: NOTICK(typeof risk === 'string' ? risk : (risk.text || risk.message || '')) }));
       /* 설명 줄은 하네스가 쉬운 말로 적은 이유(req.note, 판정기 사유)다. AI 가 적은 영어 description 은 아래 "자세히" 의 설명 칸으로 옮겼다(#1018). */
@@ -3261,7 +3263,7 @@
         var opts = q.options || [], hasPrev = opts.some(function (o) { return o && o.preview; });
         var card = h('div', { class: 'q', role: 'group', 'aria-labelledby': 'qh-' + i });
         card.appendChild(h('span', { class: 'eb', text: (multi ? '질문 ' + (i + 1) + ' / ' + qsList.length : '질문') + (q.header ? ' · ' + q.header : '') + (q.multiSelect ? ' · 여러 개 선택' : '') }));
-        card.appendChild(h('b', { id: 'qh-' + i, text: q.question || '질문이 있어요' }));
+        card.appendChild(UI.Title({ attrs: { id: 'qh-' + i }, text: q.question || '질문이 있어요' }));
         var list = h('div', { class: 'qo' + (hasPrev ? ' col' : '') });
         opts.forEach(function (o) {
           var label = typeof o === 'string' ? o : o.label, on = picked[i].indexOf(label) >= 0;
@@ -3820,7 +3822,7 @@
       }
       panel.appendChild(h('div', { class: 'ask' },
         h('span', { class: 'eb', text: '먼저 할 일' }),
-        h('b', { text: '표준 구조를 만들까요? 한 번만 하면 돼요' }),
+        UI.Title({ text: '표준 구조를 만들까요? 한 번만 하면 돼요' }),
         h('span', { class: 'sub', text: '만들고 나면 GitHub에 올려서 팀 승인을 받아요. 그다음부터 문서를 쓸 수 있어요.' }),
         ButtonGroup({ legacy: 'acts', children: [
           Button({ variant: 'secondary', legacy: 'pill line', attrs: { 'data-intro-later': '1' }, text: '닫기', onClick: function () { introDone(false); } }),
@@ -4112,7 +4114,7 @@
       if (!post) { parts.forEach(function (p) { panel.appendChild(p[1]); }); return; }
       function slot(n) { return parts.filter(function (p) { return p[0] === n; }).map(function (p) { return p[1]; }); }
       // Post(시안 new): 큰 입력 판(입력 · 참고 파일 점선 칸 · 빨간 작업 시작) → 종류 카드 격자 + 오른쪽 순서 판(작업 폴더 · 고급 설정)
-      panel.appendChild(h('div', { class: 'light po-launch' }, slot('brief'), slot('refchips'), slot('attachchips'), slot('terr'), h('div', { class: 'po-compbar' }, slot('ref'), slot('attachpick'), h('span', { class: 'sp' }), startBtn), slot('attachhint'), slot('attachmsg')));
+      panel.appendChild(h('div', { class: 'light po-launch', 'data-ui': 'field-box' }, slot('brief'), slot('refchips'), slot('attachchips'), slot('terr'), h('div', { class: 'po-compbar' }, slot('ref'), slot('attachpick'), h('span', { class: 'sp' }), startBtn), slot('attachhint'), slot('attachmsg')));
       panel.appendChild(h('div', { class: 'po-ngrid' },
         h('div', { class: 'po-nleft' }, slot('devask'), slot('kinds'), slot('more')),
         h('aside', { class: 'light po-flow' }, h('h2', { class: 'po-fh', text: '진행 순서' }), slot('preview'),
@@ -4125,7 +4127,7 @@
     }
     function drawFailed(panel) {
       var post = isPostTheme();  // Post: 확인 못 함은 ? 보라 점선(막힘 카드와 같은 부품)
-      panel.appendChild(h('div', { class: post ? 'bad q unsure' : 'bad' }, h('span', { class: post ? 'tagx unk' : 'tagx', text: post ? '? 확인 못 함' : '확인 못 함' }), h('b', { class: 'bt', text: post && errNet ? '콘솔 서버에 연결하지 못했어요' : 'Claude Code가 요청을 살펴보지 못했어요' }), h('span', { class: 'sm', text: err || '알 수 없는 오류예요.' })));
+      panel.appendChild(h('div', { class: post ? 'bad q unsure' : 'bad' }, h('span', { class: post ? 'tagx unk' : 'tagx', text: post ? '? 확인 못 함' : '확인 못 함' }), UI.Title({ legacy: 'bt', text: post && errNet ? '콘솔 서버에 연결하지 못했어요' : 'Claude Code가 요청을 살펴보지 못했어요' }), h('span', { class: 'sm', text: err || '알 수 없는 오류예요.' })));
       panel.appendChild(ButtonGroup({ legacy: 'acts end', children: [
         Button({ variant: 'secondary', legacy: 'pill line', text: '요청 고치기', onClick: function () { step = 'write'; history.replaceState(null, '', '/new'); draw(); } }),
         Button({ variant: 'primary', legacy: 'pill dark', text: '다시 시도하기', onClick: begin })] }));
@@ -4385,7 +4387,7 @@
       var themeGrid = h('div', { class: 'theme-grid', role: 'radiogroup', 'aria-label': '테마' }, BH.THEMES.map(function (th) {
         return Radio({ name: 'theme', legacy: 'theme-card', checked: th.id === themeNow, attrs: { 'data-theme-opt': th.id },
           onChange: function () { BH.setTheme(th.id); draw(); }, children: [
-          h('span', { class: 'tc-prev tc-' + th.id, 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
+          h('span', { class: 'tc-prev tc-' + th.id, 'data-ui': 'illust', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
           h('b', { text: th.name }), h('small', { text: th.tagline })] });
       }));
       sec.appendChild(set('테마', themeGrid));

@@ -140,7 +140,7 @@
       var slim = !line;  // 아래 줄이 없는 카드(세션도 PR 도 없는 일)는 한 줄로(판정 P3) — 제목이 잘리면 전체는 title 로
       var gl = g === 'blocked' ? '✕' : g === 'done' ? '✓' : PL.GLYPH[g] || '';
       var kids = [
-        h('i', { class: 'po-st po-st-' + g, 'data-color-role': pl ? null : tone, 'aria-hidden': 'true', text: gl }),
+        h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + g, 'data-color-role': pl ? null : tone, 'aria-hidden': 'true', text: gl }),
         h('span', { class: 'po-pl-rid', text: slim ? it.dev || it.req : (it.req ? it.req + ' · ' : '') + it.dev }),  // 한 줄 카드는 번호 하나(제목 자리를 남긴다), 둘 다는 title
         h('b', { class: 'po-pl-t', text: it.title }),
         it.kind ? h('span', { class: 'po-pl-kind', text: it.kind }) : null,

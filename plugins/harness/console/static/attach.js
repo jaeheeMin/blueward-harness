@@ -70,7 +70,7 @@
   function composer(h, opts) {
     var items = [], enabled = true, pendingReads = 0, noteText = '';
     // opts.plain: 새 작업 입력칸처럼 크기·Enter 를 바깥이 정하는 칸(높이 자동 조절 없음, Enter 는 줄바꿈). cls·rows 로 모양을 고른다.
-    var field = h('textarea', { id: opts.id, class: opts.cls || 'comp-in', rows: opts.rows || '1', placeholder: opts.placeholder, autocomplete: 'off', 'aria-label': opts.label || null, 'aria-required': opts.required ? 'true' : null,
+    var field = h('textarea', { id: opts.id, class: opts.cls || 'comp-in', 'data-ui': (!opts.cls || opts.inner) ? 'field-inner' : null, rows: opts.rows || '1', placeholder: opts.placeholder, autocomplete: 'off', 'aria-label': opts.label || null, 'aria-required': opts.required ? 'true' : null,
       onInput: function (e) { grow(); noteText = ''; paint(); if (opts.onInput) opts.onInput(e.target.value); },
       onKeydown: function (e) {
         if (opts.plain || !enterSends(e) || (opts.isBlocked && opts.isBlocked())) return;

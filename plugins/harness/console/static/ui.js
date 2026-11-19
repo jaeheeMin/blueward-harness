@@ -41,7 +41,7 @@
   /* ---------- 아이콘 ---------- */
   var SVGNS = 'http://www.w3.org/2000/svg';
   var ICONS = {
-    menu: { d: 'M4 7h16M4 12h16M4 17h10', w: 2 }, chev: { d: 'M9 5l7 7-7 7', w: 2 }, back: { d: 'M15 5l-7 7 7 7', w: 2 }, close: { d: 'M6 6l12 12M18 6L6 18', w: 2 },
+    menu: { d: 'M4 7h16M4 12h16M4 17h10', w: 2 }, chev: { d: 'M9 5l7 7-7 7', w: 2 }, back: { d: 'M15 5l-7 7 7 7', w: 2 }, fold: { d: 'M12 6l-6 6 6 6M19 6l-6 6 6 6', w: 2 }, unfold: { d: 'M12 6l6 6-6 6M5 6l6 6-6 6', w: 2 }, close: { d: 'M6 6l12 12M18 6L6 18', w: 2 },
     brand: { d: 'M4 6l7 6-7 6M13 6l7 6-7 6', w: 2.2 },
     settings: { d: 'M4 7h10M18 7h2M4 17h2M10 17h10', w: 1.8, extra: [['circle', { cx: 16, cy: 7, r: 2 }], ['circle', { cx: 8, cy: 17, r: 2 }]] },
     folder: { d: 'M3 6h6l2 2h10v11H3z', w: 1.8 }, plus: { d: 'M12 5v14M5 12h14', w: 2 },
@@ -81,8 +81,10 @@
     bell: ['알림 열기', '알림'],
     menu: ['메뉴 열기', '메뉴'],
     close: ['닫기', '빼기'],
-    back: ['뒤로 가기', '뒤로', '접기', '상위 폴더', '이전'],
-    chev: ['펼치기', '접기', '다음'],
+    back: ['뒤로 가기', '뒤로', '상위 폴더', '이전'],
+    chev: ['다음'],
+    fold: ['목록 접기', '접기'],
+    unfold: ['목록 펼치기', '펼치기'],
     brand: ['홈으로 가기'],
     settings: ['설정 열기', '설정'],
     folder: ['폴더 고르기', '폴더'],
@@ -349,13 +351,14 @@
     if (typeof o.onClick === 'function') el.addEventListener('click', o.onClick);
     return el;
   }
-  /* RowButton({ children, onClick, legacy, legacyOn, attrs, selected, disabled }): 줄·카드 전체가 눌리는 것(폴더·종류·문서 줄·접기 머리).
+  /* RowButton({ children, onClick, legacy, legacyOn, attrs, selected, current, disabled }): 줄·카드 전체가 눌리는 것(폴더·종류·문서 줄·접기 머리).
      모양은 카드라 버튼 규격(R-BTN-1·3·4)에서 빠진다(data-ui="row-button"). selected 를 주면 고르는 줄(aria-pressed). */
   function rowButton(o) {
     o = o || {};
     var el = h('button', { type: 'button', class: cls('ui-row-button', o.legacy), 'data-ui': 'row-button' });
     setAttrs(el, o.attrs);
     if (o.selected != null) mark(el, 'aria-pressed', !!o.selected, o.legacyOn);
+    if (o.current && o.selected) el.setAttribute('aria-current', 'true');  // 목록에서 지금 보는 줄(.drow). 모양 선택자는 [aria-current="true"]
     fill(el, o);
     if (o.disabled) el.disabled = true;
     if (typeof o.onClick === 'function') el.addEventListener('click', o.onClick);
@@ -434,16 +437,26 @@
     return el;
   }
 
+  /* Title({ text|children, level, tag, legacy, attrs }): 카드·알림·칸의 제목(R-TYPE-2). Cozy 는 제목 요소(h2, level 로 h3~)로, Sauce 는 옛 b·p·span(tag)을 그대로 쓴다
+     (Sauce 선택자가 b·p 에 걸려 있어 화면이 바뀌면 안 된다). 글자 모양은 legacy class 가 정한다. */
+  function title(o) {
+    o = o || {};
+    var lv = o.level || 2, el = h(cozyNow() ? 'h' + lv : (o.tag || 'b'), { class: cls(o.legacy) || null });
+    setAttrs(el, o.attrs);
+    fill(el, o);
+    return el;
+  }
+
   var UI = {
     h: h, add: add, icon: icon, ICON_MEANINGS: ICON_MEANINGS,
     button: button, buttonGroup: buttonGroup, iconButton: iconButton, row: row, stack: stack, chip: chip,
     input: input, textarea: textarea, select: select, dialog: dialog,
     emptyState: emptyState, loading: loading, errorState: errorState, notice: notice,
-    option: optionBtn, rowButton: rowButton, segmented: segmented, switchBtn: switchBtn, radio: radio
+    title: title, option: optionBtn, rowButton: rowButton, segmented: segmented, switchBtn: switchBtn, radio: radio
   };
   UI.Button = button; UI.ButtonGroup = buttonGroup; UI.IconButton = iconButton; UI.Row = row; UI.Stack = stack; UI.Chip = chip;
   UI.Input = input; UI.Textarea = textarea; UI.Select = select; UI.Dialog = dialog;
   UI.EmptyState = emptyState; UI.Loading = loading; UI.ErrorState = errorState; UI.Notice = notice;
-  UI.Option = optionBtn; UI.RowButton = rowButton; UI.Segmented = segmented; UI.Switch = switchBtn; UI.Radio = radio;
+  UI.Title = title; UI.Option = optionBtn; UI.RowButton = rowButton; UI.Segmented = segmented; UI.Switch = switchBtn; UI.Radio = radio;
   window.UI = UI;
 })();

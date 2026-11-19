@@ -29,6 +29,7 @@
     var pic = PS.portraitOf ? PS.portraitOf(sessionId, 'turn', 'half', true) : null;
     var who = pic ? '' : PL.personOf(sessionId);
     var f = el('figure', 'po-clerk is-ask' + (who === 'kid' ? ' is-kid' : '')), box = el('span', pic ? 'po-av-pic po-av-turn' : '');
+    f.setAttribute('data-ui', 'illust');
     f.setAttribute('aria-hidden', 'true');
     if (pic) box.appendChild(pic);
     else {

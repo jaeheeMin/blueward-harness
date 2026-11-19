@@ -27,7 +27,7 @@
     document.head.appendChild(sc);
   }
 
-  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (/(^| )po-av( |$)/.test(cls || '')) e.setAttribute('data-ui', 'illust'); return e; }  // 아바타(po-av*)는 그림이라 실측이 안쪽 색·모양을 안 잰다
   function reducedMotion() { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; }
   function isPost() { return !!(window.BH && window.BH.getTheme && window.BH.getTheme() === 'post'); }
   /* 효과 강도(theme.js): '0' 차분 · '1' 보통 · '2' 화려. 움직이는지는 anim = fx !== '0' && !reduced(가이드 2.7) */

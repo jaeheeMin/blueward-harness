@@ -192,7 +192,7 @@
       var el = h('section', { class: 'toolsrow', 'aria-label': '도구' });
       var strip = h('div', { class: 'reload-strip', role: 'status', hidden: true });
       var project = h('p', { class: 'note-attn project-notice', role: 'status', hidden: true, 'data-project-notice': '1' });
-      var list = h('div', { class: 'tools-list' });
+      var list = h('div', { class: 'tools-list', 'data-ui': 'toolbar' });
       var why = h('p', { class: 'note-muted tools-why', 'data-tools-why': '1', hidden: true });  // 도구 단추가 흐린 까닭을 눈에 보이게(title 은 읽기 프로그램·터치가 모른다)
       var note = h('p', { class: 'note-muted tools-note', role: 'status', hidden: true });
       el.appendChild(strip); el.appendChild(project); el.appendChild(list); el.appendChild(why); el.appendChild(note);
@@ -403,7 +403,7 @@
         box.appendChild(h('span', { class: 'eb', text: busyNow ? '다음 단계 · AI 가 끝나면' : '답 기다림' }));
         if (ask) {
           var later = !!st.later[s.id];
-          box.appendChild(h('b', { text: later ? ask.later : ask.q }));
+          box.appendChild(UI.Title({ text: later ? ask.later : ask.q }));
           box.appendChild(h('p', { class: 'sub', text: (a.cannotSend ? '' : a.disabledReason) || (later ? ask.laterSub : ask.sub) }));  // 일하는 중이면 그 이유. 터미널이라 못 보내는 이유는 입력칸 아래에 한 번만(#818)
           box.appendChild(ButtonGroup({ legacy: 'acts', children: [
             Button({ variant: 'secondary', legacy: 'skiplink', disabled: st.busy, text: '이 단계 건너뛰기', onClick: function () { askSkip(a.step); } }),
@@ -413,7 +413,7 @@
           el.appendChild(box);
           return;
         }
-        box.appendChild(h('b', { text: '지금 할 일 · ' + a.stepName }));
+        box.appendChild(UI.Title({ text: '지금 할 일 · ' + a.stepName }));
         if (a.hint) box.appendChild(h('p', { class: 'sub', text: a.hint }));
         var skipBtn = Button({ variant: 'secondary', legacy: 'skiplink', disabled: st.busy, text: '이 단계 건너뛰기', onClick: function () { askSkip(a.step); } });
         var row = [skipBtn];
@@ -455,7 +455,7 @@
           } else {
             var title = main ? L.nextBase(first.label || main.label) + ' · 새 세션에서 시작하길 권해요' : '다음에 이어서 할 일을 골라 주세요';
             box.appendChild(h('span', { class: 'eb', text: '다음 일' }));
-            box.appendChild(h('b', { text: title }));
+            box.appendChild(UI.Title({ text: title }));
             box.appendChild(h('p', { class: 'sub', 'data-memory': mem.kind, text: (mem.kind === 'pct' ? '이 세션이 컨텍스트를 ' + mem.pct + '% 썼어요. ' : mem.kind === 'tokens' ? '이 세션이 컨텍스트를 ' + mem.words + ' 썼어요(%는 확인 못 함). ' : '')
               + '새로 시작하면 앞 대화를 다시 읽지 않아 더 빠르고 정확해요.' }));
             if (main) {
@@ -489,7 +489,7 @@
         var cant = bk.kind === 'cannot_check', can = s.canSend !== false;
         var box = h('div', { class: 'nextstep ask', 'data-block-hold': bk.kind });
         box.appendChild(h('span', { class: 'eb', text: cant ? '? 확인 못 함 · 먼저 할 일' : '✕ 막힘 · 먼저 할 일' }));
-        box.appendChild(h('b', { text: cant ? '검사를 다시 돌린 뒤 이어서 해요' : '막힌 걸 고친 뒤 이어서 해요' }));
+        box.appendChild(UI.Title({ text: cant ? '검사를 다시 돌린 뒤 이어서 해요' : '막힌 걸 고친 뒤 이어서 해요' }));
         box.appendChild(h('p', { class: 'sub', text: (cant ? '검사를 못 했어요. 통과도 실패도 아니에요. ' : '') + (can
           ? '위 카드에서 고치는 법을 보고 AI 에게 맡기거나 직접 고쳐 주세요.'
           : '이 세션은 터미널에서 열었어요. 터미널에서 고친 뒤 이어서 하면 돼요.') }));
@@ -728,7 +728,7 @@
         var f = entry.file, on = st.sel === entry.key, c = entry.chip, lb = L.docLabel(f.path), post = isPost();
         var tail = lb.ver ? ' v' + lb.ver + ' · ' + lb.ext : '';
         var second = post ? [lb.ver ? 'v' + lb.ver : '', when(f.mtime), multiSess ? entry.session.title || kit.baseName(entry.session.cwd) : ''].filter(Boolean).join(' · ') : '';
-        return UI.RowButton({ legacy: 'drow' + (sub ? ' sub' : ''), legacyOn: 'on', selected: on, attrs: { 'data-path': f.path, title: rowTitle(entry), 'data-dkey': post ? entry.key : null }, onClick: function () { pick(entry, true); }, children: [
+        return UI.RowButton({ legacy: 'drow' + (sub ? ' sub' : ''), legacyOn: 'on', current: true, selected: on, attrs: { 'data-path': f.path, title: rowTitle(entry), 'data-dkey': post ? entry.key : null }, onClick: function () { pick(entry, true); }, children: [
           post ? h('span', { class: 'ext ext-' + (lb.ext || 'doc'), 'aria-hidden': 'true', text: (lb.ext || '문서').toUpperCase() }) : null,
           h('span', { class: 'dn' }, h('span', { class: 'dl' }, h('b', { text: lb.name }), tail && !post ? h('span', { class: 'dv', text: tail }) : null), second ? h('small', { text: second }) : null),
           c ? chipOf(c.tone, c.text, c.title, 'chip2 ' + c.tone) : null] });
@@ -800,12 +800,12 @@
         return out;
       }
       function composer(entry, can, prefix, placeholder) {
-        var input = h('input', { id: 'doc-ask', class: 'comp-in', type: 'text', value: askVal, disabled: !can, autocomplete: 'off', placeholder: placeholder,
+        var input = h('input', { id: 'doc-ask', class: 'comp-in', 'data-ui': 'field-inner', type: 'text', value: askVal, disabled: !can, autocomplete: 'off', placeholder: placeholder,
           onInput: function (e) { askVal = e.target.value; } });
         function send() { var t = askVal.trim(); if (t) ask(entry, prefix + t); }
         input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); } });
         return h('div', { class: 'dask' }, h('label', { for: 'doc-ask', class: 'sr-only', text: 'AI에게 말하기' }),
-          h('div', { class: 'comp' }, input, UI.Button({ variant: 'primary', legacy: 'pill dark', disabled: !can, text: '보내기', onClick: send })));
+          h('div', { class: 'comp', 'data-ui': 'field-box' }, input, UI.Button({ variant: 'primary', legacy: 'pill dark', disabled: !can, text: '보내기', onClick: send })));
       }
       function previewBox(entry) {
         var f = entry.file, c = entry.chip, s = entry.session, can = s.canSend !== false;
@@ -844,14 +844,14 @@
           secs.push(h('section', { class: 'dm-sec' }, h('h3', { text: '버전 이력' }),
             h('ol', { class: 'vers' }, items.map(function (v, i) {
               var vl = L.docLabel(v.path), tx = [when(v.mtime), v.chip ? v.chip.text : ''].filter(Boolean).join(' · ');
-              return h('li', { class: i === 0 ? 'on' : '' }, h('b', { text: vl.ver ? 'v' + vl.ver : kit.baseName(v.path) }), tx ? h('span', { text: tx }) : null);
+              return h('li', { class: i === 0 ? 'on' : '', 'aria-current': i === 0 ? 'true' : null }, h('b', { text: vl.ver ? 'v' + vl.ver : kit.baseName(v.path) }), tx ? h('span', { text: tx }) : null);
             }))));
         }
         if (L.isFormOutput(f) && /\.xlsx$/i.test(f.path)) {  // 문서 검사: 양식 칸을 세어 본 결과(고객 양식 xlsx 만)
           var cells = st.preview ? L.formCells(st.preview) : st.previewError ? { known: false } : { known: false, pending: true };
           var kind = !cells.known ? 'unk' : cells.empty ? 'wait' : 'done';
           secs.push(h('section', { class: 'dm-sec' }, h('h3', { text: '문서 검사' }),
-            h('ul', { class: 'dchk' }, h('li', null, h('i', { class: 'po-st po-st-' + kind, 'aria-hidden': 'true', text: kind === 'unk' ? '?' : kind === 'wait' ? '' : '✓' }), h('span', { text: cellsText(cells) })))));
+            h('ul', { class: 'dchk' }, h('li', null, h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + kind, 'aria-hidden': 'true', text: kind === 'unk' ? '?' : kind === 'wait' ? '' : '✓' }), h('span', { text: cellsText(cells) })))));
         }
         var acts = [];
         // 양식으로 뽑기는 머리와 미리보기 줄에 이미 있어 여기서는 되풀이하지 않는다
@@ -885,7 +885,7 @@
         var t = k.dkey ? [].filter.call(page.querySelectorAll('.drow'), function (b) { return b.getAttribute('data-dkey') === k.dkey; })[0]
           : k.sum ? [].filter.call(page.querySelectorAll('summary'), function (n) { return n.getAttribute('data-sumkey') === k.sum; })[0]  // 「이전 판 N개」 는 판이 늘면 글이 바뀌니 글이 아니라 어느 문서 것인지로
           : k.id ? document.getElementById(k.id) : sameAs(k.tag, k.cls, k.text)[k.i];
-        if (!t || t.disabled || !page.contains(t)) t = page.querySelector('.drow.on') || page.querySelector('.drow');
+        if (!t || t.disabled || !page.contains(t)) t = page.querySelector('.drow[aria-current="true"]') || page.querySelector('.drow');
         if (t) t.focus({ preventScroll: true });
       }
       function draw() {
@@ -975,7 +975,7 @@
 
       function item(f, sub) {
         var picked = st.selected === f.path, c = sub ? null : L.docChip(f, last, st.unknown != null);
-        return UI.RowButton({ legacy: 'drow' + (sub ? ' sub' : ''), legacyOn: 'on', selected: picked, attrs: { 'data-path': f.path }, onClick: function () { selectFile(f); }, children: [
+        return UI.RowButton({ legacy: 'drow' + (sub ? ' sub' : ''), legacyOn: 'on', current: true, selected: picked, attrs: { 'data-path': f.path }, onClick: function () { selectFile(f); }, children: [
           h('span', { class: 'dn' }, h('b', { class: 'wrap-any', text: kit.baseName(f.path) }),
             h('small', { text: [L.kindBadge(f), f.size != null ? kit.fmtSize(f.size) : '', f.mtime ? kit.clock(f.mtime) : ''].filter(Boolean).join(' · ') })),
           c ? chipOf(c.tone, c.text, c.title, 'chip2 ' + c.tone) : null] });
@@ -1322,7 +1322,7 @@
       }
       box.dataset.at = String(Date.now());
       box.dataset.sig = sig;
-      if (!box.dataset.ready) { clear(box); box.appendChild(h('span', { class: 'eb', text: '최근 산출물' })); box.appendChild(UI.Loading({ legacy: 'quiet', inline: true, text: '불러오는 중이에요.' })); }
+      if (!box.dataset.ready) { clear(box); box.appendChild(UI.Title({ tag: 'span', legacy: 'eb', text: '최근 산출물' })); box.appendChild(UI.Loading({ legacy: 'quiet', inline: true, text: '불러오는 중이에요.' })); }
       Promise.all(pool.map(function (s) {
         return sessionDocs(s).then(function (d) { return { session: s, files: kit.listOf(d, 'files').filter(L.isFormOutput), unknown: !!(d && d.unknown) }; },  // 산출물 탭·세션 칸과 같은 기준(#1067)
           function (e) { return docsMiss(s, e); });
@@ -1330,7 +1330,7 @@
         if (box.dataset.sig !== sig || !box.isConnected) return;
         box.dataset.ready = '1';
         clear(box);
-        box.appendChild(h('span', { class: 'eb', text: '최근 산출물' }));
+        box.appendChild(UI.Title({ tag: 'span', legacy: 'eb', text: '최근 산출물' }));
         var failed = parts.filter(function (p) { return p.failed; }).length, gone = parts.filter(function (p) { return p.gone; }).length;
         var allDocs = L.mergeDocs(parts), none = parts.length && failed + gone === parts.length;  // 한 세션도 못 읽었으면 "없음" 이 아니라 확인 못 함
         if (onWeek) onWeek(none ? null : L.weekDocCount(allDocs, Date.now() / 1000));
@@ -1397,8 +1397,8 @@
       var grid = h('div', { class: 'kinds' }, KINDS.map(function (k) {
         return UI.RowButton({ legacy: 'kind', attrs: { 'data-kind': k[0] }, onClick: function () { startNew(k[2]); }, children: [h('b', { text: k[0] }), h('small', { text: k[1] })] });
       }));
-      var input = h('input', { id: 'home-brief', class: 'comp-in', type: 'text', placeholder: '하고 싶은 일을 적어 주세요. 예: 구매오더 조회 앱 요구사항 써 줘', autocomplete: 'off' });
-      var form = h('form', { class: 'comp', onSubmit: function (e) { e.preventDefault(); startNew(input.value); } },
+      var input = h('input', { id: 'home-brief', class: 'comp-in', 'data-ui': 'field-inner', type: 'text', placeholder: '하고 싶은 일을 적어 주세요. 예: 구매오더 조회 앱 요구사항 써 줘', autocomplete: 'off' });
+      var form = h('form', { class: 'comp', 'data-ui': 'field-box', onSubmit: function (e) { e.preventDefault(); startNew(input.value); } },
         h('label', { class: 'sr-only', for: 'home-brief', text: '하고 싶은 일' }), input,
         UI.Button({ variant: 'primary', legacy: 'pill dark', attrs: { type: 'submit' }, text: '보내기' }));
       page.appendChild(h('section', { class: 'light' }, h('h2', { text: '첫 작업을 시작해 볼까요?' }),

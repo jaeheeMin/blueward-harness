@@ -108,7 +108,7 @@
         waitFor(function () { return api('GET', '/api/trouble' + qs(query)).then(function (d) { query.refresh = ''; return d; }); }, draw, state);
       }
       function search() { filter.q = input.value.trim(); reload(false); }
-      var input = h('input', { class: 'comp-in', id: 'tb-q', placeholder: '오류 문구나 키워드로 찾기', value: filter.q });
+      var input = h('input', { class: 'comp-in', 'data-ui': 'field-inner', id: 'tb-q', placeholder: '오류 문구나 키워드로 찾기', value: filter.q });
       input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); search(); } });
 
       // 찾기칸에 한글을 조합하는 동안 목록을 다시 그리면(읽는 중 폴링) 입력칸이 떼어졌다 붙어 조합이 끊긴다. 조합이 끝날 때까지 미루고, 끝나면 마지막 것만 그린다.
@@ -141,7 +141,7 @@
         var seg = UI.Segmented({ label: '상태', legacy: 'seg', value: filter.status, onChange: function (v) { filter.status = v; reload(false); },
           options: [['all', '전체'], ['open', '아직'], ['solved', '해결됨']].map(function (o) { return { value: o[0], text: o[1] }; }) });
         light.appendChild(h('div', { class: 'tb-bar' },
-          h('div', { class: 'comp tb-find' }, h('label', { for: 'tb-q', class: 'sr-only', text: '기록 찾기' }), input,
+          h('div', { class: 'comp tb-find', 'data-ui': 'field-box' }, h('label', { for: 'tb-q', class: 'sr-only', text: '기록 찾기' }), input,
             UI.Button({ variant: 'primary', legacy: 'pill dark', text: '찾기', onClick: search })),
           seg,
           h('div', { class: 'qo' },
@@ -166,7 +166,7 @@
         if (d.loading && !d.items.length) rows.appendChild(UI.Loading({ legacy: 'tb-empty', text: 'GitHub 에서 읽는 중이에요…' }));
         light.appendChild(rows);
         bad.forEach(function (p) {
-          light.appendChild(UI.Row({ legacy: 'tb-empty', children: [h('span', { class: 'tb-unk-t', text: '? 확인 못 함' }), ' · ' + p.name + (isPostNow() ? ' · ' : ' · 확인 못 함 · ') + p.reason + ' ',  // Post: 앞 표시(? 확인 못 함)와 같은 말을 한 줄에 두 번 쓰지 않는다
+          light.appendChild(UI.Row({ legacy: 'tb-empty', children: [h('span', null, h('span', { class: 'tb-unk-t', text: '? 확인 못 함' }), ' · ' + p.name + (isPostNow() ? ' · ' : ' · 확인 못 함 · ') + p.reason),  // Post: 앞 표시(? 확인 못 함)와 같은 말을 한 줄에 두 번 쓰지 않는다
             UI.Button({ variant: 'secondary', size: 'sm', legacy: 'tb-again ui-row-end', text: '다시 확인하기', onClick: function () { reload(true); } })] }));
         });
         if (d.items.length || ok.length) {
@@ -466,9 +466,9 @@
         if (slots.mask) slots.mask.textContent = masked.length ? '' : maskNote;  // 가린 줄 카드가 보이면 아래 알림 줄은 겹치니 비운다
         if (masked.length) {
           s.appendChild(h('div', { class: 'tb-bad tb-masked' }, chipOf('warn', '! 확인하고 올려 주세요', 'tagx warn'),
-            h('b', { class: 'tb-b15', text: '비밀번호·키처럼 보이는 글이 있어요 · 가렸어요' }),
+            UI.Title({ legacy: 'tb-b15', text: '비밀번호·키처럼 보이는 글이 있어요 · 가렸어요' }),
             h('span', { class: 'tb-s135', text: where(masked) + '의 값을 ' + ((window.BHLogic && window.BHLogic.MASK) || '••••••••') + ' 로 바꿨어요.' + more(masked) + ' 필요 없는 줄이면 지워 주세요.' }),
-            UI.ButtonGroup({ legacy: 'acts', children: [UI.Button({ variant: 'danger', legacy: 'pill line', text: masked.length > 1 ? '그 줄들 지우기' : '그 줄 지우기', onClick: function () {
+            UI.ButtonGroup({ legacy: 'acts', children: [UI.Button({ variant: 'secondary', legacy: 'pill line', text: masked.length > 1 ? '그 줄들 지우기' : '그 줄 지우기', onClick: function () {
               dropLines(masked); maskNote = ''; draw(); recheck(); focusField(masked[0].field);
             } })] })));
           return;
@@ -476,9 +476,9 @@
         if (!real.length) return;
         var first = real[0];
         s.appendChild(h('div', { class: 'tb-bad' }, chipOf('fail', '✕ 올리기 전에 지워 주세요', 'tagx fail'),
-          h('b', { class: 'tb-b15', text: '비밀번호·키처럼 보이는 글이 있어요' }),
+          UI.Title({ legacy: 'tb-b15', text: '비밀번호·키처럼 보이는 글이 있어요' }),
           h('span', { class: 'tb-s135', text: where(real) + " '" + first.label + "'." + more(real) + ' 지우고 올려 주세요.' }),
-          UI.ButtonGroup({ legacy: 'acts', children: [UI.Button({ variant: 'danger', legacy: 'pill line', text: real.length > 1 ? '그 줄들 지우기' : '그 줄 지우기', onClick: function () {
+          UI.ButtonGroup({ legacy: 'acts', children: [UI.Button({ variant: 'secondary', legacy: 'pill line', text: real.length > 1 ? '그 줄들 지우기' : '그 줄 지우기', onClick: function () {
             dropLines(real); hits = []; draw(); recheck(); focusField(first.field);
           } })] })));
       }
@@ -552,7 +552,7 @@
       function drawErr() {
         var s = slots.err; if (!s) return; clear(s);
         if (!err) return;
-        if (err.kind === 'unsure') s.appendChild(UI.Row({ legacy: 'tb-empty tb-unk', attrs: { role: 'alert' }, children: [h('span', { class: 'tb-unk-t', text: '? 올렸는지 확인 못 함' }), ' · ' + err.text + ' ',
+        if (err.kind === 'unsure') s.appendChild(UI.Row({ legacy: 'tb-empty tb-unk', attrs: { role: 'alert' }, children: [h('span', null, h('span', { class: 'tb-unk-t', text: '? 올렸는지 확인 못 함' }), ' · ' + err.text),
           UI.Button({ variant: 'secondary', size: 'sm', legacy: 'tb-again ui-row-end', text: '목록 보기', onClick: function () { go('/troubles'); } })] }));
         else s.appendChild(h('div', { class: 'tb-bad', role: 'alert' }, chipOf('fail', err.kind === 'label' ? '✕ 라벨이 없어요' : err.kind === 'save' ? '✕ 저장하지 않았어요' : '✕ 올리지 못했어요', 'tagx fail'),
           h('span', { class: 'tb-s135', text: err.text }),
@@ -659,7 +659,7 @@
       }
       return h('div', { class: 'ask', 'data-trouble-ask': sug.kind },
         h('span', { class: 'eb', text: '기록해 둘까요?' }),
-        h('b', { text: '방금 푼 문제를 팀 기록으로 남길까요?' }),
+        UI.Title({ text: '방금 푼 문제를 팀 기록으로 남길까요?' }),
         h('span', { class: 'sub', text: st.busy ? 'AI 가 이 대화를 읽고 초안을 쓰는 중이에요. 조금 걸려요.' : 'AI 가 대화로 초안을 써 둬요. 확인만 하면 돼요.' }),
         st.err ? h('span', { class: 'sub tb-askerr', role: 'alert', text: st.err }) : null,
         window.UI.ButtonGroup({ legacy: 'acts', children: [

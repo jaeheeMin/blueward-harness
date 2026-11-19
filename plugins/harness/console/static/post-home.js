@@ -40,7 +40,7 @@
     var redrawNow = function () {};
     var qc = kit.questionCards(function () { redrawNow(); }, function () {}, { noAvatar: true });  // 고른 값은 홈을 떠났다 와도 기억한다. 카드 머리에 사람이 이미 있다
 
-    function stMark(kind, tone) { return h('i', { class: 'po-st po-st-' + kind, 'data-color-role': tone || null, 'aria-hidden': 'true', text: PS.GLYPH[kind] || '' }); }
+    function stMark(kind, tone) { return h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + kind, 'data-color-role': tone || null, 'aria-hidden': 'true', text: PS.GLYPH[kind] || '' }); }
 
     /* 덱에 올릴 카드: 나를 찾는 사람 — 내 차례·막힘·확인 못 함. PR 검사가 실패한 세션(고쳐야 함)도 내 차례라 카드로 올린다("고쳐야 할 내 PR" 칸은 따로 그대로 있다).
        순서는 장면과 같다: 가장 오래 기다린 사람부터, 막힘·확인 못 함도 같이 섞어(번들 group(list, 'ask') — t 오름차순, 같으면 장면 목록 순서).
@@ -117,7 +117,7 @@
     function cardBody(it) {
       var a = cardAct(it, true), b = h('div', { class: 'po-dc-b' });
       if (a.node) { b.appendChild(a.node); return b; }
-      b.appendChild(h('p', { class: 'po-dc-q', text: a.q }));
+      b.appendChild(h('h3', { class: 'po-dc-q', text: a.q }));
       b.appendChild(h('div', { class: 'po-dc-act' }, kit.linkButton(a.href, { variant: 'primary', legacy: 'pill acc', text: a.verb })));
       return b;
     }
@@ -304,7 +304,7 @@
         }
         var hx = ox + foc.x, hy = oy + foc.y, gap = (foc.r > 0 ? foc.r : 21) * 1.62;
         var flip = hx + gap + mw > W - 10, x = flip ? hx - gap - mw : hx + gap, y = hy - 26;
-        x = Math.max(8, Math.min(x, W - 8 - mw)); y = Math.max(8, Math.min(y, H - mh - (pw ? 8 : 58)));  // 큰 장면은 아래 버튼 줄(58px)을 가린다 하지 않는다. 작은 창은 메모가 작아 창 안에서 줄을 피하지 못해도 안 잘리는 쪽을 먼저 한다
+        x = Math.max(8, Math.min(Math.round(x / 4) * 4, Math.floor((W - 8 - mw) / 4) * 4)); y = Math.max(8, Math.min(Math.round(y / 4) * 4, Math.floor((H - mh - (pw ? 8 : 58)) / 4) * 4));  // 자리는 4 의 배수(R-SPACE-1)  // 큰 장면은 아래 버튼 줄(58px)을 가린다 하지 않는다. 작은 창은 메모가 작아 창 안에서 줄을 피하지 못해도 안 잘리는 쪽을 먼저 한다
         memo.style.left = Math.round(x) + 'px'; memo.style.top = Math.round(y) + 'px';
         memo.classList.remove('is-loose');
         memo.style.setProperty('--tail', Math.round(Math.max(14, Math.min(mh - 24, hy - y))) + 'px');
@@ -415,7 +415,7 @@
           items.length > 1 ? UI.Button({ variant: 'secondary', size: 'sm', legacy: 'po-link po-memo-next', attrs: { 'aria-label': '다음 일 보기' }, text: '다음 일 보기', onClick: function () { step(1, true); } }) : null, closeBtn()));
         memo.appendChild(h('p', { class: 'po-memo-q', text: a.q, title: a.q }));  // 떠 있는 메모는 세 줄·한 줄에서 자른다(theme-post.css) — 전체 글은 title 과 아래 덱 카드에
         memo.appendChild(h('p', { class: 'po-memo-s', text: name, title: name }));
-        memo.appendChild(h('div', { class: 'po-memo-acts' }, kit.linkButton(a.href, { variant: 'primary', legacy: 'pill acc', text: a.verb }), same ? null : kit.link(sessionHref, { class: 'po-link', text: '세션으로' })));
+        memo.appendChild(UI.ButtonGroup({ legacy: 'po-memo-acts', children: [same ? null : kit.linkButton(sessionHref, { variant: 'secondary', legacy: 'pill line', text: '세션으로' }), kit.linkButton(a.href, { variant: 'primary', legacy: 'pill acc', text: a.verb })] }));
         placeMemo();
         announceMemo();
         focusIn(fi);
@@ -456,7 +456,7 @@
           items.length ? UI.Button({ variant: 'secondary', size: 'sm', legacy: 'po-link po-memo-next', attrs: { 'aria-label': '나를 찾는 사람 메모로 돌아가기' }, text: '나를 찾는 사람 보기', onClick: function () { pickTop(topId, true); } }) : null, closeBtn()));
         memo.appendChild(h('p', { class: 'po-memo-q', text: PERSON_LINE[st] || PS.LABEL[st] || '' }));
         memo.appendChild(h('p', { class: 'po-memo-s', text: name, title: name }));
-        memo.appendChild(h('div', { class: 'po-memo-acts' }, kit.linkButton('/s/' + encodeURIComponent(s.id), { variant: 'primary', legacy: 'pill acc', text: '가서 확인하기' })));
+        memo.appendChild(UI.ButtonGroup({ legacy: 'po-memo-acts', children: [kit.linkButton('/s/' + encodeURIComponent(s.id), { variant: 'primary', legacy: 'pill acc', text: '가서 확인하기' })] }));
         placeMemo();
       }
       /* 장면에서 사람(via 'person')이나 「나를 찾는 사람」('ask')·「끝낸 일」('done') 버튼을 눌렀다(번들 onPick — 장면은 이미 그 사람을 보고 있다):
