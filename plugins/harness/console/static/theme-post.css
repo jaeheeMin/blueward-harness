@@ -228,13 +228,13 @@
 }
 
 /* ---------- 사람 아바타(BHPostScene.avatar) ---------- */
-:root[data-theme="post"] .po-av { position: relative; flex: none; width: 34px; height: 40px; overflow: hidden; border-radius: var(--r-md) var(--r-md) var(--r-sm) var(--r-sm); background: #EFE4CF; box-shadow: inset 0 -3px 0 #D9CDB8; } /* ui-allow R-TOKEN-1: 사람 아바타 바탕은 낮 모습 고정(어두운 모드에서도 같은 값) */
+:root[data-theme="post"] .po-av { position: relative; flex: none; width: 34px; height: 40px; overflow: hidden; border-radius: var(--r-md) var(--r-md) var(--r-sm) var(--r-sm); background: #EFE4CF; border-bottom: 3px solid #D9CDB8; } /* ui-allow R-TOKEN-1: 사람 아바타 바탕은 낮 모습 고정(어두운 모드에서도 같은 값) */
 :root[data-theme="post"] .po-av img { position: absolute; left: 50%; top: calc(-1 * var(--s-8)); width: 92px; height: auto; max-width: none; transform: translateX(-50%); }  /* 번들이 없을 때의 옛 라인아트 그림. .is-kid · .po-av-b 도 */
 /* 사무실 장면의 그 사람(BHOfficeScene.portrait 의 svg, theme-post.js portraitOf): 칸을 꽉 채운다. 바탕은 투명이라 상태 바탕색이 비친다 */
 :root[data-theme="post"] .po-av-pic > svg { display: block; width: 100%; height: 100%; }
-:root[data-theme="post"] .po-av-turn { background: #CFE0F6; box-shadow: inset 0 -3px 0 #9DBBE6; }  /* 답을 기다리는 사람: 알림(파랑) 바탕 */ /* ui-allow R-TOKEN-1: 사람 아바타 바탕은 낮 모습 고정(어두운 모드에서도 같은 값) */
-:root[data-theme="post"] .po-av-blocked { background: #FFD9D3; box-shadow: inset 0 -3px 0 #E7A79E; } /* ui-allow R-TOKEN-1: 사람 아바타 바탕은 낮 모습 고정(어두운 모드에서도 같은 값) */
-:root[data-theme="post"] .po-av-done { background: #D8EBDD; box-shadow: inset 0 -3px 0 #A9CDB4; } /* ui-allow R-TOKEN-1: 사람 아바타 바탕은 낮 모습 고정(어두운 모드에서도 같은 값) */
+:root[data-theme="post"] .po-av-turn { background: #CFE0F6; border-bottom: 3px solid #9DBBE6; }  /* 답을 기다리는 사람: 알림(파랑) 바탕 */ /* ui-allow R-TOKEN-1: 사람 아바타 바탕은 낮 모습 고정(어두운 모드에서도 같은 값) */
+:root[data-theme="post"] .po-av-blocked { background: #FFD9D3; border-bottom: 3px solid #E7A79E; } /* ui-allow R-TOKEN-1: 사람 아바타 바탕은 낮 모습 고정(어두운 모드에서도 같은 값) */
+:root[data-theme="post"] .po-av-done { background: #D8EBDD; border-bottom: 3px solid #A9CDB4; } /* ui-allow R-TOKEN-1: 사람 아바타 바탕은 낮 모습 고정(어두운 모드에서도 같은 값) */
 :root[data-theme="post"] .po-av .po-av-b { animation: po-wave .7s steps(1) infinite; }
 :root[data-theme="post"] .po-av.sm { width: 30px; height: 36px; }
 :root[data-theme="post"] .po-av.sm img { width: 82px; top: calc(-1 * calc(var(--s-6) + var(--s-1))); }
@@ -332,7 +332,7 @@
 :root[data-theme="post"] .po-dc-b .qgroup .acts { justify-content: flex-end; margin-top: 0; }
 :root[data-theme="post"] .po-dc-b .qgroup .acts .quiet { margin-right: auto; }
 :root[data-theme="post"] .po-dc-b .q { padding: 0; border: 0; background: transparent; }
-:root[data-theme="post"] .po-dc-b .q > :is(b, h2, h3) { font-size: var(--t-heading-size); line-height: var(--t-heading-lh); font-weight: var(--t-heading-weight); letter-spacing: -.02em; }
+:root[data-theme="post"] .po-dc-b .q > b, :root[data-theme="post"] .po-dc-b .q > h2, :root[data-theme="post"] .po-dc-b .q > h3 { font-size: var(--t-heading-size); line-height: var(--t-heading-lh); font-weight: var(--t-heading-weight); letter-spacing: -.02em; }
 :root[data-theme="post"] .po-dc-b .ask { margin: 0; }
 /* 오늘(홈) 장면 칸(시안 C .stage·.memo): 사무실 장면이 테두리·둥근 모서리 틀 안에 폭 전체로 보이고, 그 위에 내 차례 메모가 뜬다. 메모 자리는 post-home.js 가 장면이 알려 준 좌표로 잡는다. */
 :root[data-theme="post"] .po-stagew { position: relative; }
@@ -517,7 +517,7 @@
 :root[data-theme="post"] .po-stream [data-r="notices"] .banner, :root[data-theme="post"] .po-stream [data-r="memtop"] .banner { margin: 0; }
 :root[data-theme="post"] .po-stream [data-r="notices"] .banner + .banner { margin-top: var(--s-2); }
 :root[data-theme="post"] .po-stream > .followbox { margin: 0; padding: var(--s-4) var(--s-6) var(--s-4); border-top: var(--line-w) solid var(--line); border-radius: 0 0 var(--rc) var(--rc); background: var(--paper); }
-:root[data-theme="post"] .po-stream .comp { border: var(--line-w) solid var(--bd); border-radius: var(--r-md); background: var(--field); }
+:root[data-theme="post"] .po-stream .comp { border: var(--line-w) solid var(--c-line-strong); border-radius: var(--r-md); background: var(--field); }
 :root[data-theme="post"] .po-sh { display: flex; align-items: flex-start; gap: var(--s-5); padding: var(--s-6) var(--s-6) var(--s-5); border-bottom: var(--line-w) solid var(--line); }
 :root[data-theme="post"] .po-sh-main { flex: 1 1 0; min-width: 0; display: grid; gap: var(--s-4); }
 :root[data-theme="post"] .po-sh .titlecol { min-width: 0; }
@@ -631,14 +631,14 @@
 :root[data-theme="post"] .po-rmain .ptitle h1 { font-size: var(--t-title-size); line-height: var(--t-title-lh); }
 :root[data-theme="post"] .po-rmain .ptitle .line { font-size: var(--t-body-size); color: var(--sec); line-height: var(--t-body-lh); }
 :root[data-theme="post"] .po-clerk { display: flex; align-items: center; gap: var(--s-3); margin: var(--s-1) 0 calc(-1 * var(--s-2)); }
-:root[data-theme="post"] .po-clerk span { position: relative; flex: none; width: 56px; height: 64px; overflow: hidden; border-radius: var(--r-lg) var(--r-lg) var(--r-md) var(--r-md); background: #EFE4CF; box-shadow: inset 0 -3px 0 #D9CDB8; } /* ui-allow R-TOKEN-1: 사람 아바타 바탕은 낮 모습 고정(어두운 모드에서도 같은 값) */
+:root[data-theme="post"] .po-clerk span { position: relative; flex: none; width: 56px; height: 64px; overflow: hidden; border-radius: var(--r-lg) var(--r-lg) var(--r-md) var(--r-md); background: #EFE4CF; border-bottom: 3px solid #D9CDB8; } /* ui-allow R-TOKEN-1: 사람 아바타 바탕은 낮 모습 고정(어두운 모드에서도 같은 값) */
 :root[data-theme="post"] .po-clerk img { position: absolute; left: 50%; top: calc(-1 * calc(var(--s-8) + var(--s-1))); width: 104px; height: auto; max-width: none; transform: translateX(-50%); }  /* 머리부터 허리까지 크게(그림 80×112 의 사람은 아래 2/3 에 서 있어 72px 로 그리면 칸 아래쪽에 작게 잘려 보였다) */
-:root[data-theme="post"] .po-clerk span.po-av-turn { background: #CFE0F6; box-shadow: inset 0 -3px 0 #9DBBE6; }  /* 손 든 세션 사람: 다른 화면의 그 사람 칸(.po-av-turn)과 같은 바탕 */ /* ui-allow R-TOKEN-1: 사람 아바타 바탕은 낮 모습 고정(어두운 모드에서도 같은 값) */
+:root[data-theme="post"] .po-clerk span.po-av-turn { background: #CFE0F6; border-bottom: 3px solid #9DBBE6; }  /* 손 든 세션 사람: 다른 화면의 그 사람 칸(.po-av-turn)과 같은 바탕 */ /* ui-allow R-TOKEN-1: 사람 아바타 바탕은 낮 모습 고정(어두운 모드에서도 같은 값) */
 :root[data-theme="post"] .po-clerk.is-ask img { top: calc(-1 * var(--s-6)); }
 :root[data-theme="post"] .po-clerk.is-ask.is-kid img { width: 144px; top: calc(-1 * calc(var(--s-16) + var(--s-4))); }  /* 손을 든 사람은 손끝까지 보이게 조금 내린다 */
 :root[data-theme="post"] .po-clerk .po-av-b { animation: po-wave .7s steps(1) infinite; }
 :root[data-theme="post"] .po-clerk figcaption { font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); color: var(--sec); line-height: var(--t-subheading-lh); }
-:root[data-theme="post"] .po-focus { position: relative; gap: var(--s-4); padding: var(--s-6) var(--s-6); border: var(--line-w) solid var(--bd); border-radius: var(--rc); background: var(--paper); box-shadow: var(--sh-card); }
+:root[data-theme="post"] .po-focus { position: relative; gap: var(--s-4); padding: var(--s-6) var(--s-4); border: var(--line-w) solid var(--bd); border-radius: var(--rc); background: var(--paper); box-shadow: var(--sh-card); }
 :root[data-theme="post"] .po-focus > .bad, :root[data-theme="post"] .po-focus > .bad.plan { padding: 0; border: 0; background: transparent; }
 :root[data-theme="post"] .po-focus > .ai { max-width: none; font-size: var(--t-body-size); color: var(--sec); line-height: var(--t-body-lh); }
 :root[data-theme="post"] .po-focus .bad .bt { font-size: var(--t-heading-size); line-height: var(--t-heading-lh); font-weight: var(--t-heading-weight); letter-spacing: -.02em; }
@@ -646,7 +646,7 @@
 :root[data-theme="post"] .po-focus .qopt { padding: var(--s-3) var(--s-4); }
 :root[data-theme="post"] .qopt { border-radius: var(--r-lg); }  /* 한 줄이면 알약 그대로, 보기·설명이 여러 줄이면 999px 알약은 타원으로 늘어나 글자가 테두리에 닿는다 */
 :root[data-theme="post"] .po-focus .q { padding: 0; border: 0; background: transparent; }
-:root[data-theme="post"] .po-focus .q > :is(b, h2, h3) { font-size: var(--t-heading-size); line-height: var(--t-heading-lh); font-weight: var(--t-heading-weight); letter-spacing: -.02em; }
+:root[data-theme="post"] .po-focus .q > b, :root[data-theme="post"] .po-focus .q > h2, :root[data-theme="post"] .po-focus .q > h3 { font-size: var(--t-heading-size); line-height: var(--t-heading-lh); font-weight: var(--t-heading-weight); letter-spacing: -.02em; }
 :root[data-theme="post"] .po-focus .q + .q { padding-top: var(--s-4); border-top: var(--line-w) solid var(--line); border-radius: 0; }
 :root[data-theme="post"] .po-focus .result { margin-top: var(--s-2); }
 :root[data-theme="post"] .po-rmain > details.more { margin: 0; padding: 0 var(--s-4); border: var(--line-w) solid var(--bd); border-radius: var(--rc); background: var(--paper); }
@@ -862,9 +862,9 @@
 :root[data-theme="post"] .po-new .ptitle > .eb { color: var(--muted); }
 :root[data-theme="post"] .po-new .ptitle > .eb.accent { color: var(--accent); }
 :root[data-theme="post"] .po-nwrap { display: grid; gap: var(--s-5); min-width: 0; }
-:root[data-theme="post"] .po-launch { gap: var(--s-3); padding: var(--s-4); border-radius: var(--r-lg); }
+:root[data-theme="post"] .po-launch { gap: var(--s-3); padding: var(--s-4) var(--s-3); border: var(--line-w) solid var(--c-line-strong); border-radius: var(--r-md); }
 :root[data-theme="post"] .po-launch .assist-wrap { display: block; }
-:root[data-theme="post"] .po-launch #brief { min-height: 84px; padding: var(--s-2) var(--s-2); border: 0; background: transparent; font-size: var(--t-heading-size); line-height: var(--t-heading-lh); border-radius: 0; resize: none; outline: none; box-shadow: none; }
+:root[data-theme="post"] .po-launch #brief { min-height: 84px; padding: var(--s-2) var(--s-1); border: 0; background: transparent; font-size: var(--t-body-size); line-height: var(--t-body-lh); border-radius: 0; resize: none; outline: none; box-shadow: none; }
 :root[data-theme="post"] .po-launch #brief::placeholder { color: var(--c-neutral-fg-muted); }
 :root[data-theme="post"] .po-compbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
 :root[data-theme="post"] .po-compbar .sp { flex: 1 1 0; }
@@ -1106,7 +1106,7 @@
 :root[data-theme="post"] .attach-kind { background: var(--paper2); }
 :root[data-theme="post"] .attach-note { color: var(--attn); font-weight: var(--t-body-weight); overflow-wrap: anywhere; }  /* 긴 파일 이름 안내가 좁은 폭에서 넘치지 않게 */
 :root[data-theme="post"] .attach-note::before { content: "! "; font-weight: var(--t-heading-weight); }
-:root[data-theme="post"] .comp { border: var(--line-w) solid var(--bd); background: var(--field); }
+:root[data-theme="post"] .comp { padding-left: var(--s-3); padding-right: var(--s-3); border: var(--line-w) solid var(--c-line-strong); border-radius: var(--r-md); background: var(--field); }
 :root[data-theme="post"] .comp-in { color: var(--text); }
 :root[data-theme="post"] .comp:focus-within, :root[data-theme="post"] .po-launch:focus-within { outline: var(--line-w-2) solid var(--c-focus, var(--focus)); outline-offset: 2px; }
 :root[data-theme="post"] .comp { position: relative; }
@@ -1218,7 +1218,7 @@
 /* ---------- 레이아웃 규칙(UI_RULES 2장) 마무리: 카드 안 글은 안쪽 여백 한 값(--s-4)에서 시작한다(R-LAYOUT-7) ----------
    카드마다 18·20·22·24 로 달랐던 가로 안쪽 여백을 한 값으로 모은다. 위아래 여백은 그대로. */
 :root[data-theme="post"] .po-panel, :root[data-theme="post"] .po-new .newbox, :root[data-theme="post"] .docs-page .dres { padding-left: var(--s-4); padding-right: var(--s-4); }
-:root[data-theme="post"] .po-mini, :root[data-theme="post"] .po-ipanel, :root[data-theme="post"] .po-rside, :root[data-theme="post"] .po-flow, :root[data-theme="post"] .po-launch,
+:root[data-theme="post"] .po-mini, :root[data-theme="post"] .po-ipanel, :root[data-theme="post"] .po-rside, :root[data-theme="post"] .po-flow,
 :root[data-theme="post"] .po-tiles .tile2, :root[data-theme="post"] .po-tb .tile2, :root[data-theme="post"] .setbox { padding-left: var(--s-4); padding-right: var(--s-4); }
 :root[data-theme="post"] .po-cols > .po-ph { padding-left: var(--s-4); padding-right: var(--s-4); }
 :root[data-theme="post"] .po-ssa { padding-left: var(--s-4); padding-right: var(--s-4); }
@@ -1245,8 +1245,6 @@
   :root[data-theme="post"] .po-compbar .refbox { flex: 0 1 auto; max-width: 100%; }
 }
 
-/* 카드 제목이 제목 요소(h2·h3)로 바뀌었다(UI.Title): 브라우저 기본 크기가 새지 않게 heading 으로 맞춘다(자리마다 아래 따로 정한 값이 우선) */
-:where(:root[data-theme="post"]) :is(h2, h3) { margin: 0; font-size: var(--t-heading-size); font-weight: var(--t-heading-weight); line-height: var(--t-heading-lh); }
 /* 카드 안 카드(.lt)는 바깥 판의 안쪽 여백만 쓴다(R-LAYOUT-7) */
 :root[data-theme="post"] .po-mini .lt, :root[data-theme="post"] .newbox .lt { padding-left: 0; padding-right: 0; }
 /* 메모 안 버튼은 그림자 없이(표면 겹 줄이기, R-LAYOUT-2) */
