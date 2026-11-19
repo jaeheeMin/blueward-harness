@@ -336,7 +336,7 @@
 :root[data-theme="post"] .po-dc-b .ask { margin: 0; }
 /* 오늘(홈) 장면 칸(시안 C .stage·.memo): 사무실 장면이 테두리·둥근 모서리 틀 안에 폭 전체로 보이고, 그 위에 내 차례 메모가 뜬다. 메모 자리는 post-home.js 가 장면이 알려 준 좌표로 잡는다. */
 :root[data-theme="post"] .po-stagew { position: relative; }
-:root[data-theme="post"] .po-stagew.is-office { border: var(--line-w) solid var(--bd); border-radius: var(--r-lg); overflow: hidden; background: var(--surface); }
+:root[data-theme="post"] .po-stagew.is-office { border-radius: var(--r-lg); overflow: hidden; background: var(--surface); }
 :root[data-theme="post"] .po-stagew.is-office .po-stage { margin: 0; border-radius: 0; }
 :root[data-theme="post"] .po-memo { position: absolute; left: 21%; top: 12%; z-index: 3; box-sizing: border-box; width: 320px; max-width: calc(100% - 32px); max-height: calc(100% - 16px); padding: var(--s-4) var(--s-5) var(--s-4); border: var(--line-w-2) solid var(--btn-edge); border-radius: var(--r-lg); background: var(--btn-face); color: var(--text); box-shadow: var(--sh-btn); }  /* 장면 위에 뜨는 것이라 장면 버튼과 같은 말씨(승인된 시안 .of-memo): 남색 선 + 아래 단단한 그림자 */
 :root[data-theme="post"] .po-memo[hidden] { display: none; }
@@ -402,7 +402,7 @@
 :root[data-theme="post"] .po-kyul { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 64px; flex: none; border: var(--line-w) solid var(--bd); border-radius: var(--r-sm); overflow: hidden; background: var(--paper); }
 :root[data-theme="post"] .po-kyul > span { display: grid; grid-template-rows: 14px 22px; min-width: 0; text-align: center; border-left: var(--line-w) solid var(--bd); }
 :root[data-theme="post"] .po-kyul > span:first-child { border-left: 0; }
-:root[data-theme="post"] .po-kyul small { overflow: hidden; text-overflow: ellipsis; padding: 0 var(--s-1); font-size: var(--t-caption-size); line-height: var(--t-label-lh); white-space: nowrap; color: var(--muted); background: var(--paper2); border-bottom: var(--line-w) solid var(--bd); }
+:root[data-theme="post"] .po-kyul small { overflow: hidden; text-overflow: ellipsis; padding: 0 var(--s-1); font-size: var(--t-caption-size); line-height: var(--t-caption-lh); white-space: nowrap; color: var(--muted); background: var(--paper2); border-bottom: var(--line-w) solid var(--bd); }
 :root[data-theme="post"] .po-kyul em { display: grid; place-items: center; font-style: normal; }
 :root[data-theme="post"] .po-kyul .done em::after { content: ""; width: 16px; height: 16px; border-radius: var(--r-pill); box-sizing: border-box; border: var(--line-w) solid var(--ok-fill); background: radial-gradient(circle, var(--ok-fill) 0 3px, transparent 3.5px); }
 :root[data-theme="post"] .po-kyul .now em::after { content: ""; width: 12px; height: 2px; border-radius: var(--r-sm); background: var(--text); }
@@ -442,7 +442,7 @@
 
 :root[data-theme="post"] .po-tiles .tile2 { padding: var(--s-4) var(--s-5); border: var(--line-w) solid var(--bd); border-radius: var(--rc); background: var(--paper); box-shadow: var(--sh-card); }
 :root[data-theme="post"] .po-tiles .tile2.unk { border-style: dashed; border-color: var(--st-unk); }
-:root[data-theme="post"] .po-tiles .tile2 .eb { font-family: var(--font); font-size: var(--t-caption-size); letter-spacing: 0; text-transform: none; color: var(--lmuted); line-height: var(--t-caption-lh); }
+:root[data-theme="post"] .po-tiles:not(.po-tb) .tile2 .eb { font-family: var(--font); font-size: var(--t-caption-size); letter-spacing: 0; text-transform: none; color: var(--lmuted); line-height: var(--t-caption-lh); }
 :root[data-theme="post"] .po-tiles .tile2 .v { font-size: var(--t-heading-size); line-height: var(--t-heading-lh); font-weight: var(--t-heading-weight); letter-spacing: -.02em; color: var(--text); }
 :root[data-theme="post"] .po-tiles .tile2.warn .v { color: var(--ask); }  /* 답을 기다리는 일 수 */
 :root[data-theme="post"] .po-tiles .tile2.unk .v { font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); color: var(--st-unk-ink); line-height: var(--t-subheading-lh); }
@@ -858,11 +858,11 @@
 :root[data-theme="post"] .po-new { max-width: var(--w-wide); margin: 0 auto; display: grid; gap: var(--s-5); }
 :root[data-theme="post"] .po-new > * { min-width: 0; margin-top: 0; }
 :root[data-theme="post"] .po-new .ptitle, :root[data-theme="post"] .newp.po-new .ptitle { display: grid; gap: var(--s-1); }
-:root[data-theme="post"] .po-new .ptitle > .eb, :root[data-theme="post"] .po-new .ptitle > .line { display: block; line-height: var(--t-caption-lh); }
+:root[data-theme="post"] .po-new .ptitle > .eb, :root[data-theme="post"] .po-new .ptitle > .line { display: block; line-height: var(--t-body-lh); }
 :root[data-theme="post"] .po-new .ptitle > .eb { color: var(--muted); }
 :root[data-theme="post"] .po-new .ptitle > .eb.accent { color: var(--accent); }
 :root[data-theme="post"] .po-nwrap { display: grid; gap: var(--s-5); min-width: 0; }
-:root[data-theme="post"] .po-nwrap .po-launch, :root[data-theme="post"] .po-launch { gap: var(--s-3); padding: var(--s-3); border: var(--line-w) solid var(--c-line-strong); border-radius: var(--r-md); }
+:root[data-theme="post"] .po-nwrap .po-launch, :root[data-theme="post"] .po-launch { gap: var(--s-3); padding: var(--s-4); border: var(--line-w) solid var(--c-line-strong); border-radius: var(--r-md); }
 :root[data-theme="post"] .po-launch .assist-wrap { display: block; }
 :root[data-theme="post"] .po-launch #brief { min-height: 84px; padding: var(--s-2) 0; border: 0; background: transparent; font-size: var(--t-body-size); line-height: var(--t-body-lh); border-radius: 0; resize: none; outline: none; box-shadow: none; }
 :root[data-theme="post"] .po-launch #brief::placeholder { color: var(--c-neutral-fg-muted); }
@@ -982,19 +982,18 @@
 
 /* ---------- 팀 기록: 숫자 칸 넷 · 찾기 줄 · 기록 한 줄 한 판 ---------- */
 :root[data-theme="post"] .tb-page { max-width: var(--w-wide); margin: 0 auto; }
-:root[data-theme="post"] .tb-page .ptitle .eb { line-height: var(--t-caption-lh); }
+:root[data-theme="post"] .tb-page .ptitle .eb { line-height: var(--t-body-lh); }
 :root[data-theme="post"] .tb-page > .light.tb-light, :root[data-theme="post"] .tb-page .light.tb-light { padding: 0; border: 0; background: transparent; box-shadow: none; gap: var(--s-3); }
 :root[data-theme="post"] .tb-bar .comp { background: var(--field); }
 :root[data-theme="post"] .tb-page .rec, :root[data-theme="post"] .tb-page .rec:first-of-type { grid-template-columns: 92px minmax(0, 1fr) auto; padding: var(--s-4) var(--s-5); border: var(--line-w) solid var(--bd); border-radius: var(--rc); background: var(--paper); box-shadow: var(--sh-card); }
 :root[data-theme="post"] .tb-page .rec:hover { border-color: var(--line2); }
-:root[data-theme="post"] .tb-page .rec b { font-size: var(--t-body-size); line-height: var(--t-body-lh); }
+:root[data-theme="post"] .tb-page .rec b { font-size: var(--t-body-size); line-height: var(--t-subheading-lh); }
 :root[data-theme="post"] .tb-page .rec > .tag { justify-self: start; }
 :root[data-theme="post"] .tb-empty { border: var(--line-w) dashed var(--bd); background: transparent; color: var(--lmuted); }
 :root[data-theme="post"] .tb-empty.tb-unk { border-color: var(--st-unk); }
 :root[data-theme="post"] .tb-unk-t { color: var(--st-unk-ink); }
 :root[data-theme="post"] .tb-page .tb-split { gap: var(--s-5); }
-:root[data-theme="post"] .tb-page .tb-right .lt, :root[data-theme="post"] .tb-page .tb-left .lt { box-shadow: var(--sh-card); }
-:root[data-theme="post"] .tb-split .lt { padding: var(--s-5) var(--s-5); }
+:root[data-theme="post"] .tb-split .lt { padding: var(--s-4); }
 :root[data-theme="post"] .tb-gh { color: var(--text); }
 :root[data-theme="post"] .tb-simrow a { color: var(--text); }
 :root[data-theme="post"] .tb-simrow, :root[data-theme="post"] .tb-row { border-color: var(--bd2); }
@@ -1004,7 +1003,7 @@
 
 /* ---------- 설정: 왼쪽 이름 · 오른쪽 내용, 한 장의 종이 판 ---------- */
 :root[data-theme="post"] .page.home .ptitle { display: grid; gap: var(--s-1); }
-:root[data-theme="post"] .page.home .ptitle > .eb, :root[data-theme="post"] .page.home .ptitle > .line { display: block; line-height: var(--t-caption-lh); }
+:root[data-theme="post"] .page.home .ptitle > .eb, :root[data-theme="post"] .page.home .ptitle > .line { display: block; line-height: var(--t-body-lh); }
 :root[data-theme="post"] .setbox { gap: 0; padding: var(--s-2) var(--s-6); border-radius: var(--rc); }
 :root[data-theme="post"] .set { grid-template-columns: 260px minmax(0, 1fr); gap: var(--s-5); padding: var(--s-4) 0; border-top: var(--line-w) solid var(--bd2); }
 :root[data-theme="post"] .set:first-child { border-top: 0; }
@@ -1246,8 +1245,17 @@
 }
 
 /* 카드 안 카드(.lt)는 바깥 판의 안쪽 여백만 쓴다(R-LAYOUT-7) */
-:root[data-theme="post"] .po-mini .lt, :root[data-theme="post"] .newbox .lt { padding-left: 0; padding-right: 0; }
+:root[data-theme="post"] .po-mini .lt { padding-left: 0; padding-right: 0; }
 /* 메모 안 버튼은 그림자 없이(표면 겹 줄이기, R-LAYOUT-2) */
 :root[data-theme="post"] .po-memo .po-memo-acts .ui-btn { box-shadow: none; }
 
 :root[data-theme="post"] button.tb-again.ui-btn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--s-3); border: var(--line-w-2) solid var(--btn-edge); border-radius: var(--r-md); background: var(--btn-face); color: var(--text); box-shadow: var(--sh-btn); font: var(--t-label-weight) var(--t-label-size)/var(--t-label-lh) var(--font); text-decoration: none; }
+
+/* 겹친 입력칸의 안쪽 칸(UI.Input 으로 만든 .comp-in): 바깥 .comp 가 테두리·바탕·좌우 여백 12 를 맡으니 안쪽은 맨살로(여백이 24 로 겹치지 않게, R-FORM-1) */
+:root[data-theme="post"] .comp .ui-field.ui-field.comp-in { height: auto; padding: 0; border: 0; border-radius: 0; background: transparent; }
+/* 기록 상세: 바깥 section.light 는 왼쪽·오른쪽 두 카드를 담는 틀일 뿐이라 면을 벗는다(카드 안 카드로 글 시작이 38 로 밀리지 않게, R-LAYOUT-2·7) */
+:root[data-theme="post"] .tb-page > section.light:has(> .tb-split) { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+/* 폴더 준비 화면: 바깥 section.newbox 는 안내 카드와 두 .lt 카드를 담는 틀일 뿐이라 면을 벗는다(R-LAYOUT-2·7) */
+:root[data-theme="post"] .newbox[data-folder-intro] { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+:root[data-theme="post"] .folder-pick .folder-opt .pn small.mono { line-height: var(--t-caption-lh); }
+:root[data-theme="post"] select.ui-field.ui-field.tb-selbox { line-height: var(--t-body-lh); }

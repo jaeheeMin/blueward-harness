@@ -42,6 +42,7 @@
 :where(:root[data-theme="post"]) :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 :where(:root[data-theme="post"]) h1, :where(:root[data-theme="post"]) h2, :where(:root[data-theme="post"]) h3, :where(:root[data-theme="post"]) p, :where(:root[data-theme="post"]) ul, :where(:root[data-theme="post"]) ol, :where(:root[data-theme="post"]) dl, :where(:root[data-theme="post"]) dd, :where(:root[data-theme="post"]) pre { margin: 0; }
 :where(:root[data-theme="post"]) :is(small, dt) { font-size: var(--t-caption-size); line-height: var(--t-caption-lh); }  /* 12px 보조 글은 줄 높이도 caption(1.5). 크기만 정하고 본문 1.6 이 남지 않게 */
+:where(:root[data-theme="post"]) :is(b, strong) { font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); }  /* 굵은 글은 소제목 스타일(14/600/1.4) 하나. 브라우저 기본 700 이 새지 않게 */
 :where(:root[data-theme="post"]) ul, :where(:root[data-theme="post"]) ol { padding: 0; }
 /* 카드·칸 제목(UI.Title)은 h2·h3 로 온다: 브라우저 기본 크기·여백이 새지 않게 heading 스타일 하나로 */
 :where(:root[data-theme="post"]) :is(h2, h3) { font-size: var(--t-heading-size); font-weight: var(--t-heading-weight); line-height: var(--t-heading-lh); }
@@ -104,7 +105,8 @@
 :where(:root[data-theme="post"]) .srow { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3); border-radius: var(--rc); background: var(--surface); border: var(--line-w-2) solid transparent; }
 :where(:root[data-theme="post"]) .srow:hover { border-color: var(--line2); }
 :where(:root[data-theme="post"]) .srow[aria-current="page"] { border-color: var(--accent); }
-:where(:root[data-theme="post"]) .srow.ended { opacity: .7; }
+:where(:root[data-theme="post"]) .srow.ended { opacity: 1; }  /* 끝난 세션도 글 대비 4.5:1 을 지킨다: 옅게 하지 않고 아래 아바타만 흐리게 */
+:where(:root[data-theme="post"]) .srow.ended .po-av { opacity: .6; }
 :where(:root[data-theme="post"]) .ring { flex: none; display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: var(--r-pill); }
 :where(:root[data-theme="post"]) .ring b { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--r-pill); background: var(--surface); font-family: var(--mono); font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); line-height: var(--t-caption-lh); }
 :where(:root[data-theme="post"]) .ring.unk { border: var(--line-w-2) dashed var(--st-unk); color: var(--st-unk-ink); }
@@ -195,7 +197,7 @@
 /* 버튼과 입력 */
 :where(:root[data-theme="post"]) .btn { display: inline-flex; align-items: center; justify-content: center; height: var(--s-10); padding: 0 var(--s-4); border-radius: var(--rb); border: var(--line-w-2) solid currentColor; background: transparent; color: var(--text); font-size: var(--t-body-size); line-height: var(--t-body-lh); }
 :where(:root[data-theme="post"]) .btn:hover:not(:disabled) { background: var(--soft); }
-:where(:root[data-theme="post"]) .btn.primary { padding: 0 var(--s-5); border-color: var(--btn); background: var(--btn); color: var(--btnink); font-size: var(--t-body-size); line-height: var(--t-body-lh); }
+:where(:root[data-theme="post"]) .btn.primary { padding: 0 var(--s-4); border-color: var(--btn); background: var(--btn); color: var(--btnink); font-size: var(--t-body-size); line-height: var(--t-body-lh); }
 :where(:root[data-theme="post"]) .btn.primary:hover:not(:disabled) { background: var(--btn); opacity: .9; }
 :where(:root[data-theme="post"]) .btn.sm { padding: 0 var(--s-4); border-radius: var(--rb); font-size: var(--t-body-size); line-height: var(--t-body-lh); }
 :where(:root[data-theme="post"]) .btn-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); }
@@ -623,7 +625,7 @@
 :where(:root[data-theme="post"]) .sess > [data-r]:empty, :where(:root[data-theme="post"]) .sess > [data-r][hidden] { margin-top: 0; }
 :where(:root[data-theme="post"]) .ptitle .line.small { font-size: var(--t-caption-size); line-height: var(--t-caption-lh); }
 :where(:root[data-theme="post"]) .live { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--accent); font-size: var(--t-body-size); line-height: var(--t-body-lh); }
-:where(:root[data-theme="post"]) .live i { flex: none; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); } /* ui-allow R-SHAPE-1: 그림자 토큰에 없는 상태 고리·안쪽 선 표시 */
+:where(:root[data-theme="post"]) .live i { flex: none; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--accent); outline: 4px solid color-mix(in srgb, var(--accent) 22%, transparent); } /* ui-allow R-SHAPE-1: 그림자 토큰에 없는 상태 고리·안쪽 선 표시 */
 :where(:root[data-theme="post"]) .elapsed { color: var(--muted); }
 
 /* 순서 알약 */
@@ -691,7 +693,7 @@
 :where(:root[data-theme="post"]) .todolist .d { color: var(--lmuted); text-decoration: line-through; }
 :where(:root[data-theme="post"]) .todolist .d .dot { background: var(--accent); }
 :where(:root[data-theme="post"]) .todolist .n { font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); }
-:where(:root[data-theme="post"]) .todolist .n .dot { background: var(--lightink); box-shadow: 0 0 0 3px var(--okbg); } /* ui-allow R-SHAPE-1: 그림자 토큰에 없는 상태 고리·안쪽 선 표시 */
+:where(:root[data-theme="post"]) .todolist .n .dot { background: var(--lightink); outline: 3px solid var(--okbg); } /* ui-allow R-SHAPE-1: 그림자 토큰에 없는 상태 고리·안쪽 선 표시 */
 :where(:root[data-theme="post"]) .todolist .w { color: var(--lmuted); }
 :where(:root[data-theme="post"]) .todolist .w .dot { border: var(--line-w-2) solid var(--lline); }
 :where(:root[data-theme="post"]) .crow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); padding: var(--s-3) 0; border-top: var(--line-w) solid var(--lline); font-size: var(--t-body-size); line-height: var(--t-body-lh); }
@@ -1067,7 +1069,7 @@
 :where(:root[data-theme="post"]) [data-pick] .folder-opt.proj + .folder-opt.proj { margin-top: 0; }
 :where(:root[data-theme="post"]) [data-pick] [data-pick-ok] { padding: var(--s-3) calc(var(--s-6) + var(--s-1)); }
 :where(:root[data-theme="post"]) [data-pick] [data-pick-back] { padding: var(--s-2) var(--s-4); }  /* 시안 [뒤로] 높이 41 */
-:where(:root[data-theme="post"]) [data-pick] .proj .pn small { line-height: 20px; }  /* 시안 프로젝트 줄 높이 72(이름 21 + 경로 20) */ /* ui-allow R-TYPE-1: 시안 치수에 맞춘 px 줄 높이(줄 상자 높이가 화면 높이를 정한다) */
+:where(:root[data-theme="post"]) [data-pick] .proj .pn small { line-height: var(--t-caption-lh); }
 :where(:root[data-theme="post"]) .intro-box h1 { font-size: var(--t-title-size); line-height: var(--t-title-lh); font-weight: var(--t-title-weight); letter-spacing: -0.3px; }
 :where(:root[data-theme="post"]) .intro-box .eb { color: var(--lmuted); }
 /* 시안 G-01: [시작하기] 는 padding 11px 28px (약 104×42) */
@@ -1229,7 +1231,7 @@
 :where(:root[data-theme="post"]) .rec small { display: block; font-size: var(--t-caption-size); color: var(--lmuted); overflow-wrap: anywhere; line-height: var(--t-caption-lh); }
 :where(:root[data-theme="post"]) .rec .cnt { font-size: var(--t-caption-size); color: var(--lmuted); white-space: nowrap; line-height: var(--t-caption-lh); }
 :where(:root[data-theme="post"]) .tb-empty { padding: var(--s-4); border: var(--line-w-2) dashed var(--lline); border-radius: var(--rc); font-size: var(--t-caption-size); color: var(--lmuted); text-align: center; overflow-wrap: anywhere; line-height: var(--t-caption-lh); }
-:where(:root[data-theme="post"]) .tb-unk-t { color: var(--st-unk); font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); }
+:where(:root[data-theme="post"]) .tb-unk-t { color: var(--st-unk); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); }
 :where(:root[data-theme="post"]) .tb-again { margin-left: var(--s-2); height: var(--s-8); padding: 0 var(--s-3); border: var(--line-w-2) solid var(--c-secondary-line); border-radius: var(--r-md); background: var(--c-secondary-fill); color: var(--c-secondary-fg); font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); box-shadow: var(--sh-btn); }
 :where(:root[data-theme="post"]) .tb-foot { font-size: var(--t-caption-size); color: var(--lmuted); line-height: var(--t-caption-lh); }
 
@@ -1305,7 +1307,7 @@
 
 /* 세션 화면(시안 G-23, #734): 막힘 카드 아래 "비슷한 기록" 줄(시안 .row)과 "기록해 둘까?" 카드(.ask, 글자 크기는 app.css 것) */
 :where(:root[data-theme="post"]) .tb-simrow { display: flex; justify-content: space-between; gap: var(--s-3); margin-top: var(--s-1); padding: var(--s-2) 0; border-top: var(--line-w) solid var(--lline); font-size: var(--t-body-size); color: var(--lightink); line-height: var(--t-body-lh); }
-:where(:root[data-theme="post"]) .tb-simrow a { color: var(--lightink); text-decoration: underline; }
+:where(:root[data-theme="post"]) .tb-simrow a { display: inline-block; max-width: 100%; color: var(--lightink); text-decoration: underline; line-height: var(--t-body-lh); }  /* 줄이 바뀌어도 링크 상자끼리 안 겹친다(R-LAYOUT-4) */
 :where(:root[data-theme="post"]) .tb-simrow .tag { align-self: center; flex: none; }  /* 제목이 두 줄이어도 칩은 알약 그대로 */
 :where(:root[data-theme="post"]) .ask .sub.tb-askerr { color: var(--attn); }
 
@@ -1318,10 +1320,10 @@
 
 /* ===== attach.css ===== */
 /* 이어서 요청 입력칸의 여러 줄 모양과 첨부 칩 (#860). 한 줄 칸(.comp-in)과 같은 자리·글꼴이고, 높이만 내용에 따라 늘다 6줄쯤에서 스크롤한다. */
-:where(:root[data-theme="post"]) .comp:has(textarea.comp-in) { align-items: flex-start; height: auto; min-height: calc(var(--s-16) + var(--s-4)); padding: var(--s-2) var(--s-3); }
-:where(:root[data-theme="post"]) .comp:has(textarea.comp-in) > :is(.pill, .attach-pick) { align-self: flex-end; }
+:where(:root[data-theme="post"]) .comp:has(textarea.comp-in) { align-items: flex-start; height: auto; min-height: calc(var(--s-16) + var(--s-4)); }
+:where(:root[data-theme="post"]) .comp:has(textarea.comp-in) > :is(.pill, .attach-pick) { align-self: flex-end; margin-bottom: var(--s-2); }
 :where(:root[data-theme="post"]) textarea.tb-fld { height: auto; min-height: calc(var(--s-16) + var(--s-4)); padding: var(--s-2) var(--s-3); }
-:where(:root[data-theme="post"]) .comp textarea.comp-in { display: block; resize: none; overflow-y: hidden; line-height: var(--t-body-lh); height: calc(var(--t-body-size) * var(--t-body-lh)); max-height: calc(var(--t-body-size) * var(--t-body-lh) * 6); padding: var(--s-1) 0; box-sizing: content-box; }
+:where(:root[data-theme="post"]) .comp textarea.comp-in { display: block; resize: none; overflow-y: hidden; line-height: var(--t-body-lh); height: calc(var(--t-body-size) * var(--t-body-lh)); max-height: calc(var(--t-body-size) * var(--t-body-lh) * 6); padding: var(--s-1) 0; box-sizing: content-box; margin: var(--s-2) 0; }
 :where(:root[data-theme="post"]) .attach-pick { flex: none; display: inline-flex; align-self: flex-end; }
 :where(:root[data-theme="post"]) .attach-pick[hidden] { display: none; }
 :where(:root[data-theme="post"]) .attach-btn { padding: var(--s-2) var(--s-4); border: var(--line-w) solid var(--lline); border-radius: var(--rb); background: transparent; color: var(--lightink); font-size: var(--t-body-size); white-space: nowrap; line-height: var(--t-body-lh); }
