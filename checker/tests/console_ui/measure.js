@@ -128,6 +128,13 @@ function buttons() {
     b.disabled = true; var o = styleOf(b, getComputedStyle(b)); b.disabled = false; b.style.transition = tr;
     return { bg: o.bg, bgimg: o.bgimg, bc: o.bc, bw: o.bw, color: o.color, op: o.op, shadow: o.shadow, cursor: o.cursor, td: o.td };
   }
+  // 단추 묶음 바로 위 이웃(보이는 것)의 오른쪽 끝·묶음과의 세로 간격(R-BTN-3: 오른쪽 끝선 맞춤, 위 내용과 16px)
+  function aboveOf(P) {
+    var n = P.previousElementSibling; while (n && (!vis(n) || n.getBoundingClientRect().height < 1)) n = n.previousElementSibling;
+    if (!n) return null;
+    var q = n.getBoundingClientRect(), r = P.getBoundingClientRect();
+    return { gap: Math.round((r.top - q.bottom) * 10) / 10, right: Math.round((q.right - parseFloat(getComputedStyle(n).paddingRight || 0)) * 10) / 10, w: Math.round(q.width) };  // right: 이웃의 내용 오른쪽 끝(안쪽 여백 뺀 것)
+  }
   function linklike(b, c) {
     var noBg = bgAlpha(b) < 0.1 && !(hasBgImg(b)), noBorder = parseFloat(c.borderTopWidth) === 0 && parseFloat(c.borderBottomWidth) === 0 && parseFloat(c.borderLeftWidth) === 0;
     var tx = (b.innerText || '').trim();
@@ -233,6 +240,7 @@ function buttons() {
           st: styleOf(b, cs2), stDis: disStyle(b), linklike: linklike(b, cs2), tag: b.tagName.toLowerCase(),
           label: (b.getAttribute('aria-label') || '') + '', title: (b.getAttribute('title') || '') + '', inner: (b.innerText || '').trim().slice(0, 12),
           svgD: (function () { var sv = b.querySelector('svg'); if (!sv) return ''; return Array.from(sv.querySelectorAll('path')).map(function (x) { return x.getAttribute('d'); }).join('|').slice(0, 200) + '#' + sv.querySelectorAll('circle').length; })(),
+          groupUi: P.getAttribute('data-ui') || '', above: aboveOf(P),
           dataUi: b.getAttribute('data-ui') || '', variant: b.getAttribute('data-variant') || '', dsize: b.getAttribute('data-size') || '', iconAttr: b.getAttribute('data-icon') || (b.querySelector('[data-icon]') ? b.querySelector('[data-icon]').getAttribute('data-icon') : ''),
           peerLinks: Array.prototype.filter.call(P.children, function (x) { var q = x.getBoundingClientRect(); return x.tagName === 'A' && x.getAttribute('href') && vis(x) && !set.has(x) && Math.min(q.bottom, L.rect.bottom) - Math.max(q.top, L.rect.top) > 2; }).map(function (x) { return (x.innerText || '').trim().slice(0, 20); }),
           cardSel: cardOf(b), cardText: cardText(b), cardPad: cardPad(b), cardRect: cardRect(b)

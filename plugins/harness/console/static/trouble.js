@@ -649,10 +649,10 @@
         h('b', { text: '방금 푼 문제를 팀 기록으로 남길까요?' }),
         h('span', { class: 'sub', text: st.busy ? 'AI 가 이 대화를 읽고 초안을 쓰는 중이에요. 조금 걸려요.' : 'AI 가 대화로 초안을 써 둬요. 확인만 하면 돼요.' }),
         st.err ? h('span', { class: 'sub tb-askerr', role: 'alert', text: st.err }) : null,
-        h('div', { class: 'acts' },
-          h('button', { type: 'button', class: 'pill acc', 'data-trouble-write': '1', disabled: st.busy, text: st.busy ? '초안 쓰는 중…' : '기록하기', onClick: write }),
-          st.err ? link('/troubles/new', { class: 'pill line', 'data-trouble-blank': '1', text: '빈 칸으로 쓰기' }) : null,
-          h('button', { type: 'button', class: 'pill line', 'data-trouble-skip': '1', disabled: st.busy, text: '기록하지 않기', onClick: function () { skip(); redraw(); } })));
+        window.UI.ButtonGroup({ legacy: 'acts', children: [
+          window.UI.Button({ variant: 'secondary', legacy: 'pill line', disabled: st.busy, text: '기록하지 않기', attrs: { 'data-trouble-skip': '1' }, onClick: function () { skip(); redraw(); } }),
+          st.err ? window.UI.Button({ variant: 'secondary', legacy: 'pill line', href: '/troubles/new', text: '빈 칸으로 쓰기', attrs: { 'data-trouble-blank': '1' }, onClick: function (e) { if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); go('/troubles/new'); } }) : null,
+          window.UI.Button({ variant: 'primary', legacy: 'pill acc', disabled: st.busy, text: st.busy ? '초안 쓰는 중…' : '기록하기', attrs: { 'data-trouble-write': '1' }, onClick: write })] }));
     }
 
     return { listView: listView, itemView: itemView, newView: newView, similarRow: similarRow, suggestCard: suggestCard };

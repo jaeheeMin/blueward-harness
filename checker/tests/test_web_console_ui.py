@@ -85,6 +85,7 @@ function makeKit(routes, sessions) {
   return { kit, calls };
 }
 function loadUI(kit) {
+  require(path.join(dir, 'ui.js'));  // window.UI (flow-ui.js 의 카드 단추)
   delete require.cache[require.resolve(path.join(dir, 'flow-ui.js'))];
   require(path.join(dir, 'flow-ui.js'));
   return window.BHFlowUI.create(kit);
@@ -381,27 +382,27 @@ const cases = {
     const sess = (kind, extra) => Object.assign({ id: 's1', cwd: '/w', flowId: 'srs', flowName: '요구사항', stepIndex: 0, status: 'idle', canSend: true,
       flowSteps: [{ id: 'a', name: '지금', kind, skill: kind === 'skill' ? 'srs' : undefined, state: 'active' }, { id: 'b', name: '다음', kind: 'skill', skill: 'deliver', state: 'pending' }] }, extra);
     const buttons = () => find(panel.el, e => e.tag === 'button').map(e => e.textContent);
-    panel.update(sess('skill')); assert.deepStrictEqual(buttons(), ['/harness:srs 다시 실행하기', '이 단계 건너뛰기']);
-    panel.update(sess('work')); assert.deepStrictEqual(buttons(), ['끝남으로 표시하기', '이 단계 건너뛰기']);
-    panel.update(sess('wait')); assert.deepStrictEqual(buttons(), ['다시 확인하기', '이 단계 건너뛰기']);
-    panel.update(sess('human')); assert.deepStrictEqual(buttons(), ['끝남으로 표시하기', '다시 확인하기', '이 단계 건너뛰기']);
+    panel.update(sess('skill')); assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '/harness:srs 다시 실행하기']);
+    panel.update(sess('work')); assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '끝남으로 표시하기']);
+    panel.update(sess('wait')); assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '다시 확인하기']);
+    panel.update(sess('human')); assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '다시 확인하기', '끝남으로 표시하기']);
     // 순서 막대: 지금 단계 하나만 강조
     assert.strictEqual(find(panel.el, e => e.tag === 'li' && e.attrs['aria-current'] === 'step').length, 1);
     assert.strictEqual(find(panel.el, e => e.tag === 'li' && (e.attrs['class'] || '').includes('step')).length, 2);
     // 끝난 갈래: 다음 갈래 버튼, 준비 중은 비활성
     panel.update(sess('skill', { flowFinished: true, nextFlow: { options: [{ flow: 'spec', label: '개발 Spec 만들기' }, { flow: null, disabled: true, label: '권한 양식' }] } }));
     const fin = find(panel.el, e => e.tag === 'button');
-    assert.deepStrictEqual(fin.map(b => b.textContent), ['새 세션에서 개발 Spec 시작하기', '넘길 내용 고치기', '여기서 계속하기', '권한 양식준비 중']);
-    assert.ok(!fin[0].disabled && fin[3].disabled === true);
+    assert.deepStrictEqual(fin.map(b => b.textContent), ['권한 양식준비 중', '여기서 계속하기', '넘길 내용 고치기', '새 세션에서 개발 Spec 시작하기']);
+    assert.ok(fin[0].disabled === true && !fin[3].disabled);
     assert.ok(panel.el.textContent.includes('개발 Spec 만들기 · 새 세션에서 시작하길 권해요') && panel.el.textContent.includes('새 세션에 넘길 것'));
     find(panel.el, e => e.attrs['data-next-stay'])[0].click();  // [여기서 계속] 은 이 세션에서 이어 가기(되돌리는 단추가 남는다)
     assert.ok(panel.el.textContent.includes('이 세션에서 계속 이어 가는 중이에요') && find(panel.el, e => e.attrs['data-next-again']).length === 1);
     // 시안 G-09: 올릴 차례는 질문 한 줄 + 단추 둘, 건너뛰기는 같은 줄의 글자 단추. [아직] 은 카드를 접는다
     panel.update(Object.assign(sess('skill'), { flowSteps: [{ id: 'd', name: '올리고 검토 요청하기', kind: 'skill', skill: 'deliver', state: 'pending' }] }));
-    assert.deepStrictEqual(buttons(), ['올리고 검토 요청하기', '아직 올리지 않기', '이 단계 건너뛰기']);
+    assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '아직 올리지 않기', '올리고 검토 요청하기']);
     assert.ok(panel.el.textContent.includes('GitHub에 올려서 검토 요청(PR)을 만들까요?') && panel.el.textContent.includes('답 기다림'));
     find(panel.el, e => e.attrs['data-ask-later'])[0].click();
-    assert.deepStrictEqual(buttons(), ['올리고 검토 요청하기', '이 단계 건너뛰기']);
+    assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '올리고 검토 요청하기']);
     // 질문이 떠 있으면 같은 일의 할 일 카드를 두지 않고, 승인을 기다리는 동안에도 두지 않는다(시안 G-10·13)
     panel.update(sess('skill', { pendingRequestIds: ['q1'] })); assert.deepStrictEqual(buttons(), []);
     panel.update(sess('wait', { phase: 'approval' })); assert.deepStrictEqual(buttons(), []);
@@ -533,7 +534,7 @@ const cases = {
     const panel = ui.flowPanel({ compact: true });
     panel.update({ id: 's1', cwd: '/w', flowId: 'srs', flowName: '요구사항', stepIndex: 0, status: 'idle', canSend: true,
       flowSteps: [{ id: 'a', name: '지금', kind: 'skill', skill: 'srs', state: 'active' }, { id: 'b', name: '다음', kind: 'skill', skill: 'deliver', state: 'pending' }] });
-    assert.deepStrictEqual(find(panel.el, e => e.tag === 'button').map(e => e.textContent), ['/harness:srs 다시 실행하기', '이 단계 건너뛰기']);
+    assert.deepStrictEqual(find(panel.el, e => e.tag === 'button').map(e => e.textContent), ['이 단계 건너뛰기', '/harness:srs 다시 실행하기']);
     assert.strictEqual(find(panel.el, e => e.tag === 'ol').length, 0);
     assert.ok(!panel.el.textContent.includes('요구사항') && panel.el.textContent.includes('지금 할 일 · 지금'));
     panel.destroy();
@@ -3107,7 +3108,7 @@ def test_idle_terminal_resume_panel_follows_the_liveness_check(tmp_path):
     ended = _smoke(tmp_path, "s/s1", [_session("s1", **_TERM)], extra=live("ended", "닫힘"))
     assert "터미널이 닫힌 걸 확인했어" in ended["text"] and "갈라서 이어 가기" in ended["text"]
     # 밝은 칸 위의 [다시 확인] 은 어두운 바탕용 ghost 가 아니라 line(그러면 글자가 묻힌다)
-    assert "<button.pill.line>" in ended["dump"] and "<button.pill.ghost>" not in ended["dump"].split("<div.contbox>", 1)[-1].split("</div.contbox>", 1)[0]
+    assert "<button.ui-btn.pill.line>" in ended["dump"] and "<button.pill.ghost>" not in ended["dump"].split("<div.contbox>", 1)[-1].split("</div.contbox>", 1)[0]
     alive =_smoke(tmp_path, "s/s1", [_session("s1", **_TERM)], extra=live("alive", "열림"))
     assert "아직 열려 있어" in alive["text"] and "두 갈래로 갈라져" in alive["text"] and "터미널이 닫힌 걸 확인했어" not in alive["text"]
     unknown = _smoke(tmp_path, "s/s1", [_session("s1", **_TERM)], extra=live("unknown", "세션 목록을 못 읽어."))
@@ -3376,7 +3377,7 @@ def test_notice_bubble_close_remembers_by_id_and_new_notice_shows_again(tmp_path
     gone = _smoke(tmp_path, "", [_session("s1")], extra={"__ss": {"bh-nb-dismissed": '["req:gone","ver:9"]'}})
     assert json.loads(gone["ss"]["bh-nb-dismissed"]) == ["ver:9"]
     # 닫은 뒤 초점은 알림 단추로
-    assert got["activeK"] == "nb-btn"
+    assert got["activeK"].endswith("nb-btn")
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
@@ -3455,7 +3456,7 @@ def test_notice_popup_closes_with_esc_and_keeps_focus_inside(tmp_path):
     got = _smoke(tmp_path, "", [s, s2], [p, q], actions=[{"click": ".nb-btn"}])
     assert got["dialog"] and got["activeK"] == "nb-h"  # 열면 제목으로 초점(키보드로 열고 Enter 한 번에 승인되지 않게)
     esc = _smoke(tmp_path, "", [s, s2], [p, q], actions=[{"click": ".nb-btn"}, {"key": "Escape"}])
-    assert esc["dialog"] == "" and esc["activeK"] == "nb-btn"  # 닫으면 연 단추로 초점을 돌려준다
+    assert esc["dialog"] == "" and esc["activeK"].endswith("nb-btn")  # 닫으면 연 단추로 초점을 돌려준다
     close = _smoke(tmp_path, "", [s, s2], [p, q], actions=[{"click": ".nb-btn"}, {"click": "[data-k=close]"}])
     assert close["dialog"] == ""
     # Tab 이 끝 단추에서 처음으로, Shift+Tab 이 처음에서 끝으로 돈다(팝업 밖으로 초점이 나가지 않는다)
@@ -4938,7 +4939,7 @@ def test_cozy_summary_one_place():
     assert "nm !== 'home' && (d.todo.length || (d.blocked || []).length) ? '나를 찾는 사람이 있어요' : ''" in rail
     assert "'aria-label': note ? label + ' · ' + note : null, title: note || null" in rail and "text: String(badge)" not in app
     host = app[app.index("function noticeHost()"):app.index("function limitEl()")]
-    assert "nb-more" not in host and "text: post ? (n > 99 ? '99+' : String(n)) : null" in host
+    assert "nb-more" not in host and "'data-count': post ? (n > 99 ? '99+' : String(n)) : null" in host
     # 세션 화면 안내판은 앉은 곳만(상태 한 줄은 머리 상태 표시가 말한다), 팀 기록 머리 문장은 Post 에서 안 풀린 수를 되풀이하지 않는다
     sess = (STATIC / "post-session.js").read_text(encoding="utf-8")
     assert "PL.hereTitle(k, flow, state)" in sess and "PL.hereLine(state)));" not in sess

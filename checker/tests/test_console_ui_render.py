@@ -20,8 +20,8 @@ REPO = Path(__file__).resolve().parents[2]
 
 
 # ---------------------------------------------------------------- 가짜 측정값
-def _st(h=40, pad="0px 16px 0px 16px", fs="14px", fw="600", radius="10px", shadow="none", bg="rgb(30, 60, 200)", op="1", cursor="pointer"):
-    return {"h": h, "pad": pad, "bw": "0px", "bs": "none", "bc": "rgb(0, 0, 0)", "radius": radius, "shadow": shadow, "bg": bg, "bgimg": "", "color": "rgb(255, 255, 255)",
+def _st(h=40, pad="0px 16px 0px 16px", fs="14px", fw="600", radius="10px", shadow="rgb(0, 0, 0) 0px 2px 0px 0px", bg="rgb(30, 60, 200)", op="1", cursor="pointer"):
+    return {"h": h, "pad": pad, "bw": "2px", "bs": "solid", "bc": "rgb(0, 0, 0)", "radius": radius, "shadow": shadow, "bg": bg, "bgimg": "", "color": "rgb(255, 255, 255)",
             "fs": fs, "fw": fw, "td": "none", "op": op, "cursor": cursor}
 
 
@@ -64,27 +64,63 @@ def test_button_height_outside_40_32_fails_and_sm_passes():
 
 
 def test_data_attributes_win_over_measured_shape():
-    r = _btn(variant="ghost", dsize="md")
-    assert rules.variant(r) == "ghost" and rules.size_of(r) == "md"
+    r = _btn(variant="success", dsize="md")
+    assert rules.variant(r) == "success" and rules.size_of(r) == "md"
 
 
-def test_disabled_must_not_use_opacity_or_shadow():
-    dis = {"bg": "rgb(1, 1, 1)", "bgimg": "", "bc": "rgb(1, 1, 1)", "bw": "0px", "color": "rgb(9, 9, 9)", "op": "0.5", "shadow": "0 1px 2px", "cursor": "pointer", "td": "none"}
+def test_button_without_shadow_or_ghost_fails_btn_1():
+    assert any("그림자 없음" in v.value for v in rules.r_btn_1(_m([_btn(st=_st(shadow="none"))])))
+    assert any("ghost" in v.value for v in rules.r_btn_1(_m([_btn(variant="ghost")])))
+
+
+def test_button_shape_must_be_one_across_variants():
+    a = _btn("a", st=_st(shadow="rgb(1, 1, 1) 0px 2px 0px 0px"))
+    b = _btn("b", st=_st(shadow="rgb(9, 9, 9) 0px 2px 0px 0px"))  # 색만 다르면 같은 모양
+    assert rules.x_btn_1([("post", 1440, "G-1", _m([a, b]))]) == []
+    c = _btn("c", st=_st(shadow="rgb(9, 9, 9) 0px 4px 0px 0px"))
+    assert rules.x_btn_1([("post", 1440, "G-1", _m([a, c]))])
+
+
+def test_disabled_primary_does_not_count_as_a_second_filled_button():
+    g = [_btn("다시 확인하기", x=0, variant="secondary", disabled=True), _btn("이어 가기", x=88, variant="primary", disabled=True)]
+    assert rules.r_btn_3(_m(g)) == []
+
+
+def test_disabled_keeps_the_shape_and_must_not_use_opacity():
+    dis = {"bg": "rgb(1, 1, 1)", "bgimg": "", "bc": "rgb(1, 1, 1)", "bw": "2px", "radius": "10px", "color": "rgb(9, 9, 9)", "op": "0.5", "shadow": "none", "cursor": "pointer", "td": "none"}
     vs = rules.r_btn_2(_m([_btn(stDis=dis)]))
-    assert len(vs) == 3
-    good = dict(dis, op="1", shadow="none", cursor="not-allowed")
+    assert len(vs) == 3  # 그림자 없음, opacity, cursor
+    good = dict(dis, op="1", shadow="rgb(5, 5, 5) 0px 2px 0px 0px", cursor="not-allowed")
     assert rules.r_btn_2(_m([_btn(stDis=good)])) == []
+    assert rules.r_btn_2(_m([_btn(stDis=dict(good, bw="0px"))]))  # 선 두께가 활성과 다르면 위반
 
 
 def test_group_must_be_right_aligned_with_8px_gap_and_primary_last():
-    assert rules.r_btn_3(_m([_btn("a", x=0, filled=False, primary="right"), _btn("b", x=88, rg=0)])) == []
-    g = [_btn("취소", x=0, primary="left", rg=300, gap=12.0, filled=False), _btn("확인", x=92)]
+    assert rules.r_btn_3(_m([_btn("a", x=0, variant="secondary"), _btn("b", x=88, variant="primary", rg=0)])) == []
+    g = [_btn("취소", x=0, variant="secondary", rg=300, gap=12.0), _btn("확인", x=92, variant="primary")]
     for r in g:
         r["gap"] = 12.0
-        r["primary"] = "left"
         r["rg"] = 300
     vs = rules.r_btn_3(_m(g))
     assert vs and "간격 12" in vs[0].value and "오른쪽 끝에서 300" in vs[0].value
+    # 주요 버튼이 마지막이 아니거나 둘이면 위반(success·danger 도 주요)
+    assert "맨 오른쪽이 아님" in rules.r_btn_3(_m([_btn("a", x=0, variant="success"), _btn("b", x=88, variant="secondary")]))[0].value
+    assert "둘 이상" in rules.r_btn_3(_m([_btn("a", x=0, variant="primary"), _btn("b", x=88, variant="danger")]))[0].value
+
+
+def test_group_right_edge_must_match_card_inner_edge_or_the_card_above_and_gap_16():
+    def grp(**kw):
+        a, b = _btn("a", x=0, variant="secondary"), _btn("b", x=88, variant="primary")
+        for r in (a, b):
+            r.update(kw)
+        return _m([a, b])
+    card = dict(cardRect=[100, 50, 16, 10, 400, 200], cardPad=[16, 16, 16])
+    assert rules.r_btn_3(grp(**card)) == []
+    assert "카드 안쪽 끝과 8" in rules.r_btn_3(grp(cardRect=[100, 50, 24, 10, 400, 200], cardPad=[16, 16, 16]))[0].value
+    above = {"gap": 16.0, "right": 168.0, "w": 600}
+    assert rules.r_btn_3(grp(groupUi="button-group", above=above)) == []
+    assert "위 내용 끝선과 24" in rules.r_btn_3(grp(groupUi="button-group", above=dict(above, right=192.0)))[0].value
+    assert "간격 4" in rules.r_btn_3(grp(groupUi="button-group", above=dict(above, gap=4.0)))[0].value
 
 
 def test_underlined_button_mixed_with_buttons_fails_btn_5():

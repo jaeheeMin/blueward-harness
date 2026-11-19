@@ -1,0 +1,312 @@
+/* 웹 콘솔 UI 컴포넌트(UI_RULES.md). 순수 JS. flow-ui.js·app.js 보다 먼저 불러온다.
+   Cozy Office 모양은 ui.css(:root[data-theme="post"] 아래에만). Sauce 는 옛 class 를 legacy 인자로 받아 그대로 달아 모양을 지킨다.
+   검사 스크립트가 'Button' · 'IconButton' 같은 대문자 이름의 호출을 찾으므로 소문자 이름과 같은 함수를 대문자로도 내보낸다. */
+(function () {
+  'use strict';
+
+  /* ---------- 작은 도구 ---------- */
+  function add(parent, c) {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { add(parent, x); }); return; }
+    parent.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c)));
+  }
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    if (props) {
+      Object.keys(props).forEach(function (k) {
+        var v = props[k];
+        if (v == null || v === false) return;
+        if (k === 'class') el.className = v;
+        else if (k === 'text') el.textContent = v;
+        else if (k.slice(0, 2) === 'on' && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+        else if (k === 'value' || k === 'checked' || k === 'disabled' || k === 'open') el[k] = v;
+        else if (v === true) el.setAttribute(k, '');
+        else el.setAttribute(k, String(v));
+      });
+    }
+    for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+  function cls() { return Array.prototype.slice.call(arguments).filter(function (x) { return x; }).join(' '); }
+  function problem() { console.error.apply(console, ['[UI]'].concat([].slice.call(arguments))); }
+  function setAttrs(el, attrs) {
+    if (!attrs) return;
+    Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v == null || v === false) return;
+      el.setAttribute(k, v === true ? '' : String(v));
+    });
+  }
+
+  /* ---------- 아이콘 ---------- */
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  var ICONS = {
+    menu: { d: 'M4 7h16M4 12h16M4 17h10', w: 2 }, chev: { d: 'M9 5l7 7-7 7', w: 2 }, back: { d: 'M15 5l-7 7 7 7', w: 2 }, close: { d: 'M6 6l12 12M18 6L6 18', w: 2 },
+    brand: { d: 'M4 6l7 6-7 6M13 6l7 6-7 6', w: 2.2 },
+    settings: { d: 'M4 7h10M18 7h2M4 17h2M10 17h10', w: 1.8, extra: [['circle', { cx: 16, cy: 7, r: 2 }], ['circle', { cx: 8, cy: 17, r: 2 }]] },
+    folder: { d: 'M3 6h6l2 2h10v11H3z', w: 1.8 }, plus: { d: 'M12 5v14M5 12h14', w: 2 },
+    panel: { d: 'M4 5h16v14H4zM9 5v14', w: 1.8 }, warn: { d: 'M12 4l9 16H3zM12 10v4M12 17v.5', w: 1.6 },
+    plug: { d: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4', w: 1.6 },
+    // Post 레일·위쪽 줄
+    inbox: { d: 'M4 13l2-7h12l2 7v5H4zM4 13h5l1 2h4l1-2h5', w: 1.8 }, rows: { d: 'M4 6h16v5H4zM4 14h16v5H4z', w: 1.8 },
+    doc: { d: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5', w: 1.8 },
+    lifebuoy: { d: 'M5.6 5.6l3.5 3.5M14.9 14.9l3.5 3.5M18.4 5.6l-3.5 3.5M9.1 14.9l-3.5 3.5', w: 1.8, extra: [['circle', { cx: 12, cy: 12, r: 9 }], ['circle', { cx: 12, cy: 12, r: 3.5 }]] },
+    // Post 새 작업 종류 칩·참고 파일·보내기·찾기
+    clip: { d: 'M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.3 3.3 0 014.7 4.7L9.7 17.2a1.7 1.7 0 01-2.4-2.4L15 7', w: 1.8 }, send: { d: 'M21 3L10 14M21 3l-7 18-4-7-7-4z', w: 1.8 },
+    search: { d: 'M16 16l5 5', w: 1.8, extra: [['circle', { cx: 11, cy: 11, r: 6.5 }]] }, shield: { d: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z', w: 1.8 },
+    wrench: { d: 'M14.5 6.5a4 4 0 005 5l-9.7 9.7a2.1 2.1 0 01-3-3L16.5 8.5', w: 1.8 },
+    // 알림 말풍선·팝업의 종류 아이콘(notice-logic.js kindMeta). bell 은 알림 단추(IconButton)의 종
+    chat: { d: 'M5 5h14a1 1 0 011 1v9a1 1 0 01-1 1h-7l-4.5 3.5V16H5a1 1 0 01-1-1V6a1 1 0 011-1z', w: 1.9 }, check: { d: 'M5 12.5l4.5 4.5L19 7.5', w: 2.4 },
+    bell: { d: 'M6 16.5v-5.5a6 6 0 0112 0v5.5l1.5 2h-15zM10 20.5a2.2 2.2 0 004 0', w: 1.8 }, help: { d: 'M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5M12 17.5v.5', w: 1.8, extra: [['circle', { cx: 12, cy: 12, r: 9 }]] },
+    route: { d: 'M6 9v3a3 3 0 003 3h6a3 3 0 013 3', w: 1.8, extra: [['circle', { cx: 6, cy: 6, r: 2.5 }], ['circle', { cx: 18, cy: 19, r: 2.5 }]] },
+    palette: { d: 'M12 3a9 9 0 100 18c1.6 0 2.2-1.1 1.6-2.2-.6-1.1 0-2.3 1.4-2.3h2a3 3 0 003-3c0-5.4-3.8-10.5-8-10.5z', w: 1.8, extra: [['circle', { cx: 8, cy: 11, r: .8 }], ['circle', { cx: 12, cy: 7.5, r: .8 }], ['circle', { cx: 16, cy: 10, r: .8 }]] }
+  };
+  function icon(name, size) {
+    var def = ICONS[name], s = document.createElementNS(SVGNS, 'svg');
+    s.setAttribute('aria-hidden', 'true'); s.setAttribute('width', size || 16); s.setAttribute('height', size || 16);
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', def.w); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
+    var p = document.createElementNS(SVGNS, 'path'); p.setAttribute('d', def.d); s.appendChild(p);
+    (def.extra || []).forEach(function (e) {
+      var n = document.createElementNS(SVGNS, e[0]);
+      Object.keys(e[1]).forEach(function (k) { n.setAttribute(k, e[1][k]); });
+      s.appendChild(n);
+    });
+    return s;
+  }
+
+  /* 아이콘 -> 그 아이콘이 가리키는 뜻(IconButton 의 label). 한 아이콘은 한 뜻이다(R-BTN-6). 새 짝은 여기에만 더한다. */
+  var ICON_MEANINGS = {
+    bell: ['알림 열기', '알림'],
+    menu: ['메뉴 열기', '메뉴'],
+    close: ['닫기'],
+    back: ['뒤로 가기', '뒤로', '접기'],
+    chev: ['펼치기', '접기', '다음'],
+    brand: ['홈으로 가기'],
+    settings: ['설정 열기', '설정'],
+    folder: ['폴더 고르기', '폴더'],
+    plus: ['새로 만들기', '추가하기'],
+    panel: ['패널 열기', '패널'],
+    warn: ['주의'],
+    plug: ['연결'],
+    inbox: ['받은 일'],
+    rows: ['목록'],
+    doc: ['문서'],
+    lifebuoy: ['문제 해결'],
+    clip: ['파일 붙이기'],
+    send: ['보내기'],
+    search: ['찾기'],
+    shield: ['검사'],
+    wrench: ['도구'],
+    chat: ['대화'],
+    check: ['완료'],
+    help: ['도움말'],
+    route: ['작업 순서'],
+    palette: ['테마 바꾸기', '테마']
+  };
+  function meaningOk(name, label) {
+    var list = ICON_MEANINGS[name];
+    if (!list) return false;
+    return list.some(function (m) { return label === m || String(label).indexOf(m) >= 0; });
+  }
+
+  /* ---------- 버튼 ---------- */
+  var VARIANTS = ['primary', 'secondary', 'success', 'danger'];
+  /* Button({ variant, size, text, icon, legacy, disabled, onClick, attrs, href }) — href 가 있으면 같은 모양의 링크(<a>)다(이동 동작). */
+  function button(o) {
+    o = o || {};
+    var variant = o.variant || 'secondary', size = o.size || 'md';
+    if (VARIANTS.indexOf(variant) < 0) { problem('Button: 모르는 variant(ghost 는 없어요. secondary 로)', variant); variant = 'secondary'; }
+    if (size !== 'md' && size !== 'sm') { problem('Button: 모르는 size', size); size = 'md'; }
+    var el = o.href ? h('a', { href: o.href }) : h('button', { type: 'button' });
+    el.className = cls('ui-btn', o.legacy);
+    el.setAttribute('data-ui', 'button'); el.setAttribute('data-variant', variant); el.setAttribute('data-size', size);
+    setAttrs(el, o.attrs);
+    if (o.icon) el.appendChild(icon(o.icon, size === 'sm' ? 14 : 16));
+    if (o.text != null) el.appendChild(document.createTextNode(String(o.text)));
+    if (o.disabled) { if (o.href) el.setAttribute('aria-disabled', 'true'); else el.disabled = true; }
+    if (typeof o.onClick === 'function') el.addEventListener('click', o.onClick);
+    return el;
+  }
+  /* ButtonGroup({ children, legacy }): 오른쪽 정렬, 간격 8. 순서는 덜 중요한 것 → primary(마지막, 하나). */
+  function buttonGroup(o) {
+    o = o || {};
+    var kids = [];
+    (function flat(c) { if (Array.isArray(c)) c.forEach(flat); else if (c) kids.push(c); })(o.children);
+    var prim = kids.filter(function (k) { var v = k.getAttribute && k.getAttribute('data-variant'); return v === 'primary' || v === 'success' || v === 'danger'; });
+    if (prim.length > 1) problem('ButtonGroup: 주요 버튼(primary·success·danger)이 둘이에요', prim.length);
+    if (prim.length === 1 && kids[kids.length - 1] !== prim[0]) problem('ButtonGroup: 주요 버튼은 맨 오른쪽(마지막)이어야 해요');
+    var el = h('div', { class: cls('ui-btn-group', o.legacy), 'data-ui': 'button-group' });
+    setAttrs(el, o.attrs);
+    kids.forEach(function (k) { el.appendChild(k); });
+    return el;
+  }
+  /* IconButton({ icon, label, size: 32|40, onClick, legacy, attrs }): aria-label 과 title 필수, 아이콘과 뜻의 짝은 ICON_MEANINGS 에 있어야 한다. */
+  function iconButton(o) {
+    o = o || {};
+    var size = o.size === 32 ? 32 : 40;
+    if (o.size != null && o.size !== 32 && o.size !== 40) problem('IconButton: size 는 32 또는 40', o.size);
+    if (!o.label) problem('IconButton: label(aria-label·title)이 필요해요', o.icon);
+    if (!ICON_MEANINGS[o.icon]) problem('IconButton: ICON_MEANINGS 표에 없는 아이콘', o.icon);
+    else if (o.label && !meaningOk(o.icon, o.label)) problem('IconButton: 아이콘과 뜻의 짝이 표에 없어요', o.icon, o.label);
+    var el = h('button', { type: 'button', class: cls('ui-btn ui-icon-btn', o.legacy), 'data-ui': 'icon-button', 'data-size': String(size),
+      'aria-label': o.label || null, title: o.label || null });
+    setAttrs(el, o.attrs);
+    if (ICONS[o.icon]) el.appendChild(icon(o.icon, size === 32 ? 16 : 18));
+    (function flat(c) { if (Array.isArray(c)) c.forEach(flat); else if (c) el.appendChild(c); })(o.children);
+    if (typeof o.onClick === 'function') el.addEventListener('click', o.onClick);
+    return el;
+  }
+
+  /* ---------- 배치 ---------- */
+  function gapVar(g) { return g == null || g === '' ? null : 'var(--s-' + String(g).replace(/^--s-/, '') + ')'; }
+  function box(kind, o) {
+    o = o || {};
+    var el = h('div', { class: cls('ui-' + kind, o.legacy), 'data-ui': kind });
+    var g = gapVar(o.gap);
+    if (g) el.style.setProperty('--ui-gap', g);
+    if (o.align) el.setAttribute('data-align', o.align);
+    if (o.justify) el.setAttribute('data-justify', o.justify);
+    if (o.wrap) el.setAttribute('data-wrap', 'true');
+    setAttrs(el, o.attrs);
+    add(el, o.children);
+    return el;
+  }
+  function row(o) { return box('row', o); }
+  function stack(o) { return box('stack', o); }
+
+  /* ---------- 칩 ---------- */
+  var CHIP_ROLES = ['primary', 'secondary', 'success', 'warning', 'danger', 'neutral', 'info', 'unknown'];
+  var CHIP_SYMBOLS = { danger: '✕', success: '✓', unknown: '?', warning: '!' };
+  function chip(o) {
+    o = o || {};
+    var role = o.role || 'neutral';
+    if (CHIP_ROLES.indexOf(role) < 0) { problem('Chip: 모르는 role', role); role = 'neutral'; }
+    var sym = o.symbol != null ? o.symbol : CHIP_SYMBOLS[role];
+    var el = h('span', { class: cls('ui-chip', o.legacy), 'data-ui': 'chip', 'data-role': role });
+    if (sym) el.appendChild(h('span', { class: 'ui-chip-sym', 'aria-hidden': 'true', text: sym }));
+    el.appendChild(document.createTextNode(String(o.text == null ? '' : o.text)));
+    setAttrs(el, o.attrs);
+    return el;
+  }
+
+  /* ---------- 입력칸 ---------- */
+  /* Input/Textarea/Select({ label, value, placeholder, required, error, legacy, attrs, onInput, onChange, options }):
+     label 은 aria-label 로 달린다(보이는 label 을 따로 두면 label 인자를 빼고 id 를 attrs 로). error 가 있으면 칸 아래 오류 문장을 붙인 묶음을 돌려준다. */
+  function field(tag, o) {
+    o = o || {};
+    var el = h(tag, { class: cls('ui-field', o.legacy), 'data-ui': tag });
+    if (tag === 'input') el.type = o.type || 'text';
+    setAttrs(el, o.attrs);
+    if (o.label) el.setAttribute('aria-label', o.label);
+    else if (!el.getAttribute('aria-labelledby') && !el.id) problem('입력칸에 이름(label)이 없어요');
+    if (o.placeholder) el.setAttribute('placeholder', o.placeholder);
+    if (o.required) el.setAttribute('aria-required', 'true');
+    if (o.disabled) el.disabled = true;
+    if (tag === 'select') (o.options || []).forEach(function (op) {
+      var v = typeof op === 'string' ? op : op.value, t = typeof op === 'string' ? op : op.label;
+      el.appendChild(h('option', { value: v, text: t }));
+    });
+    if (o.value != null) el.value = o.value;
+    if (typeof o.onInput === 'function') el.addEventListener('input', o.onInput);
+    if (typeof o.onChange === 'function') el.addEventListener('change', o.onChange);
+    if (!o.error) return el;
+    el.setAttribute('aria-invalid', 'true');
+    var eid = 'ui-err-' + Math.random().toString(36).slice(2, 8);
+    el.setAttribute('aria-describedby', eid);
+    return stack({ gap: '1', children: [el, h('p', { class: 'ui-field-err', id: eid, role: 'alert', text: o.error })] });
+  }
+  function input(o) { return field('input', o); }
+  function textarea(o) { return field('textarea', o); }
+  function select(o) { return field('select', o); }
+
+  /* ---------- 상태 표시 ---------- */
+  function emptyState(o) {
+    o = o || {};
+    return h('div', { class: cls('ui-empty', o.legacy), 'data-ui': 'empty-state' },
+      o.title ? h('b', { class: 'ui-state-title', text: o.title }) : null,
+      o.text ? h('p', { class: 'ui-state-text', text: o.text }) : null, o.action || null);
+  }
+  function loading(o) {
+    o = o || {};
+    return h('div', { class: cls('ui-loading', o.legacy), 'data-ui': 'loading', role: 'status' }, h('span', { class: 'ui-state-text', text: o.text || '불러오는 중이에요.' }));
+  }
+  function errorState(o) {
+    o = o || {};
+    return h('div', { class: cls('ui-error', o.legacy), 'data-ui': 'error-state', role: 'alert' },
+      o.title ? h('b', { class: 'ui-state-title', text: o.title }) : null,
+      h('p', { class: 'ui-state-text', text: o.text || '' }), o.action || null);
+  }
+  /* Notice({ role: 'success'|'info'|'warning'|'danger'|'unknown'|'neutral', text }) — 한 줄 알림(role=status) */
+  function notice(o) {
+    o = o || {};
+    var role = o.role || 'info';
+    if (CHIP_ROLES.indexOf(role) < 0) { problem('Notice: 모르는 role', role); role = 'info'; }
+    return h('div', { class: cls('ui-notice', o.legacy), 'data-ui': 'notice', 'data-role': role, role: 'status' }, o.text == null ? null : h('span', { text: o.text }), o.children || null);
+  }
+
+  /* ---------- 대화상자(R-DIALOG-1) ---------- */
+  var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  var dlgSeq = 0;
+  /* dialog({ title, body, actions, onClose, legacy, backLegacy, opener, dirty }) -> { el, open(), close() }
+     open(): 문서에 붙이고 제목에 포커스, 뒤 화면은 inert, Tab 은 안에서만, Esc·바깥 클릭으로 닫힘(입력 중인 글이 있으면 바깥 클릭은 무시),
+     닫으면 연 버튼으로 포커스가 돌아간다. actions 는 버튼 배열(덜 중요한 것 → 주요 동작). */
+  function dialog(o) {
+    o = o || {};
+    var id = 'ui-dlg-' + (++dlgSeq), opened = false, opener = null, inerted = [];
+    var titleEl = h('h2', { class: 'ui-dialog-title', id: id + '-t', tabindex: '-1', text: o.title || '' });
+    var closeBtn = iconButton({ icon: 'close', label: '닫기', size: 32, onClick: function () { close(); } });
+    var bodyEl = h('div', { class: 'ui-dialog-body' }, o.body || null);
+    var acts = o.actions && o.actions.length ? buttonGroup({ children: o.actions }) : null;
+    var panel = h('div', { class: cls('ui-dialog', o.legacy), 'data-ui': 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': id + '-t' },
+      h('div', { class: 'ui-dialog-head' }, titleEl, closeBtn), bodyEl, acts);
+    var back = h('div', { class: cls('ui-dialog-back', o.backLegacy), 'data-ui': 'dialog-back' }, panel);
+    function typing() {
+      if (typeof o.dirty === 'function') return !!o.dirty();
+      return Array.prototype.some.call(panel.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), textarea'), function (f) { return f.value !== f.defaultValue; });
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+      if (e.key !== 'Tab') return;
+      var list = Array.prototype.filter.call(panel.querySelectorAll(FOCUSABLE), function (n) { return !n.hidden && n.getClientRects().length; });
+      if (!list.length) { e.preventDefault(); titleEl.focus(); return; }
+      var first = list[0], last = list[list.length - 1], act = document.activeElement;
+      if (e.shiftKey && (act === first || act === titleEl || !panel.contains(act))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (act === last || !panel.contains(act))) { e.preventDefault(); first.focus(); }
+    }
+    back.addEventListener('mousedown', function (e) { if (e.target === back && !typing()) close(); });
+    function open() {
+      if (opened) return api;
+      opened = true; opener = o.opener || document.activeElement;
+      document.body.appendChild(back);
+      Array.prototype.forEach.call(document.body.children, function (n) {
+        if (n !== back && !n.inert) { n.inert = true; inerted.push(n); }
+      });
+      document.addEventListener('keydown', onKey, true);
+      titleEl.focus();
+      return api;
+    }
+    function close() {
+      if (!opened) return;
+      opened = false;
+      document.removeEventListener('keydown', onKey, true);
+      inerted.forEach(function (n) { n.inert = false; }); inerted = [];
+      if (back.parentNode) back.parentNode.removeChild(back);
+      if (opener && opener.focus && document.contains(opener)) opener.focus();
+      if (typeof o.onClose === 'function') o.onClose();
+    }
+    var api = { el: back, panel: panel, titleEl: titleEl, open: open, close: close };
+    return api;
+  }
+
+  var UI = {
+    h: h, add: add, icon: icon, ICON_MEANINGS: ICON_MEANINGS,
+    button: button, buttonGroup: buttonGroup, iconButton: iconButton, row: row, stack: stack, chip: chip,
+    input: input, textarea: textarea, select: select, dialog: dialog,
+    emptyState: emptyState, loading: loading, errorState: errorState, notice: notice
+  };
+  UI.Button = button; UI.ButtonGroup = buttonGroup; UI.IconButton = iconButton; UI.Row = row; UI.Stack = stack; UI.Chip = chip;
+  UI.Input = input; UI.Textarea = textarea; UI.Select = select; UI.Dialog = dialog;
+  UI.EmptyState = emptyState; UI.Loading = loading; UI.ErrorState = errorState; UI.Notice = notice;
+  window.UI = UI;
+})();

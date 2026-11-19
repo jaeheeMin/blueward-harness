@@ -19,6 +19,7 @@
   function create(kit) {
     var L = window.BHLogic;
     var h = kit.h, clear = kit.clear, api = kit.api;
+    var Button = window.UI.Button, ButtonGroup = window.UI.ButtonGroup;  // 단추는 컴포넌트로(덜 중요한 것 → 주요 동작, 주요가 맨 오른쪽)
     var cache = { flows: {}, approvals: {}, devReady: {}, myPrs: {} };
     var updatePressed = false;
     var stripWatchers = [];
@@ -170,10 +171,12 @@
         failed ? h('span', { class: 'tagx fail', text: '✕ 막힘' }) : unsure ? h('span', { class: 'tagx unk', text: '? 확인 못 함' }) : null,
         closed ? h('span', { class: 'sub', text: '이 검토 요청(PR)은 합쳐지지 않고 닫혔어요. GitHub 에서 다시 열거나 새로 올려야 넘어가요.' })
           : failed ? h('span', { class: 'sub', text: '자동 검사가 잘못을 찾았어요. 고쳐서 다시 올려야 넘어가요.' }) : unsure ? h('span', { class: 'sub', text: '검사 결과를 못 읽었어요. 통과도 실패도 아니에요.' }) : null,
-        h('div', { class: 'qh' }, h('b', { text: label }), url ? h('a', { class: 'pill line sm', href: url, target: '_blank', rel: 'noopener noreferrer', text: 'GitHub에서 보기' }) : null),
+        h('div', { class: 'qh' }, h('b', { text: label })),
         lines.map(function (ln) {
           return h('div', { class: 'crow ' + ln.state, 'data-line': ln.id }, h('i', { class: 'mk', 'aria-hidden': 'true' }), h('span', { class: 'cn', text: ln.name }), h('span', { class: 'ct', text: ln.text }));
-        }));
+        }),
+        // 여러 줄 본문 카드의 동작은 카드 맨 아래 오른쪽 그룹(R-BTN-4)
+        url ? window.UI.ButtonGroup({ legacy: 'acts', children: [window.UI.Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', href: url, text: 'GitHub에서 보기', attrs: { target: '_blank', rel: 'noopener noreferrer' } })] }) : null);
     }
 
     /* ---------- 도구 실행 ---------- */
@@ -411,34 +414,33 @@
           var later = !!st.later[s.id];
           box.appendChild(h('b', { text: later ? ask.later : ask.q }));
           box.appendChild(h('p', { class: 'sub', text: (a.cannotSend ? '' : a.disabledReason) || (later ? ask.laterSub : ask.sub) }));  // 일하는 중이면 그 이유. 터미널이라 못 보내는 이유는 입력칸 아래에 한 번만(#818)
-          var arow = h('div', { class: 'acts' });
-          arow.appendChild(h('button', { type: 'button', class: 'pill acc', disabled: st.busy || a.disabled, title: a.disabledReason || null, text: ask.yes,
-            onClick: function () { act(runSkill(last, a.skill), HARNESS_PREFIX + a.skill + ' 실행을 요청했어요.'); } }));
-          if (!later) arow.appendChild(h('button', { type: 'button', class: 'pill line', 'data-ask-later': '1', text: '아직 올리지 않기', onClick: function () { st.later[s.id] = true; draw(); } }));
-          arow.appendChild(h('button', { type: 'button', class: 'skiplink', disabled: st.busy, text: '이 단계 건너뛰기', onClick: function () { askSkip(a.step); } }));
-          box.appendChild(arow);
+          box.appendChild(ButtonGroup({ legacy: 'acts', children: [
+            Button({ variant: 'secondary', legacy: 'skiplink', disabled: st.busy, text: '이 단계 건너뛰기', onClick: function () { askSkip(a.step); } }),
+            later ? null : Button({ variant: 'secondary', legacy: 'pill line', text: '아직 올리지 않기', attrs: { 'data-ask-later': '1' }, onClick: function () { st.later[s.id] = true; draw(); } }),
+            Button({ variant: 'primary', legacy: 'pill acc', disabled: st.busy || a.disabled, text: ask.yes, attrs: { title: a.disabledReason || null },
+              onClick: function () { act(runSkill(last, a.skill), HARNESS_PREFIX + a.skill + ' 실행을 요청했어요.'); } })] }));
           el.appendChild(box);
           return;
         }
         box.appendChild(h('b', { text: '지금 할 일 · ' + a.stepName }));
         if (a.hint) box.appendChild(h('p', { class: 'sub', text: a.hint }));
-        var row = h('div', { class: 'acts' });
+        var skipBtn = Button({ variant: 'secondary', legacy: 'skiplink', disabled: st.busy, text: '이 단계 건너뛰기', onClick: function () { askSkip(a.step); } });
+        var row = [skipBtn];
         if (a.type === 'skill') {
-          row.appendChild(h('button', { type: 'button', class: 'pill acc', disabled: st.busy || a.disabled, title: a.disabledReason || null, text: a.label,
+          row.push(Button({ variant: 'primary', legacy: 'pill acc', disabled: st.busy || a.disabled, text: a.label, attrs: { title: a.disabledReason || null },
             onClick: function () { act(runSkill(last, a.skill), HARNESS_PREFIX + a.skill + ' 실행을 요청했어요.'); } }));
         } else if (a.type === 'done' || a.type === 'human') {
-          row.appendChild(h('button', { type: 'button', class: 'pill acc', disabled: st.busy, text: a.label,
+          if (a.type === 'human') row.push(Button({ variant: 'secondary', legacy: 'pill line', disabled: st.busy, text: a.refreshLabel, onClick: function () { post('/flow/refresh', {}, '다시 확인했어요.'); } }));
+          row.push(Button({ variant: 'primary', legacy: 'pill acc', disabled: st.busy, text: a.label,
             onClick: function () { post('/flow/done', {}, '이 단계를 끝냈어요.'); } }));
-          if (a.type === 'human') row.appendChild(h('button', { type: 'button', class: 'pill line', disabled: st.busy, text: a.refreshLabel, onClick: function () { post('/flow/refresh', {}, '다시 확인했어요.'); } }));
         } else {
           box.appendChild(h('p', { class: 'sub', text: a.step.state === 'active' ? '밖에서 일이 끝나길 기다리는 중이에요.' : '아직 시작 전이에요.' }));
-          row.appendChild(h('button', { type: 'button', class: 'pill acc', disabled: st.busy, text: a.label, onClick: function () { post('/flow/refresh', {}, '다시 확인했어요.'); } }));
-          if (a.helper) row.appendChild(h('button', { type: 'button', class: 'pill line', disabled: st.busy || a.helperDisabled, text: HARNESS_PREFIX + a.helper + ' 보기',
+          if (a.helper) row.push(Button({ variant: 'secondary', legacy: 'pill line', disabled: st.busy || a.helperDisabled, text: HARNESS_PREFIX + a.helper + ' 보기',
             onClick: function () { act(runSkill(last, a.helper), HARNESS_PREFIX + a.helper + ' 실행을 요청했어요.'); } }));
+          row.push(Button({ variant: 'primary', legacy: 'pill acc', disabled: st.busy, text: a.label, onClick: function () { post('/flow/refresh', {}, '다시 확인했어요.'); } }));
         }
-        box.appendChild(row);
         if (a.disabledReason && !a.cannotSend && a.type === 'skill') box.appendChild(h('p', { class: 'sub', text: a.disabledReason }));
-        box.appendChild(h('button', { type: 'button', class: 'skiplink', disabled: st.busy, text: '이 단계 건너뛰기', onClick: function () { askSkip(a.step); } }));
+        box.appendChild(ButtonGroup({ legacy: 'acts', children: row }));
         el.appendChild(box);
       }
 
@@ -472,17 +474,19 @@
               hand.appendChild(h('span', { text: '· 지켜야 할 규칙과 이 세션 상태(브랜치 · 열린 PR)를 시작 전에 읽고 고칠 수 있어요' }));
               box.appendChild(hand);
             }
-            var row = h('div', { class: 'acts' });
+            var row = [], mainRow = [], notes = [];
             nx.options.forEach(function (o) {
-              if (o.disabled) row.appendChild(h('button', { type: 'button', class: 'pill off', disabled: true }, o.label, h('small', { text: '준비 중' })));
+              if (o.disabled) { var offBtn = Button({ variant: 'secondary', legacy: 'pill off', disabled: true, text: o.label }); offBtn.appendChild(h('small', { text: '준비 중' })); row.push(offBtn); }
               else if (o.clickable && o === main) {
-                row.appendChild(h('button', { type: 'button', class: 'pill dark', 'data-next-start': '1', disabled: st.busy, text: '새 세션에서 ' + (first.short || o.label) + ' 시작하기', onClick: function () { askNext(o); } }));
-                row.appendChild(h('button', { type: 'button', class: 'pill line', 'data-next-edit': '1', disabled: st.busy, text: '넘길 내용 고치기', onClick: function () { askNext(o, true); } }));
-                row.appendChild(h('button', { type: 'button', class: 'pill line quiet-edge', 'data-next-stay': '1', text: '여기서 계속하기', onClick: function () { st.stay[s.id] = true; draw(); } }));
-              } else if (o.clickable) row.appendChild(h('button', { type: 'button', class: 'pill line', disabled: st.busy, text: o.label, onClick: function () { askNext(o); } }));
-              else row.appendChild(h('span', { class: 'sub', text: o.label }));
+                // 덜 중요한 것 → 주요 동작(맨 오른쪽)
+                mainRow.push(Button({ variant: 'secondary', legacy: 'pill line quiet-edge', text: '여기서 계속하기', attrs: { 'data-next-stay': '1' }, onClick: function () { st.stay[s.id] = true; draw(); } }));
+                mainRow.push(Button({ variant: 'secondary', legacy: 'pill line', disabled: st.busy, text: '넘길 내용 고치기', attrs: { 'data-next-edit': '1' }, onClick: function () { askNext(o, true); } }));
+                mainRow.push(Button({ variant: 'primary', legacy: 'pill dark', disabled: st.busy, text: '새 세션에서 ' + (first.short || o.label) + ' 시작하기', attrs: { 'data-next-start': '1' }, onClick: function () { askNext(o); } }));
+              } else if (o.clickable) row.push(Button({ variant: 'secondary', legacy: 'pill line', disabled: st.busy, text: o.label, onClick: function () { askNext(o); } }));
+              else notes.push(h('span', { class: 'sub', text: o.label }));
             });
-            box.appendChild(row);
+            notes.forEach(function (n) { box.appendChild(n); });
+            box.appendChild(ButtonGroup({ legacy: 'acts', children: row.concat(mainRow) }));
             box.appendChild(h('span', { class: 'fine', text: '새 세션은 최신 내용 받기와 플러그인 버전 확인을 스스로 해요. 문제가 있을 때만 알려 줄게요.' }));
           }
         } else if (!nx.unknown && !nx.hint) { box.appendChild(h('span', { class: 'eb', text: '다음 일' })); box.appendChild(h('b', { text: '이 일은 끝났어요' })); box.appendChild(h('p', { class: 'sub', text: '이어서 할 일이 없어요.' })); }
@@ -498,7 +502,7 @@
         box.appendChild(h('p', { class: 'sub', text: (cant ? '검사를 못 했어요. 통과도 실패도 아니에요. ' : '') + (can
           ? '위 카드에서 고치는 법을 보고 AI 에게 맡기거나 직접 고쳐 주세요.'
           : '이 세션은 터미널에서 열었어요. 터미널에서 고친 뒤 이어서 하면 돼요.') }));
-        box.appendChild(h('div', { class: 'acts' }, h('button', { type: 'button', class: 'skiplink', 'data-hold-skip': '1', text: s.flowId ? '그래도 다음 단계 보기' : '그래도 먼저 일 고르기', onClick: function () { st.skipHold[s.id + ':' + bk.t] = true; draw(); } })));
+        box.appendChild(ButtonGroup({ legacy: 'acts', children: [Button({ variant: 'secondary', legacy: 'skiplink', text: s.flowId ? '그래도 다음 단계 보기' : '그래도 먼저 일 고르기', attrs: { 'data-hold-skip': '1' }, onClick: function () { st.skipHold[s.id + ':' + bk.t] = true; draw(); } })] }));
         el.appendChild(box);
       }
 
@@ -519,7 +523,7 @@
         box.appendChild(h('span', { class: 'eb', text: '⚠ 오류 · 먼저 할 일' }));
         box.appendChild(h('b', { text: API_HOLD[ah.kind][0] }));
         box.appendChild(h('p', { class: 'sub', text: API_HOLD[ah.kind][1] }));
-        box.appendChild(h('div', { class: 'acts' }, h('button', { type: 'button', class: 'skiplink', 'data-hold-skip': '1', text: s.flowId ? '그래도 다음 단계 보기' : '그래도 먼저 일 고르기', onClick: function () { st.skipHold[ah.key] = true; draw(); } })));
+        box.appendChild(ButtonGroup({ legacy: 'acts', children: [Button({ variant: 'secondary', legacy: 'skiplink', text: s.flowId ? '그래도 다음 단계 보기' : '그래도 먼저 일 고르기', attrs: { 'data-hold-skip': '1' }, onClick: function () { st.skipHold[ah.key] = true; draw(); } })] }));
         el.appendChild(box);
       }
 
