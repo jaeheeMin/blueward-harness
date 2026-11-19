@@ -1,0 +1,370 @@
+"""웹 콘솔 UI 규칙 실측 검사(UI_RULES.md 의 '실측' 규칙).
+
+  python -m checker.tests.console_ui.check [--themes post-light,post-dark,sauce] [--widths 1440,1024,768] [--screens G-10,X-plan]
+                                           [--rule R-BTN-3] [--shots DIR] [--json OUT] [--ports 4896,4897,4898,4899]
+
+시험 콘솔(checker/tests/console_mockup)을 띄워 화면 × 테마 × 폭을 헤드리스 브라우저로 열고 measure.js 로 재서 rules.py 로 판정한다.
+화면·테마 단위로 작업자 프로세스를 나눠(포트마다 서버·브라우저 하나) 병렬로 돈다. 사용자 콘솔(4873)은 건드리지 않는다.
+출력(탭으로 구분): 테마 폭 화면 R-ID 선택자 값 설명.  종료 코드: 0 위반 없음, 1 위반 있음, 2 검사 못 함(브라우저 없음 등, 통과로 치지 않는다).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from collections import Counter, defaultdict
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[2]
+JS = (HERE / "measure.js").read_text(encoding="utf-8")
+NO_ANIM = "(function(){var s=document.createElement('style');s.textContent='*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}';document.head.appendChild(s)})()"
+DEFAULT_THEMES = "post-light,post-dark,sauce"
+DEFAULT_WIDTHS = "1440,1024,768"
+DEFAULT_PORTS = "4896,4897,4898,4899"
+TAB_CAP = 120
+
+
+def _split(s: str) -> list[str]:
+    return [x.strip() for x in s.split(",") if x.strip()]
+
+
+def load_icon_paths(repo: Path = REPO) -> dict[str, str]:
+    """static/*.js 의 아이콘 표(`이름: { d: '...' }`)에서 path d -> 이름."""
+    out: dict[str, str] = {}
+    for p in sorted((repo / "plugins" / "harness" / "console" / "static").glob("*.js")):
+        for m in re.finditer(r"([A-Za-z]+):\s*\{\s*d:\s*'([^']*)'", p.read_text(encoding="utf-8", errors="replace")):
+            out.setdefault(m.group(2), m.group(1))
+    return out
+
+
+# ---------------------------------------------------------------- 작업자(브라우저 하나)
+def _tab_walk(br) -> list[dict]:
+    br.call("Emulation.setFocusEmulationEnabled", enabled=True)
+    br.evaluate("(function(){if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();window.__uiPrev=null;window.scrollTo(0,0);document.querySelectorAll('[data-uitab]').forEach(function(e){e.removeAttribute('data-uitab')});try{getSelection().setBaseAndExtent(document.body,0,document.body,0)}catch(e){}})()")
+    steps: list[dict] = []
+    for k in range(TAB_CAP):
+        br.call("Input.dispatchKeyEvent", type="rawKeyDown", key="Tab", code="Tab", windowsVirtualKeyCode=9, nativeVirtualKeyCode=9)
+        br.call("Input.dispatchKeyEvent", type="keyUp", key="Tab", code="Tab", windowsVirtualKeyCode=9, nativeVirtualKeyCode=9)
+        time.sleep(0.03)
+        o = br.evaluate("window.__uiTab()")
+        if steps and o.get("prevBlur") is not None:
+            steps[-1]["blur"] = o["prevBlur"]
+        cur = o.get("cur")
+        if not cur or cur.get("seen"):
+            break
+        steps.append(cur)
+    return steps
+
+
+def _press(br, key, code, vk, text=None, shift=False):
+    p = dict(key=key, code=code, windowsVirtualKeyCode=vk, nativeVirtualKeyCode=vk, modifiers=8 if shift else 0)
+    if text:
+        p["text"] = text
+    br.call("Input.dispatchKeyEvent", type="keyDown" if text else "rawKeyDown", **p)
+    br.call("Input.dispatchKeyEvent", type="keyUp", key=key, code=code, windowsVirtualKeyCode=vk, nativeVirtualKeyCode=vk)
+    time.sleep(0.25)
+
+
+_DLG_STATE = """(function(){var a=document.activeElement;var d=document.querySelector('.nb-dialog,.modal,[role=dialog],dialog[open]');
+function desc(e){return !e?'':e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+(typeof e.className==='string'&&e.className?'.'+e.className.trim().split(/\\s+/).slice(0,2).join('.'):'')}
+var visible=!!(d&&d.getClientRects().length&&!d.hidden);
+var main=document.querySelector('main')||document.getElementById('app');var inert=!!(main&&(main.closest('[inert]')||main.hasAttribute('inert')));
+var hdr=document.querySelector('header');var inert2=!!(hdr&&hdr.closest('[inert]'));
+var close=!!(d&&Array.prototype.some.call(d.querySelectorAll('button'),function(b){var t=(b.getAttribute('aria-label')||b.title||b.innerText||'');return /닫기|✕|×|close/i.test(t)}));
+return {visible:visible,sel:desc(d),active:desc(a),inDialog:!!(d&&a&&d.contains(a)),onTitle:!!(d&&a&&d.contains(a)&&/^H[1-3]$/.test(a.tagName)),hasH2:!!(d&&d.querySelector('h2')),inert:inert&&inert2,hasClose:close}})()"""
+
+
+def _probe_dialog(br, base_url, path, cfg, opener) -> dict:
+    from checker.tests.console_ui import screens as S
+    br.goto(base_url + path)
+    S.settle(br, {k: v for k, v in cfg.items() if k not in ("clicks", "ready")})
+    br.call("Emulation.setFocusEmulationEnabled", enabled=True)
+    ok = br.evaluate(f"(function(){{var e=document.querySelector({json.dumps(opener)});if(!e)return false;e.focus();return document.activeElement===e}})()")
+    out: dict = {"opener": opener}
+    if not ok:
+        out["unmeasured"] = "열 단추를 못 찾거나 포커스를 못 줌"
+        return out
+    _press(br, "Enter", "Enter", 13, "\r")
+    time.sleep(0.4)
+    st = br.evaluate(_DLG_STATE)
+    out.update(sel=st["sel"], active=st["active"], opened=st["visible"], focusOnTitle=st["onTitle"] if st["visible"] else None, hasH2=st["hasH2"] if st["visible"] else None,
+               hasClose=st["hasClose"] if st["visible"] else None, inertBehind=st["inert"] if st["visible"] else None)
+    if not st["visible"]:
+        return out
+    for _ in range(12):
+        _press(br, "Tab", "Tab", 9)
+    out["tabTrapped"] = br.evaluate(_DLG_STATE)["inDialog"]
+    _press(br, "Escape", "Escape", 27)
+    after = br.evaluate(_DLG_STATE)
+    out["escCloses"] = not after["visible"]
+    if not after["visible"]:
+        out["focusReturns"] = br.evaluate(f"document.activeElement===document.querySelector({json.dumps(opener)})")
+    return out
+
+
+def run_worker(args) -> int:
+    from checker.tests.console_mockup.cdp import Browser, find_browser
+    from checker.tests.console_mockup.fake_console import lib
+    from checker.tests.console_ui import screens as S
+    exe = find_browser()
+    if not exe:
+        Path(args.out).write_text(json.dumps({"fatal": "브라우저를 못 찾음"}), encoding="utf-8")
+        return 2
+    themes, widths = _split(args.themes), [int(x) for x in _split(args.widths)]
+    res: dict = {}
+    unm: dict = {}
+    shots = Path(args.shots) if args.shots else None
+    try:
+        with Browser(exe) as br:
+            for sid in _split(args.screens):
+                ent = S.SCREENS[sid]
+                cfg, opt = ent["cfg"], ent["opt"]
+                ths = [t for t in themes if not (opt.get("only_post") and t == "sauce")]
+                path = None
+                try:
+                    if not opt.get("kill_server"):
+                        lib.start_server(first_run_done=not cfg.get("first_run"))
+                        api = lib.Api().login()
+                        path = ent["build"](api)
+                        br.set_cookie("harness_console", api.cookie, lib.BASE)
+                except Exception as e:  # noqa: BLE001
+                    for t in ths:
+                        for w in widths:
+                            unm[f"{sid}|{t}|{w}"] = f"상태 만들기 실패 {type(e).__name__}: {str(e)[:160]}"
+                    print(f"{sid} 상태 만들기 실패 {e}", flush=True)
+                    continue
+                for t in ths:
+                    for w in widths:
+                        key = f"{sid}|{t}|{w}"
+                        try:
+                            if opt.get("kill_server"):
+                                lib.start_server(first_run_done=True)
+                                api = lib.Api().login()
+                                path = ent["build"](api)
+                                br.set_cookie("harness_console", api.cookie, lib.BASE)
+                            if opt.get("bad_cookie"):
+                                br.set_cookie("harness_console", "bad-cookie-value", lib.BASE)
+                            br.set_viewport(w, 1000)
+                            th, mode = S.apply_theme(br, t, opt.get("fx", "1"))
+                            if cfg.get("first_run"):
+                                (lib.STATE / "first-run.json").unlink(missing_ok=True)
+                                (lib.STATE / "folder-intro.json").unlink(missing_ok=True)
+                            br.goto(lib.BASE + path)
+                            S.settle(br, cfg)
+                            if opt.get("kill_server"):
+                                lib.stop_server()
+                                time.sleep(8)
+                            br.evaluate(NO_ANIM)
+                            got = br.evaluate(JS)
+                            if got["meta"]["theme"] != th or (th == "post" and got["meta"]["mode"] != mode):
+                                unm[key] = f"테마가 안 걸림(data-theme={got['meta']['theme']!r} data-mode={got['meta']['mode']!r})"
+                                continue
+                            if w == 1440 and t != "sauce":
+                                got["tab"] = _tab_walk(br)
+                            if shots:
+                                d = shots / t
+                                d.mkdir(parents=True, exist_ok=True)
+                                br.screenshot(d / f"{sid}-{w}.png")
+                            if w == 1440 and t != "sauce" and opt.get("dialog"):
+                                got["dialog"] = _probe_dialog(br, lib.BASE, path, cfg, opt["dialog"])
+                            res[key] = got
+                            print(f"ok {key}", flush=True)
+                        except Exception as e:  # noqa: BLE001
+                            unm[key] = f"{type(e).__name__}: {str(e)[:200]}"
+                            print(f"측정 못 함 {key}: {unm[key]}", flush=True)
+    finally:
+        try:
+            lib.stop_server()
+        except Exception as e:  # noqa: BLE001
+            print("서버 정리 실패", e, flush=True)
+        Path(args.out).write_text(json.dumps({"measures": res, "unmeasured": unm}, ensure_ascii=False), encoding="utf-8")
+    return 0
+
+
+# ---------------------------------------------------------------- 판정(순수 함수: 시험하기 쉽게 따로 둔다)
+def judge(measures: dict, rule_filter: str | None = None, allow_table: dict | None = None):
+    """measures: {"화면|테마|폭": 측정값}. -> (hits, allowed). hits 는 allow 로 빠진 것을 뺀 위반 목록."""
+    from checker.tests.console_ui import allow, rules
+    from checker.tests.console_ui.screens import RULE_THEMES
+    hits: list = []
+    allowed: list = []
+    seen = set()
+
+    def add(h):
+        if rule_filter and h.rule != rule_filter:
+            return
+        k = (h.theme, h.width, h.screen, h.rule, h.sel, h.value)
+        if k in seen:
+            return
+        seen.add(k)
+        why = allow.is_allowed(h.rule, h.screen, h.sel, allow_table)
+        (allowed if why else hits).append((h, why) if why else h)
+
+    items = []
+    for key, m in sorted(measures.items()):
+        screen, theme, w = key.split("|")
+        w = int(w)
+        items.append((theme, w, screen, m))
+        for rid, fns in rules.ONE.items():
+            if theme == "sauce" and rid not in rules.SAUCE_RULES:
+                continue
+            if rid not in rules.EVERY_WIDTH and w != 1440:
+                continue
+            for fn in fns:
+                for v in fn(m):
+                    add(rules.Hit(theme, w, screen, v.rule, v.sel, v.value, v.desc))
+    base = [(t, w, s, m) for t, w, s, m in items if w == 1440 and t in RULE_THEMES]
+    for rid, fns in rules.ALL.items():
+        for fn in fns:
+            for h in fn(base):
+                add(h)
+    return hits, allowed
+
+
+def summarize(hits, measures, unmeasured) -> str:
+    from checker.tests.console_ui import rules
+    out = []
+    by_rule = Counter(h.rule for h in hits)
+    out.append("== 규칙별 위반 (위반 줄 수 / 설명) ==")
+    for rid in sorted(rules.RULES):
+        out.append(f"{rid:11} {by_rule.get(rid, 0):5}  {rules.RULES[rid]}")
+    out.append("== 테마별 위반 ==")
+    bt = Counter(h.theme for h in hits)
+    for t in sorted(bt):
+        out.append(f"{t:11} {bt[t]:5}")
+    out.append("== 규칙 x 테마 ==")
+    rt = defaultdict(Counter)
+    for h in hits:
+        rt[h.rule][h.theme] += 1
+    for rid in sorted(rt):
+        out.append(f"{rid:11} " + "  ".join(f"{t}={rt[rid][t]}" for t in sorted(rt[rid])))
+    out.append("== 화면별 위반(상위) ==")
+    bs = Counter(h.screen for h in hits)
+    for s, n in bs.most_common(60):
+        out.append(f"{s:20} {n:5}")
+    out.append(f"== 측정한 화면x테마x폭 {len(measures)}건, 측정 못 함 {len(unmeasured)}건 ==")
+    return "\n".join(out)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m checker.tests.console_ui.check")
+    ap.add_argument("--themes", default=DEFAULT_THEMES)
+    ap.add_argument("--widths", default=DEFAULT_WIDTHS)
+    ap.add_argument("--screens", default="")
+    ap.add_argument("--rule", default="")
+    ap.add_argument("--shots", default="")
+    ap.add_argument("--json", default="")
+    ap.add_argument("--ports", default=DEFAULT_PORTS)
+    ap.add_argument("--raw", default="", help="측정 원자료를 이 폴더에 쓴다(판정만 다시 돌릴 때 --from-raw)")
+    ap.add_argument("--from-raw", default="", help="이 폴더의 원자료로 판정만 다시 돈다(브라우저 안 씀)")
+    ap.add_argument("--worker", action="store_true")
+    ap.add_argument("--port", default="")
+    ap.add_argument("--out", default="")
+    a = ap.parse_args(argv)
+
+    if a.worker:
+        os.environ["CONSOLE_CHECK_PORT"] = a.port
+        os.environ["CONSOLE_CHECK_REPO"] = str(REPO)
+        os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+        sys.path.insert(0, str(REPO))
+        return run_worker(a)
+
+    sys.path.insert(0, str(REPO))
+    from checker.tests.console_ui import allow, rules, screens as S
+    bad = allow.validate()
+    if bad:
+        print("allow.py 오류: " + "; ".join(bad))
+        return 2
+    rules.ICON_PATHS.update(load_icon_paths())
+    themes = _split(a.themes)
+    for t in themes:
+        if t not in S.THEMES:
+            print(f"알 수 없는 테마 {t}")
+            return 2
+    want = _split(a.screens)
+    todo = [s for s in S.SCREENS if not want or any(s == w or (w.endswith("*") and s.startswith(w[:-1])) for w in want)]
+    if not todo:
+        print("고른 화면이 없음")
+        return 2
+    t0 = time.time()
+    measures: dict = {}
+    unmeasured: dict = {}
+    if a.from_raw:
+        for p in sorted(Path(a.from_raw).glob("*.json")):
+            d = json.loads(p.read_text(encoding="utf-8"))
+            measures.update(d.get("measures", {}))
+            unmeasured.update(d.get("unmeasured", {}))
+    else:
+        from checker.tests.console_mockup.cdp import find_browser
+        if not find_browser():
+            print("검사 못 함: 헤드리스 브라우저(Chrome·Edge·Chromium)를 못 찾았어요. 통과로 치지 않아요.")
+            return 2
+        ports = _split(a.ports)
+        n = max(1, min(len(ports), len(todo)))
+        shards = [todo[i::n] for i in range(n)]
+        tmp = Path(a.raw) if a.raw else Path(os.environ.get("TMPDIR", "/tmp")) / f"console-ui-{os.getpid()}"
+        tmp.mkdir(parents=True, exist_ok=True)
+        procs = []
+        for i, sh in enumerate(shards):
+            out = tmp / f"worker{i}.json"
+            out.unlink(missing_ok=True)
+            cmd = [sys.executable, "-m", "checker.tests.console_ui.check", "--worker", "--port", ports[i], "--screens", ",".join(sh), "--themes", a.themes, "--widths", a.widths, "--out", str(out)]
+            if a.shots:
+                cmd += ["--shots", a.shots]
+            log = open(tmp / f"worker{i}.log", "w", encoding="utf-8")
+            procs.append((subprocess.Popen(cmd, cwd=str(REPO), stdout=log, stderr=subprocess.STDOUT, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1")), out, tmp / f"worker{i}.log"))
+        last = 0.0
+        while any(p.poll() is None for p, _, _ in procs):
+            time.sleep(2)
+            if time.time() - last > 60:
+                last = time.time()
+                done = sum(Path(lg).read_text(encoding="utf-8", errors="replace").count("\nok ") + (1 if Path(lg).read_text(encoding="utf-8", errors="replace").startswith("ok ") else 0) for _, _, lg in procs)
+                print(f"[{int(time.time() - t0)}초] 측정 {done}건 끝", file=sys.stderr, flush=True)
+        for p, out, lg in procs:
+            if not out.exists():
+                unmeasured[f"worker|{out.name}"] = "작업자가 결과 없이 끝남: " + Path(lg).read_text(encoding="utf-8", errors="replace")[-300:]
+                continue
+            d = json.loads(out.read_text(encoding="utf-8"))
+            if d.get("fatal"):
+                print("검사 못 함: " + d["fatal"])
+                return 2
+            measures.update(d["measures"])
+            unmeasured.update(d["unmeasured"])
+    if not measures:
+        print("검사 못 함: 측정한 화면이 하나도 없어요. 통과로 치지 않아요.")
+        for k, v in sorted(unmeasured.items())[:20]:
+            print("  측정 못 함", k, v)
+        return 2
+
+    hits, allowed = judge(measures, a.rule or None)
+    for h in sorted(hits, key=lambda h: (h.theme, h.rule, h.screen, h.width, h.sel)):
+        print("\t".join([h.theme, str(h.width), h.screen, h.rule, h.sel, h.value, h.desc]))
+    print()
+    print(summarize(hits, measures, unmeasured))
+    if allowed:
+        print(f"== 예외로 뺀 것 {len(allowed)}건 ==")
+        for h, why in allowed:
+            print(f"{h.theme} {h.width} {h.screen} {h.rule} {h.sel} : {why}")
+    if unmeasured:
+        print("== 검사 못 한 화면 ==")
+        for k, v in sorted(unmeasured.items()):
+            print(f"측정 못 함 {k}: {v}")
+    print("== 시험 콘솔로 못 만드는 화면(검사 못 함) ==")
+    for k, v in S.UNMAKEABLE.items():
+        print(f"- {k}: {v}")
+    print(f"걸린 시간 {int(time.time() - t0)}초")
+    if a.json:
+        Path(a.json).write_text(json.dumps({"hits": [h._asdict() for h in hits], "allowed": [{**h._asdict(), "why": w} for h, w in allowed], "unmeasured": unmeasured,
+                                            "unmakeable": S.UNMAKEABLE, "measured": sorted(measures), "seconds": int(time.time() - t0)}, ensure_ascii=False, indent=1), encoding="utf-8")
+    if hits:
+        return 1
+    return 2 if unmeasured else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

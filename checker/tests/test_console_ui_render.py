@@ -1,0 +1,186 @@
+"""웹 콘솔 UI 규칙 실측(UI_RULES.md '실측' 규칙, checker/tests/console_ui/).
+
+- 판정 함수 단위 시험: 가짜 측정값을 넣어 통과·실패를 본다(브라우저 없이, 항상 돈다).
+- 전체 실행: 헤드리스 브라우저가 있으면 모든 화면 × 테마 × 폭을 재서 위반 0 을 확인한다. 브라우저가 없으면 '검사 못 함' 으로 건너뛴다(통과 아님).
+  지금은 규칙을 적용하는 중이라 위반이 있어도 xfail 이다(strict=False: 위반이 0 이 되면 XPASS 로 알려 준다).
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from checker.tests.console_ui import allow, rules
+from checker.tests.console_ui.check import judge
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+# ---------------------------------------------------------------- 가짜 측정값
+def _st(h=40, pad="0px 16px 0px 16px", fs="14px", fw="600", radius="10px", shadow="none", bg="rgb(30, 60, 200)", op="1", cursor="pointer"):
+    return {"h": h, "pad": pad, "bw": "0px", "bs": "none", "bc": "rgb(0, 0, 0)", "radius": radius, "shadow": shadow, "bg": bg, "bgimg": "", "color": "rgb(255, 255, 255)",
+            "fs": fs, "fw": fw, "td": "none", "op": op, "cursor": cursor}
+
+
+def _btn(text="확인", group=0, x=0, w=80, st=None, **kw):
+    r = {"text": text, "sel": f"div.acts>button.{text}", "cls": "b", "region": "main", "rect": [x, 0, w, (st or _st())["h"]], "group": group, "groupSize": 2, "gap": 8.0, "lg": 0, "rg": 0,
+         "align": "right", "pattern": "row-end", "primary": "right", "stretched": False, "grown": False, "iconOnly": False, "card": False, "disabled": False, "filled": True,
+         "st": st or _st(), "stDis": None, "linklike": False, "tag": "button", "label": "", "title": "", "inner": text, "svgD": "", "cardSel": "", "cardText": "", "cardPad": None,
+         "cardRect": None, "peerLinks": []}
+    r.update(kw)
+    return r
+
+
+def _m(rows=None, **sections):
+    m = {"meta": {"theme": "post", "mode": "light", "W": 1440, "H": 1000}, "buttons": {"rows": rows or []}, "layout": {"W": 1440}, "visual": {}, "extra": {}}
+    for k, v in sections.items():
+        m[k].update(v) if isinstance(v, dict) and isinstance(m.get(k), dict) else m.__setitem__(k, v)
+    return m
+
+
+def _rules(vs):
+    return {v.rule for v in vs}
+
+
+# ---------------------------------------------------------------- 판정 단위 시험
+def test_every_rule_id_has_a_judge_and_a_description():
+    ids = set(rules.ONE) | set(rules.ALL)
+    assert ids == set(rules.RULES)
+
+
+def test_group_with_different_heights_fails_btn_1_and_equal_passes():
+    bad = _m([_btn("a", x=0, st=_st(h=41)), _btn("b", x=88, st=_st(h=39))])
+    assert any("크기 차이" in v.desc for v in rules.r_btn_1(bad))
+    ok = _m([_btn("a", x=0), _btn("b", x=88)])
+    assert rules.r_btn_1(ok) == []
+
+
+def test_button_height_outside_40_32_fails_and_sm_passes():
+    assert rules.r_btn_1(_m([_btn(st=_st(h=35.4))]))
+    assert rules.r_btn_1(_m([_btn(st=_st(h=32, pad="0px 12px 0px 12px", fs="12px"))])) == []
+
+
+def test_data_attributes_win_over_measured_shape():
+    r = _btn(variant="ghost", dsize="md")
+    assert rules.variant(r) == "ghost" and rules.size_of(r) == "md"
+
+
+def test_disabled_must_not_use_opacity_or_shadow():
+    dis = {"bg": "rgb(1, 1, 1)", "bgimg": "", "bc": "rgb(1, 1, 1)", "bw": "0px", "color": "rgb(9, 9, 9)", "op": "0.5", "shadow": "0 1px 2px", "cursor": "pointer", "td": "none"}
+    vs = rules.r_btn_2(_m([_btn(stDis=dis)]))
+    assert len(vs) == 3
+    good = dict(dis, op="1", shadow="none", cursor="not-allowed")
+    assert rules.r_btn_2(_m([_btn(stDis=good)])) == []
+
+
+def test_group_must_be_right_aligned_with_8px_gap_and_primary_last():
+    assert rules.r_btn_3(_m([_btn("a", x=0, filled=False, primary="right"), _btn("b", x=88, rg=0)])) == []
+    g = [_btn("취소", x=0, primary="left", rg=300, gap=12.0, filled=False), _btn("확인", x=92)]
+    for r in g:
+        r["gap"] = 12.0
+        r["primary"] = "left"
+        r["rg"] = 300
+    vs = rules.r_btn_3(_m(g))
+    assert vs and "간격 12" in vs[0].value and "오른쪽 끝에서 300" in vs[0].value
+
+
+def test_underlined_button_mixed_with_buttons_fails_btn_5():
+    a = _btn("다른 작업 하러 가기", x=0)
+    b = _btn("다시 확인", x=200, linklike=True)
+    vs = rules.r_btn_5(_m([a, b]))
+    assert len(vs) == 1 and "섞임" in vs[0].value
+
+
+def test_icon_meaning_table_catches_bell_drawn_as_menu(monkeypatch):
+    monkeypatch.setitem(rules.ICON_PATHS, "M4 7h16", "menu")
+    r = _btn("알림", iconOnly=True, label="알림", title="알림", svgD="M4 7h16#0", rect=[0, 0, 40, 40])
+    vs = rules.r_btn_6(_m([r]))
+    assert vs and "menu" in vs[0].desc
+    monkeypatch.setitem(rules.ICON_PATHS, "M6 16", "bell")
+    ok = _btn("알림", iconOnly=True, label="알림", title="알림", svgD="M6 16#0", rect=[0, 0, 40, 40])
+    assert rules.r_btn_6(_m([ok])) == []
+
+
+def test_icon_button_needs_label_title_and_32_or_40_square():
+    r = _btn("x", iconOnly=True, label="", title="", rect=[0, 0, 28, 28])
+    got = {v.value for v in rules.r_btn_6(_m([r]))}
+    assert {"28x28", "aria-label 없음", "title 없음"} <= got
+
+
+def _place_btn(text, y, **kw):
+    return _btn(text, cardSel="div.q.prcard", cardText="✕ 막혔어요 PR", cardPad=[16, 16, 16], cardRect=[kw.pop("left", 300), y, kw.pop("right", 16), 10, 600, 120],
+                pattern=kw.pop("pattern", "row-end"), **kw)
+
+
+def test_same_meaning_cards_with_different_button_place_fail_across_screens():
+    a = _m([_place_btn("검사 탭에서 보기", 16, groupSize=1)])
+    b = _m([_place_btn("직접 보기", 90, groupSize=1)])
+    hits = rules.x_btn_4([("post-light", 1440, "G-10f", a), ("post-light", 1440, "G-16", b)])
+    assert {h.screen for h in hits} == {"G-10f", "G-16"} and all("같은 뜻" in h.desc for h in hits)
+    same = rules.x_btn_4([("post-light", 1440, "G-10f", a), ("post-light", 1440, "G-16", a)])
+    assert same == []
+
+
+def test_main_column_under_480_and_floater_offscreen_fail():
+    m = _m(layout={"main": {"width": 324.0, "left": 0, "right": 0, "clientW": 324, "scrollW": 324}, "W": 768})
+    assert any("480" in v.desc for v in rules.r_layout_5(m))
+    f = {"sel": "div.nb-bubble", "text": "알림", "left": 600, "top": 50, "right": 900, "bottom": 140, "W": 768, "H": 1000, "dialog": False, "covers": []}
+    assert rules.r_layout_6(_m(extra={"floaters": [f]}))
+    assert rules.r_layout_6(_m(extra={"floaters": [dict(f, left=300, right=600)]})) == []
+
+
+def test_type_scale_accepts_the_seven_styles_and_rejects_half_pixels():
+    t = {"sel": "p", "role": "본문", "fs": 14.0, "fw": "400", "lh": "22.4px", "ff": "x", "ls": "0", "half": "n", "sample": "a", "n": 1}
+    assert rules.r_type_1(_m(visual={"type": [t]})) == []
+    assert rules.r_type_1(_m(visual={"type": [dict(t, fs=13.5, lh="21.6px")]}))
+
+
+def test_token_1_without_tokens_cannot_judge_and_with_tokens_flags_outside_colors():
+    colors = [{"color": "rgb(1, 2, 3)", "kind": "bg", "sel": "div.x", "sample": "", "n": 2}]
+    assert "토큰 없음" in rules.r_token_1(_m(extra={"colors": colors}))[0].value
+    ex = {"colors": colors, "tokenColors": {"--c-primary-fill": "rgb(9, 9, 9)"}}
+    assert rules.r_token_1(_m(extra=ex))[0].value == "rgb(1, 2, 3)"
+    ex["tokenColors"]["--c-x"] = "rgb(1, 2, 3)"
+    assert rules.r_token_1(_m(extra=ex)) == []
+
+
+def test_allow_table_requires_a_reason_and_removes_only_matching_hits():
+    assert allow.validate({("R-BTN-1", "G-01", "x"): " "})
+    assert allow.validate({("R-BTN-1", "G-01", "x"): "이유"}) == []
+    m = _m([_btn("a", x=0, st=_st(h=41)), _btn("b", x=88, st=_st(h=39))])
+    key = "G-01|post-light|1440"
+    hits, allowed = judge({key: m}, "R-BTN-1")
+    assert hits and not allowed
+    table = {("R-BTN-1", "G-01", h.sel): "시험용 이유" for h in hits}
+    hits2, allowed2 = judge({key: m}, "R-BTN-1", table)
+    assert not hits2 and len(allowed2) == len(hits)
+
+
+def test_sauce_gets_only_breakage_rules():
+    m = _m([_btn("a", x=0, st=_st(h=41)), _btn("b", x=88, st=_st(h=39))])
+    hits, _ = judge({"G-01|sauce|1440": m})
+    assert not any(h.rule == "R-BTN-1" for h in hits)
+
+
+# ---------------------------------------------------------------- 전체 실행(브라우저 필요)
+def _browser_or_skip():
+    # 전체 실측은 10분 넘게 걸려 기본 시험에서 빼고, 화면을 고치는 PR 이 CONSOLE_UI_CHECK=1 로 직접 돌린다(console_mockup 과 같은 방식).
+    if os.environ.get("CONSOLE_UI_CHECK") != "1":
+        pytest.skip("선택 실행: CONSOLE_UI_CHECK=1 일 때만 전체 실측을 돈다(건너뜀은 통과가 아님)")
+    from checker.tests.console_mockup.cdp import find_browser
+    if not find_browser():
+        pytest.skip("검사 못 함: 헤드리스 브라우저(Chrome·Edge·Chromium)가 없어 UI 실측을 건너뜀(통과 아님)")
+    try:
+        import openpyxl  # noqa: F401  (시험 콘솔이 xlsx 를 만든다)
+    except ImportError:
+        pytest.skip("검사 못 함: openpyxl 이 없어 시험 콘솔 상태를 못 만듦(통과 아님)")
+
+
+@pytest.mark.xfail(strict=False, reason="UI 규칙 적용 중")
+def test_console_ui_render_has_no_violations(tmp_path):
+    _browser_or_skip()
+    p = subprocess.run([sys.executable, "-m", "checker.tests.console_ui.check", "--json", str(tmp_path / "out.json")], cwd=str(REPO), capture_output=True, text=True, timeout=1800)
+    assert p.returncode == 0, (p.stdout[-3000:] + p.stderr[-500:])
