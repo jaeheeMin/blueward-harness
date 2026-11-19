@@ -302,6 +302,7 @@ def test_copy3_terms():
     assert hit(JS, js_h("text: '이 단추를 눌러 주세요.'"), "R-COPY-3")
     assert hit(JS, js_h("text: '합쳐졌어요.'"), "R-COPY-3")
     assert hit(JS, js_h("text: '다음 갈래로 넘겨요.'"), "R-COPY-3")
+    assert hit(JS, js_h("text: '대화가 두 갈래로 갈라져요.'"), "R-COPY-3")
     assert hit(JS, js_h("text: '기억을 요약하는 중이에요.'"), "R-COPY-3")
     assert hit(JS, js_h("text: '검토 요청을 열었어요.'"), "R-COPY-3")
     assert hit(JS, js_h("text: '보조 AI 가 일해요.'"), "R-COPY-3")
@@ -310,6 +311,32 @@ def test_copy3_terms():
     assert not hit(JS, js_h("text: '대화 판 위에서 골라요.'"), "R-COPY-3")
     assert not hit(JS, js_h("text: '판정과 판단은 달라요.'"), "R-COPY-3")
     assert not hit(JS, js_h("text: '합쳐서 20MB 까지 올려요.'"), "R-COPY-3")
+
+
+WF = "plugins/harness/workflow.json"
+
+
+def wf_json(step):
+    return json.dumps({"doc": "갈래 설명", "flows": [{"id": "a", "steps": [step]}]}, ensure_ascii=False, indent=2)
+
+
+def test_copy3_workflow_json_screen_fields():
+    for key, text in (("name", "승인받고 합쳐지기 기다리기"), ("short", "승인·합치기"), ("hint", "승인과 병합은 사람이 해요."),
+                      ("easy", "단추를 눌러요"), ("plain", "새 판 확인하기")):
+        assert hit(WF, wf_json({"id": "s", key: text}), "R-COPY-3"), key
+    assert hit(WF, '{"evidence": {"pr_merged": "그 검토 요청이 합쳐졌다"}}', "R-COPY-3")
+    assert not hit(WF, wf_json({"id": "s", "name": "승인받고 머지 기다리기", "short": "승인·머지"}), "R-COPY-3")
+
+
+def test_copy3_workflow_json_skips_quote_basis_doc():
+    step = {"id": "s", "name": "머지 기다리기", "basis": [{"file": "rules/x.md", "quote": "Spec PR 은 설계가 정해지면 병합한다."}]}
+    assert not hit(WF, wf_json(step), "R-COPY-3")
+
+
+def test_copy3_workflow_json_broken_is_not_checked():
+    res = check(WF, "{ 깨진 json")
+    assert not rules_of(res, "R-COPY-3")
+    assert any(WF in k for k in res["not_checked"])
 
 
 def test_copy4_whose_turn():

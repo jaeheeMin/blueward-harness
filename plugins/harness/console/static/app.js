@@ -2110,7 +2110,7 @@
       if (!c.checked && !c.loading) { checkLive(); return; }
       var msg = c.loading ? '이 세션의 터미널이 열려 있는지 확인하는 중이에요.'
         : c.state === 'ended' ? '터미널이 닫힌 걸 확인했어요. 여기서 이어 가면 이 세션이 콘솔 세션이 돼요.'
-        : c.state === 'alive' ? '이 세션의 터미널이 아직 열려 있어요. 터미널 창을 닫은 뒤 “다시 확인” 을 눌러 주세요. 그대로 이어 가면 대화가 두 갈래로 갈라져요.'
+        : c.state === 'alive' ? '이 세션의 터미널이 아직 열려 있어요. 터미널 창을 닫은 뒤 “다시 확인” 을 눌러 주세요. 그대로 이어 가면 대화가 둘로 나뉘어요.'
         : (c.why || '터미널이 열려 있는지 확인하지 못했어요.') + ' 터미널 창을 닫았는지 확인할 수 없으면 “포크” 를 써 주세요.';
       p.state.textContent = msg;
       p.state.className = c.state === 'ended' ? 'note-muted' : 'note-attn';

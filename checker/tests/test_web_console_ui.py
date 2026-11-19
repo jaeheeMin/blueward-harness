@@ -408,11 +408,11 @@ const cases = {
     find(panel.el, e => e.attrs['data-next-stay'])[0].click();  // [여기서 계속] 은 이 세션에서 이어 가기(되돌리는 단추가 남는다)
     assert.ok(panel.el.textContent.includes('이 세션에서 계속 이어 가는 중이에요') && find(panel.el, e => e.attrs['data-next-again']).length === 1);
     // 시안 G-09: 올릴 차례는 질문 한 줄 + 단추 둘, 건너뛰기는 같은 줄의 글자 단추. [아직] 은 카드를 접는다
-    panel.update(Object.assign(sess('skill'), { flowSteps: [{ id: 'd', name: '올리고 PR 만들기', kind: 'skill', skill: 'deliver', state: 'pending' }] }));
-    assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '아직 올리지 않기', '올리고 PR 만들기']);
+    panel.update(Object.assign(sess('skill'), { flowSteps: [{ id: 'd', name: '푸시하고 PR 만들기', kind: 'skill', skill: 'deliver', state: 'pending' }] }));
+    assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '아직 올리지 않기', '푸시하고 PR 만들기']);
     assert.ok(panel.el.textContent.includes('GitHub에 올려서 PR 을 만들까요?') && panel.el.textContent.includes('답 기다림'));
     find(panel.el, e => e.attrs['data-ask-later'])[0].click();
-    assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '올리고 PR 만들기']);
+    assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '푸시하고 PR 만들기']);
     // 질문이 떠 있으면 같은 일의 할 일 카드를 두지 않고, 승인을 기다리는 동안에도 두지 않는다(시안 G-10·13)
     panel.update(sess('skill', { pendingRequestIds: ['q1'] })); assert.deepStrictEqual(buttons(), []);
     panel.update(sess('wait', { phase: 'approval' })); assert.deepStrictEqual(buttons(), []);
@@ -501,8 +501,8 @@ const cases = {
     // 순서 칸은 스킬 명령이 아니라 단계의 plain·easy(데이터)로 쓰고, 확인 화면은 첫 칸 강조 + brief + 다음 플로우 칸을 더한다(G-05·06)
     const steps = [
       { id: 'srs', name: 'SRS 쓰기', short: '쓰기', plain: '요구사항 쓰기', easy: 'AI가 몇 가지 물어봐요', kind: 'skill', skill: 'srs' },
-      { id: 'deliver', name: '올리고 PR 만들기', short: '올리기', plain: 'GitHub에 올리기', easy: '올리기 전에 물어봐요', brief: '올리기 전에 물어봐요', kind: 'skill', skill: 'deliver' },
-      { id: 'merge', name: '승인받고 합쳐지기 기다리기', short: '승인·합치기', kind: 'wait' }];
+      { id: 'deliver', name: '푸시하고 PR 만들기', short: '푸시하기', plain: 'GitHub에 푸시하기', easy: '푸시하기 전에 물어봐요', brief: '푸시하기 전에 물어봐요', kind: 'skill', skill: 'deliver' },
+      { id: 'merge', name: '승인받고 머지 기다리기', short: '승인·머지', kind: 'wait' }];
     const flows = { flows: [{ id: 'srs', name: '요구사항', steps, next: { srsColumn: { branches: { '개발': { flow: 'spec', label: '개발 Spec 만들기' }, '미정': { flow: null, label: 'x' } } } } },
                             { id: 'spec', name: '개발 Spec', steps: [] }], tools: [] };
     const { kit } = makeKit({ 'GET /api/flows': flows });
@@ -510,13 +510,13 @@ const cases = {
     const pv = ui.flowPreview();
     pv.update({ cwd: '/w', flowId: 'srs' }); await tick(); await tick();
     const cells = (el) => find(el, e => (e.attrs['class'] || '').split(' ').includes('fs')).map(e => e.textContent);
-    assert.deepStrictEqual(cells(pv.el), ['1 요구사항 쓰기AI가 몇 가지 물어봐요', '2 GitHub에 올리기올리기 전에 물어봐요', '3 승인·합치기밖에서 일이 끝나길 기다려요']);
+    assert.deepStrictEqual(cells(pv.el), ['1 요구사항 쓰기AI가 몇 가지 물어봐요', '2 GitHub에 푸시하기푸시하기 전에 물어봐요', '3 승인·머지밖에서 일이 끝나길 기다려요']);
     assert.ok(!pv.el.textContent.includes('/harness:'));
     pv.destroy();
     const ch = ui.flowChooser();
     ch.update({ cwd: '/w', found: { id: 'srs', confident: true, reason: '요구사항을 더하는 일' }, selected: 'srs', userPicked: false, kindFlowId: '', kindName: '', ready: null, insist: false, onPick: () => {}, onKeep: () => {} });
     await tick(); await tick();
-    assert.deepStrictEqual(cells(ch.el), ['1 요구사항 쓰기이번 세션', '2 GitHub에 올리기올리기 전에 물어봐요', '3 승인·합치기밖에서 일이 끝나길 기다려요', '4 개발 Spec다음 세션']);
+    assert.deepStrictEqual(cells(ch.el), ['1 요구사항 쓰기이번 세션', '2 GitHub에 푸시하기푸시하기 전에 물어봐요', '3 승인·머지밖에서 일이 끝나길 기다려요', '4 개발 Spec다음 세션']);
     assert.ok(find(ch.el, e => (e.attrs['class'] || '').split(' ').includes('now')).length === 1);
     // 플로우 설명은 AI 말 한 줄(line)로 합쳐지고, 따로 "어떤 일이에요?" 제목이나 "이 일은" 줄은 없다
     assert.ok(ch.line.textContent.includes('이 일은 요구사항 플로우예요.') && ch.line.textContent.includes('요구사항을 더하는 일'));
@@ -708,11 +708,11 @@ const cases = {
     assert.strictEqual(L.shortStepName('SRS 쓰기'), 'SRS 쓰기');
     assert.strictEqual(L.shortStepName('(괄호만)'), '(괄호만)');  // 다 지워지면 원래 이름
     // step.short(workflow.json)가 있으면 그것, 없으면 괄호만 뗀 이름
-    assert.strictEqual(L.stepShort({ name: '올리고 PR 만들기', short: '올리기' }), '올리기');
+    assert.strictEqual(L.stepShort({ name: '푸시하고 PR 만들기', short: '올리기' }), '올리기');
     assert.strictEqual(L.stepShort({ name: '표준 건 작업 시작하기(설명)' }), '표준 건 작업 시작하기');
-    const shortStep = { flowId: 'srs', flowSteps: [{ name: 'SRS 쓰기', short: '쓰기', state: 'done' }, { name: '올리고 PR 만들기', short: '올리기', state: 'now' }, { name: '승인받고 합쳐지기 기다리기', short: '승인·합치기', state: 'todo' }], stepIndex: 1 };
+    const shortStep = { flowId: 'srs', flowSteps: [{ name: 'SRS 쓰기', short: '쓰기', state: 'done' }, { name: '푸시하고 PR 만들기', short: '올리기', state: 'now' }, { name: '승인받고 머지 기다리기', short: '승인·머지', state: 'todo' }], stepIndex: 1 };
     const shortCell = L.sessionStrip(shortStep, undefined).find(c => c.id === 'step');
-    if (shortCell && shortCell.value !== '확인 못 함') { assert.strictEqual(shortCell.value, '2 / 3 올리기'); assert.strictEqual(shortCell.title, '올리고 PR 만들기'); }
+    if (shortCell && shortCell.value !== '확인 못 함') { assert.strictEqual(shortCell.value, '2 / 3 올리기'); assert.strictEqual(shortCell.title, '푸시하고 PR 만들기'); }
     const longStep = { flowId: 'standard', flowSteps: [{ name: '표준 건 작업 시작하기(그 [DEV-xxx] 로, 작업 기록과 작업 공간을 자동으로 만들어요)', state: 'now' }, { name: '올리기', state: 'todo' }], stepIndex: 0 };
     const stepCell = L.sessionStrip(longStep, undefined).find(c => c.id === 'step');
     if (stepCell && stepCell.value !== '확인 못 함') { assert.ok(!stepCell.value.includes('(')); assert.ok(stepCell.title.includes('자동으로 만들어요)')); }
@@ -1590,8 +1590,8 @@ out.states = [
 const st = (flowId, name, extra) => mk(Object.assign({ flowId, flowSteps: [{ id: 'x', name }], stepIndex: 0 }, extra));
 out.stations = [
   mk({}), st('srs', 'SRS 쓰기'), st('srs-export', '백로그 엑셀 뽑기'), st('spec', 'Spec 쓰기'), st('dev', '구현'), st('fix', '고치기'), st('config', '설정'), st('standard', '표준'),
-  st('srs', '올리고 PR 만들기', { flowPr: { number: 3, state: 'OPEN' } }), st('dev', '합쳐지기 기다리기', { flowPr: { number: 3, state: 'OPEN' } }),
-  st('srs', '올리고 PR 만들기'), st('spec', 'Spec 쓰기', { flowPr: { number: 3, state: 'MERGED' } }), st('dev', '구현', { flowFinished: true }), mk({ phase: 'approval' }), st('mystery', 'x')
+  st('srs', '푸시하고 PR 만들기', { flowPr: { number: 3, state: 'OPEN' } }), st('dev', '머지 기다리기', { flowPr: { number: 3, state: 'OPEN' } }),
+  st('srs', '푸시하고 PR 만들기'), st('spec', 'Spec 쓰기', { flowPr: { number: 3, state: 'MERGED' } }), st('dev', '구현', { flowFinished: true }), mk({ phase: 'approval' }), st('mystery', 'x')
 ].map(s => P.stationOf(s, L));
 out.poses = P.STATES.map(P.poseOf).join(',');
 out.tones = P.STATES.map(P.toneOf).join(',');
@@ -1847,8 +1847,8 @@ def test_new_ui_copy_says_claude_code_not_claude():
 
 SMOKE = Path(__file__).with_name("console_ui_smoke.js")  # 가짜 DOM 에서 app.js 를 그대로 돌리는 도우미
 _STEPS = [{"id": "a", "name": "SRS 쓰기", "kind": "skill", "skill": "srs", "state": "done"},
-          {"id": "b", "name": "올리고 PR 만들기", "kind": "skill", "skill": "deliver", "state": "active"},
-          {"id": "c", "name": "승인받고 합쳐지기 기다리기", "kind": "wait", "state": "pending"}]
+          {"id": "b", "name": "푸시하고 PR 만들기", "kind": "skill", "skill": "deliver", "state": "active"},
+          {"id": "c", "name": "승인받고 머지 기다리기", "kind": "wait", "state": "pending"}]
 _PR = {"number": 6, "state": "OPEN", "url": "https://github.com/o/r/pull/6", "title": "docs: SRS", "checks": "pass"}
 
 
@@ -1891,7 +1891,7 @@ def test_work_screen_session_matches_design(tmp_path):
     assert "<ol.stepbar.big>" not in dump and "<div.strip>" in dump
     turn = _smoke(tmp_path, "s/s1", [_session("s1", status="idle", managed=True, turnSkill="deliver")])
     assert "<ol.stepbar.big>" in turn["dump"]
-    for cell in ("단계2 / 3 올리고 PR 만들기", "AI 진행33%", "작업 기록이슈 #4", "PRPR #6 승인 기다림"):
+    for cell in ("단계2 / 3 푸시하고 PR 만들기", "AI 진행33%", "작업 기록이슈 #4", "PRPR #6 승인 기다림"):
         assert cell in text, cell
     assert "요구사항REQ" not in text and "개발 번호" not in text  # 데이터가 없는 칸은 지어내지 않는다
     assert "<section.light.talk>" in dump and "<aside.sess-side.run>" in dump and "<div.comp>" in dump
@@ -3121,7 +3121,7 @@ def test_idle_terminal_resume_panel_follows_the_liveness_check(tmp_path):
     # 밝은 칸 위의 [다시 확인] 은 어두운 바탕용 ghost 가 아니라 line(그러면 글자가 묻힌다)
     assert "<button.ui-btn.pill.line>" in ended["dump"] and "<button.pill.ghost>" not in ended["dump"].split("<div.contbox>", 1)[-1].split("</div.contbox>", 1)[0]
     alive =_smoke(tmp_path, "s/s1", [_session("s1", **_TERM)], extra=live("alive", "열림"))
-    assert "아직 열려 있어" in alive["text"] and "두 갈래로 갈라져" in alive["text"] and "터미널이 닫힌 걸 확인했어" not in alive["text"]
+    assert "아직 열려 있어" in alive["text"] and "둘로 나뉘어" in alive["text"] and "터미널이 닫힌 걸 확인했어" not in alive["text"]
     unknown = _smoke(tmp_path, "s/s1", [_session("s1", **_TERM)], extra=live("unknown", "세션 목록을 못 읽어."))
     assert "세션 목록을 못 읽어." in unknown["text"] and "“포크” 를 써 주세요" in unknown["text"]
     managed = _smoke(tmp_path, "s/s1", [_session("s1")])
@@ -4183,8 +4183,8 @@ const L = require(path.join(process.argv[1], 'flow-logic.js'));
 const P = require(path.join(process.argv[1], 'post-logic.js'));
 const dev = [{ id: 'start', name: '개발 건 고르고 작업 시작하기(작업 기록과 작업 공간을 자동으로 만들어요)', short: '시작', kind: 'skill', skill: 'start' },
   { id: 'implement', name: '구현(SAP 080 에서 개발·활성화)', short: '구현', kind: 'work' },
-  { id: 'deliver', name: '올리고 PR 만들기', short: '올리기', kind: 'skill', skill: 'deliver' },
-  { id: 'merge', name: '합쳐지기 기다리기', short: '합치기', kind: 'wait' }];
+  { id: 'deliver', name: '푸시하고 PR 만들기', short: '올리기', kind: 'skill', skill: 'deliver' },
+  { id: 'merge', name: '머지 기다리기', short: '머지', kind: 'wait' }];
 const spec = [{ id: 'spec', name: 'Spec 쓰기', short: '쓰기', kind: 'skill', skill: 'spec' }].concat(dev.slice(2));
 const s = (steps, i, turn, extra) => Object.assign({ id: 'x', flowId: 'f', flowSteps: steps, stepIndex: i, turnSkill: turn }, extra || {});
 const both = x => [P.turnLine(x, L), P.turnVerb(x, L)];
@@ -4205,8 +4205,8 @@ def test_post_turn_text_follows_flow_step():
     assert got["specFirst"] == ["이제 Spec 쓰기 차례예요.", "쓰기"]
     assert got["implement"] == ["이제 구현 차례예요.", "구현"]
     assert got["deliver"] == [None, None]  # 올릴 변경이 있는 올리기 단계는 원래 글(G-09 "AI가 올릴 준비를 마치고…")
-    assert got["deliverNoChange"] == ["이제 올리고 PR 만들기 차례예요.", None]
-    assert got["wait"] == ["지금은 합쳐지기 기다리기 단계예요.", "합치기"]
+    assert got["deliverNoChange"] == ["이제 푸시하고 PR 만들기 차례예요.", None]
+    assert got["wait"] == ["지금은 머지 기다리기 단계예요.", "머지"]
     assert got["finished"] == [None, None] and got["noFlow"] == [None, None]
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     home = (STATIC / "post-home.js").read_text(encoding="utf-8")
