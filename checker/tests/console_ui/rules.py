@@ -25,9 +25,9 @@ RULES: dict[str, str] = {
     "R-LAYOUT-5": "본문 폭이 세 값(1296/640/560) 밖이거나 본문이 480px 밑",
     "R-LAYOUT-6": "떠 있는 것(말풍선·메뉴·대화상자)이 화면 밖으로 나가거나 버튼을 가림",
     "R-LAYOUT-7": "카드 안 글 시작 x 가 카드 안쪽 여백(16px)이 아니거나, 같은 줄 카드가 높이를 맞추려 늘어남",
-    "R-BTN-1": "버튼 모양이 변형 넷×크기 둘(높이 40/32) 밖, 그룹 안 크기 차이, ghost 그림자",
-    "R-BTN-2": "비활성 버튼 모양이 하나가 아님(그림자·opacity·cursor)",
-    "R-BTN-3": "버튼 그룹이 오른쪽 끝이 아님, 간격 8px 이 아님, primary 가 마지막 하나가 아님",
+    "R-BTN-1": "버튼 모양이 변형 넷×크기 둘(높이 40/32) 밖, 그룹 안 크기 차이, 그림자 없음·모양(선 두께·모서리·그림자)이 하나가 아님",
+    "R-BTN-2": "비활성 버튼이 활성과 모양이 다름(선·그림자 없음), 색이 하나가 아님, opacity·cursor",
+    "R-BTN-3": "버튼 그룹 오른쪽 끝이 영역 내용·위 카드 끝선과 다름, 간격 8px 이 아님, 위 내용과 16px 이 아님, 주요 버튼이 마지막 하나가 아님",
     "R-BTN-4": "텍스트 옆 버튼 배치가 줄 오른쪽 끝·카드 아래 그룹이 아님, 같은 뜻 카드끼리 배치가 다름",
     "R-BTN-5": "밑줄 모양 button, 그룹 안에 버튼과 링크가 섞임",
     "R-BTN-6": "아이콘 버튼 크기·aria-label·title·아이콘 뜻이 표와 어긋남",
@@ -115,19 +115,25 @@ def _action(r, header_ok=True) -> bool:
 
 
 def variant(r) -> str:
+    """data-variant 가 있으면 그것(비활성이어도 변형은 그대로). 없으면 class·실측 모양으로 짐작한다. 비활성은 색이 하나라 채움으로 읽지 않는다."""
     if r.get("variant"):
         return r["variant"]
     st = r["st"]
+    if r.get("disabled"):
+        return "primary" if r.get("classPrimary") else "secondary"
     if r.get("filled") and _is_red(st["bg"]):
         return "danger"
     if r.get("filled") or "gradient" in (st.get("bgimg") or ""):
         return "primary"
-    bw = st["bw"]
-    no_border = bw in ("0px", "") or st["bs"] == "none"
-    bga = (_rgb(st["bg"]) or [0, 0, 0, 0])[3]
-    if no_border and bga < 0.1:
-        return "ghost"
     return "secondary"
+
+
+MAIN_VARIANTS = ("primary", "success", "danger")
+
+
+def _shadow_geom(sh: str) -> str:
+    """box-shadow 계산값에서 색을 떼고 모양만(그림자 색은 변형·비활성마다 다르다)."""
+    return re.sub(r"rgba?\([^)]*\)", "", sh or "").strip() or "none"
 
 
 def size_of(r) -> str:
@@ -171,10 +177,12 @@ def r_btn_1(m) -> list[V]:
                 bad.append(f"좌우 여백 {pl[3]:g}/{pl[1]:g} ({sz} 은 {want_pad})")
             if fs != want_fs or fw != 600:
                 bad.append(f"글자 {fs:g}/{fw} ({sz} 은 {want_fs}/600)")
-        if _px(st["radius"]) != 10 and v != "ghost":
+        if _px(st["radius"]) != 10:
             bad.append(f"모서리 {st['radius']} (10)")
-        if v == "ghost" and st["shadow"] != "none":
-            bad.append("ghost 에 그림자")
+        if st["shadow"] == "none" and not r.get("disabled"):
+            bad.append("바닥 그림자 없음(모든 버튼에 있어야 함)")
+        if v == "ghost":
+            bad.append("ghost 변형은 없음(secondary 로)")
         for b in bad:
             out.append(V("R-BTN-1", _sel(r), b, f"버튼 '{(r['text'] or r['label'])[:14]}' 변형={v}: {b}"))
     for g in _groups(m, lambda r: _action(r) and not r.get("linklike")):
@@ -205,8 +213,13 @@ def r_btn_2(m) -> list[V]:
         if not d:
             continue
         bad = []
-        if d["shadow"] != "none":
-            bad.append("비활성에 그림자")
+        st = r["st"]
+        if d["shadow"] == "none":
+            bad.append("비활성에 그림자 없음(모양은 활성과 같아야 함)")
+        elif r.get("stDis") and _shadow_geom(d["shadow"]) != _shadow_geom(st["shadow"]):
+            bad.append("비활성 그림자 모양이 활성과 다름")
+        if r.get("stDis") and (d["bw"] != st["bw"] or d.get("radius", st["radius"]) != st["radius"]):
+            bad.append(f"비활성 선 두께·모서리가 활성과 다름({d['bw']} vs {st['bw']})")
         if d["op"] != "1":
             bad.append(f"opacity {d['op']} 로 비활성 표현")
         if d["cursor"] != "not-allowed":
@@ -223,7 +236,7 @@ def _disabled_shape(r):
         return r["stDis"]
     if r.get("disabled"):
         s = r["st"]
-        return {"bg": s["bg"], "bgimg": s["bgimg"], "bc": s["bc"], "bw": s["bw"], "color": s["color"], "op": s["op"], "shadow": s["shadow"], "cursor": s["cursor"], "td": s["td"]}
+        return {"bg": s["bg"], "bgimg": s["bgimg"], "bc": s["bc"], "bw": s["bw"], "radius": s["radius"], "color": s["color"], "op": s["op"], "shadow": s["shadow"], "cursor": s["cursor"], "td": s["td"]}
     return None
 
 
@@ -241,13 +254,23 @@ def r_btn_3(m) -> list[V]:
                 bad.append(f"오른쪽 끝에서 {rl['rg']}px 떨어짐")
         if r0["gap"] is not None and abs(r0["gap"] - 8) > 1:
             bad.append(f"간격 {r0['gap']:g}px (8)")
-        if r0["primary"] in ("left", "middle", "multi"):
-            bad.append(f"primary 위치 {r0['primary']} (맨 오른쪽 하나)")
         vs = [variant(x) for x in g]
-        if vs.count("primary") > 1:
-            bad.append("primary 가 둘 이상")
-        if "primary" in vs and vs.index("primary") != len(g) - 1 and "multi" not in bad:
-            bad.append("primary 가 맨 오른쪽이 아님")
+        mains = [i for i, v in enumerate(vs) if v in MAIN_VARIANTS]
+        if len(mains) > 1:
+            bad.append("주요 버튼(primary·success·danger)이 둘 이상")
+        elif mains and mains[0] != len(g) - 1:
+            bad.append("주요 버튼이 맨 오른쪽이 아님")
+        # 오른쪽 끝 = 영역 내용 오른쪽 끝(카드 안이면 카드 안쪽 끝, 카드 밖이면 바로 위 카드의 오른쪽 끝선)
+        cr, pad = rl.get("cardRect"), rl.get("cardPad")
+        if cr and pad and pad[2] >= 8 and abs(cr[2] - pad[2]) > 2.5:
+            bad.append(f"오른쪽 끝이 카드 안쪽 끝과 {abs(cr[2] - pad[2]):g}px 다름")
+        ab = rl.get("above")
+        if (not cr or not pad or pad[2] < 8) and ab and rl.get("groupUi") == "button-group":
+            gr = rl["rect"][0] + rl["rect"][2]
+            if abs(ab["right"] - gr) > 2.5 and ab.get("w", 0) > 120:
+                bad.append(f"오른쪽 끝이 위 내용 끝선과 {abs(ab['right'] - gr):g}px 다름")
+        if ab and rl.get("groupUi") == "button-group" and abs(ab["gap"] - 16) > 2:
+            bad.append(f"위 내용과 간격 {ab['gap']:g}px (16)")
         if bad:
             out.append(V("R-BTN-3", _sel(r0), "; ".join(bad), f"버튼 그룹 '{_label(g)}'"))
     return out
@@ -264,7 +287,8 @@ def _place(g) -> str | None:
         return None
     padL, padT, padR = pad
     title = cr0[1] <= padT + 60 and r0["pattern"] in ("row-end", "inline-after-text", "after-text-far")
-    left, right = cr0[0] <= padL + 4, crl[2] <= padR + 4
+    # 묶음을 감싼 칸(P)의 안쪽 여백도 카드 안쪽 여백으로 친다(대화 칸 맨 아래 묶음처럼 칸이 따로 여백을 가진 경우)
+    left, right = cr0[0] <= padL + (r0.get("padL") or 0) + 4, crl[2] <= padR + (rl.get("padR") or 0) + 4
     h = "양끝" if left and right and len(g) > 1 else "왼쪽" if left else "오른쪽" if right else "가운데"
     return ("제목줄 " if title else "본문 아래 ") + h
 
@@ -337,14 +361,14 @@ def r_btn_5(m) -> list[V]:
         by_group[r["group"]].append(r)
     for gid, g in by_group.items():
         for r in g:
-            if r.get("iconOnly") or r.get("region") in ("header", "nav") or r.get("pattern") == "segmented-fill" or r.get("variant") == "ghost":
+            if r.get("iconOnly") or r.get("region") in ("header", "nav") or r.get("pattern") == "segmented-fill":
                 continue
             if r.get("linklike") and r["tag"] == "button":
                 peers = [x for x in g if x is not r and not x.get("linklike") and not x.get("iconOnly")]
                 if peers:
                     out.append(V("R-BTN-5", _sel(r), "밑줄 button 이 그룹에 섞임", f"'{r['text'][:12]}' 는 밑줄 모양 button 인데 같은 줄에 버튼 {', '.join(x['text'][:10] for x in peers)} 이 있음"))
                 else:
-                    out.append(V("R-BTN-5", _sel(r), "밑줄 모양 button", f"'{r['text'][:12]}' button 이 링크처럼 보임(덜 중요하면 ghost)"))
+                    out.append(V("R-BTN-5", _sel(r), "밑줄 모양 button", f"'{r['text'][:12]}' button 이 링크처럼 보임(덜 중요하면 secondary)"))
         links = {tuple(x.get("peerLinks") or ()) for x in g if x.get("peerLinks")}
         if links and any(not x.get("iconOnly") and not x.get("linklike") for x in g):
             out.append(V("R-BTN-5", _sel(g[0]), "그룹 안 링크", f"버튼 '{_label(g)}' 옆에 링크 {sorted({l for t in links for l in t})}"))
@@ -709,20 +733,21 @@ def x_btn_2(ms) -> list[Hit]:
 
 
 def x_btn_1(ms) -> list[Hit]:
-    """그림자는 primary·secondary·danger 에 똑같이(테마가 정한 --sh-btn 하나)."""
+    """모양은 변형과 상관없이 하나: 선 두께·모서리·그림자 모양(색은 빼고)이 테마 안에서 하나."""
     out = []
     by_theme = defaultdict(lambda: defaultdict(list))
     for theme, width, screen, m in ms:
         for r in _rows(m):
-            if _action(r) and not r.get("linklike") and variant(r) != "ghost" and not (r.get("disabled")):
-                by_theme[theme][r["st"]["shadow"]].append((screen, width, r))
-    for theme, shadows in by_theme.items():
-        if len(shadows) < 2:
+            if _action(r) and not r.get("linklike") and not r.get("disabled") and variant(r) != "ghost":
+                st = r["st"]
+                by_theme[theme][(st["bw"], st["radius"], _shadow_geom(st["shadow"]))].append((screen, width, r))
+    for theme, shapes in by_theme.items():
+        if len(shapes) < 2:
             continue
-        summary = " vs ".join(f"{('없음' if k == 'none' else k[:30])}({len(v)}개)" for k, v in shadows.items())
-        for k, v in shadows.items():
+        summary = " vs ".join(f"선 {k[0]} 모서리 {k[1]} 그림자 {k[2][:24]}({len(v)}개)" for k, v in shapes.items())
+        for k, v in shapes.items():
             screen, width, r = v[0]
-            out.append(Hit(theme, width, screen, "R-BTN-1", _sel(r), "그림자 " + ("없음" if k == "none" else k[:24]), f"primary·secondary·danger 의 그림자가 같지 않음: {summary}"))
+            out.append(Hit(theme, width, screen, "R-BTN-1", _sel(r), f"선 {k[0]} 그림자 {k[2][:20]}", f"버튼 모양(선 두께·모서리·그림자)이 하나가 아님: {summary}"))
     return out
 
 

@@ -111,12 +111,12 @@
   }
 
   /* ---------- 버튼 ---------- */
-  var VARIANTS = ['primary', 'secondary', 'ghost', 'danger'];
+  var VARIANTS = ['primary', 'secondary', 'success', 'danger'];
   /* Button({ variant, size, text, icon, legacy, disabled, onClick, attrs, href }) — href 가 있으면 같은 모양의 링크(<a>)다(이동 동작). */
   function button(o) {
     o = o || {};
     var variant = o.variant || 'secondary', size = o.size || 'md';
-    if (VARIANTS.indexOf(variant) < 0) { problem('Button: 모르는 variant', variant); variant = 'secondary'; }
+    if (VARIANTS.indexOf(variant) < 0) { problem('Button: 모르는 variant(ghost 는 없어요. secondary 로)', variant); variant = 'secondary'; }
     if (size !== 'md' && size !== 'sm') { problem('Button: 모르는 size', size); size = 'md'; }
     var el = o.href ? h('a', { href: o.href }) : h('button', { type: 'button' });
     el.className = cls('ui-btn', o.legacy);
@@ -133,9 +133,9 @@
     o = o || {};
     var kids = [];
     (function flat(c) { if (Array.isArray(c)) c.forEach(flat); else if (c) kids.push(c); })(o.children);
-    var prim = kids.filter(function (k) { return k.getAttribute && k.getAttribute('data-variant') === 'primary'; });
-    if (prim.length > 1) problem('ButtonGroup: primary 가 둘이에요', prim.length);
-    if (prim.length === 1 && kids[kids.length - 1] !== prim[0]) problem('ButtonGroup: primary 는 맨 오른쪽(마지막)이어야 해요');
+    var prim = kids.filter(function (k) { var v = k.getAttribute && k.getAttribute('data-variant'); return v === 'primary' || v === 'success' || v === 'danger'; });
+    if (prim.length > 1) problem('ButtonGroup: 주요 버튼(primary·success·danger)이 둘이에요', prim.length);
+    if (prim.length === 1 && kids[kids.length - 1] !== prim[0]) problem('ButtonGroup: 주요 버튼은 맨 오른쪽(마지막)이어야 해요');
     var el = h('div', { class: cls('ui-btn-group', o.legacy), 'data-ui': 'button-group' });
     setAttrs(el, o.attrs);
     kids.forEach(function (k) { el.appendChild(k); });

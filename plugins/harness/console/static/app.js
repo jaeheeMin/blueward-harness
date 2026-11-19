@@ -978,7 +978,7 @@
     acts.push(nbLink(it.href, '자세히 보기', 'pill line sm', 'detail'));
     if (canSess) acts.push(Button({ variant: 'secondary', legacy: 'pill line', text: '허용하고 이 세션에서 다시 묻지 않기', disabled: nb.busy, attrs: { 'data-k': 'allow_session' }, onClick: function () { nbAnswer(it, { decision: 'allow_session' }, '허락했어요. 이 세션에서는 같은 작업을 다시 묻지 않아요.'); } }));
     acts.push(deny());
-    acts.push(Button({ variant: r.risk === 'irreversible' ? 'danger' : 'primary', legacy: 'pill dark', text: verbs[0], disabled: nb.busy, attrs: { 'data-k': 'allow', 'data-color-role': N.allowRole(r) }, onClick: function () { nbAnswer(it, { decision: 'allow' }, '허락했어요.'); } }));
+    acts.push(Button({ variant: r.risk === 'irreversible' ? 'danger' : 'success', legacy: 'pill dark', text: verbs[0], disabled: nb.busy, attrs: { 'data-k': 'allow', 'data-color-role': N.allowRole(r) }, onClick: function () { nbAnswer(it, { decision: 'allow' }, '허락했어요.'); } }));
     return box.concat(ButtonGroup({ legacy: 'acts', children: acts }));
   }
   function nbQuestionBody(it) {
@@ -2564,7 +2564,7 @@
       // 시안 G-16: 막힘 [그렇게 고쳐 줘](진한) [내가 직접 볼게](테두리) [검사 원문](글자) /
       //            확인 못 함 [검사 다시 돌리기](진한) [관리자에게 알리기](테두리). 보낼 수 없는 세션이면 보내는 단추는 빼고 나머지만.
       var hkey = 'h' + String(c.t), mine = !!chatOpen[hkey], note = chatOpen['n' + String(c.t)] || '';
-      var raw = rawShow ? Button({ variant: 'ghost', legacy: 'pill line quiet-edge', text: open ? '원문 접기' : '검사 원문', attrs: { 'data-block-raw': '1', 'aria-expanded': String(open) },
+      var raw = rawShow ? Button({ variant: 'secondary', legacy: 'pill line quiet-edge', text: open ? '원문 접기' : '검사 원문', attrs: { 'data-block-raw': '1', 'aria-expanded': String(open) },
         onClick: function () { chatOpen[key] = !open; paintMsgs(cur()); } }) : null;
       // 시안 G-23: 막힘 카드 아래 "비슷한 기록 n건 — …" 한 줄(막힘 사유 낱말로 지난 기록을 찾는다). 확인 못 함 카드에는 두지 않는다.
       var simRow = cannot ? null : tb.similarRow(s, c, name + ' 막힘 ' + head1, function () { if (built) paintMsgs(cur()); });
@@ -2667,7 +2667,7 @@
       chatCache = chatNext;
       keepLeading(regions.msgsList, out);  // 앞에서부터 그대로인 칸은 건드리지 않는다(레이아웃이 뒤쪽만 다시 돈다, #793)
       regions.after.hidden = s.phase !== 'approval';
-      regions.after.replaceChildren.apply(regions.after, s.phase === 'approval' ? [Button({ variant: 'ghost', legacy: 'skiplink', text: '다시 확인하기', attrs: { 'data-recheck': '1' }, onClick: function () {
+      regions.after.replaceChildren.apply(regions.after, s.phase === 'approval' ? [Button({ variant: 'secondary', legacy: 'skiplink', text: '다시 확인하기', attrs: { 'data-recheck': '1' }, onClick: function () {
           api('POST', '/api/sessions/' + encodeURIComponent(id) + '/flow/refresh', {}).then(refetchSoon, function () {});
         } }),
         Button({ variant: 'secondary', legacy: 'pill line', href: '/', text: '다른 작업 하러 가기', attrs: { 'data-go-other': '1' }, onClick: onLinkClick })] : []);
@@ -3173,7 +3173,7 @@
         card.appendChild(ButtonGroup({ legacy: 'acts', children: [
           canSess ? Button({ variant: 'secondary', legacy: 'pill line', text: '허용하고 이 세션에서 다시 묻지 않기', disabled: busy, onClick: function () { decide('allow_session'); } }) : null,
           Button({ variant: 'secondary', legacy: 'pill line', text: verbs[1], disabled: busy, attrs: { 'data-decide': 'deny' }, onClick: function () { decide('deny'); } }),
-          Button({ variant: irrev ? 'danger' : 'primary', legacy: 'pill dark', text: verbs[0], disabled: busy, attrs: { 'data-decide': 'allow', 'data-color-role': verbs[0] === '이번만 지우기' ? 'err' : 'ok' }, onClick: function () { decide('allow'); } })] }));
+          Button({ variant: irrev ? 'danger' : 'success', legacy: 'pill dark', text: verbs[0], disabled: busy, attrs: { 'data-decide': 'allow', 'data-color-role': verbs[0] === '이번만 지우기' ? 'err' : 'ok' }, onClick: function () { decide('allow'); } })] }));
         msgs.appendChild(card);
       } else { msgs.appendChild(card); msgs.appendChild(resultBlock()); }
       finish(page, panel, msgs, 'permission', folds);
