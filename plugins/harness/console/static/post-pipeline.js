@@ -138,7 +138,7 @@
       var cls = 'po-pl-req' + (mark === 'turn' ? ' turn' : mark === 'blocked' ? ' blocked' : '');
       var line = pl ? pl.text : s ? sessLabel(st, tone) : '';
       var slim = !line;  // 아래 줄이 없는 카드(세션도 PR 도 없는 일)는 한 줄로(판정 P3) — 제목이 잘리면 전체는 title 로
-      var gl = g === 'blocked' ? '✕' : g === 'done' ? '✓' : PL.GLYPH[g] || '';
+      var gl = g === 'blocked' ? '✕' : g === 'done' ? '✓' : PL.glyphOf(g, pl ? null : tone);
       var kids = [
         h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + g, 'data-color-role': pl ? null : tone, 'aria-hidden': 'true', text: gl }),
         h('span', { class: 'po-pl-rid', text: slim ? it.dev || it.req : (it.req ? it.req + ' · ' : '') + it.dev }),  // 한 줄 카드는 번호 하나(제목 자리를 남긴다), 둘 다는 title

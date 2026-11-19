@@ -2,7 +2,6 @@
 
 - 판정 함수 단위 시험: 가짜 측정값을 넣어 통과·실패를 본다(브라우저 없이, 항상 돈다).
 - 전체 실행: 헤드리스 브라우저가 있으면 모든 화면 × 테마 × 폭을 재서 위반 0 을 확인한다. 브라우저가 없으면 '검사 못 함' 으로 건너뛴다(통과 아님).
-  지금은 규칙을 적용하는 중이라 위반이 있어도 xfail 이다(strict=False: 위반이 0 이 되면 XPASS 로 알려 준다).
 """
 from __future__ import annotations
 
@@ -554,7 +553,6 @@ def _browser_or_skip():
         pytest.skip("검사 못 함: openpyxl 이 없어 시험 콘솔 상태를 못 만듦(통과 아님)")
 
 
-@pytest.mark.xfail(strict=False, reason="UI 규칙 적용 중")
 def test_console_ui_render_has_no_violations(tmp_path):
     _browser_or_skip()
     p = subprocess.run([sys.executable, "-m", "checker.tests.console_ui.check", "--json", str(tmp_path / "out.json")], cwd=str(REPO), capture_output=True, text=True, timeout=1800)

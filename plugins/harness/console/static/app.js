@@ -1555,7 +1555,7 @@
         PS.avatar(s.id, state, { size: 'sm', name: sessionTitle(s) }), memRing(s),
         h('span', { class: 'sinfo' },
           h('span', { class: 'n', text: sessionTitle(s) }),
-          h('small', { class: 'po-ss', title: st.text, 'data-color-role': state === 'turn' ? turnTone(s) || null : st.tone === 'err' ? 'err' : null }, h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + state, 'data-color-role': state === 'turn' ? turnTone(s) || null : null, 'aria-hidden': 'true', text: PL.GLYPH[state] || '' }), PL.statusText(st.text), projectTagEl(s, tags)),
+          h('small', { class: 'po-ss', title: st.text, 'data-color-role': state === 'turn' ? turnTone(s) || null : st.tone === 'err' ? 'err' : null }, h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + state, 'data-color-role': state === 'turn' ? turnTone(s) || null : null, 'aria-hidden': 'true', text: PL.glyphOf(state, state === 'turn' ? turnTone(s) : null) }), PL.statusText(st.text), projectTagEl(s, tags)),
           bar)));
     });
     if (rows.length === (guest ? 1 : 0) && loadedOnce) list.appendChild(EmptyState({ legacy: 's-empty', text: guest ? '보는 프로젝트에는 아직 세션이 없어요.' : '아직 세션이 없어요. 새 작업을 시작하면 여기에 생겨요.' }));
@@ -2310,7 +2310,7 @@
       var ebText = (s.flowName ? s.flowName + ' · ' : '') + eb[1], ebCls = 'eb ' + (eb[0] === 'attn' ? 'attn' : eb[0] === 'accent' ? 'accent' : '');
       var stt = post ? window.BHPostLogic.stateOf(s, window.BHLogic) : '';  // Post: 눈썹 줄 앞에 상태 기호(색 + 모양)
       regions.head.replaceChildren(h('div', { class: 'ptitle' },
-        post ? h('span', { class: ebCls + ' po-eb', 'data-state': stt, 'data-color-role': eb[2] || (stt === 'turn' ? turnTone(s) || null : null) }, h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + stt, 'data-color-role': stt === 'turn' ? turnTone(s) || null : null, 'aria-hidden': 'true', text: window.BHPostLogic.GLYPH[stt] || '' }), ebText) : h('span', { class: ebCls, text: ebText }),
+        post ? h('span', { class: ebCls + ' po-eb', 'data-state': stt, 'data-color-role': eb[2] || (stt === 'turn' ? turnTone(s) || null : null) }, h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + stt, 'data-color-role': stt === 'turn' ? turnTone(s) || null : null, 'aria-hidden': 'true', text: window.BHPostLogic.glyphOf(stt, stt === 'turn' ? turnTone(s) : null) }), ebText) : h('span', { class: ebCls, text: ebText }),
         h('h1', { class: 'sess-title', title: tt, text: tt }),
         h('p', { class: 'line' }, live ? h('span', { class: 'live' }, h('i'), headline) : headline,
           el && s.status === 'running' ? h('span', { class: 'elapsed', 'data-elapsed': '1', text: ' · 경과 ' + el }) : null)));  // 모델·권한 줄은 시안에 없어 "자세히" 의 기술 정보(kv)에만 둔다
@@ -3076,7 +3076,7 @@
       if (away) line = resultOf().title;
       var awayEb = (s.flowName ? s.flowName + ' · ' : '') + (isQ ? '여기서 답하지 않은 질문' : !isQ && isPlan(req) ? '여기서 정하지 않은 계획' : '여기서 답하지 않은 승인 요청');
       page.appendChild(h('div', { class: 'ptitle' },
-        post ? h('span', { class: 'eb po-eb ' + (open ? 'attn' : ''), 'data-eb': '1', 'data-state': kind, 'data-color-role': open && !isQ ? 'warn' : null }, h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + kind, 'data-color-role': open && !isQ ? 'warn' : null, 'aria-hidden': 'true', text: window.BHPostLogic.GLYPH[kind] || '' }), away ? awayEb : ebText(isQ))
+        post ? h('span', { class: 'eb po-eb ' + (open ? 'attn' : ''), 'data-eb': '1', 'data-state': kind, 'data-color-role': open && !isQ ? 'warn' : null }, h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + kind, 'data-color-role': open && !isQ ? 'warn' : null, 'aria-hidden': 'true', text: window.BHPostLogic.glyphOf(kind, open && !isQ ? 'warn' : null) }), away ? awayEb : ebText(isQ))
           : h('span', { class: 'eb ' + (open ? 'attn' : ''), 'data-eb': '1', text: ebText(isQ) }),
         h('h1', { class: 'sess-title', title: s.title || '', text: s.title || baseName(s.cwd) || (isQ ? '질문' : '승인') }),
         h('p', { class: 'line', text: line })));

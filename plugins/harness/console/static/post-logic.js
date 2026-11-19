@@ -9,6 +9,9 @@
   var STATES = ['turn', 'blocked', 'unk', 'run', 'wait', 'done', 'idle'];
   var LABEL = { turn: '답 기다림', blocked: '막힘', unk: '확인 못 함', run: '일하는 중', wait: '승인 기다림', done: '끝남', idle: '쉬는 중' };  // 장면 번들(office-post.ts LABEL)과 같은 말 — 상태 칩·정리 줄·메모·파이프라인 카드가 다 이것을 쓴다(문구 6회차)
   var GLYPH = { turn: '!', blocked: '✕', unk: '?', done: '✓', wait: '…' };
+  // 같은 기호는 같은 색(R-BADGE-1): 「내 차례」 는 종류(색 역할)마다 기호도 다르다 — 질문·승인 ! (파랑), 경고 ⚠ (노랑), 오류 ✕ (빨강, 막힘과 같은 모양)
+  var TURN_GLYPH = { warn: '\u26A0\uFE0E', err: '✕' };
+  function glyphOf(kind, tone) { return kind === 'turn' && TURN_GLYPH[tone] ? TURN_GLYPH[tone] : GLYPH[kind] || ''; }
   /* desk = 팀과 무관한 곳(검토 3 = 리뷰 룸, 끝 4 = 완료). 0~2 는 세션의 팀 이름으로 부른다(hereTitle). 요청 화면(placeOf·sealDesk)과 차분 목록(seatName)은 장면이 세운 곳을 따른다. */
   var STATION = [
     { name: '요구사항', hint: '무엇을 만들지 쓰기' }, { name: '개발 Spec', hint: '어떻게 만들지 설계' },
@@ -295,7 +298,7 @@
   function reqFlowOf(s, d) { return reqBasisOf(s, d).flow; }
 
   var api = { TEAMS: TEAMS, teamOf: teamOf, teamFlowOf: teamFlowOf, teamBasisOf: teamBasisOf, teamCells: teamCells, stageName: stageName, atDesk: atDesk, reqFlowOf: reqFlowOf, reqBasisOf: reqBasisOf, useReqs: useReqs, SKILL_TEAM_FLOW: SKILL_TEAM_FLOW, turnLine: turnLine, turnVerb: turnVerb, projectView: projectView, FILTERS: FILTERS, byWait: byWait, filterMatch: filterMatch, filterCounts: filterCounts, statusText: statusText, hereTitle: hereTitle, seatName: seatName, infoRow: infoRow, INSP: INSP,
-    clerkLine: clerkLine, sealOf: sealOf, stampedLine: stampedLine, sealSub: sealSub, sealDesk: sealDesk, WHO: WHO, STATES: STATES, LABEL: LABEL, GLYPH: GLYPH, STATION: STATION, personOf: personOf, stateOf: stateOf, useOpenIds: useOpenIds, stationOf: stationOf, poseOf: poseOf, toneOf: toneOf };
+    clerkLine: clerkLine, sealOf: sealOf, stampedLine: stampedLine, sealSub: sealSub, sealDesk: sealDesk, WHO: WHO, STATES: STATES, LABEL: LABEL, GLYPH: GLYPH, glyphOf: glyphOf, STATION: STATION, personOf: personOf, stateOf: stateOf, useOpenIds: useOpenIds, stationOf: stationOf, poseOf: poseOf, toneOf: toneOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BHPostLogic = api;
 })(typeof window !== 'undefined' ? window : this);

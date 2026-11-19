@@ -40,7 +40,7 @@
     var redrawNow = function () {};
     var qc = kit.questionCards(function () { redrawNow(); }, function () {}, { noAvatar: true });  // 고른 값은 홈을 떠났다 와도 기억한다. 카드 머리에 사람이 이미 있다
 
-    function stMark(kind, tone) { return h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + kind, 'data-color-role': tone || null, 'aria-hidden': 'true', text: PS.GLYPH[kind] || '' }); }
+    function stMark(kind, tone) { return h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + kind, 'data-color-role': tone || null, 'aria-hidden': 'true', text: PL.glyphOf(kind, tone) }); }
 
     /* 덱에 올릴 카드: 나를 찾는 사람 — 내 차례·막힘·확인 못 함. PR 검사가 실패한 세션(고쳐야 함)도 내 차례라 카드로 올린다("고쳐야 할 내 PR" 칸은 따로 그대로 있다).
        순서는 장면과 같다: 가장 오래 기다린 사람부터, 막힘·확인 못 함도 같이 섞어(번들 group(list, 'ask') — t 오름차순, 같으면 장면 목록 순서).
