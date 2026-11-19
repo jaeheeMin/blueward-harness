@@ -108,7 +108,7 @@
       });
     });
     if (!n) return;
-    /* 지나간 일이라 띠가 아니라 알림 목록(≡)에 한 건으로 둔다. 세션이 하나면 그 세션으로 간다. */
+    /* 지나간 일이라 띠가 아니라 알림 목록(종 버튼)에 한 건으로 둔다. 세션이 하나면 그 세션으로 간다. */
     var ids = Object.keys(sids);
     handoffInfo = { n: n, closed: closed, at: Math.round(Date.now() / 1000), sid: ids.length === 1 ? ids[0] : '' };
     renderSide();
@@ -785,7 +785,7 @@
   }
 
   /* ---------- 알림 말풍선 · 팝업 · 계정 한도(#1016) ----------
-     헤더 오른쪽 알림 단추(≡)에서 꼬리가 나온 말풍선으로 가장 급한 알림 한 줄을 띄우고, 누르면 팝업이 열려 버튼으로 바로 답한다.
+     헤더 오른쪽 알림 단추(종)에서 꼬리가 나온 말풍선으로 가장 급한 알림 한 줄을 띄우고, 누르면 팝업이 열려 버튼으로 바로 답한다.
      알림의 출처는 홈 띠(buildAnn)와 같은 sideData 라 같은 알림이 두 군데 겹치지 않게 띠는 감춘다(.ann-slot[data-bubble]).
      patchChildren 이 머리줄의 옛 노드와 그 이벤트 핸들러를 남기므로, 여기 핸들러는 닫힌 값이 아니라 모듈 상태만 읽는다. */
   var curNotices = [], bubbleItem = null, dismissed = readDismissed();
@@ -868,7 +868,7 @@
      말풍선을 누르면 그 알림이 팝업으로 열린다. 옆 단추(Sauce ✕ · Post 「나중에」)는 그 알림을 말풍선에서만 접는다(dismissBubble):
      알림 목록에는 남고(단추의 점·건수도 그대로), 다음 알림이 있으면 그게 뜨며, 이 탭을 닫으면 잊는다(sessionStorage). 지우거나 읽음으로 바꾸지 않는다.
      Post 는 종류의 역할 색(data-color-role) · 아이콘 · 이름표 · 남은 건수 · › 를 그린 버튼 모양이다(theme-post.css 「알림 말풍선」). */
-  var NB_LATER = '말풍선에서만 접어요. 알림 목록(≡)에는 남아 있어요';
+  var NB_LATER = '말풍선에서만 접어요. 알림 목록(종 버튼)에는 남아 있어요';
   function noticeHost() {
     var n = curNotices.length, it = bubbleItem, post = isPostTheme(), top = curNotices[0];
     var open = function (e) { openNotices(bubbleItem && bubbleItem.id, headEl.querySelector('.nb-btn') || e.currentTarget); };
@@ -906,27 +906,26 @@
   /* 팝업(#1016): 알림 한 건씩 보고 버튼으로 바로 답한다. 승인·질문은 승인 화면(requestView)과 같은 API 를 부른다. */
   /* flashFor/errFor: 응답 결과 안내는 그 응답을 보낸 알림에만 붙는다. own: 내가 답해서 목록에서 사라진 알림 id(→ 말없이 다음으로).
      gone: 다른 곳에서 처리돼 사라진 알림을 보고 있을 때(잠깐 단추를 막고 안내한 뒤 다음으로). shownId: 지금 그려 둔 알림 id. */
-  var nb = { open: false, id: null, idx: 0, err: '', errFor: '', flash: '', flashFor: '', busy: false, picked: {}, own: '', gone: false, goneTimer: null, shownId: null, back: null, dlg: null, release: null, opener: null };
+  var nb = { open: false, id: null, idx: 0, err: '', errFor: '', flash: '', flashFor: '', busy: false, picked: {}, own: '', gone: false, goneTimer: null, shownId: null, back: null, dlg: null, dialog: null, opener: null };
   var GONE_LOCK_MS = 1000;
   function openNotices(id, opener) {
     closeNotices(true);
     nb.open = true; nb.id = id || (curNotices[0] && curNotices[0].id) || null; nb.err = ''; nb.errFor = ''; nb.flash = ''; nb.flashFor = ''; nb.busy = false; nb.picked = {}; nb.own = ''; nb.gone = false; nb.shownId = null; nb.opener = opener || null;
-    nb.dlg = h('div', { class: 'nb-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nb-h' });
-    nb.back = h('div', { class: 'nb-back' }, nb.dlg);
-    document.body.appendChild(nb.back);
+    // 키보드 약속은 UI.Dialog 가 맡는다(R-DIALOG-1): 처음 초점은 제목(Enter 한 번에 승인되지 않게), Tab 가둠, 뒤 화면 inert, Esc·바깥 클릭 닫기. 안은 drawNotice 가 그린다(bare)
+    nb.dialog = UI.Dialog({ bare: true, titleId: 'nb-h', legacy: 'nb-dialog', backLegacy: 'nb-back', dirty: function () { return false; },
+      opener: function () { return (headEl && headEl.querySelector('.nb-btn')) || nb.opener; },  // 연 곳으로 초점을 돌려준다
+      onClose: function () { closeNotices(true); } });
+    nb.dlg = nb.dialog.panel; nb.back = nb.dialog.el;
     drawNotice();
-    // 키보드 약속은 확인 대화상자와 같은 함수(BHTrap): 처음 초점은 제목(Enter 한 번에 승인되지 않게), Tab 가둠, 뒤 화면 inert, Esc·바깥 클릭 닫기
-    nb.release = window.BHTrap(nb.dlg, { initial: nb.dlg.querySelector('#nb-h') || nb.dlg, backdrop: nb.back, onClose: function () { closeNotices(); }, returnTo: null });
+    nb.dialog.open();
   }
   function closeNotices(quiet) {
     if (!nb.open) return;
     nb.open = false;
     clearTimeout(nb.goneTimer); nb.gone = false;
-    if (nb.release) nb.release(true);
-    nb.release = null;
-    if (nb.back && nb.back.parentNode) nb.back.parentNode.removeChild(nb.back);
-    nb.back = nb.dlg = null;
-    if (!quiet) { var b = (headEl && headEl.querySelector('.nb-btn')) || nb.opener; if (b) b.focus(); }  // 연 곳으로 초점을 돌려준다
+    var d = nb.dialog;
+    nb.dialog = nb.back = nb.dlg = null;
+    if (d) d.close(!!quiet);  // quiet 가 아니면 연 곳으로 초점이 돌아간다
   }
   function nbMove(step) {
     var n = curNotices.length; if (n < 2 || nb.busy || nb.gone) return;  // 답을 보내는 동안·잠긴 동안은 넘기지 않는다
@@ -1048,10 +1047,10 @@
     box.appendChild(h('div', { class: 'nb-head' },
       h('h2', { id: 'nb-h', tabindex: '-1', text: '알림' }),
       items.length > 1 ? h('span', { class: 'nb-pager' },
-        IconButton({ icon: 'back', label: '뒤로', size: 32, legacy: 'nb-nav', attrs: { 'data-k': 'prev', 'aria-label': '이전 알림', title: '이전 알림', disabled: locked }, onClick: function () { nbMove(-1); } }),
+        IconButton({ icon: 'back', label: '이전', size: 32, legacy: 'nb-nav', attrs: { 'data-k': 'prev', 'aria-label': '이전 알림', title: '이전 알림', disabled: locked }, onClick: function () { nbMove(-1); } }),
         h('span', { class: 'nb-count', 'data-nb-count': '1', text: (gone ? '·' : idx + 1) + '/' + items.length }),
         IconButton({ icon: 'chev', label: '다음', size: 32, legacy: 'nb-nav', attrs: { 'data-k': 'next', 'aria-label': '다음 알림', title: '다음 알림', disabled: locked }, onClick: function () { nbMove(1); } })) : null,
-      IconButton({ icon: 'close', label: '닫기', size: 32, legacy: 'nb-close', attrs: { 'data-k': 'close', 'aria-label': '알림 창 닫기', title: '알림 창 닫기 (Esc)' }, onClick: function () { closeNotices(); } })));
+      IconButton({ icon: 'close', label: '닫기', size: 32, legacy: 'nb-close', attrs: { 'data-k': 'close', title: '닫기 (Esc)' }, onClick: function () { closeNotices(); } })));
     // 응답 결과 안내는 그 응답을 보낸 알림에만 붙는다(그 알림이 사라졌으면 다음 알림 위에 한 번 보인다)
     if (nb.flash && !gone && (nb.flashFor === nb.id || !items.some(function (x) { return x.id === nb.flashFor; }))) box.appendChild(h('p', { class: 'nb-flash', role: 'status', text: nb.flash }));
     box.appendChild(h('div', { class: 'nb-body' }, gone ? h('p', { class: 'nb-flash', role: 'status', 'data-nb-gone': '1', text: '이 알림은 이미 처리됐어요. 다음 알림을 불러올게요.' })
@@ -1602,7 +1601,7 @@
 
   /* ---------- 홈과 갈래 화면 조각(flow-ui.js) ---------- */
   var ui = window.BHFlowUI.create({
-    h: h, clear: clear, api: api, qs: qs, listOf: listOf, icon: icon, link: link, go: go, sessions: { values: scopedSessions }, requests: requests,  // 홈·산출물은 Post 에서 고른 프로젝트의 세션만(#1070)
+    h: h, clear: clear, api: api, qs: qs, listOf: listOf, icon: icon, link: link, linkButton: linkButton, go: go, sessions: { values: scopedSessions }, requests: requests,  // 홈·산출물은 Post 에서 고른 프로젝트의 세션만(#1070)
     baseName: baseName, fmtSize: fmtSize, clock: clock, safeHttp: safeHttp, mergeSession: mergeSession, refreshSession: refreshSession,
     kindOf: kindOf, isPlan: isPlan, skillLabel: skillLabel, requestTitle: requestTitle, topline: topline,
     startNew: function (text) { if (text && text.trim()) draft.text = text.trim(); go('/new'); }, stateBox: stateBox, loadingBox: loadingBox,
@@ -1661,7 +1660,7 @@
   /* Post 의 오늘 화면(post-home.js). 틀(레일·위쪽 줄)은 renderSide 가 맡고 여기는 본문만 그린다. 장면은 "지금 세션들" 패널 안에 붙는다. */
   var postHome = null;
   function postHomeView(root) {
-    if (!postHome) postHome = window.BHPostHome.create({ h: h, clear: clear, link: link, L: window.BHLogic, home: ui.homeKit, questionCards: questionCards, kindOf: kindOf, isPlan: isPlan, turnTone: turnTone,
+    if (!postHome) postHome = window.BHPostHome.create({ h: h, clear: clear, link: link, linkButton: linkButton, L: window.BHLogic, home: ui.homeKit, questionCards: questionCards, kindOf: kindOf, isPlan: isPlan, turnTone: turnTone,
       sceneList: sceneList, projectTag: function (s) { return projectTagEl(s); }, requestTitle: requestTitle, skillLabel: skillLabel, waited: function (v) { var m = minutesSince(v); return m != null && m >= 1440 ? Math.floor(m / 1440) + '일째' : waitedText(v).replace(/^ · /, ''); }, projectOf: function () { var pj = postProject(); return pj ? pj.name : projectWant && projectWant.all ? '모든 저장소' : projectOf(); },  // 날짜 줄: 고른 프로젝트(#1070). 모든 저장소를 보면 그렇게(첫 세션 폴더 이름으로 채우지 않는다)  // Post 홈 덱·메모: 하루가 넘으면 "72시간째" 대신 "3일째"
       loaded: function () { return loadedOnce && (repos.tried || !isPostTheme()); }, conn: function () { return conn.state; }, stateBox: stateBox, loadingBox: loadingBox });  // 저장소 판정 전에는 거르기 전 숫자를 그리지 않는다(#1070)
     var sceneHost = h('div', { class: 'po-stage', hidden: true });
@@ -1700,13 +1699,13 @@
       root.appendChild(stateBox('warn', '파이프라인은 Cozy Office 테마에서 보여요', '설정에서 테마를 Cozy Office 로 바꾸면 요구사항이 어느 칸에 있는지 볼 수 있어요.', linkButton('/', { variant: 'primary', legacy: 'btn', text: '처음 화면으로' })));
       return null;
     }
-    if (!postPipe) postPipe = window.BHPostPipeline.create({ h: h, clear: clear, link: link, api: api, qs: qs, L: window.BHLogic, PL: window.BHPostLogic,
+    if (!postPipe) postPipe = window.BHPostPipeline.create({ h: h, clear: clear, link: link, linkButton: linkButton, api: api, qs: qs, L: window.BHLogic, PL: window.BHPostLogic,
       sessions: scopedSessions, turnTone: turnTone, loaded: function () { return loadedOnce && repos.tried; }, loadingBox: loadingBox,  // 저장소 판정 뒤에 읽는다(거르기 전 저장소까지 읽지 않게, #1070)
       home: function () { var pj = postProject(); return pj ? pj.path : ''; } });
     return postPipe.view(root);
   }
   /* 문제·해결 기록 화면(trouble.js) */
-  var tb = window.BHTrouble.create({ h: h, clear: clear, api: api, qs: qs, link: link, go: go, safeHttp: safeHttp, loadingBox: loadingBox });
+  var tb = window.BHTrouble.create({ h: h, clear: clear, api: api, qs: qs, link: link, linkButton: linkButton, go: go, safeHttp: safeHttp, loadingBox: loadingBox });
   function troubleList(root) { return tb.listView(root); }
   function troubleNew(root) { return tb.newView(root, { draft: route.draft }); }
   function troubleItem(root) { return tb.itemView(root, route.repo, route.number); }
@@ -1752,8 +1751,9 @@
       return h('div', { class: 'ask', 'data-ask': rid },
         askHead(r, opts),
         h('b', { text: r ? requestTitle(r) : '확인해야 할 요청이 있어요' }),
-        h('span', { class: 'sub', text: r ? (q ? 'AI가 물어본 게 있어요. 답하면 이어서 일해요.' : el ? 'AI가 쓰는 연결 도구가 값을 물어봐요. 답하면 이어서 일해요.' : isPlan(r) ? 'AI가 계획을 세웠어요. 읽어 보고 진행할지 정해 주세요.' : 'AI가 허락을 기다려요. 확인하고 정해 주세요.') : '요청 내용을 불러오는 중이거나 읽지 못했어요.' }),
-        h('div', { class: 'acts' }, link('/r/' + encodeURIComponent(rid), { class: 'pill acc', text: r ? (q || el ? '답하기' : isPlan(r) ? '계획 보기' : '승인하기') : '열기' })));
+        (r ? h('span', { class: 'sub', text: q ? 'AI가 물어본 게 있어요. 답하면 이어서 일해요.' : el ? 'AI가 쓰는 연결 도구가 값을 물어봐요. 답하면 이어서 일해요.' : isPlan(r) ? 'AI가 계획을 세웠어요. 읽어 보고 진행할지 정해 주세요.' : 'AI가 허락을 기다려요. 확인하고 정해 주세요.' })
+          : Notice({ role: 'neutral', legacy: 'sub', inline: true, text: '요청 내용을 불러오는 중이거나 읽지 못했어요.' })),
+        h('div', { class: 'acts' }, linkButton('/r/' + encodeURIComponent(rid), { variant: 'primary', legacy: 'pill acc', text: r ? (q || el ? '답하기' : isPlan(r) ? '계획 보기' : '승인하기') : '열기' })));
     }
     // 시안 G-13: 질문은 대화 안에서 바로 고른다. 질문이 하나이고 하나만 고르는 것이면 보기를 누르는 순간 답이 간다.
     // 여러 개를 묻거나 여러 개를 고르게 하면 모두 고른 뒤 [답 보내기]. 직접 적은 답은 [직접 적어 답하기](/r/…)에서.
@@ -1855,7 +1855,7 @@
     function draw() {
       var s = cur();
       if (!built) {
-        if (errored && errored.status === 404) { clear(root); root.appendChild(stateBox('warn', '세션을 찾을 수 없어요', '이미 끝났거나 목록에서 지워진 세션이에요.', link('/', { class: 'btn', text: '처음 화면으로' }))); return; }
+        if (errored && errored.status === 404) { clear(root); root.appendChild(stateBox('warn', '세션을 찾을 수 없어요', '이미 끝났거나 목록에서 지워진 세션이에요.', linkButton('/', { variant: 'primary', legacy: 'btn', text: '처음 화면으로' }))); return; }
         if (errored && !s.id) { clear(root); root.appendChild(stateBox('warn', '세션을 불러오지 못했어요', errored.message, Button({ variant: 'primary', legacy: 'btn', text: '다시 시도하기', onClick: function () { errored = null; fetchDetail(); } }))); return; }
         if (!s.id) { clear(root); root.appendChild(loadingBox('세션을 불러오는 중이에요.')); return; }
         build();
@@ -2536,7 +2536,7 @@
         if (open) card.appendChild(h('span', { class: 'sm mono', 'data-api-raw': '1', text: MS(n.raw) }));
         // 혼자 있는 단추라 테두리를 둔다(quiet-edge 는 다른 단추와 나란할 때만 글자 단추로 읽힌다, #900)
         card.appendChild(ButtonGroup({ legacy: 'acts', children: [Button({ variant: 'secondary', legacy: 'pill line', attrs: { 'data-api-more': '1', 'aria-expanded': String(open) },
-          text: open ? '자세히 접기' : '자세히', onClick: function () { chatOpen[key] = !open; paintMsgs(cur()); } })] }));
+          text: open ? '자세히 접기' : '자세히 보기', onClick: function () { chatOpen[key] = !open; paintMsgs(cur()); } })] }));
       }
       return card;
     }
@@ -2567,7 +2567,7 @@
       // 시안 G-16: 막힘 [그렇게 고쳐 줘](진한) [내가 직접 볼게](테두리) [검사 원문](글자) /
       //            확인 못 함 [검사 다시 돌리기](진한) [관리자에게 알리기](테두리). 보낼 수 없는 세션이면 보내는 단추는 빼고 나머지만.
       var hkey = 'h' + String(c.t), mine = !!chatOpen[hkey], note = chatOpen['n' + String(c.t)] || '';
-      var raw = rawShow ? Button({ variant: 'secondary', legacy: 'pill line quiet-edge', text: open ? '원문 접기' : '검사 원문', attrs: { 'data-block-raw': '1', 'aria-expanded': String(open) },
+      var raw = rawShow ? Button({ variant: 'secondary', legacy: 'pill line quiet-edge', text: open ? '원문 접기' : '검사 원문 보기', attrs: { 'data-block-raw': '1', 'aria-expanded': String(open) },
         onClick: function () { chatOpen[key] = !open; paintMsgs(cur()); } }) : null;
       // 시안 G-23: 막힘 카드 아래 "비슷한 기록 n건 — …" 한 줄(막힘 사유 낱말로 지난 기록을 찾는다). 확인 못 함 카드에는 두지 않는다.
       var simRow = cannot ? null : tb.similarRow(s, c, name + ' 막힘 ' + head1, function () { if (built) paintMsgs(cur()); });
@@ -2617,7 +2617,7 @@
       if (s.chatPartial) out.push(h('p', { class: 'quiet', 'data-chat-partial': '1', text: '터미널에서 한 대화는 내 말과 AI 마지막 답만 보여요.' }));
       if (items.length > CHAT_FOLD) {
         out.push(Button({ variant: 'secondary', size: 'sm', legacy: 'disclose', icon: 'chev', attrs: { 'data-chat-fold': '1', 'aria-expanded': String(chatAll) },
-          text: chatAll ? '앞 대화 접기' : '… 앞 대화 ' + hidden + '개 접힘', onClick: function () { chatAll = !chatAll; paintMsgs(cur()); } }));
+          text: chatAll ? '앞 대화 접기' : '앞 대화 ' + hidden + '개 펼치기', onClick: function () { chatAll = !chatAll; paintMsgs(cur()); } }));
       }
       items.slice(hidden).forEach(function (c) {
         var el = c.role === 'me' ? chatMe(c) : c.role === 'ai' ? chatAi(c) : c.role === 'req' ? chatReq(c, s, drawn) : c.role === 'block' ? chatBlock(c, s) : c.role === 'note' ? chatNote(c) : null;
@@ -2893,7 +2893,7 @@
     if (isUrl) {
       // 주소는 글자로 보이고, 누를 곳은 [주소 열기] 단추로 따로 둔다(회색 글자 링크는 누를 수 있는지 안 보여서, 558 지적)
       top.appendChild(h('span', { class: 'sub mono', 'data-elicit-url': '1', text: href || String(info.url || '') }));
-      top.appendChild(href ? h('div', { class: 'acts' }, h('a', { class: 'pill line', href: href, target: '_blank', rel: 'noopener noreferrer', 'data-elicit-open': '1', text: '주소 열기' }))
+      top.appendChild(href ? h('div', { class: 'acts' }, Button({ href: href, variant: 'secondary', legacy: 'pill line', attrs: { target: '_blank', rel: 'noopener noreferrer', 'data-elicit-open': '1' }, text: '주소 열기' }))
         : h('span', { class: 'note-attn', role: 'alert', text: cantOpen ? '열 수 없는 주소예요. 마칠 수 없으니 거절하거나 닫아 주세요.' : '열 수 없는 주소예요' }));
       if (href) top.appendChild(h('span', { class: 'sub', text: '주소를 열어 마친 다음 [다 했어요]를 눌러 주세요.' }));
     }
@@ -2963,7 +2963,7 @@
       clear(root);
       post = isPostTheme() && !!window.BHPostSession;
       if (!req) {
-        if (errored && errored.status === 404) return root.appendChild(stateBox('warn', '요청을 찾을 수 없어요', '이미 지나간 요청이거나 콘솔이 다시 시작되어 기록이 없어요.', link('/', { class: 'btn', text: '처음 화면으로' })));
+        if (errored && errored.status === 404) return root.appendChild(stateBox('warn', '요청을 찾을 수 없어요', '이미 지나간 요청이거나 콘솔이 다시 시작되어 기록이 없어요.', linkButton('/', { variant: 'primary', legacy: 'btn', text: '처음 화면으로' })));
         if (errored) return root.appendChild(stateBox('warn', '요청을 불러오지 못했어요', errored.message, Button({ variant: 'primary', legacy: 'btn', text: '다시 시도하기', onClick: function () { errored = null; draw(); fetchReq(); } })));
         return root.appendChild(loadingBox('요청을 불러오는 중이에요.'));
       }
@@ -3981,7 +3981,7 @@
     function folderBar(page) {
       // 시안 G-05: 작은 muted 한 줄 + 오른쪽 작업 시작 단추. 목록은 [바꾸기]·[고르기] 를 눌러야 펼친다(폴더 없이 작업 시작을 누를 때도 펼침).
       var bar = h('span', { class: 'folder-bar', title: draft.cwd || null },
-        !draft.cwd && recent === null ? Loading({ legacy: 'k', text: '작업 폴더를 불러오는 중이에요.' }) : h('span', { class: 'k', text: draft.cwd ? '작업 폴더는 이 프로젝트로 자동으로 정해져요.' : '작업 폴더를 골라 주세요.' }),
+        !draft.cwd && recent === null ? Loading({ legacy: 'k', inline: true, text: '작업 폴더를 불러오는 중이에요.' }) : h('span', { class: 'k', text: draft.cwd ? '작업 폴더는 이 프로젝트로 자동으로 정해져요.' : '작업 폴더를 골라 주세요.' }),
         Button({ variant: 'secondary', size: 'sm', legacy: 'textbtn', attrs: { id: isPostTheme() ? 'folder-toggle' : null, 'data-folder-toggle': '', 'aria-expanded': String(picking) }, text: picking ? '닫기' : (draft.cwd ? '바꾸기' : '고르기'), onClick: function () { picking = !picking; draw(); } }));
       if (!picking) return bar;
       var box = h('div', { class: 'folder-pick' });
@@ -4058,8 +4058,7 @@
         clear(refRow);
         draft.refs.forEach(function (p) {
           refRow.appendChild(h('span', { class: 'ref-chip' }, h('span', { class: 'nm', text: p }),
-            // ui-allow R-BTN-1: 칩 안의 작은 빼기 단추. ICON_MEANINGS 에 '빼기' 짝이 없어 IconButton 으로 못 바꿨다(보고)
-            h('button', { type: 'button', class: 'ref-x', 'aria-label': '빼기: ' + p, text: '×', onClick: function () {
+            IconButton({ icon: 'close', label: '빼기', size: 32, legacy: 'ref-x', attrs: { 'aria-label': '빼기: ' + p, title: '빼기: ' + p }, onClick: function () {
               var m = mentionOf(p), at = draft.text.indexOf(m);
               if (at >= 0) { var end = at + m.length; if (draft.text.charAt(end) === ' ') end++; setFieldValue(brief, draft.text.slice(0, at) + draft.text.slice(end), at); }
               paintRefs();
@@ -4177,8 +4176,7 @@
       if (!cands.length) sec.appendChild(EmptyState({ legacy: 'empty-line', text: '이 폴더에서 관련 자료를 찾지 못했어요. 직접 고르거나 그대로 진행할 수 있어요.' }));
       draft.picked.filter(function (p) { return cp.indexOf(p) < 0; }).forEach(function (p) {
         sec.appendChild(h('div', { class: 'srow2' }, h('span', { class: 'lm', title: p, text: '직접 추가 · ' + baseName(p) }),
-          // ui-allow R-BTN-1: 줄 안의 작은 빼기 단추. ICON_MEANINGS 에 '빼기' 짝이 없어 IconButton 으로 못 바꿨다(보고)
-          h('button', { type: 'button', class: 'iconbtn', 'data-extra-x': '1', 'aria-label': p + ' 빼기', onClick: function () { dropExtra(p); } }, icon('close', 14))));
+          IconButton({ icon: 'close', label: '빼기', size: 32, legacy: 'iconbtn', attrs: { 'data-extra-x': '1', 'aria-label': p + ' 빼기', title: p + ' 빼기' }, onClick: function () { dropExtra(p); } })));
       });
       sec.appendChild(ButtonGroup({ legacy: 'srow2 more-row', children: [Button({ variant: 'secondary', size: 'sm', legacy: 'textbtn', attrs: { 'data-more-paths': '1', 'aria-expanded': String(browsing) }, text: browsing ? '폴더 닫기' : '다른 자료 직접 고르기', onClick: function () { browsing = !browsing; if (browsing) loadFs(); else draw(); } })] }));
       if (browsing) sec.appendChild(drawBrowser());
@@ -4230,8 +4228,7 @@
       var box = h('div', { class: 'browser' });
       var root0 = baseName(draft.cwd) || draft.cwd;
       box.appendChild(h('div', { class: 'browser-bar' },
-        // ui-allow R-BTN-1: 위 폴더로 가는 ← 단추. ICON_MEANINGS 의 back 에 '상위 폴더' 짝이 없어 IconButton 으로 못 바꿨다(보고)
-        dir ? h('button', { type: 'button', class: 'iconbtn', 'aria-label': '상위 폴더', onClick: function () { dir = dir.indexOf('/') >= 0 ? dir.slice(0, dir.lastIndexOf('/')) : ''; loadFs(); } }, icon('back', 15)) : null,
+        dir ? IconButton({ icon: 'back', label: '상위 폴더', size: 32, legacy: 'iconbtn', onClick: function () { dir = dir.indexOf('/') >= 0 ? dir.slice(0, dir.lastIndexOf('/')) : ''; loadFs(); } }) : null,
         h('span', { text: root0 + (dir ? '/' + dir : '') })));
       if (fsRows === null) { box.appendChild(Loading({ legacy: 'msg', text: '불러오는 중이에요.' })); return box; }
       if (fsErr) box.appendChild(h('p', { class: 'msg', role: alertRole(), 'data-alert': '1', text: '폴더를 열지 못했어요: ' + fsErr }));

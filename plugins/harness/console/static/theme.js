@@ -1,4 +1,4 @@
-/* 글자 크기·테마와 저장소 도구. head 에서 동기로 불러 첫 페인트 전에 적용한다. 기본 색(Sauce)은 app.css 의 :root, 다른 테마는 html[data-theme] 아래 파일이 덮는다. */
+/* 글자 크기·테마와 저장소 도구. head 에서 동기로 불러 첫 페인트 전에 적용한다. Sauce 의 기본 색은 app.css 의 :root, 다른 테마는 html[data-theme] 아래 파일이 덮는다. */
 (function () {
   'use strict';
   // 시안(가 G-19)대로 작게/보통/크게, 보통 = 배율 없음(#721). 옛 키 bh-scale(보통이 1.15 였다)은 읽지 않아
@@ -7,13 +7,13 @@
   var SCALES = [['작게', '0.9'], ['보통', '1'], ['크게', '1.15']];
   var DEFAULT_SCALE = '1';
 
-  // 테마(#1013): sauce 가 기본이고 모르는 값은 sauce 로 본다. html[data-theme] 으로 걸고, 바뀌면 bh-theme 이벤트를 쏜다(장면이 새로 고침 없이 붙고 떨어진다).
+  // 테마(#1013): Cozy Office(post)가 기본이고 모르는 값도 post 로 본다. 저장된 값(bh-theme)이 있으면 그대로다. html[data-theme] 으로 걸고, 바뀌면 bh-theme 이벤트를 쏜다(장면이 새로 고침 없이 붙고 떨어진다).
   var THEME_KEY = 'bh-theme';
   var THEMES = [
-    { id: 'sauce', name: 'Sauce', tagline: '기본 · 어두운 바탕에 초록 강조' },
+    { id: 'sauce', name: 'Sauce', tagline: '어두운 바탕에 초록 강조' },
     { id: 'post', name: 'Cozy Office', tagline: '사무실 · 세션이 팀 자리에 앉아 일해요', mode: 'light' }
   ];
-  var DEFAULT_THEME = 'sauce';
+  var DEFAULT_THEME = 'post';
 
   // Post 전용 설정(D단계): 효과 강도(bh-fx: 0 차분 · 1 보통 · 2 화려)와 밝기(bh-mode: auto = 테마 기본 · light · dark).
   // 테마 기본 = 시안 applyPrefs 대로 그 테마의 기본 밝기(Post 는 밝게)이고 운영체제 설정은 따르지 않는다.

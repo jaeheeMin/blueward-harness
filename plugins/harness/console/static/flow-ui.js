@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var UI = window.UI;
-  var CHIP_ROLE = { ok: 'success', warn: 'warning', unk: 'unknown', err: 'danger', fail: 'danger' };  // 옛 칩 톤 -> Chip 역할. 글에 기호가 이미 있어 Chip 이 기호를 더 붙이지 않는다(symbol '')
-  function chipOf(tone, text, title, legacy) { return UI.Chip({ role: CHIP_ROLE[tone] || 'neutral', symbol: '', text: text, legacy: legacy, attrs: title ? { title: title } : null }); }
+  var CHIP_ROLE = { ok: 'success', warn: 'warning', unk: 'unknown', err: 'danger', fail: 'danger' };  // 옛 칩 톤 -> Chip 역할. 글에 기호가 이미 있으면 Chip 이 더 붙이지 않고, 없으면 Cozy Office 에서만 역할 기호를 붙인다
+  function chipOf(tone, text, title, legacy) { return UI.Chip({ role: CHIP_ROLE[tone] || 'neutral', text: text, legacy: legacy, attrs: title ? { title: title } : null }); }
 
   var CACHE_MS = 60000;  // 서버 server.py CACHE_SECONDS(60초)와 같다. 더 짧게 물어도 서버가 같은 답을 주고, 더 길면 서버보다 오래 묵는다(#1027)
   var MY_PRS_POLL_MS = CACHE_MS + 1000;  // 홈이 열려 있는 동안 내 PR 상태를 다시 읽는 간격. 서버·프런트 캐시가 모두 끝난 뒤에 묻는다(D8)
@@ -18,47 +18,6 @@
   var HARNESS_PREFIX = '/harness:';
 
   window.BHFlowUI = { create: create };
-  window.BHTrap = trapDialog;
-
-  /* 대화상자 키보드 약속(R-DIALOG-1) — 테마와 상관없이 모든 대화상자가 이 함수 하나를 쓴다. 나중에 Dialog 컴포넌트가 이 함수를 부른다.
-     box: 대화상자 상자. o.initial: 처음 초점(없으면 box 자체). o.onClose: Esc·바깥 클릭이 부른다. o.returnTo: 닫을 때 초점을 돌려줄 곳.
-     o.backdrop: 바깥 클릭을 받을 바탕. o.dirty(): true 면(입력 중인 글) 바깥 클릭을 무시한다. o.inert: 뒤 화면 노드(기본 #app).
-     돌려주는 release(quiet) 는 약속을 풀고 초점을 돌려준다(quiet 면 돌려주지 않는다). */
-  var FOCUSABLE = 'button, a[href], input, textarea, select, [tabindex]';
-  function trapDialog(box, o) {
-    o = o || {};
-    var behind = o.inert === undefined ? document.getElementById('app') : o.inert;
-    function tabbables() {
-      return Array.prototype.slice.call(box.querySelectorAll(FOCUSABLE)).filter(function (x) { return !x.disabled && !x.hidden && x.getAttribute('tabindex') !== '-1' && x.getClientRects().length; });
-    }
-    function onKey(e) {
-      if (e.isComposing) return;
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (o.onClose) o.onClose(); return; }
-      if (e.key !== 'Tab') return;
-      var f = tabbables(), cur = document.activeElement, inside = box.contains(cur);
-      if (!f.length) { e.preventDefault(); box.focus(); return; }
-      var at = f.indexOf(cur);  // 제목·상자처럼 Tab 순서에 없는 곳에서 시작하면 at 이 -1
-      if (e.shiftKey ? (!inside || at <= 0) : (!inside || at === f.length - 1)) { e.preventDefault(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); }
-    }
-    function onDown(e) {
-      if (e.target !== o.backdrop) return;
-      if (o.dirty && o.dirty()) return;  // 쓰던 글이 있으면 바깥 클릭으로 날리지 않는다
-      if (o.onClose) o.onClose();
-    }
-    document.addEventListener('keydown', onKey, true);
-    if (o.backdrop) o.backdrop.addEventListener('mousedown', onDown);
-    if (behind) behind.setAttribute('inert', '');
-    if (!box.hasAttribute('tabindex')) box.setAttribute('tabindex', '-1');
-    var first = o.initial || box;
-    if (first && first.focus) first.focus();
-    return function release(quiet) {
-      document.removeEventListener('keydown', onKey, true);
-      if (o.backdrop) o.backdrop.removeEventListener('mousedown', onDown);
-      if (behind) behind.removeAttribute('inert');
-      var back = o.returnTo;
-      if (!quiet && back && back.isConnected && back.focus) back.focus();
-    };
-  }
 
   function create(kit) {
     var L = window.BHLogic;
@@ -137,41 +96,35 @@
     function goneNote(n) { return n + '개 세션은 작업 폴더가 없어져서(지운 폴더 등) 문서를 읽지 못했어요. 그 세션의 문서는 목록에 없어요.'; }
     function folderName(s) { return kit.baseName(s.cwd) || '폴더 모름'; }
 
-    /* 대화상자: 확인·취소. body 는 노드 목록, validate 는 오류 글을 돌려준다. */
+    /* 대화상자: 확인·취소. body 는 노드 목록, validate 는 오류 글을 돌려준다. 키보드 약속은 UI.Dialog 가 맡는다(R-DIALOG-1). */
     var openModal = null;
     function closeModal(quiet) {
       if (!openModal) return;
       var m = openModal;
       openModal = null;
-      m.release(quiet);
-      if (m.el.parentNode) m.el.parentNode.removeChild(m.el);
+      m.close(quiet);
     }
     function modal(o) {
       closeModal(true);
-      var opener = document.activeElement;
       var err = h('p', { class: 'note-attn', role: 'alert', hidden: true });
-      var ok = h('button', { type: 'button', class: 'btn primary', text: o.confirmText || '확인하기', onClick: function () {
+      var dlg = null;
+      var ok = UI.Button({ variant: 'primary', legacy: 'btn primary', text: o.confirmText || '확인하기', onClick: function () {
         var bad = o.validate ? o.validate() : '';
         if (bad) { err.textContent = bad; err.hidden = false; return; }
         var run = o.onConfirm;
         closeModal();
         if (run) run();
       } });
-      function dismiss() { closeModal(); if (o.onCancel) o.onCancel(); }  // 취소 버튼·✕·Esc·바깥 클릭
+      var cancel = UI.Button({ variant: 'secondary', legacy: 'btn', text: '취소하기', onClick: function () { dlg.dismiss(); } });  // 취소 버튼·✕·Esc·바깥 클릭은 모두 dismiss
       var extras = o.extra ? o.extra(ok) : [];
-      var title = h('h2', { id: 'modal-h', class: 'sect-h modal-h', tabindex: '-1', text: o.title });
-      var box = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'modal-h' },
-        h('div', { class: 'modal-head' }, title,
-          h('button', { type: 'button', class: 'modal-x', 'aria-label': '닫기', title: '닫기 (Esc)', onClick: dismiss }, h('span', { 'aria-hidden': 'true', text: '✕' }))),
-        o.body, err,
-        h('div', { class: 'btn-row mt-24' }, h('button', { type: 'button', class: 'btn', text: '취소하기', onClick: dismiss }), extras, ok));
-      var el = h('div', { class: 'modal-back' }, box);
-      document.body.appendChild(el);
-      var release = window.BHTrap(box, {
-        initial: title, backdrop: el, onClose: dismiss, returnTo: opener,
-        dirty: function () { return Array.prototype.some.call(box.querySelectorAll('textarea, input'), function (x) { return !x.readOnly && !x.disabled && String(x.value).trim() !== ''; }); }
+      dlg = UI.Dialog({
+        title: o.title, body: [o.body, err], actions: [cancel].concat(extras, [ok]),
+        legacy: 'modal', backLegacy: 'modal-back', headLegacy: 'modal-head', titleLegacy: 'sect-h modal-h', closeLegacy: 'modal-x', closeTitle: '닫기 (Esc)', actionsLegacy: 'btn-row mt-24',
+        dirty: function () { return Array.prototype.some.call(dlg.panel.querySelectorAll('textarea, input'), function (x) { return !x.readOnly && !x.disabled && String(x.value).trim() !== ''; }); },
+        onClose: function (how) { if (openModal === dlg) openModal = null; if (how === 'dismiss' && o.onCancel) o.onCancel(); }
       });
-      openModal = { el: el, release: release };
+      openModal = dlg;
+      dlg.open();
     }
 
     /* ---------- 순서 막대 ---------- */
@@ -906,7 +859,7 @@
         }
         var acts = [];
         // 양식으로 뽑기는 머리와 미리보기 줄에 이미 있어 여기서는 되풀이하지 않는다
-        if (DL_EXT.test(f.path)) acts.push(h('a', { class: 'pill line sm', href: '/api/sessions/' + sid(s) + '/files/download' + kit.qs({ path: f.path }), download: kit.baseName(f.path), text: '내려받기' }));
+        if (DL_EXT.test(f.path)) acts.push(UI.Button({ href: '/api/sessions/' + sid(s) + '/files/download' + kit.qs({ path: f.path }), variant: 'secondary', size: 'sm', legacy: 'pill line sm', attrs: { download: kit.baseName(f.path) }, text: '내려받기' }));
         if (acts.length) secs.push(h('section', { class: 'dm-sec' }, h('h3', { text: '할 수 있는 일' }), h('div', { class: 'toolrow' }, acts)));
         return secs.length ? h('aside', { class: 'dmeta', 'aria-label': '문서 정보' }, secs) : null;
       }
@@ -947,7 +900,7 @@
       function drawNow() {
         clear(page);
         if (!kit.loaded()) { page.appendChild(title('산출물', '내가 만든 문서')); page.appendChild(kit.loadingBox('세션을 불러오는 중이에요.')); return; }
-        if (!pool().length) { page.appendChild(title('산출물', '내가 만든 문서')); page.appendChild(kit.stateBox('folder', '아직 만든 문서가 없어요', '작업을 시작하면 세션이 만든 문서가 여기에 모여요.', kit.link('/new', { class: 'btn', text: '새 작업 시작하기' }))); return; }
+        if (!pool().length) { page.appendChild(title('산출물', '내가 만든 문서')); page.appendChild(kit.stateBox('folder', '아직 만든 문서가 없어요', '작업을 시작하면 세션이 만든 문서가 여기에 모여요.', kit.linkButton('/new', { variant: 'primary', legacy: 'btn', text: '새 작업 시작하기' }))); return; }
         if (!st.parts) { page.appendChild(title('산출물', '내가 만든 문서')); page.appendChild(kit.loadingBox('문서를 모으는 중이에요.')); return; }
         var all = docs();
         multiSess = isPost() && all.reduce(function (n, d) { return n.indexOf(d.session.id) < 0 ? n.concat(d.session.id) : n; }, []).length > 1;
@@ -1374,7 +1327,7 @@
       }
       box.dataset.at = String(Date.now());
       box.dataset.sig = sig;
-      if (!box.dataset.ready) { clear(box); box.appendChild(h('span', { class: 'eb', text: '최근 산출물' })); box.appendChild(UI.Loading({ legacy: 'quiet', text: '불러오는 중이에요.' })); }
+      if (!box.dataset.ready) { clear(box); box.appendChild(h('span', { class: 'eb', text: '최근 산출물' })); box.appendChild(UI.Loading({ legacy: 'quiet', inline: true, text: '불러오는 중이에요.' })); }
       Promise.all(pool.map(function (s) {
         return sessionDocs(s).then(function (d) { return { session: s, files: kit.listOf(d, 'files').filter(L.isFormOutput), unknown: !!(d && d.unknown) }; },  // 산출물 탭·세션 칸과 같은 기준(#1067)
           function (e) { return docsMiss(s, e); });
@@ -1387,13 +1340,13 @@
         var allDocs = L.mergeDocs(parts), none = parts.length && failed + gone === parts.length;  // 한 세션도 못 읽었으면 "없음" 이 아니라 확인 못 함
         if (onWeek) onWeek(none ? null : L.weekDocCount(allDocs, Date.now() / 1000));
         var docs = allDocs.slice(0, RECENT_ROWS);
-        if (none) { box.appendChild(UI.Notice({ role: 'unknown', legacy: 'note-attn', text: '확인 못 함 · 문서 목록을 읽지 못했어요.' })); return; }
+        if (none) { box.appendChild(UI.Notice({ role: 'unknown', legacy: 'note-attn', inline: true, text: '확인 못 함 · 문서 목록을 읽지 못했어요.' })); return; }
         if (!docs.length) box.appendChild(UI.EmptyState({ legacy: 'quiet', text: '아직 양식으로 뽑은 산출물이 없어요.' }));
         docs.forEach(function (d) {
           box.appendChild(h('div', { class: 'srow2', 'data-doc': d.file.path }, h('span', { class: 'lm', title: d.session.title || null, text: kit.baseName(d.file.path) }),
             chipOf(d.chip.tone, d.chip.text, d.chip.title, 'chip2 ' + d.chip.tone)));
         });
-        if (failed) box.appendChild(UI.ErrorState({ legacy: 'quiet', text: '일부 세션의 문서를 읽지 못했어요. 목록에 빠진 문서가 있을 수 있어요.' }));
+        if (failed) box.appendChild(UI.ErrorState({ legacy: 'quiet', inline: true, text: '일부 세션의 문서를 읽지 못했어요. 목록에 빠진 문서가 있을 수 있어요.' }));
         if (gone) box.appendChild(h('span', { class: 'quiet', role: 'status', 'data-docs-gone': String(gone), text: goneNote(gone) }));
       });
     }
@@ -1486,9 +1439,9 @@
       }
       // 시안 G-24 다섯째 칸 "팀 기록 · 아직 안 풀린 문제 n건 [보기]". 값은 기록 API(/api/trouble)의 열린 이슈 수다.
       // 일부 저장소만 읽었으면 title 에 적고, 하나도 못 읽었으면 0 이 아니라 "확인 못 함".
-      var tbLine = h('span', { class: 'tline', role: 'status' }, UI.Loading({ text: '불러오는 중이에요' }));
+      var tbLine = h('span', { class: 'tline', role: 'status' }, UI.Loading({ inline: true, text: '불러오는 중이에요' }));
       var tbTile = h('div', { class: 'tile2', 'data-trouble-tile': '1' }, h('span', { class: 'eb', text: '팀 기록' }), tbLine,
-        h('div', { class: 'acts' }, kit.link('/troubles', { class: 'pill line sm', text: '보기' })));
+        h('div', { class: 'acts' }, kit.linkButton('/troubles', { variant: 'secondary', size: 'sm', legacy: 'pill line sm', text: '보기' })));
       function showTrouble(d, err) {
         var okP = d ? (d.projects || []).filter(function (p) { return p.ok; }) : [], badP = d ? (d.projects || []).filter(function (p) { return !p.ok; }) : [];
         clear(tbLine);
@@ -1518,7 +1471,7 @@
       function loadTrouble(n, gen) {
         if (gen == null) {
           gen = ++tbGen;
-          if (tbKey !== null && scopeKey() !== tbKey) { clear(tbLine); tbLine.title = ''; tbLine.appendChild(UI.Loading({ text: '불러오는 중이에요' })); tbTile.className = 'tile2'; }  // 프로젝트를 바꿨으면 앞 프로젝트 숫자를 남기지 않는다
+          if (tbKey !== null && scopeKey() !== tbKey) { clear(tbLine); tbLine.title = ''; tbLine.appendChild(UI.Loading({ inline: true, text: '불러오는 중이에요' })); tbTile.className = 'tile2'; }  // 프로젝트를 바꿨으면 앞 프로젝트 숫자를 남기지 않는다
           tbKey = scopeKey();
         }
         if (tbKey === null) return;  // 저장소 판정 뒤 refresh 가 다시 부른다
@@ -1613,7 +1566,7 @@
           var what = pend ? (kit.requestTitle ? kit.requestTitle(pend.r) : (pend.r && pend.r.title) || '요청을 확인해 주세요') : s.turnSkill === 'deliver' ? kit.skillLabel(s.turnSkill) + ' 끝남. 다음을 정해 주세요' : '확인할 일이 있어요';  // 제목은 「확인할 일이 있어요」(눈썹 「답을 기다려요」 와 겹치지 않게, 문구 6회차). Post 덱(post-home.js cardAct)도 같은 글
           return h('div', { class: 'call', 'data-call': s.id },
             h('div', { class: 'ct' }, h('span', { class: 'eb', text: '답을 기다려요 · ' + name }), h('b', { text: what })),
-            kit.link(href, { class: 'pill dark', text: verb }));
+            kit.linkButton(href, { variant: 'primary', legacy: 'pill dark', text: verb }));
         }
         if (waiting.length) {
           page.appendChild(callCard(waiting[0]));
@@ -1637,7 +1590,7 @@
           var cant = bk.kind === 'cannot_check', name = s.title || folderName(s) || '이름 없는 세션';
           page.appendChild(h('div', { class: 'call', 'data-call-block': s.id, 'data-block-kind': bk.kind },
             h('div', { class: 'ct' }, h('span', { class: 'eb', text: (cant ? '? 확인하지 못했어요 · ' : '✕ 막혔어요 · ') + name }), h('b', { text: cant ? '검사를 못 해서 멈췄어요. 통과도 실패도 아니에요' : '하네스 검사가 막았어요. 고친 뒤 이어서 해요' })),
-            kit.link('/s/' + encodeURIComponent(s.id), { class: 'pill dark', text: '가서 보기' })));
+            kit.linkButton('/s/' + encodeURIComponent(s.id), { variant: 'primary', legacy: 'pill dark', text: '가서 보기' })));
         });
 
         page.appendChild(homeTable(list));

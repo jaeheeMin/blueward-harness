@@ -228,7 +228,7 @@
             h('header', { class: 'po-ph' }, h('h2', { id: 'po-pl-empty-h', text: res.length ? '보일 요구사항이 없어요' : '아직 연 프로젝트 폴더가 없어요' })),
             UI.EmptyState({ legacy: 'po-pl-note', text: res.length ? 'origin/main 에 SRS(docs/ssot/SRS.md)나 진행 원장(audit/ledger/)이 있는 프로젝트 폴더에서 세션을 열면 요구사항이 여기 칸별로 보여요.'
               : '프로젝트 폴더에서 새 작업을 시작하면 그 폴더의 요구사항이 여기 칸별로 보여요.' }),
-            res.length ? null : h('div', { class: 'acts' }, kit.link('/new', { class: 'btn', text: '새 작업' }))));
+            res.length ? null : h('div', { class: 'acts' }, kit.linkButton('/new', { variant: 'primary', legacy: 'btn', text: '새 작업' }))));
         }
         if (skipped.length) page.push(note('SRS·진행 원장이 없는 폴더는 뺐어요: ' + skipped.join(', '), 'skip'));
         if (gone.length) page.push(note('없어진 작업 폴더는 뺐어요: ' + gone.join(', '), 'skip'));

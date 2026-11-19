@@ -57,7 +57,7 @@
       isImg && thumb ? h('img', { class: 'attach-thumb', src: thumb, alt: a.name }) : h('span', { class: 'attach-kind', text: isImg ? '그림' : 'PDF' }),
       h('span', { class: 'attach-name', text: a.name }),
       a.size ? h('span', { class: 'attach-size', text: sizeText(a.size) }) : null,
-      onRemove ? UI.Button({ variant: 'secondary', size: 'sm', legacy: 'attach-x', attrs: { 'aria-label': '빼기: ' + a.name }, text: '×', onClick: onRemove }) : null);
+      onRemove ? UI.IconButton({ icon: 'close', label: '빼기', size: 32, legacy: 'attach-x', attrs: { 'aria-label': '빼기: ' + a.name, title: '빼기: ' + a.name }, onClick: onRemove }) : null);
   }
 
   // 대화 판에 내 말과 함께 보이는 첨부(빼기 없음). attachments: 서버 기록 [{name, type, size}]
