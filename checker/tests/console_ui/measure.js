@@ -840,6 +840,8 @@ function extra() {
         var v = s[p]; if (!v || v === 'auto') return;
         var px = parseFloat(v); if (isNaN(px) || px < 0 || px % 1 !== 0 || px % 4 === 0) return;
         if (s.position === 'sticky') return;
+        var opp = { right: 'left', bottom: 'top' }[p];  // 반대쪽 끝(left·top)이 4 배수 자리면 right·bottom 은 부모 크기에서 나온 계산값이라 정한 여백이 아니다
+        if (opp && s[opp] !== 'auto' && parseFloat(s[opp]) % 4 === 0) return;
         put(sp, se + '|' + p + '|' + v, { sel: se, prop: p, value: v, sample: txt(e) });
       });
     }
@@ -939,7 +941,7 @@ function extra() {
   var W = innerWidth, H = innerHeight;
   Array.prototype.forEach.call(document.querySelectorAll(FL), function (e) {
     if (!vis(e)) return;
-    var r = e.getBoundingClientRect(), isDlg = e.matches('.nb-dialog, .modal, [role=dialog]');
+    var r = e.getBoundingClientRect(), isDlg = e.matches('.nb-dialog, .modal, [role=dialog]'), flow = /^(static|relative)$/.test(cs(e).position);
     var covers = [];
     if (!isDlg) {
       Array.prototype.forEach.call(document.body.querySelectorAll(INTER), function (b) {
@@ -951,7 +953,7 @@ function extra() {
         if (top && e.contains(top)) covers.push(sel(b) + ' "' + txt(b).slice(0, 14) + '"');
       });
     }
-    out.floaters.push({ sel: sel(e), text: txt(e), left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom), W: W, H: H, dialog: isDlg, covers: covers.slice(0, 5) });
+    out.floaters.push({ sel: sel(e), text: txt(e), left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom), W: W, H: H, flow: flow, dialog: isDlg, covers: covers.slice(0, 5) });
   });
   // 한 줄에 한 낱말씩 떨어지는 글
   V.forEach(function (e) {

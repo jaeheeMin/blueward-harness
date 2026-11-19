@@ -778,7 +778,7 @@ def r_layout_6(m) -> list[V]:
         bad = []
         if f["left"] < 0 or f["right"] > f["W"] + 1:
             bad.append(f"가로 화면 밖(left {f['left']} right {f['right']} / 폭 {f['W']})")
-        if f["top"] < 0 or f["bottom"] > f["H"] + 1:
+        if not f.get("flow") and (f["top"] < 0 or f["bottom"] > f["H"] + 1):  # 흐름 안 블록은 화면을 스크롤해서 보니 세로 밖이 아니다
             bad.append(f"세로 화면 밖(top {f['top']} bottom {f['bottom']} / 높이 {f['H']})")
         if f["covers"]:
             bad.append("버튼을 가림 " + ", ".join(f["covers"]))
@@ -897,7 +897,8 @@ def r_form_1(m) -> list[V]:
             want_h = 40  # 겹친 입력칸은 바깥 상자 높이 40 이상(안쪽 textarea 가 자란다)
         if (f["h"] < want_h - 0.6) if f["tag"] == "textarea" else abs(f["h"] - want_h) > 0.6:
             bad.append(f"높이 {f['h']:g} ({'최소 ' if f['tag'] == 'textarea' else ''}{want_h})")
-        if abs(f["padL"] - 12) > 0.6 or abs(f["padR"] - 12) > 0.6:
+        pr_ok = abs(f["padR"] - 12) <= 0.6 or (f["tag"] == "select" and f["padR"] > 12)  # select 는 오른쪽에 ▾ 자리가 더 필요하다(왼쪽은 12)
+        if abs(f["padL"] - 12) > 0.6 or not pr_ok:
             bad.append(f"좌우 여백 {f['padL']:g}/{f['padR']:g} (12)")
         if f["radius"] != 10:
             bad.append(f"모서리 {f['radius']:g} (10)")

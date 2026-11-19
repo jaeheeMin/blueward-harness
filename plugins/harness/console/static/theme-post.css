@@ -395,7 +395,7 @@
 :root[data-theme="post"] .po-rt .t3 { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); align-items: center; margin-top: var(--s-1); color: var(--muted); font-size: var(--t-caption-size); line-height: var(--t-caption-lh); }
 :root[data-theme="post"] .po-rt .t3 .mono.warn { color: var(--attn); }
 :root[data-theme="post"] .po-rt .t3 .mono.hot { color: var(--st-fail-ink); }
-:root[data-theme="post"] .po-rt .t3 .prchip { padding: var(--s-1) var(--s-2); font-size: var(--t-caption-size); line-height: var(--t-caption-lh); }
+:root[data-theme="post"] .po-rt .t3 .prchip { padding: var(--s-1) var(--s-2); font-size: var(--t-label-size); line-height: var(--t-label-lh); font-weight: var(--t-label-weight); }
 :root[data-theme="post"] .po-mine .po-stc { flex: none; width: 92px; }
 /* 결재란(시안 .kyul): 칸 폭 고정(64px), 자리(.po-kyulc)는 목록에서 가장 긴 결재란 폭. 끝난 칸은 초록 도장(승인/성공), 지금 칸은 남색 줄(주) */
 :root[data-theme="post"] .po-kyulc { display: flex; flex: none; }
@@ -748,7 +748,7 @@
 :root[data-theme="post"] .q.blocked, :root[data-theme="post"] .tb-bad { border-color: var(--st-fail); }
 :root[data-theme="post"] .handoff { border-color: var(--accent); }
 :root[data-theme="post"] .handoff .eb, :root[data-theme="post"] .light .handoff .eb { color: var(--text); }
-:root[data-theme="post"] .tile2 { background: var(--paper); border: var(--line-w) solid var(--bd); }
+:root[data-theme="post"] .tile2 { background: var(--paper); border: var(--line-w) solid var(--bd); box-shadow: var(--sh-card); }  /* 어느 묶음 안이든 같은 그림자(R-LAYOUT-3) */
 :root[data-theme="post"] .tile2 .v { color: var(--text); }
 :root[data-theme="post"] .tile2.warn .v { color: var(--attn); }
 :root[data-theme="post"] .tile2.unk .v, :root[data-theme="post"] .tile2.unk .tline { color: var(--st-unk-ink); }
@@ -1171,7 +1171,7 @@
   color-scheme: dark;
 }
 :root[data-theme="post"][data-mode="dark"] .po-stage { background: var(--paper2); }
-:root[data-theme="post"][data-mode="dark"] .light, :root[data-theme="post"][data-mode="dark"] .po-tiles .tile2, :root[data-theme="post"][data-mode="dark"] .strip > div { box-shadow: none; }
+:root[data-theme="post"][data-mode="dark"] .light, :root[data-theme="post"][data-mode="dark"] .tile2, :root[data-theme="post"][data-mode="dark"] .strip > div { box-shadow: none; }
 :root[data-theme="post"][data-mode="dark"] select.input, :root[data-theme="post"][data-mode="dark"] .light select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23CFC8B8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 :root[data-theme="post"][data-mode="dark"] .srow.ended { opacity: 1; }
 :root[data-theme="post"][data-mode="dark"] .srow.ended .po-av { opacity: .6; }
@@ -1259,3 +1259,16 @@
 :root[data-theme="post"] .newbox[data-folder-intro] { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 :root[data-theme="post"] .folder-pick .folder-opt .pn small.mono { line-height: var(--t-caption-lh); }
 :root[data-theme="post"] select.ui-field.ui-field.tb-selbox { line-height: var(--t-body-lh); }
+
+/* 글자 스타일 일곱 개 안으로(R-TYPE-1): 파일 이름 b = subheading, 끊김 띠 글 = subheading, 확인 못 함 글 = subheading, 기록 제목 = heading, 설정 선택지 이름 = body */
+:root[data-theme="post"] .pn > b { font-size: var(--t-subheading-size); line-height: var(--t-subheading-lh); font-weight: var(--t-subheading-weight); }
+:root[data-theme="post"] .conn > span { font-size: var(--t-subheading-size); line-height: var(--t-subheading-lh); font-weight: var(--t-subheading-weight); }
+:root[data-theme="post"] .tb-unk-t { font-size: var(--t-subheading-size); line-height: var(--t-subheading-lh); font-weight: var(--t-subheading-weight); }
+:root[data-theme="post"] h2.tb-ph { font-size: var(--t-heading-size); line-height: var(--t-heading-lh); font-weight: var(--t-heading-weight); }
+:root[data-theme="post"] .radio b { font-size: var(--t-body-size); line-height: var(--t-body-lh); }
+:root[data-theme="post"] .radio[aria-checked="true"] b { line-height: var(--t-subheading-lh); }
+:root[data-theme="post"] .dn b, :root[data-theme="post"] .dn .dl > b { font-size: var(--t-subheading-size); line-height: var(--t-subheading-lh); font-weight: var(--t-subheading-weight); }
+:root[data-theme="post"] .swrow b { line-height: var(--t-body-lh); }
+:root[data-theme="post"] select.ui-field.ui-field.ui-field.tb-selbox, :root[data-theme="post"] .tb-page select.ui-field.ui-field { line-height: var(--t-body-lh); }
+:root[data-theme="post"] select.ui-field.ui-field.ui-field.tb-selbox { height: var(--s-10); min-height: 0; padding: 0 var(--s-10) 0 var(--s-3); background-position: right var(--s-3) center; }
+:root[data-theme="post"] .po-st-idle:not(.po-sum .po-st-idle):not(.po-pl-req > .po-st-idle) { visibility: hidden; }  /* 목록 줄의 쉬는 중은 기호가 없다: 글 정렬을 위해 자리만 둔 빈 칸이라 배지로 그리지 않는다(R-BADGE-1). 범례(.po-sum)·파이프라인 요청 줄은 안쪽 빈 점을 그린다 */

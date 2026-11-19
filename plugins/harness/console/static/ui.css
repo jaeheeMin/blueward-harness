@@ -46,8 +46,14 @@
   box-shadow: 0 2px 0 var(--c-disabled-line); transform: none; opacity: 1; cursor: not-allowed;  /* ui-allow R-SHAPE-1: 위와 같은 모양, 색만 --c-disabled-line */
 }
 
-/* 남색 판(.ask: 다음 할 일 카드) 위: 선이 바탕에 묻히지 않게 주 단추 선만 밝게(그림자는 모든 단추가 --sh-btn 하나) */
-:root[data-theme="post"] .ask .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="primary"]:not(:disabled):not([aria-disabled="true"]) { border-color: var(--c-primary-on); }
+/* 어두운 표면([data-surface="inverse"], 남색 질문 카드 .ask) 위: 주 = 크림 채움 + 남색 글자, 보조 = 투명 + 크림 선 + 크림 글자. 모양·그림자(--sh-btn)는 그대로, 색만 뒤집는다(주가 가장 강하다) */
+:root[data-theme="post"] :is([data-surface="inverse"], .ask) .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="primary"]:not(:disabled):not([aria-disabled="true"]) { border-color: var(--c-inv-btn-fill); background: var(--c-inv-btn-fill); color: var(--c-inv-btn-on); }
+:root[data-theme="post"] :is([data-surface="inverse"], .ask) .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="primary"]:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--c-inv-btn-hover); color: var(--c-inv-btn-on); }
+:root[data-theme="post"] :is([data-surface="inverse"], .ask) .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="secondary"]:not(:disabled):not([aria-disabled="true"]) { border-color: var(--c-inv-btn-fill); background: transparent; color: var(--c-inv-btn-fill); }
+:root[data-theme="post"] :is([data-surface="inverse"], .ask) .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="secondary"]:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--c-inv-btn-ghost-hover); color: var(--c-inv-btn-fill); }
+
+/* 노랑 배너(.banner) 위: 밤 모드의 크림·연회색 선이 노랑에 묻히니 선만 남색(--c-warning-on)으로(선 3:1) */
+:root[data-theme="post"] .banner .ui-btn.ui-btn.ui-btn.ui-btn:not(:disabled):not([aria-disabled="true"]) { border-color: var(--c-warning-on); }
 
 /* 아이콘 버튼: 정사각, 알림 건수 점(.nb-dot)을 얹을 수 있게 relative */
 :root[data-theme="post"] .ui-btn.ui-icon-btn.ui-btn.ui-btn { position: relative; width: var(--s-10); padding: 0; border-radius: var(--r-pill); }
