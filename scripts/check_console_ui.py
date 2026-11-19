@@ -1183,10 +1183,11 @@ FEED_EMPTY = re.compile(r'(이|가) 없어요|비어 있어요|보여 줄 .{0,10
 SELECT_CLASS_NAMES = {'on', 'is-on', 'active', 'is-active', 'selected', 'is-selected', 'current', 'is-current'}
 
 
+BUTTON_VARIANTS = {'primary', 'secondary', 'success', 'danger'}
 FEEDBACK_COMPONENTS = {'EmptyState', 'Loading', 'ErrorState', 'Notice'}
 
 
-def copy_checks(rel, rows, is_py=False, in_component=None):
+def copy_checks(rel, rows, is_py=False, in_component=None, in_heading=None):
     """rows: [(rel, line, col, usage, text)] -> [V]. 화면 문구 규칙(R-COPY-1,3,4,5, R-FEEDBACK-1)."""
     out = []
     base = rel.rsplit('/', 1)[-1]
@@ -1229,7 +1230,7 @@ def copy_checks(rel, rows, is_py=False, in_component=None):
                 out.append(vio(rel, ln, 'R-COPY-2', '%s: "%s"' % (msg, txt.strip()[:50])))
                 break
         # R-FEEDBACK-1: 빈·로딩·오류 문구를 직접 그림(컴포넌트 밖)
-        if not is_py and base != COMPONENT_JS and not (in_component and in_component(ln, col)) and (usage.startswith('child:') or usage in ('key:text', 'assign:textContent', 'assign:innerText')) and len(txt) <= 70:
+        if not is_py and base != COMPONENT_JS and not (in_component and in_component(ln, col)) and not (in_heading and in_heading(ln, col)) and (usage.startswith('child:') or usage in ('key:text', 'assign:textContent', 'assign:innerText')) and len(txt) <= 70:
             kind = '로딩' if FEED_LOAD.search(txt) else '오류' if FEED_ERR.search(txt) else '빈 상태' if FEED_EMPTY.search(txt) else None
             if kind:
                 out.append(vio(rel, ln, 'R-FEEDBACK-1', '%s 문구를 컴포넌트 밖에서 직접 그림: "%s". EmptyState/Loading/ErrorState/Notice 로' % (kind, txt.strip()[:40])))
@@ -1357,6 +1358,20 @@ def scan_js(rel, src, ui_present):
             out.append(vio(rel, L(m.start()), 'R-BTN-1', '버튼을 Button 컴포넌트 밖에서 직접 만듦: %s' % mask[m.start():m.start() + 24].split('\n')[0]))
         for m in re.finditer(r"""['"]aria-modal['"]\s*:|setAttribute\(\s*['"]aria-modal|<[^<>'"]*\baria-modal=|\brole['"]?\s*:\s*['"](?:alert)?dialog['"]|setAttribute\(\s*['"]role['"]\s*,\s*['"](?:alert)?dialog|\.showModal\(""", mask):
             out.append(vio(rel, L(m.start()), 'R-DIALOG-1', '대화상자를 Dialog 컴포넌트 밖에서 직접 만듦(aria-modal/role=dialog/showModal)'))
+        # R-BTN-1: 변형 이름은 넷(primary·secondary·success·danger)뿐
+        for c in calls:
+            if c.name != 'Button':
+                continue
+            for vm in re.finditer(r"""['"]?\bvariant['"]?\s*:\s*""", c.args):
+                expr = c.args[vm.end():]
+                end = top_positions(expr, [','])
+                expr = expr[:end[0][0]] if end else expr
+                q = top_positions(expr, ['?'])
+                if q:
+                    expr = expr[q[0][0] + 1:]  # 삼항이면 조건(r.risk === 'x')이 아니라 값 두 개만 본다
+                for sm in STR_RE.finditer(expr):
+                    if sm.group(2) not in BUTTON_VARIANTS:
+                        out.append(vio(rel, L(c.start), 'R-BTN-1', '버튼 변형 "%s" 은 없음(primary·secondary·success·danger 중 하나)' % sm.group(2)))
         # R-FORM-1: 입력칸 이름
         for c in calls:
             if c.name == 'h' and c.tag in ('input', 'textarea', 'select'):
@@ -1399,8 +1414,11 @@ def scan_js(rel, src, ui_present):
             out.append(vio(rel, L(m.start()), 'R-TOKEN-1', 'JS 색 리터럴 "%s". 역할 토큰(var(--c-*))으로' % s.strip()[:40]))
     # 문구
     spans = [(c.open, c.close) for c in calls if c.name in FEEDBACK_COMPONENTS]
+    # 화면 제목(h1·h2)의 글은 빈 상태 문구가 아니라 제목이다(R-FEEDBACK-1 에서 뺀다)
+    heads = [(c.open, c.close) for c in calls if c.name == 'h' and c.tag in ('h1', 'h2')]
     out += copy_checks(rel, rows_all, is_py=False,
-                       in_component=lambda ln, col: any(a < idx[ln - 1] + col - 1 < b for a, b in spans))
+                       in_component=lambda ln, col: any(a < idx[ln - 1] + col - 1 < b for a, b in spans),
+                       in_heading=lambda ln, col: any(a < idx[ln - 1] + col - 1 < b for a, b in heads))
     # R-COPY-2: 버튼 글
     if not is_ui or True:
         for ln, lab in button_labels(mask, calls, idx):

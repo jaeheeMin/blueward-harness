@@ -149,6 +149,21 @@ def test_btn1():
     assert not hit(JS, "Button({ text: '보내기' });\n// h('button') 은 주석\n", "R-BTN-1")
 
 
+def test_btn1_variant_names():
+    for ok in ("primary", "secondary", "success", "danger"):
+        assert not hit(JS, "UI.Button({ variant: '%s', text: '보내기' });\n" % ok, "R-BTN-1")
+    assert hit(JS, "UI.Button({ variant: 'ghost', text: '보내기' });\n", "R-BTN-1")
+    assert hit(JS, "Button({ variant: 'link', size: 'sm', text: '보내기' });\n", "R-BTN-1")
+    # 삼항이면 두 값 모두 본다
+    assert hit(JS, "Button({ variant: on ? 'primary' : 'ghost', text: '보내기' });\n", "R-BTN-1")
+    assert not hit(JS, "Button({ variant: on ? 'primary' : 'secondary', text: '보내기' });\n", "R-BTN-1")
+    # 삼항 조건 안의 비교 문자열은 변형이 아니다
+    assert not hit(JS, "Button({ variant: r.risk === 'irreversible' ? 'danger' : 'success', text: '허락하기' });\n", "R-BTN-1")
+    assert hit(JS, "Button({ variant: r.risk === 'irreversible' ? 'danger' : 'ghost', text: '허락하기' });\n", "R-BTN-1")
+    # 변형 말고 다른 속성의 글은 상관없다
+    assert not hit(JS, "Button({ variant: 'primary', legacy: 'ghost', text: '보내기' });\n", "R-BTN-1")
+
+
 def test_btn2_opacity_for_disabled():
     assert hit(CSS, ".b:disabled { opacity: .5; }", "R-BTN-2")
     assert hit(CSS, ".b[aria-disabled=\"true\"] { opacity: 0.4; }", "R-BTN-2")
@@ -224,6 +239,15 @@ def test_feedback1_direct_states():
     assert hit(JS, js_h("text: '목록을 불러오지 못했어요.'"), "R-FEEDBACK-1")
     assert not hit(JS, "EmptyState({ text: '아직 세션이 없어요.' });\nstateBox('warn', '불러오지 못했어요');\nNotice({ text: '불러오는 중이에요.' });\n", "R-FEEDBACK-1")
     assert not hit(UIJS, js_h("text: '아직 세션이 없어요.'"), "R-FEEDBACK-1")
+
+
+def test_feedback1_heading_is_not_empty_state():
+    # 화면 제목(h1·h2)이 우연히 빈 상태 문구처럼 읽혀도 제목이다
+    assert not hit(JS, "h('h1', { text: '아직 작업이 없어요' });\n", "R-FEEDBACK-1")
+    assert not hit(JS, "h('h2', { class: 'x' }, '쓸 수 있는 도구가 없어요');\n", "R-FEEDBACK-1")
+    # 제목이 아닌 요소는 그대로 걸린다
+    assert hit(JS, "h('h3', { text: '아직 세션이 없어요.' });\n", "R-FEEDBACK-1")
+    assert hit(JS, "h('div', {}, h('p', { text: '아직 세션이 없어요.' }));\n", "R-FEEDBACK-1")
 
 
 def test_dialog1_aria_modal_outside_component():

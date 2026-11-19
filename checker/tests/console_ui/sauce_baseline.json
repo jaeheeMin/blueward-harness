@@ -1,0 +1,1223 @@
+{
+ "note": "Sauce 기준선(R-SAUCE-1 '기준선보다 늘지 않음'): 작업 전 코드의 Sauce 위반. 키 = 화면·폭·규칙·요소(태그|종류|글). 이 목록에 없는 Sauce 위반이 생기면 실측이 실패한다.",
+ "commit": "1d08239",
+ "counts": {
+  "R-LAYOUT-4": 139,
+  "R-LAYOUT-6": 34
+ },
+ "total": 173,
+ "unmeasured": [],
+ "entries": [
+  {
+   "screen": "G-05",
+   "width": 1440,
+   "rule": "R-LAYOUT-4",
+   "key": "button|화면 폭만큼 늘어남|작업 폴더에서 고르기: 참",
+   "n": 1
+  },
+  {
+   "screen": "G-07",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 12% 구매오더를 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-07",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|질문 · 구매오더를 조 / 12% 구매오더를 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-07",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|질문 · 구매오더를 조 / 목록 접기",
+   "n": 1
+  },
+  {
+   "screen": "G-07",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|질문 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "G-07",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|질문 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "G-07",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|질문 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "G-07",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|질문 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "G-07",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|버튼을 가림|질문 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "G-08",
+   "width": 1024,
+   "rule": "R-LAYOUT-4",
+   "key": "button|화면 폭만큼 늘어남|이 단계 건너뛰기",
+   "n": 1
+  },
+  {
+   "screen": "G-08",
+   "width": 1440,
+   "rule": "R-LAYOUT-4",
+   "key": "button|화면 폭만큼 늘어남|이 단계 건너뛰기",
+   "n": 1
+  },
+  {
+   "screen": "G-09",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|답 기다림 · 구매오더 / 12% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-09",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 12% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-09",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|답 기다림 · 구매오더 / 목록 접기",
+   "n": 1
+  },
+  {
+   "screen": "G-09",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-09",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-09",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-09",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-09",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|버튼을 가림|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-10f",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|검사 실패 · 구매오더 / 12% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-10f",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 12% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-10f",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|검사 실패 · 구매오더 / 목록 접기",
+   "n": 1
+  },
+  {
+   "screen": "G-10f",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|검사 실패 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-10f",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|검사 실패 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-10f",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|검사 실패 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-10f",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|검사 실패 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-10f",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|버튼을 가림|검사 실패 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-11",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "a|한 줄에 한 낱말씩 떨어지는 글|PR #3 · 검사 중",
+   "n": 1
+  },
+  {
+   "screen": "G-11",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "a|한 줄에 한 낱말씩 떨어지는 글|구매오더 조회 앱 요구사항",
+   "n": 1
+  },
+  {
+   "screen": "G-11",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|답 기다림 · 구매오더 / 42% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-11",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 42% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-11",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-11",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-11",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-11",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-12",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 12% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-12",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|합쳐짐 · 구매오더 조 / 12% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-12",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|합쳐짐 · 구매오더 조 / 목록 접기",
+   "n": 1
+  },
+  {
+   "screen": "G-12",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|합쳐짐 · 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-12",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|합쳐짐 · 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-12",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|합쳐짐 · 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-12",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|합쳐짐 · 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-12",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|버튼을 가림|합쳐짐 · 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-13",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / ? 구매오더를 조회하는",
+   "n": 1
+  },
+  {
+   "screen": "G-13",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|질문 · 구매오더를 조 / ? 구매오더를 조회하는",
+   "n": 1
+  },
+  {
+   "screen": "G-13",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|질문 · 구매오더를 조 / 목록 접기",
+   "n": 1
+  },
+  {
+   "screen": "G-13",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|질문 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "G-13",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|질문 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "G-13",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|질문 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "G-13",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|질문 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "G-13",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|버튼을 가림|질문 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "G-14",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|답 기다림 · 구매오더 / 42% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-14",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 42% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-14",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-14",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-14",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-14",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-15",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|답 기다림 · SRS / 12% SRS 를 Ba",
+   "n": 1
+  },
+  {
+   "screen": "G-15",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 12% SRS 를 Ba",
+   "n": 1
+  },
+  {
+   "screen": "G-15",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|답 기다림 · SRS / 목록 접기",
+   "n": 1
+  },
+  {
+   "screen": "G-15",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|답 기다림 · SRS 를",
+   "n": 1
+  },
+  {
+   "screen": "G-15",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|답 기다림 · SRS 를",
+   "n": 1
+  },
+  {
+   "screen": "G-15",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|답 기다림 · SRS 를",
+   "n": 1
+  },
+  {
+   "screen": "G-15",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|답 기다림 · SRS 를",
+   "n": 1
+  },
+  {
+   "screen": "G-15",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|버튼을 가림|답 기다림 · SRS 를",
+   "n": 1
+  },
+  {
+   "screen": "G-15",
+   "width": 1024,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|답 기다림 · SRS / 문서 목록 보기",
+   "n": 1
+  },
+  {
+   "screen": "G-15",
+   "width": 1024,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|이 알림 나중에 보기: / 문서 목록 보기",
+   "n": 1
+  },
+  {
+   "screen": "G-15",
+   "width": 1024,
+   "rule": "R-LAYOUT-6",
+   "key": "div|버튼을 가림|답 기다림 · SRS 를",
+   "n": 1
+  },
+  {
+   "screen": "G-15",
+   "width": 1440,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|답 기다림 · SRS / 문서 목록 보기",
+   "n": 1
+  },
+  {
+   "screen": "G-15",
+   "width": 1440,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|이 알림 나중에 보기: / 문서 목록 보기",
+   "n": 1
+  },
+  {
+   "screen": "G-15",
+   "width": 1440,
+   "rule": "R-LAYOUT-6",
+   "key": "div|버튼을 가림|답 기다림 · SRS 를",
+   "n": 1
+  },
+  {
+   "screen": "G-16",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|막힘 · 구매오더를 조 / 23% 구매오더를 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-16",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 23% 구매오더를 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-16",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|막힘 · 구매오더를 조 / 목록 접기",
+   "n": 1
+  },
+  {
+   "screen": "G-16",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|막힘 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "G-16",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|막힘 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "G-16",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|막힘 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "G-16",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|막힘 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "G-16",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|버튼을 가림|막힘 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "G-17",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|승인 요청 · 구매오더 / 55% 구매오더를 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-17",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 55% 구매오더를 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-17",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|승인 요청 · 구매오더 / 목록 접기",
+   "n": 1
+  },
+  {
+   "screen": "G-17",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "G-17",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "G-17",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "G-17",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "G-17",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|버튼을 가림|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "G-18",
+   "width": 1024,
+   "rule": "R-LAYOUT-4",
+   "key": "button|화면 폭만큼 늘어남|이 단계 건너뛰기",
+   "n": 1
+  },
+  {
+   "screen": "G-18",
+   "width": 1440,
+   "rule": "R-LAYOUT-4",
+   "key": "button|화면 폭만큼 늘어남|이 단계 건너뛰기",
+   "n": 1
+  },
+  {
+   "screen": "G-19",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|답 기다림 · 구매오더 / 42% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-19",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 42% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-19",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-19",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-19",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "p|한 줄에 한 낱말씩 떨어지는 글|바꾸는 파일 · /Users/",
+   "n": 1
+  },
+  {
+   "screen": "G-19",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-19",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-23",
+   "width": 1024,
+   "rule": "R-LAYOUT-4",
+   "key": "button|화면 폭만큼 늘어남|이 단계 건너뛰기",
+   "n": 1
+  },
+  {
+   "screen": "G-23",
+   "width": 1440,
+   "rule": "R-LAYOUT-4",
+   "key": "button|화면 폭만큼 늘어남|이 단계 건너뛰기",
+   "n": 1
+  },
+  {
+   "screen": "G-24",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "a|한 줄에 한 낱말씩 떨어지는 글|PR #812 · 검사 실패",
+   "n": 1
+  },
+  {
+   "screen": "G-24",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|검사 실패 · 판매오더 / 60% 판매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-24",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 60% 판매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "G-24",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|검사 실패 · 판매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-24",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|검사 실패 · 판매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-24",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|검사 실패 · 판매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "G-24",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|검사 실패 · 판매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "X-conn-down",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "a|한 줄에 한 낱말씩 떨어지는 글|PR #3 · 검사 중",
+   "n": 1
+  },
+  {
+   "screen": "X-conn-down",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "a|한 줄에 한 낱말씩 떨어지는 글|구매오더 조회 앱 요구사항",
+   "n": 1
+  },
+  {
+   "screen": "X-conn-down",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|답 기다림 · 구매오더 / 42% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "X-conn-down",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 42% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "X-conn-down",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "X-conn-down",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "X-conn-down",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "X-conn-down",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "X-conn-down",
+   "width": 1440,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|답 기다림 · 구매오더 / 다시 시도하기",
+   "n": 1
+  },
+  {
+   "screen": "X-conn-down",
+   "width": 1440,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|이 알림 나중에 보기: / 다시 시도하기",
+   "n": 1
+  },
+  {
+   "screen": "X-conn-down",
+   "width": 1440,
+   "rule": "R-LAYOUT-6",
+   "key": "div|버튼을 가림|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "X-home-request",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "a|한 줄에 한 낱말씩 떨어지는 글|PR #3 · 검사 중",
+   "n": 1
+  },
+  {
+   "screen": "X-home-request",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "a|한 줄에 한 낱말씩 떨어지는 글|구매오더를 조회하는 앱의 요구",
+   "n": 1
+  },
+  {
+   "screen": "X-home-request",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|승인 요청 · 구매오더 / 55% 구매오더를 조회",
+   "n": 1
+  },
+  {
+   "screen": "X-home-request",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 55% 구매오더를 조회",
+   "n": 1
+  },
+  {
+   "screen": "X-home-request",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-home-request",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-home-request",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-home-request",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-modal-handoff",
+   "width": 1024,
+   "rule": "R-LAYOUT-4",
+   "key": "button|화면 폭만큼 늘어남|이 단계 건너뛰기",
+   "n": 1
+  },
+  {
+   "screen": "X-modal-handoff",
+   "width": 1440,
+   "rule": "R-LAYOUT-4",
+   "key": "button|화면 폭만큼 늘어남|이 단계 건너뛰기",
+   "n": 1
+  },
+  {
+   "screen": "X-modal-skip",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|답 기다림 · 구매오더 / 12% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "X-modal-skip",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 12% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "X-modal-skip",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|답 기다림 · 구매오더 / 목록 접기",
+   "n": 1
+  },
+  {
+   "screen": "X-modal-skip",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "X-modal-skip",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "X-modal-skip",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "X-modal-skip",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "X-notice-dialog",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "a|한 줄에 한 낱말씩 떨어지는 글|PR #3 · 검사 중",
+   "n": 1
+  },
+  {
+   "screen": "X-notice-dialog",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "a|한 줄에 한 낱말씩 떨어지는 글|구매오더를 조회하는 앱의 요구",
+   "n": 1
+  },
+  {
+   "screen": "X-notice-dialog",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|승인 요청 · 구매오더 / 55% 구매오더를 조회",
+   "n": 1
+  },
+  {
+   "screen": "X-notice-dialog",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 55% 구매오더를 조회",
+   "n": 1
+  },
+  {
+   "screen": "X-notice-dialog",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-notice-dialog",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-notice-dialog",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-notice-dialog",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-perm-plain",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|승인 요청 · 구매오더 / 30% 구매오더를 조회",
+   "n": 1
+  },
+  {
+   "screen": "X-perm-plain",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 30% 구매오더를 조회",
+   "n": 1
+  },
+  {
+   "screen": "X-perm-plain",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|승인 요청 · 구매오더 / 목록 접기",
+   "n": 1
+  },
+  {
+   "screen": "X-perm-plain",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-perm-plain",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-perm-plain",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-perm-plain",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-perm-plain",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|버튼을 가림|승인 요청 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-pipeline",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|답 기다림 · 구매오더 / 42% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "X-pipeline",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 42% 구매오더 조회",
+   "n": 1
+  },
+  {
+   "screen": "X-pipeline",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "X-pipeline",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "X-pipeline",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "X-pipeline",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|답 기다림 · 구매오더 조",
+   "n": 1
+  },
+  {
+   "screen": "X-plan",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|계획 확인 · 구매오더 / 30% 구매오더를 조회",
+   "n": 1
+  },
+  {
+   "screen": "X-plan",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 30% 구매오더를 조회",
+   "n": 1
+  },
+  {
+   "screen": "X-plan",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|계획 확인 · 구매오더 / 목록 접기",
+   "n": 1
+  },
+  {
+   "screen": "X-plan",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|계획 확인 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-plan",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|계획 확인 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-plan",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|계획 확인 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-plan",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|계획 확인 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-plan",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|버튼을 가림|계획 확인 · 구매오더를",
+   "n": 1
+  },
+  {
+   "screen": "X-question-request",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|이 알림 나중에 보기: / 12% 구매오더를 조회",
+   "n": 1
+  },
+  {
+   "screen": "X-question-request",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+a|겹침|질문 · 구매오더를 조 / 12% 구매오더를 조회",
+   "n": 1
+  },
+  {
+   "screen": "X-question-request",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button+button|겹침|질문 · 구매오더를 조 / 목록 접기",
+   "n": 1
+  },
+  {
+   "screen": "X-question-request",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "button|요소가 화면 밖|질문 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "X-question-request",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "div|요소가 화면 밖|질문 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "X-question-request",
+   "width": 768,
+   "rule": "R-LAYOUT-4",
+   "key": "span|요소가 화면 밖|질문 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "X-question-request",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|가로 화면 밖|질문 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "X-question-request",
+   "width": 768,
+   "rule": "R-LAYOUT-6",
+   "key": "div|버튼을 가림|질문 · 구매오더를 조회하",
+   "n": 1
+  },
+  {
+   "screen": "X-session-ended",
+   "width": 1024,
+   "rule": "R-LAYOUT-4",
+   "key": "button|화면 폭만큼 늘어남|이 단계 건너뛰기",
+   "n": 1
+  },
+  {
+   "screen": "X-session-ended",
+   "width": 1440,
+   "rule": "R-LAYOUT-4",
+   "key": "button|화면 폭만큼 늘어남|이 단계 건너뛰기",
+   "n": 1
+  }
+ ]
+}

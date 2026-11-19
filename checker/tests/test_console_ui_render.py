@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from checker.tests.console_ui import allow, rules
-from checker.tests.console_ui.check import judge
+from checker.tests.console_ui.check import baseline_entries, judge
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -168,6 +168,27 @@ def test_main_column_under_480_and_floater_offscreen_fail():
     assert rules.r_layout_6(_m(extra={"floaters": [dict(f, left=300, right=600)]})) == []
 
 
+def _pg(width, left, sel="div > div.page.sess.po-sess", max_width="1296px", **kw):
+    return dict({"sel": sel, "left": left, "width": width, "maxWidth": max_width, "isState": False}, **kw)
+
+
+def test_layout5_session_screen_counts_list_plus_body_as_the_wide_width():
+    side = {"left": 116, "right": 396}
+    ok = _m(layout={"W": 1440, "page": _pg(996, 416), "sideRect": side, "main": {"width": 996}})
+    assert rules.r_layout_5(ok) == []  # 280 + 20 + 996 = 1296
+    bad = _m(layout={"W": 1440, "page": _pg(900, 416), "sideRect": side, "main": {"width": 900}})
+    vs = rules.r_layout_5(bad)
+    assert vs and "목록 + 본문" in vs[0].desc and vs[0].value == "1200px"
+    # 목록 없는 화면은 본문 폭 자체가 세 값 중 하나여야 한다
+    assert rules.r_layout_5(_m(layout={"W": 1440, "page": _pg(996, 416), "sideRect": None, "main": {"width": 996}}))
+    assert rules.r_layout_5(_m(layout={"W": 1440, "page": _pg(1296, 116), "sideRect": None, "main": {"width": 1296}})) == []
+    # 상태 상자는 목록 옆에 떠도 자기 폭(560)이 본문 폭이다
+    box = _m(layout={"W": 1440, "page": _pg(560, 634, sel="div > div.state", max_width="560px", isState=True), "sideRect": side, "main": {"width": 996}})
+    assert rules.r_layout_5(box) == []
+    # 본문 480 밑은 어느 쪽이든 위반
+    assert rules.r_layout_5(_m(layout={"W": 768, "page": _pg(400, 0), "sideRect": None, "main": {"width": 400}}))
+
+
 def test_type_scale_accepts_the_seven_styles_and_rejects_half_pixels():
     t = {"sel": "p", "role": "본문", "fs": 14.0, "fw": "400", "lh": "22.4px", "ff": "x", "ls": "0", "half": "n", "sample": "a", "n": 1}
     assert rules.r_type_1(_m(visual={"type": [t]})) == []
@@ -241,6 +262,138 @@ def test_state_1_look_must_match_across_screens():
     ms = [("post-light", 1440, "G-05", _m([_sel_ctl(selected="true", look=a)])), ("post-light", 1440, "G-06", _m([_sel_ctl(selected="true", look={**a, "bg": "rgb(9, 9, 9)"})]))]
     assert any(h.rule == "R-STATE-1" for h in rules.x_state_1(ms))
     assert rules.x_state_1(ms[:1]) == []
+
+
+def _off(sel="div.nb-bubble.ui-card", text="알림 도착", over=40):
+    return {"sel": sel, "text": text, "left": 700, "right": 740 + over, "over": over}
+
+
+def _sauce(*offs):
+    return _m(layout={"W": 768, "offscreen": list(offs)})
+
+
+def test_sauce_baseline_key_ignores_added_classes_sizes_and_positions():
+    a = rules.elem_key("R-LAYOUT-4", "div.nb-wrap > div.nb-bubble", "+40px", "요소가 화면 밖(left 700 right 780) '알림 도착'")
+    b = rules.elem_key("R-LAYOUT-4", "div.nb-wrap.ui-x > div.nb-bubble.ui-card.ui-pop", "+52px", "요소가 화면 밖(left 650 right 792) '알림 도착'")
+    assert a == b
+    assert a != rules.elem_key("R-LAYOUT-4", "div.nb-wrap > button.x", "+40px", "요소가 화면 밖(left 700 right 780) '알림 도착'")  # 요소 역할이 다름
+    assert a != rules.elem_key("R-LAYOUT-4", "div.nb-wrap > div.nb-bubble", "+40px", "요소가 화면 밖(left 700 right 780) '다른 글'")  # 글이 다름
+    f = lambda v: rules.elem_key("R-LAYOUT-6", "div.nb-bubble", v, "떠 있는 '알림': x")  # noqa: E731
+    assert f("가로 화면 밖") != f("세로 화면 밖")
+
+
+def test_sauce_violation_in_baseline_is_not_a_failure_but_a_new_one_is():
+    old = _sauce(_off())
+    base = baseline_entries(judge({"G-01|sauce|768": old}, baseline={})[0])
+    assert [(e["screen"], e["width"], e["rule"], e["n"]) for e in base] == [("G-01", 768, "R-LAYOUT-4", 1)]
+    from collections import Counter
+    bl = Counter({(e["screen"], e["width"], e["rule"], e["key"]): e["n"] for e in base})
+    # 같은 위반(class 만 늘고 크기가 달라짐)은 기준선 안
+    now = _sauce(_off(sel="div.nb-bubble.ui-card.ui-pop", over=52))
+    got: list = []
+    hits, _ = judge({"G-01|sauce|768": now}, baseline=bl, baselined=got)
+    assert hits == [] and len(got) == 1
+    # 새 요소, 같은 요소가 하나 더, 다른 화면·폭은 실패
+    hits, _ = judge({"G-01|sauce|768": _sauce(_off(), _off(sel="button.go", text="보내기"))}, baseline=bl)
+    assert [h.rule for h in hits] == ["R-LAYOUT-4"] and "보내기" in hits[0].desc
+    hits, _ = judge({"G-01|sauce|768": _sauce(_off(), _off(sel="div.nb-bubble.b", over=10))}, baseline=bl)
+    assert len(hits) == 1
+    hits, _ = judge({"G-02|sauce|768": old}, baseline=bl)
+    assert len(hits) == 1
+    hits, _ = judge({"G-01|sauce|1024": old}, baseline=bl)
+    assert len(hits) == 1
+
+
+def test_sauce_baseline_tolerates_a_reworded_same_element_but_not_an_extra_one():
+    from collections import Counter
+    base = baseline_entries(judge({"G-12|sauce|768": _sauce(_off(text="합쳐졌어요 구매오더"))}, baseline={})[0])
+    bl = Counter({(e["screen"], e["width"], e["rule"], e["key"]): e["n"] for e in base})
+    # 문구만 바뀐 같은 요소(같은 화면·폭·규칙·태그·종류)는 기준선 안
+    got: list = []
+    hits, _ = judge({"G-12|sauce|768": _sauce(_off(text="머지됨 구매오더"))}, baseline=bl, baselined=got)
+    assert hits == [] and len(got) == 1
+    # 같은 태그·종류가 하나 더 생기면 그 하나는 새 위반
+    hits, _ = judge({"G-12|sauce|768": _sauce(_off(text="머지됨 구매오더"), _off(sel="div.nb-bubble.b", text="다른 말풍선"))}, baseline=bl)
+    assert len(hits) == 1
+    # 글이 같은 요소가 먼저 짝을 얻는다(글만 다른 것이 기준선 자리를 가로채지 않는다)
+    base2 = baseline_entries(judge({"G-12|sauce|768": _sauce(_off(sel="div.a", text="가"), _off(sel="div.b", text="나"))}, baseline={})[0])
+    bl2 = Counter({(e["screen"], e["width"], e["rule"], e["key"]): e["n"] for e in base2})
+    hits, _ = judge({"G-12|sauce|768": _sauce(_off(sel="div.a", text="다"), _off(sel="div.b", text="나"))}, baseline=bl2)
+    assert hits == []  # '나' 는 정확히, '다' 는 남은 '가' 자리에
+    hits, _ = judge({"G-12|sauce|768": _sauce(_off(sel="div.a", text="다"), _off(sel="div.b", text="나"), _off(sel="div.c", text="가"))}, baseline=bl2)
+    assert len(hits) == 1
+
+
+def test_baseline_does_not_apply_to_post_themes():
+    hits, _ = judge({"G-01|post-light|1440": _sauce(_off())}, "R-LAYOUT-4", baseline={})
+    assert [h.rule for h in hits] == ["R-LAYOUT-4"]
+    from collections import Counter
+    key = rules.elem_key("R-LAYOUT-4", "div.nb-bubble", "+40px", "요소가 화면 밖(left 700 right 780) '알림 도착'")
+    hits, _ = judge({"G-01|post-light|1440": _sauce(_off())}, "R-LAYOUT-4", baseline=Counter({("G-01", 1440, "R-LAYOUT-4", key): 1}))
+    assert len(hits) == 1
+
+
+def test_committed_sauce_baseline_file_is_readable():
+    from checker.tests.console_ui.check import BASELINE_FILE, load_baseline
+    assert BASELINE_FILE.exists()
+    assert sum(load_baseline().values()) > 0
+
+
+# ---------------------------------------------------------------- measure.js 조각 시험(브라우저 필요, 없으면 건너뜀)
+FRAGMENT = """<!doctype html><meta charset=utf-8><style>
+body{margin:0;font:14px/1.6 sans-serif} main.main{display:block;padding:16px}
+.q{border:1px solid #888;padding:16px;margin:8px 0;width:400px}
+.chip{display:inline-block;padding:0 8px;margin-left:12px;border:1px solid #888}
+.back{position:fixed;inset:0;background:rgba(0,0,0,.3)}
+.dlg{position:fixed;left:100px;top:100px;width:300px;height:100px;background:#fff}
+section.light{border:1px solid #444;padding:16px;margin:8px 0}
+</style><main class=main><div class=page>
+<div class=q id=c1><span class=chip data-ui=chip>막혔어요</span><p style="margin:0">본문 글</p></div>
+<div class=q id=c2><p style="margin:0">본문 글</p></div>
+<section class=light id=pan><div class=ask id=inner style="border:1px solid #888;padding:16px"><p>질문</p><button id=b1>보내기</button></div><button id=b2>패널 버튼</button></section>
+<button id=under style="position:absolute;left:120px;top:120px;width:100px;height:30px">뒤 버튼</button>
+</div></main>
+<div class=back><div class=dlg role=dialog aria-modal=true><button id=inb style="position:absolute;left:10px;top:10px;width:100px;height:30px">안 버튼</button></div></div>"""
+
+
+def _measure_fragment(html):
+    import urllib.parse
+    from checker.tests.console_mockup.cdp import Browser, find_browser
+    exe = find_browser()
+    if not exe:
+        pytest.skip("검사 못 함: 헤드리스 브라우저가 없어 measure.js 조각 시험을 건너뜀(통과 아님)")
+    js = (REPO / "checker/tests/console_ui/measure.js").read_text(encoding="utf-8")
+    with Browser(exe) as br:
+        br.set_viewport(1000, 800)
+        br.goto("data:text/html;charset=utf-8," + urllib.parse.quote(html))
+        return br.evaluate(js)
+
+
+@pytest.fixture(scope="module")
+def frag():
+    return _measure_fragment(FRAGMENT)
+
+
+def test_layout7_skips_text_inside_chips_when_finding_the_text_start(frag):
+    off = {c["sel"].split("#")[-1].split(".")[0]: c["textX"] - c["x"] for c in frag["layout"]["cards"] if c["textX"] is not None}
+    assert off["c1"] == off["c2"]  # 칩('막혔어요') 안 글이 아니라 본문 글로 잰다
+
+
+def test_layout5_state_box_itself_is_the_body_not_its_glyph():
+    m = _measure_fragment("""<!doctype html><meta charset=utf-8><style>main.main{display:block}.state{width:560px;margin:0 auto}.glyph{width:40px;height:40px}</style>
+<main class=main><div><div class=state><div class=glyph>!</div><p>연결이 끊겼어요</p></div></div></main>""")
+    pg = m["layout"]["page"]
+    assert pg["sel"].endswith("div.state") and pg["isState"] and pg["width"] == 560
+
+
+def test_layout4_does_not_count_overlap_between_dialog_and_screen_behind(frag):
+    assert frag["layout"]["overlaps"] == []
+
+
+def test_btn4_card_skips_panel_and_uses_nearest_card(frag):
+    card = {r["text"]: r["cardSel"] for r in frag["buttons"]["rows"]}
+    assert card["보내기"] == "div.ask"  # 패널 안 카드
+    assert card["패널 버튼"] == ""  # 패널 전체를 카드로 치지 않는다
 
 
 # ---------------------------------------------------------------- 전체 실행(브라우저 필요)
