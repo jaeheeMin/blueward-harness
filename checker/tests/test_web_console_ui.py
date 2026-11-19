@@ -1697,7 +1697,7 @@ def test_post_session_ui_wiring():
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
     seal = re.search(r"\.po-seal \{[^}]*\}", css).group(0)
     assert "width: 108px" in seal and "height: 108px" in seal and "border: 4px double" in seal and "rotate(-14deg)" in seal and ".38s" in seal
-    assert "font-size: 22px" in re.search(r"\.po-seal b \{[^}]*\}", css).group(0)
+    assert "font-size: var(--t-title-size)" in re.search(r"\.po-seal b \{[^}]*\}", css).group(0)
     assert "scale(2.4)" in css and "prefers-reduced-motion" in css
     assert "width: 112px" in css  # 좁은 화면 자리 안내판
 
@@ -3520,14 +3520,30 @@ def _post_vars(block: str) -> dict:
 def test_post_colors_are_assigned_by_role():
     """Cozy Office 색은 역할로만 쓴다(2026-11-19): 주 = 남색, 알림 = 파랑, 경고 = 노랑, 오류 = 빨강, 승인/성공 = 초록, 확인 못 함 = 보라. 빨강은 오류에만, 로고는 남색."""
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
-    light = _post_vars(css.split(':root[data-theme="post"] {', 1)[1].split("\n}", 1)[0])
-    dark = dict(light, **_post_vars(css.split(':root[data-theme="post"][data-mode="dark"] {', 1)[1].split("\n}", 1)[0]))
+    light_raw = _post_vars(css.split(':root[data-theme="post"] {', 1)[1].split("\n}", 1)[0])
+    dark_raw = dict(light_raw, **_post_vars(css.split(':root[data-theme="post"][data-mode="dark"] {', 1)[1].split("\n}", 1)[0]))
+    # 옛 변수는 tokens.css 의 역할 토큰을 가리키는 별칭이라, 값은 토큰까지 따라가 풀어서 본다(밝게·어둡게 따로)
+    tk = (STATIC / "tokens.css").read_text(encoding="utf-8")
+    tk_light = _post_vars(tk.split(':root[data-theme="post"][data-mode="dark"]', 1)[0])
+    tk_dark = dict(tk_light, **_post_vars(tk.split(':root[data-theme="post"][data-mode="dark"] {', 1)[1]))
+
+    def _resolve(d):
+        out = {}
+        for k, v in d.items():
+            seen = 0
+            while re.fullmatch(r"var\((--[\w-]+)\)", v) and seen < 10:
+                v = d.get(re.fullmatch(r"var\((--[\w-]+)\)", v).group(1), v)
+                seen += 1
+            out[k] = v
+        return out
+    light = _resolve(dict(tk_light, **light_raw))
+    dark = _resolve(dict(tk_dark, **dark_raw))
     # 옛 변수는 역할로 이어진다 — 주 버튼·고른 칸이 빨강이 아니다
-    assert light["--accent"] == "var(--pri)" and light["--btn"] == "var(--pri)" and light["--accent-fill"] == "var(--pri)" and light["--pri"] == "#24304A"
-    assert light["--attn"] == "var(--warn)" and light["--danger"] == "var(--err-fill)" and light["--st-now"] == "var(--pri)"
+    assert light_raw["--accent"] == "var(--pri)" and light_raw["--btn"] == "var(--pri)" and light_raw["--accent-fill"] == "var(--pri)" and light_raw["--pri"] == "var(--c-primary-fill)" and light["--pri"] == "#24304A"
+    assert light_raw["--attn"] == "var(--warn)" and light_raw["--danger"] == "var(--err-fill)" and light_raw["--st-now"] == "var(--pri)"
     assert "--accent" not in _post_vars(css.split(':root[data-theme="post"][data-mode="dark"] {', 1)[1].split("\n}", 1)[0])  # 어두운 모드는 역할 값만 바꾼다
     # 판정 D4 가: 덱 맨 위 카드는 메모와 같은 남색 실선 + 단단한 그림자, 점선은 확인하지 못했어요에만
-    assert '.po-dc.is-top { padding: 16px 20px; border: 1.5px solid var(--btn-edge);' in css and "box-shadow: 0 3px 0 var(--btn-drop); }" in css
+    assert '.po-dc.is-top { padding: var(--s-4) var(--s-5); border: var(--line-w-2) solid var(--btn-edge);' in css and "box-shadow: 0 3px 0 var(--btn-drop); }" in css
     assert '.po-dc-unk.is-top { border-color: var(--unk-line); }' in css and "dashed var(--ask-line)" not in css and "outline: 6px solid var(--paper)" not in css
     # 사용자 2026-11-19: 확인 못 함 카드 · 알림 말풍선도 실선
     assert '.po-dc-unk { border-color: var(--st-unk); }' in css and 'nb-bubble[data-color-role="unk"] { --bub-bg: var(--unk-bg); --bub-ink: var(--unk); --bub-hover: var(--unk-bg); border-color' in css
@@ -3545,12 +3561,12 @@ def test_post_colors_are_assigned_by_role():
             assert ratio(v.get(f"--on-{role}", "#FFFFFF"), f"--{role}-fill") >= 4.5, (name, role)
         assert ratio("--on-warn", "--warn-fill") >= 4.5 and ratio("--on-pri", "--pri") >= 4.5, name
     # 버튼 말씨: 남색 선 + 아래 단단한 그림자, 승인(초록)·위험(빨강)은 역할 속성으로만
-    assert "border: 1.5px solid var(--btn-edge); background: var(--btn-face); color: var(--text); box-shadow: 0 2px 0 var(--btn-drop);" in css
+    assert "border: var(--line-w-2) solid var(--btn-edge); background: var(--btn-face); color: var(--text); box-shadow: var(--sh-btn);" in css
     assert '.pill[data-color-role="ok"] { border-color: var(--ok-fill); background: var(--ok-fill);' in css and '.pill[data-color-role="err"] { border-color: var(--err-fill); background: var(--err-fill);' in css
-    assert ':root[data-theme="post"] :focus-visible { outline: 2px solid var(--c-focus, var(--focus)); outline-offset: 2px; }' in css
+    assert ':root[data-theme="post"] :focus-visible { outline: var(--line-w-2) solid var(--c-focus, var(--focus)); outline-offset: 2px; }' in css
     # 답을 기다리는 표시는 알림(파랑), 그 안에서 승인·계획은 경고, PR 검사 실패는 오류
     assert ".po-st-turn { background: var(--ask-fill); color: var(--on-ask); }" in css and '.po-st-turn[data-color-role="warn"] { background: var(--warn-fill);' in css and '.po-st-turn[data-color-role="err"] { background: var(--err-fill);' in css
-    assert ".po-stc-err { color: var(--err); }" in css and ".prail-badge { position: absolute; top: 8px; right: 16px; width: 10px; height: 10px; border-radius: 50%; background: var(--ask-fill); }" in css
+    assert ".po-stc-err { color: var(--err); }" in css and ".prail-badge { position: absolute; top: var(--s-2); right: var(--s-4); width: 10px; height: 10px; border-radius: var(--r-pill); background: var(--ask-fill); }" in css
     # 도장·결재란: 승인/성공 = 초록(전에는 강조색 빨강)
     assert "border: 4px double var(--ok-line); color: var(--ok);" in css and "box-shadow: inset 0 0 0 1.5px var(--ok-fill);" in css
     app = (STATIC / "app.js").read_text(encoding="utf-8")
@@ -3567,13 +3583,16 @@ def test_post_notice_bubble_is_a_button_colored_by_kind():
         assert f'.top .nb-bubble[data-color-role="{tone}"] {{ --bub-bg:' in css, tone
     assert ".top .nb-say:hover span { text-decoration: none; }" in css  # 링크처럼 밑줄이 생기지 않는다
     assert ".top .nb-bubble:has(.nb-say:hover) { transform: translateY(-1px);" in css and ".top .nb-bubble:has(.nb-say:active) { transform: translateY(2px);" in css  # 올리면 뜨고 누르면 내려간다
-    assert ".top .nb-bubble :focus-visible { outline: 2px solid var(--c-focus, var(--focus));" in css
+    assert ".top .nb-bubble :focus-visible { outline: var(--line-w-2) solid var(--c-focus, var(--focus));" in css
     nb = css.split("알림 말풍선: 위쪽 줄 안", 1)[1].split("새 작업(시안 new)", 1)[0]
     assert not re.findall(r"#[0-9a-fA-F]{6}\b", re.sub(r"--bub-hover: #[0-9A-Fa-f]{6}", "", re.sub(r"/\*.*?\*/", "", nb, flags=re.S)))  # 색은 역할 변수로만(올렸을 때 채움 넷은 예외)
     root = css.split(':root[data-theme="post"] {', 1)[1].split("\n}", 1)[0]
     for tone in ("ask", "warn", "err", "ok"):  # 값으로 적은 올렸을 때 채움도 그 위 글자와 4.5:1
-        hov = re.search(r'\.nb-bubble\[data-color-role="%s"\] \{[^}]*--bub-hover: (#[0-9A-Fa-f]{6});' % tone, css).group(1)
-        ink = re.search(r"--on-%s: (#[0-9A-Fa-f]{6});" % tone, root).group(1)
+        tokens = (STATIC / "tokens.css").read_text(encoding="utf-8").split('[data-mode="dark"]', 1)[0]  # 밝은 모드 값
+        hov_t = re.search(r'\.nb-bubble\[data-color-role="%s"\] \{[^}]*--bub-hover: var\((--c-[\w-]+)\);' % tone, css).group(1)
+        ink_t = re.search(r"--on-%s: var\((--c-[\w-]+)\);" % tone, root).group(1)
+        hov = re.search(re.escape(hov_t) + r": (#[0-9A-Fa-f]{6});", tokens).group(1)
+        ink = re.search(re.escape(ink_t) + r": (#[0-9A-Fa-f]{6});", tokens).group(1)
         assert _ratio(ink, hov) >= 4.5, (tone, ink, hov)
     for tone in ("warn", "err"):  # 같은 일은 자리마다 같은 색: 접힌 목록 동그라미 · 차분 목록 · 세션 머리 줄도 역할을 따른다
         assert f'.rail-ring.turn[data-color-role="{tone}"]::after {{ background: var(--{tone}-fill); }}' in css
@@ -3947,11 +3966,11 @@ def test_post_verify_B2_memo_count_teams_and_session_fixes():
     sess = (STATIC / "post-session.js").read_text(encoding="utf-8")
     assert "sp.style.animationDelay = -gone + 'ms'" in sess
     assert "function notMine()" in app and "'여기서 답하지 않은 질문'" in app and "if (away) line = resultOf().title;" in app
-    assert ':root[data-theme="post"] .qopt { border-radius: 22px; }' in css
+    assert ':root[data-theme="post"] .qopt { border-radius: var(--r-lg); }' in css
     # 새 작업: 막힌 까닭이 있는 칸으로 화면을 옮기고(좁은 폭에서 오류가 화면 밖), 고급 설정이 닫혀 있으면 연다. select 화살표는 반복·자리까지 함께
     assert "function showBlock(sel)" in app and "if (isPostTheme()) advOpen = true; draw(); showBlock('#model-custom');" in app and "showBlock('[data-folder-toggle]')" in app
     assert ':root[data-theme="post"] select.input, :root[data-theme="post"] .light select.input { background-repeat: no-repeat;' in css
-    assert "background-color: var(--field); color: var(--text); border-radius: 10px; }" in css and ".folder-pick .folder-opt .pn small.mono { display: -webkit-box;" in css and "title: isPostTheme() ? f.path : null" in app
+    assert "background-color: var(--field); color: var(--text); border-radius: var(--r-md); }" in css and ".folder-pick .folder-opt .pn small.mono { display: -webkit-box;" in css and "title: isPostTheme() ? f.path : null" in app
     assert "attrs['aria-label'] = '계정 사용 한도: ' + lv.chips.map" in app and "(상태줄의 쓴 비율로 판단)" in app  # 칩 풀이·묶음 이름도 같은 판정
     assert "var a = calmList.querySelectorAll('a')[CALM_MAX]; if (a) a.focus();" in home  # 더 보기를 누르면 새로 보인 첫 줄로 포커스
 
@@ -4024,7 +4043,7 @@ def test_post_x2_data_screens_source_and_css():
     assert "if (!cwd || !m || reqs.busy[cwd]) return;" in app and "if (!cwd || !m || s.flowId || reqs.busy[cwd]) return;" not in app
     assert "'최근에 움직인 세션 ' + pool().length + '개의 문서만 모았어요. 더 오래된 세션 ' + rest + '개의 문서는 여기에 안 나와요.'" in ui
     assert ":root[data-theme=\"post\"] .ext { display: inline-grid; place-items: center; flex: none; width: 44px;" in css and ".ext-docx { background: #2B579A;" in css
-    assert ".docs-page .dprev { scroll-margin-top: 88px; }" in css and ".docs-page .drow .dn small { font-size: 11.5px; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2;" in css
+    assert ".docs-page .dprev { scroll-margin-top: 88px; }" in css and ".docs-page .drow .dn small { font-size: var(--t-caption-size); color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2;" in css
     # 팀 기록: 거르기·찾기·종류 고르기로 화면을 다시 그려도(목록·한 건·새 기록 셋 다) Post 에서는 누르던 칸에 포커스가 남는다
     assert "function focusKey(page)" in tb and "function focusBack(page, key)" in tb and tb.count("focusBack(page, key);") == 3 and tb.count("var key = focusKey(page)") == 3 and "sameButtons(page, a.className, a.textContent).indexOf(a)" in tb
     assert "!isPostNow()" in tb[tb.index("function focusKey(page)"):tb.index("function focusBack(page, key)")] and "getTheme() === 'post'" in tb[tb.index("function isPostNow()"):tb.index("function focusKey(page)")]
@@ -4118,7 +4137,7 @@ def test_post_x2b_regression_source_and_css():
     assert "getTheme() === 'post'" in tb[tb.index("function focusField(k)"):tb.index("function drawSimilar()")]
     # 건너뛰기: 접힌 목록에도 Post 만 링크, 포커스가 오면 위 링크와 같은 자리. 건너뛴 본문 머리가 좁은 화면의 위 메뉴줄에 가리지 않게
     assert "isPostTheme() ? h('a', { class: 'po-skip po-skip-rail', href: '#main', 'data-skip': '1', text: '세션 목록 건너뛰기' }) : null," in app
-    assert ':root[data-theme="post"] .po-skip-top:focus, :root[data-theme="post"] .po-skip-rail:focus { position: fixed; top: 8px; left: 8px; z-index: 200; }' in css
+    assert ':root[data-theme="post"] .po-skip-top:focus, :root[data-theme="post"] .po-skip-rail:focus { position: fixed; top: var(--s-2); left: var(--s-2); z-index: 200; }' in css
     assert ':root[data-theme="post"] #main { scroll-margin-top: 88px; }' in css
 
 
@@ -4136,7 +4155,7 @@ def test_post_sweep_design_fixes_css():
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     # 세션 오른쪽 기술·기록 탭: app.css 의 .mt-* 가 !important 라 Post 의 12px 도 !important 여야 위 빈 칸이 사라진다. 기록 탭 제목은 한 번만
     assert ".mt-16 { margin-top: 16px !important; }" in sauce_css("app.css")
-    assert ':root[data-theme="post"] .po-ipanel .mt-64 { margin-top: 12px !important; }' in css
+    assert ':root[data-theme="post"] .po-ipanel .mt-64 { margin-top: var(--s-3) !important; }' in css
     assert ':root[data-theme="post"] .po-ipanel [data-r="log"] > section > h2.label { display: none; }' in css
     assert "var sec = h('section', { class: 'mt-64' }, h('h2', { class: 'label', text: '이 세션에서 일어난 일' }));" in app
     # 처리 알림 한 줄(전달했어·건너뛰었어·되돌렸어·거절 사유)은 실패 색과 거의 같은 강조 빨강이 아니라 본문 글자색
@@ -4152,7 +4171,7 @@ def test_post_sweep_design_fixes_css():
     assert ':root[data-theme="post"] .po-prslot a.lm, :root[data-theme="post"] .approvals a.lm { color: var(--lightink); text-decoration: underline; text-underline-offset: 3px; }' in css
     # 홈 새 소식은 아래 칸 한 줄을 다 쓰고 300px 단으로 흐른다(좁은 칸 하나에 700px 넘게 서지 않게)
     assert ':root[data-theme="post"] .po-foot > .wn-slot { grid-column: 1 / -1; }' in css
-    assert ':root[data-theme="post"] .po-foot .wn-list, :root[data-theme="post"] .po-rest > .wn-slot .wn-list { display: block; column-width: 300px; column-gap: 28px; }' in css
+    assert ':root[data-theme="post"] .po-foot .wn-list, :root[data-theme="post"] .po-rest > .wn-slot .wn-list { display: block; column-width: 300px; column-gap: calc(var(--s-6) + var(--s-1)); }' in css
 
 
 _POST_TURN_NODE = r"""
@@ -4206,9 +4225,12 @@ def test_post_mcp_error_readable_on_yellow_banner_in_dark():
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
     assert re.search(r':root\[data-theme="post"\] \.banner, :root\[data-theme="post"\] \.tag,[^{}]*\{ background: var\(--warn-fill\); color: var\(--on-warn\); \}', css)  # 띠는 두 모드 모두 밝은 노랑 + 남색 글자(경고) — 한 규칙 안에서
     assert "--warn-fill" not in css.split('[data-mode="dark"] {', 1)[1].split("}", 1)[0]  # 어두운 모드도 같은 노랑 채움
-    m = re.search(r':root\[data-theme="post"\] \.banner \.mcp-err \{ color: (#[0-9A-Fa-f]{6}); \}', css)
-    fill = re.search(r"--warn-fill: (#[0-9A-Fa-f]{6});", css).group(1)
-    assert m and _ratio(m.group(1), fill) >= 4.5, (m and m.group(1), fill)  # 노랑 위 글자 4.5:1(전 값 #9A5400 은 4.1 이었다)
+    m = re.search(r':root\[data-theme="post"\] \.banner \.mcp-err \{ color: var\((--c-[\w-]+)\); \}', css)
+    tokens = (STATIC / "tokens.css").read_text(encoding="utf-8").split('[data-mode="dark"]', 1)[0]  # 밝은 모드 값
+    fill = re.search(r"--c-warning-fill: (#[0-9A-Fa-f]{6});", tokens).group(1)
+    ink = m and re.search(re.escape(m.group(1)) + r": (#[0-9A-Fa-f]{6});", tokens).group(1)
+    assert m and _ratio(ink, fill) >= 4.5, (m and m.group(1), fill)  # 노랑 위 글자 4.5:1(전 값 #9A5400 은 4.1 이었다). 역할 토큰은 두 모드 다 같은 값이어야 한다
+    assert re.search(re.escape(m.group(1)) + r": " + re.escape(ink) + r";", (STATIC / "tokens.css").read_text(encoding="utf-8").split('[data-mode="dark"]', 1)[1])
     assert css.index(':root[data-theme="post"] .banner .mcp-err {') > css.index(':root[data-theme="post"] .mcp-err { color: var(--attn); }')
 
 
@@ -4273,7 +4295,7 @@ def test_post_new_task_extra_cases_X3_round3():
     assert "d = d || {};  // 빈 본문이어도" in app and "files: newComp ? newComp.keep() : null" in app and "newComp.restore(kept0.files, draft.text, '');" in app
     assert "document.addEventListener('dragover', guardOver); document.addEventListener('drop', guardDrop);" in app and "document.removeEventListener('drop', guardDrop);" in app
     assert "var NON_PRINT = (function () { try { return new RegExp(" in app and "/u'" not in app and "sayClear = setTimeout(function () { if (sayEl) sayEl.textContent = ''; }, 6000);" in app
-    assert "x.lm === file.lastModified" in attach and "lm: file.lastModified" in attach and ".attach-note { color: var(--attn); font-weight: 500; overflow-wrap: anywhere; }" in css
+    assert "x.lm === file.lastModified" in attach and "lm: file.lastModified" in attach and ".attach-note { color: var(--attn); font-weight: var(--t-body-weight); overflow-wrap: anywhere; }" in css
 
 
 def test_post_x2c_remaining_defects_source():
@@ -4323,7 +4345,7 @@ def test_post_settings_first_run_and_limits_fixes():
     assert "'data-limits-problem': '1', text: limText(c.problem) })" in app and "role: 'alert', text: limText(limErr) })" in app
     # 4. 한도 켜기 확인의 「지금」「바꾼 뒤」 이름표가 어두운 바탕에서 Sauce 색(#55625f)이라 안 보였다 → Post 흐린 글 색, 아래 문장 간격
     assert ':root[data-theme="post"] .limits-confirm .lcmd > span { color: var(--lmuted); }' in css
-    assert ':root[data-theme="post"] .limits-confirm .lcmd + p { margin-top: 10px; }' in css
+    assert ':root[data-theme="post"] .limits-confirm .lcmd + p { margin-top: var(--s-3); }' in css
 
 
 _POST_LIMTEXT_NODE = r"""
@@ -4639,7 +4661,7 @@ def test_cozy_defects_round3_source():
     assert "attrs.title = lv.chips.map(chipTitle).join('\\n\\n');" in app
     assert "'쓴 폴더가 아직 없어요. '" in app and "d.receivedAt ? '켰어요. 세션이 응답을 받을 때마다 헤더 한도가" in app
     # D8 좁은 화면 연결 끊김 띠는 메뉴줄 아래
-    assert ':root[data-theme="post"] .conn { z-index: 46; top: 82px; }' in css
+    assert ':root[data-theme="post"] .conn { z-index: 46; top: calc(var(--s-16) + var(--s-5)); }' in css
     # D11 직접 추가 줄을 빼면 다음 줄·앞 줄·「다른 자료 직접 고르기」로 초점 · D12 진행 중인 요청과 화면 상태를 테마 전환 때 넘김 · 첨부 안내는 새로 붙이면 지움 · D13 화면을 옮긴 뒤 제목으로 초점
     assert "function dropExtra(p)" in app and "'data-extra-x': '1'" in app and "'data-more-paths': '1'" in app
     assert "function watchBegin(req, run)" in app and "function watchStart(sr)" in app and "claim: function () { handedOver = true; }" in app
@@ -4775,8 +4797,8 @@ def test_cozy_office_design_g1_to_g10(tmp_path):
         assert "M-7.6 -5 L0 1 L7.6 -5" not in f.read_text(encoding="utf-8"), f
     for f in (STATIC / "post" / "clerk").glob("*.svg"):
         assert "#4E9C9A" not in f.read_text(encoding="utf-8"), f
-    assert ".po-clerk img { position: absolute; left: 50%; top: -36px; width: 104px;" in css and ".po-clerk.is-ask img { top: -24px; }" in css
-    assert ".po-av.is-kid img { width: 127px; top: -79px; }" in css and "(who === 'kid' ? ' is-kid' : '')" in (STATIC / "theme-post.js").read_text(encoding="utf-8")
+    assert ".po-clerk img { position: absolute; left: 50%; top: calc(-1 * calc(var(--s-8) + var(--s-1))); width: 104px;" in css and ".po-clerk.is-ask img { top: calc(-1 * var(--s-6)); }" in css
+    assert ".po-av.is-kid img { width: 127px; top: calc(-1 * calc(var(--s-16) + var(--s-4))); }" in css and "(who === 'kid' ? ' is-kid' : '')" in (STATIC / "theme-post.js").read_text(encoding="utf-8")
     # G2: 좁은 폭 위쪽 줄은 화면마다 같은 자리(프로젝트 + 테마 / 한도 · 판 · 알림)
     assert "#app > .top > .ptop-proj { flex: 1 1 100%; }" in css and "ptop-theme" not in css and "class: 'ptop-theme'" not in app  # 테마는 설정에서만 고른다  # 순서는 DOM 그대로(Tab 순서)
     # G3: 요청 수와 시각은 한 묶음, 좁은 폭 카드 머리는 격자(열기는 둘째 줄)
@@ -4784,7 +4806,7 @@ def test_cozy_office_design_g1_to_g10(tmp_path):
     # G4: 단계 칸은 짧은 이름(전체 이름은 title), 칸은 열 맞춘 격자
     assert "PL.infoRow(PL.teamCells(cells, s, PL.stationOf(s, window.BHLogic)), cs ? window.BHLogic.stepShort(cs) : '')" in app and ".po-info { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));" in css
     # G5·G6: 처음 화면 세 단계는 좁은 폭에서 한 줄씩, 폴더 이름은 두 줄까지
-    assert ".num3 { grid-template-columns: minmax(0, 1fr); gap: 8px; }" in css and ".folder-opt.proj .pn b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;" in css
+    assert ".num3 { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }" in css and ".folder-opt.proj .pn b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;" in css
     # G7: 처리 알림 실패 줄만 실패색
     assert ".light .note-accent.is-err" in css and "function noteCls(t)" in (STATIC / "flow-ui.js").read_text(encoding="utf-8")
     chat = [{"t": 1, "role": "block", "text": "그냥 git push 는 쓸 수 없어.\n다음: 올리기 단계로 푸시해.", "hook": "pre-bash-git-guard", "kind": "blocked", "fix": "올리기 단계로 푸시해."}]
@@ -4836,7 +4858,7 @@ def test_cozy_office_judge_j6_to_j14():
     # J11: 판정 전 폴더 알림은 판정 뒤(최대 5초), 터미널로 넘어간 요청 수·팀 기록은 고른 프로젝트, 파이프라인은 지금 폴더 결과만, 빈 홈은 고른 프로젝트
     assert "function repoPending(s)" in app and "flushNotify(false); if (notifyHeld.length) ensureRepos();" in app and "NOTIFY_HOLD_MS = 5000" in app
     assert "      ensureRepos();  // 새 폴더 판정을 바로 받으러 간다" in app  # 숨은 탭은 그리기가 돌지 않아 scheduleSide 로는 판정을 못 받는다(리뷰)
-    assert "padding: 4px 4px 6px; }  /* 안쪽 여백" in css and "UI.Loading({ text: '불러오는 중이에요' })); tbTile.className = 'tile2'; }" in ui
+    assert "padding: var(--s-1) var(--s-1) var(--s-2); }  /* 안쪽 여백" in css and "UI.Loading({ text: '불러오는 중이에요' })); tbTile.className = 'tile2'; }" in ui
     assert "scopedSessions().forEach(function (s) {  // Post 는 고른 프로젝트의 세션만(J11)" in app
     assert "troubleScope: troubleScope" in app and "if (!repos.tried) return 'wait';" in app
     assert "kit.qs({ limit: 1, status: 'open', project: ok.slug })" in ui and "if (stats.refresh) stats.refresh();" in home
