@@ -3485,6 +3485,23 @@ def test_header_shows_account_limits_or_says_unknown(tmp_path):
     assert "5시간 42%" in _smoke(tmp_path, "settings", [_session("s1")], extra={"GET /api/account-limits": {"windows": wins}})["limits"]
 
 
+def test_header_limits_refetch_on_timer_without_session_events():
+    """세션 이벤트가 없어도 한도를 주기로 다시 읽는다(상태줄 감싸개가 나중에 값을 써도 헤더가 '한도 확인 못 함' 에 머물지 않게)."""
+    app = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert "setInterval(function () { if (!document.hidden && renderedOnce) loadLimits(); }, 30000);" in app
+
+
+def test_statusline_record_shows_real_values_in_account_limits(tmp_path):
+    """감싸개가 쓴 기록 모양 그대로 서버가 5시간 68% 로 바꿔 낸다."""
+    import json, sys, time
+    sys.path.insert(0, str(STATIC.parent))
+    from store import statusline_windows
+    now = time.time()
+    (tmp_path / "statusline_limits.json").write_text(json.dumps({"t": now, "rate_limits": {"five_hour": {"used_percentage": 68, "resets_at": now + 3600}, "seven_day": {"used_percentage": 39, "resets_at": now + 86400}}}), encoding="utf-8")
+    w = statusline_windows(tmp_path)
+    assert w["five_hour"]["utilization"] == 0.68 and w["seven_day"]["utilization"] == 0.39 and w["five_hour"]["source"] == "statusline"
+
+
 def _post_vars(block: str) -> dict:
     return {k: v.strip() for k, v in re.findall(r"(--[a-z0-9-]+):\s*([^;]+);", block)}
 
