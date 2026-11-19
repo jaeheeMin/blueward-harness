@@ -3555,7 +3555,7 @@ def test_post_notice_bubble_is_a_button_colored_by_kind():
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     host = app[app.index("function noticeHost()"):app.index("function limitEl()")]
     assert "class: 'nb-ic'" in host and "class: 'nb-kind', text: it.word" in host and "class: 'nb-line', text: it.text" in host and "icon('chev', 14)" in host
-    assert "class: 'nb-x'" in host and "text: '나중에 보기'" in host and "onClick: dismissBubble" in host and "이 알림 닫기" not in app
+    assert "legacy: 'nb-x'" in host and "text: '나중에 보기'" in host and "onClick: dismissBubble" in host and "이 알림 닫기" not in app
     assert "var NB_LATER = '말풍선에서만 접어요. 알림 목록(≡)에는 남아 있어요';" in app  # ✕ 가 하던 일(지우기·읽음이 아니라 이 탭에서 말풍선만 접기)을 이름표로
     assert "'data-color-role': it ? it.tone : null" in host and "'data-color-role': top.tone" in host  # 말풍선과 알림 단추 배지가 같은 역할 색
     assert "return ['attn', '오류로 멈춤', 'err'];" in app and "'data-color-role': eb[2] || (stt === 'turn' ? turnTone(s) || null : null)" in app  # API 오류로 멈춘 세션의 머리 줄 = 오류 빨강
@@ -4072,7 +4072,7 @@ def test_post_project_pipeline_follows_picked_project_and_rechecks_unsure_folder
 def test_post_x2b_sauce_folded_rail_has_no_skip_link(tmp_path):
     # 2026-11-18 X2 2회차. 접힌 세션 목록(좁은 화면은 늘 접힘)에도 Post 는 「세션 목록 건너뛰기」를 두지만, 같이 쓰는 renderRail 의 Sauce 는 그대로.
     got = _smoke(tmp_path, "s/s1", [_session("s1"), _session("s2")], ls={"bh-side": "1"})
-    assert got["sideDump"].startswith("<aside.side><nav.rail><button.fold-btn>") and "po-skip" not in got["sideDump"] and "건너뛰기" not in got["side"]
+    assert got["sideDump"].startswith("<aside.side><nav.rail><button.ui-btn.ui-icon-btn.fold-btn>") and "po-skip" not in got["sideDump"] and "건너뛰기" not in got["side"]
 
 
 def test_post_x2b_regression_source_and_css():
