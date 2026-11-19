@@ -435,6 +435,15 @@
     var el = h('button', { type: 'button', role: 'radio', class: cls('ui-radio', o.legacy), 'data-ui': 'radio', 'data-name': o.name || null });
     setAttrs(el, o.attrs);
     mark(el, 'aria-checked', !!o.checked);
+    if (o.name) {  // Tab 은 무리에서 고른 칸 하나에만 닿는다(화살표로 옮긴다). 고른 칸이 없는 무리면 첫 칸이 받는다
+      el.tabIndex = o.checked ? 0 : -1;
+      if (!o.checked) setTimeout(function () {
+        var g = el.closest && el.closest('[role="radiogroup"]');
+        if (!g) { el.tabIndex = 0; return; }
+        var l = g.querySelectorAll('[data-ui="radio"]');
+        if (!Array.prototype.some.call(l, function (x) { return x.tabIndex === 0; }) && l[0] === el) el.tabIndex = 0;
+      }, 0);
+    }
     if (o.children != null) add(el, o.children);
     else {
       var dot = h('i', { class: 'ui-radio-dot rd', 'aria-hidden': 'true' });
