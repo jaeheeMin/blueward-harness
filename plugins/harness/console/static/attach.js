@@ -69,7 +69,7 @@
   function composer(h, opts) {
     var items = [], enabled = true, pendingReads = 0, noteText = '';
     // opts.plain: 새 작업 입력칸처럼 크기·Enter 를 바깥이 정하는 칸(높이 자동 조절 없음, Enter 는 줄바꿈). cls·rows 로 모양을 고른다.
-    var field = h('textarea', { id: opts.id, class: opts.cls || 'comp-in', rows: opts.rows || '1', placeholder: opts.placeholder, autocomplete: 'off',
+    var field = h('textarea', { id: opts.id, class: opts.cls || 'comp-in', rows: opts.rows || '1', placeholder: opts.placeholder, autocomplete: 'off', 'aria-label': opts.label || null, 'aria-required': opts.required ? 'true' : null,
       onInput: function (e) { grow(); noteText = ''; paint(); if (opts.onInput) opts.onInput(e.target.value); },
       onKeydown: function (e) {
         if (opts.plain || !enterSends(e) || (opts.isBlocked && opts.isBlocked())) return;
@@ -83,7 +83,7 @@
         add(files);
       } });
     var chips = h('div', { class: 'attach-box', 'data-attach-box': '1', hidden: true });
-    var input = h('input', { type: 'file', class: 'sr-only', multiple: true, accept: 'image/png,image/jpeg,image/gif,image/webp,application/pdf', tabindex: '-1', 'aria-hidden': 'true',
+    var input = h('input', { type: 'file', class: 'sr-only', multiple: true, accept: 'image/png,image/jpeg,image/gif,image/webp,application/pdf', tabindex: '-1', 'aria-hidden': 'true', 'aria-label': '이미지나 PDF 고르기',
       onChange: function (e) { add(fileList(e.target)); e.target.value = ''; } });
     var btn = h('button', { type: 'button', class: 'attach-btn', 'aria-label': '이미지나 PDF 붙이기', title: '이미지·PDF 붙이기 (붙여 넣기·끌어 놓기도 돼요)', text: '첨부', onClick: function () { input.click(); } });
     var pick = h('span', { class: 'attach-pick' }, btn, input);

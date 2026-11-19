@@ -15,6 +15,47 @@
   var HARNESS_PREFIX = '/harness:';
 
   window.BHFlowUI = { create: create };
+  window.BHTrap = trapDialog;
+
+  /* 대화상자 키보드 약속(R-DIALOG-1) — 테마와 상관없이 모든 대화상자가 이 함수 하나를 쓴다. 나중에 Dialog 컴포넌트가 이 함수를 부른다.
+     box: 대화상자 상자. o.initial: 처음 초점(없으면 box 자체). o.onClose: Esc·바깥 클릭이 부른다. o.returnTo: 닫을 때 초점을 돌려줄 곳.
+     o.backdrop: 바깥 클릭을 받을 바탕. o.dirty(): true 면(입력 중인 글) 바깥 클릭을 무시한다. o.inert: 뒤 화면 노드(기본 #app).
+     돌려주는 release(quiet) 는 약속을 풀고 초점을 돌려준다(quiet 면 돌려주지 않는다). */
+  var FOCUSABLE = 'button, a[href], input, textarea, select, [tabindex]';
+  function trapDialog(box, o) {
+    o = o || {};
+    var behind = o.inert === undefined ? document.getElementById('app') : o.inert;
+    function tabbables() {
+      return Array.prototype.slice.call(box.querySelectorAll(FOCUSABLE)).filter(function (x) { return !x.disabled && !x.hidden && x.getAttribute('tabindex') !== '-1' && x.getClientRects().length; });
+    }
+    function onKey(e) {
+      if (e.isComposing) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (o.onClose) o.onClose(); return; }
+      if (e.key !== 'Tab') return;
+      var f = tabbables(), cur = document.activeElement, inside = box.contains(cur);
+      if (!f.length) { e.preventDefault(); box.focus(); return; }
+      var at = f.indexOf(cur);  // 제목·상자처럼 Tab 순서에 없는 곳에서 시작하면 at 이 -1
+      if (e.shiftKey ? (!inside || at <= 0) : (!inside || at === f.length - 1)) { e.preventDefault(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); }
+    }
+    function onDown(e) {
+      if (e.target !== o.backdrop) return;
+      if (o.dirty && o.dirty()) return;  // 쓰던 글이 있으면 바깥 클릭으로 날리지 않는다
+      if (o.onClose) o.onClose();
+    }
+    document.addEventListener('keydown', onKey, true);
+    if (o.backdrop) o.backdrop.addEventListener('mousedown', onDown);
+    if (behind) behind.setAttribute('inert', '');
+    if (!box.hasAttribute('tabindex')) box.setAttribute('tabindex', '-1');
+    var first = o.initial || box;
+    if (first && first.focus) first.focus();
+    return function release(quiet) {
+      document.removeEventListener('keydown', onKey, true);
+      if (o.backdrop) o.backdrop.removeEventListener('mousedown', onDown);
+      if (behind) behind.removeAttribute('inert');
+      var back = o.returnTo;
+      if (!quiet && back && back.isConnected && back.focus) back.focus();
+    };
+  }
 
   function create(kit) {
     var L = window.BHLogic;
@@ -94,16 +135,15 @@
 
     /* 대화상자: 확인·취소. body 는 노드 목록, validate 는 오류 글을 돌려준다. */
     var openModal = null;
-    function closeModal() {
+    function closeModal(quiet) {
       if (!openModal) return;
-      document.removeEventListener('keydown', openModal.onKey);
-      if (openModal.el.parentNode) openModal.el.parentNode.removeChild(openModal.el);
-      var back = openModal.opener;
+      var m = openModal;
       openModal = null;
-      if (back && back.isConnected && window.BH && window.BH.getTheme && window.BH.getTheme() === 'post') back.focus();  // Post: 연 곳으로 초점을 돌려준다
+      m.release(quiet);
+      if (m.el.parentNode) m.el.parentNode.removeChild(m.el);
     }
     function modal(o) {
-      closeModal();
+      closeModal(true);
       var opener = document.activeElement;
       var err = h('p', { class: 'note-attn', role: 'alert', hidden: true });
       var ok = h('button', { type: 'button', class: 'btn primary', text: o.confirmText || '확인하기', onClick: function () {
@@ -113,26 +153,21 @@
         closeModal();
         if (run) run();
       } });
-      function dismiss() { closeModal(); if (o.onCancel) o.onCancel(); }  // 취소 버튼·Esc·바깥 클릭
+      function dismiss() { closeModal(); if (o.onCancel) o.onCancel(); }  // 취소 버튼·✕·Esc·바깥 클릭
       var extras = o.extra ? o.extra(ok) : [];
+      var title = h('h2', { id: 'modal-h', class: 'sect-h modal-h', tabindex: '-1', text: o.title });
       var box = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'modal-h' },
-        h('h2', { id: 'modal-h', class: 'sect-h', text: o.title }), o.body, err,
+        h('div', { class: 'modal-head' }, title,
+          h('button', { type: 'button', class: 'modal-x', 'aria-label': '닫기', title: '닫기 (Esc)', onClick: dismiss }, h('span', { 'aria-hidden': 'true', text: '✕' }))),
+        o.body, err,
         h('div', { class: 'btn-row mt-24' }, h('button', { type: 'button', class: 'btn', text: '취소하기', onClick: dismiss }), extras, ok));
-      var el = h('div', { class: 'modal-back', onMousedown: function (e) { if (e.target === el) dismiss(); } }, box);
-      var onKey = function (e) {
-        if (e.key === 'Escape') { dismiss(); return; }
-        if (e.key !== 'Tab' || !(window.BH && window.BH.getTheme && window.BH.getTheme() === 'post')) return;
-        // Post: 초점이 판 밖으로 나가지 않게 가둔다
-        var f = Array.prototype.slice.call(box.querySelectorAll('button, a[href], input, textarea, select')).filter(function (x) { return !x.disabled && !x.hidden; });
-        if (!f.length) return;
-        var cur = document.activeElement, inside = box.contains(cur);
-        if (e.shiftKey ? (!inside || cur === f[0]) : (!inside || cur === f[f.length - 1])) { e.preventDefault(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); }
-      };
-      document.addEventListener('keydown', onKey);
+      var el = h('div', { class: 'modal-back' }, box);
       document.body.appendChild(el);
-      openModal = { el: el, onKey: onKey, opener: opener };
-      var focus = box.querySelector('textarea, input, .btn.primary');
-      if (focus) focus.focus();
+      var release = window.BHTrap(box, {
+        initial: title, backdrop: el, onClose: dismiss, returnTo: opener,
+        dirty: function () { return Array.prototype.some.call(box.querySelectorAll('textarea, input'), function (x) { return !x.readOnly && !x.disabled && String(x.value).trim() !== ''; }); }
+      });
+      openModal = { el: el, release: release };
     }
 
     /* ---------- 순서 막대 ---------- */

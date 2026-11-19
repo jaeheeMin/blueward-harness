@@ -58,8 +58,10 @@ El.prototype = {
   set textContent(v) { this.children.forEach(c => { c.parentNode = null; }); this.children = []; this._text = null; if (String(v) !== '') this.appendChild(new Text(v)); },  // 진짜 DOM 처럼 글 노드 하나를 자식으로 둔다(patchChildren 이 고칠 수 있게)
   get textContent() { return this._text !== null ? this._text : this.children.map(t => t.nodeType === 3 ? t.text : t.textContent).join(''); },
   addEventListener(n, f) { (this.listeners[n] = this.listeners[n] || []).push(f); },
+  removeEventListener(n, f) { this.listeners[n] = (this.listeners[n] || []).filter(x => x !== f); },
   get isConnected() { let e = this; while (e.parentNode) e = e.parentNode; return e === document.body || e === root; },
   focus() { document.activeElement = this; }, setSelectionRange() {}, dispatchEvent(e) { (this.listeners[e && e.type] || []).forEach(f => f({ target: this, currentTarget: this })); }, scrollIntoView(o) { scrolled.push([this.attrs['class'] || this.tag, JSON.stringify(o || {})]); },
+  getClientRects() { return [{}]; },  // 화면에 그려진 것(대화상자 Tab 순서가 숨은 것을 거른다)
   contains(o) { while (o) { if (o === this) return true; o = o.parentNode; } return false; },
   get clientWidth() { return 1200; },
   querySelectorAll(sel) {
@@ -145,7 +147,7 @@ const tick = (n) => new Promise(r => setTimeout(r, n || 20));
     if (act.set) { Object.assign(DATA, act.set); continue; }
     if (act.wait) { await tick(act.wait); continue; }  // {"wait": 밀리초} 시간이 지나기를 기다린다(다시 묻기 시험)
     if (act.es) { if (!ES_LAST) errors.push('EventSource 없음'); else { const f = ES_LAST['on' + act.es]; if (f) f(); } await tick(200); continue; }  // {"es": "error"|"open"} 연결 끊김·다시 붙음 흉내
-    if (act.key) { (DOC_LISTENERS.keydown || []).slice().forEach(f => f({ key: act.key, shiftKey: !!act.shift, preventDefault() {} })); await tick(80); continue; }  // {"key": "Escape"|"Tab", "shift": bool} 키보드
+    if (act.key) { (DOC_LISTENERS.keydown || []).slice().forEach(f => f({ key: act.key, shiftKey: !!act.shift, preventDefault() {}, stopPropagation() {} })); await tick(80); continue; }  // {"key": "Escape"|"Tab", "shift": bool} 키보드
     if (act.focus) { const f = document.body.querySelector(act.focus); if (f) f.focus(); else errors.push('초점 줄 곳이 없음 ' + act.focus); continue; }  // {"focus": 선택자}
     if (act.visible !== undefined) { document.visibilityState = act.visible ? 'visible' : 'hidden'; document.hasFocus = () => !!act.visible; continue; }
     if (act.emit) { const f = ES_LISTENERS[act.emit[0]]; if (f) f({ data: JSON.stringify(act.emit[1]) }); else errors.push('이벤트 구독 없음 ' + act.emit[0]); await tick(400); continue; }

@@ -909,6 +909,11 @@
     var b = headEl && headEl.querySelector('.nb-btn');
     if (b) b.focus();  // 닫은 ✕ 가 사라지니 초점을 알림 단추로 옮긴다
   }
+  document.addEventListener('keydown', function (e) {  // 말풍선(또는 알림 단추)에 초점이 있을 때 Esc 로 접는다(「나중에 보기」와 같다)
+    if (e.key !== 'Escape' || e.defaultPrevented || !bubbleItem || nb.open) return;
+    var t = e.target;
+    if (t && t.closest && t.closest('.nb-host')) { e.preventDefault(); dismissBubble(); }
+  });
   /* 헤더 오른쪽 알림 단추 + 말풍선. 말풍선 자리(role=status)는 늘 두고 내용만 바꿔야 읽어 준다.
      말풍선을 누르면 그 알림이 팝업으로 열린다. 옆 단추(Sauce ✕ · Post 「나중에」)는 그 알림을 말풍선에서만 접는다(dismissBubble):
      알림 목록에는 남고(단추의 점·건수도 그대로), 다음 알림이 있으면 그게 뜨며, 이 탭을 닫으면 잊는다(sessionStorage). 지우거나 읽음으로 바꾸지 않는다.
@@ -951,35 +956,25 @@
   /* 팝업(#1016): 알림 한 건씩 보고 버튼으로 바로 답한다. 승인·질문은 승인 화면(requestView)과 같은 API 를 부른다. */
   /* flashFor/errFor: 응답 결과 안내는 그 응답을 보낸 알림에만 붙는다. own: 내가 답해서 목록에서 사라진 알림 id(→ 말없이 다음으로).
      gone: 다른 곳에서 처리돼 사라진 알림을 보고 있을 때(잠깐 단추를 막고 안내한 뒤 다음으로). shownId: 지금 그려 둔 알림 id. */
-  var nb = { open: false, id: null, idx: 0, err: '', errFor: '', flash: '', flashFor: '', busy: false, picked: {}, own: '', gone: false, goneTimer: null, shownId: null, back: null, dlg: null, onKey: null, opener: null };
+  var nb = { open: false, id: null, idx: 0, err: '', errFor: '', flash: '', flashFor: '', busy: false, picked: {}, own: '', gone: false, goneTimer: null, shownId: null, back: null, dlg: null, release: null, opener: null };
   var GONE_LOCK_MS = 1000;
   function openNotices(id, opener) {
     closeNotices(true);
     nb.open = true; nb.id = id || (curNotices[0] && curNotices[0].id) || null; nb.err = ''; nb.errFor = ''; nb.flash = ''; nb.flashFor = ''; nb.busy = false; nb.picked = {}; nb.own = ''; nb.gone = false; nb.shownId = null; nb.opener = opener || null;
     nb.dlg = h('div', { class: 'nb-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nb-h' });
-    nb.back = h('div', { class: 'nb-back', onMousedown: function (e) { if (e.target === nb.back) closeNotices(); } }, nb.dlg);
-    nb.onKey = function (e) {
-      if (e.key === 'Escape') { e.preventDefault(); closeNotices(); return; }
-      if (e.key !== 'Tab') return;
-      var f = Array.prototype.slice.call(nb.dlg.querySelectorAll('button, a[href], input')).filter(function (x) { return !x.disabled && !x.hidden; });  // NodeList 에는 filter 가 없다
-      if (!f.length) return;
-      var cur = document.activeElement, inside = nb.dlg.contains(cur);
-      if (e.shiftKey ? (!inside || cur === f[0]) : (!inside || cur === f[f.length - 1])) { e.preventDefault(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); }
-    };
-    document.addEventListener('keydown', nb.onKey);
+    nb.back = h('div', { class: 'nb-back' }, nb.dlg);
     document.body.appendChild(nb.back);
-    if (appEl) appEl.setAttribute('inert', '');  // 뒤 화면에는 초점이 가지 않게
     drawNotice();
-    var title = nb.dlg.querySelector('#nb-h');
-    if (title) title.focus();  // 처음 초점은 제목: 키보드로 열고 Enter 한 번에 승인되지 않게
+    // 키보드 약속은 확인 대화상자와 같은 함수(BHTrap): 처음 초점은 제목(Enter 한 번에 승인되지 않게), Tab 가둠, 뒤 화면 inert, Esc·바깥 클릭 닫기
+    nb.release = window.BHTrap(nb.dlg, { initial: nb.dlg.querySelector('#nb-h') || nb.dlg, backdrop: nb.back, onClose: function () { closeNotices(); }, returnTo: null });
   }
   function closeNotices(quiet) {
     if (!nb.open) return;
     nb.open = false;
     clearTimeout(nb.goneTimer); nb.gone = false;
-    document.removeEventListener('keydown', nb.onKey);
+    if (nb.release) nb.release(true);
+    nb.release = null;
     if (nb.back && nb.back.parentNode) nb.back.parentNode.removeChild(nb.back);
-    if (appEl) appEl.removeAttribute('inert');
     nb.back = nb.dlg = null;
     if (!quiet) { var b = (headEl && headEl.querySelector('.nb-btn')) || nb.opener; if (b) b.focus(); }  // 연 곳으로 초점을 돌려준다
   }
@@ -1995,7 +1990,7 @@
       talk.insertBefore(header, talk.firstChild);
       talk.insertBefore(regions.folder, regions.after);  // 폴더 알림 · 서브에이전트는 대화 바로 아래
       talk.insertBefore(regions.subs, regions.after);
-      var sec = function (title, nodes) { return [h('h3', { class: 'po-ih', text: title })].concat(nodes); };
+      var sec = function (title, nodes) { return [h('h2', { class: 'po-ih', text: title })].concat(nodes); };
       var bodies = [
         sec('만든 산출물', [regions.side, regions.noDocs]),  // 바뀐 파일 목록(regions.files)은 기술 탭에 둔다(같은 파일이 두 번 나오지 않게, #1037)
         sec('PR 검사', [regions.check]),
@@ -3134,7 +3129,7 @@
         if (r[1]) kv.appendChild(h('div', null, h('dt', { text: r[0] }), h('dd', { text: String(r[1]) })));
       });
       var chat = recentChat();
-      var side = h('aside', { class: 'light po-rside', 'aria-label': '이 요청의 세션' }, h('h3', { text: '최근 대화' }), chat.length ? h('div', { class: 'msgs' }, chat) : h('p', { class: 'empty', text: '아직 대화가 없어요.' }), h('h3', { text: '세션' }), kv, isPending() ? sayBox() : null);
+      var side = h('aside', { class: 'light po-rside', 'aria-label': '이 요청의 세션' }, h('h2', { class: 'po-rh', text: '최근 대화' }), chat.length ? h('div', { class: 'msgs' }, chat) : h('p', { class: 'empty', text: '아직 대화가 없어요.' }), h('h3', { text: '세션' }), kv, isPending() ? sayBox() : null);
       page.className = 'page po-req';
       page.appendChild(link('/', { class: 'po-back' }, icon('back', 14), '오늘로'));
       page.appendChild(h('div', { class: 'po-rgrid' }, main, side));
@@ -4078,10 +4073,11 @@
       put('label', post ? null : h('label', { for: 'brief', class: 'field-label', text: '하고 싶은 일을 한두 줄로' }));
       // 입력칸은 첨부(고르기·붙여 넣기·끌어 놓기)를 함께 받는 attach.js 입력칸이다. 다시 그리기 전의 첨부와 글을 새 칸으로 옮긴다.
       var kept = newComp ? newComp.keep() : [], keptNote = newComp ? newComp.keptNote() : '';
-      newComp =window.BHAttach.composer(h, { id: 'brief', cls: 'textarea', rows: '3', plain: true, dedupe: post, placeholder: '예: 구매요청을 올리면 팀장에게 승인 메일이 가면 좋겠어  (/ 로 스킬, @ 로 파일)',
-        onInput: function (v) { draft.text = v; attachMsg = ''; said.attach = said.terr = ''; if (textErr) { textErr = false; var m = root.querySelector('[data-terr]'); if (m) m.hidden = true; } } });
+      newComp =window.BHAttach.composer(h, { id: 'brief', cls: 'textarea', rows: '3', plain: true, dedupe: post, label: post ? '하고 싶은 일을 한두 줄로' : null, required: true, placeholder: '예: 구매요청을 올리면 팀장에게 승인 메일이 가면 좋겠어  (/ 로 스킬, @ 로 파일)',
+        onInput: function (v) { draft.text = v; attachMsg = ''; said.attach = said.terr = ''; if (textErr) { textErr = false; var m = root.querySelector('[data-terr]'); if (m) m.hidden = true; newComp.field.removeAttribute('aria-invalid'); newComp.field.removeAttribute('aria-describedby'); } } });
       newComp.restore(kept, draft.text, keptNote);
       var brief = newComp.field;
+      if (textErr) { brief.setAttribute('aria-invalid', 'true'); brief.setAttribute('aria-describedby', 'brief-err'); }
       // Post: 목록에서 고른 파일은 입력칸의 @경로 로 들어가고, 칸 아래에 칩(빼기 ×)으로도 보인다. 글에서 @경로 를 지우면 칩도 사라진다.
       var refRow = h('div', { class: 'ref-chips', 'data-ref-chips': '1', hidden: true });
       function mentionOf(p) { return /\s/.test(p) ? '@' + MENTION_QUOTE + p + MENTION_QUOTE : '@' + p; }
@@ -4104,7 +4100,7 @@
       if (post) { paintRefs(); put('refchips', refRow); }
       put('attachchips', newComp.chips);
       if (!post) newComp.bindDrop(panel);  // Post 는 아래 draw 에서 화면 전체(제목 포함)에 붙인다
-      put('terr', h('p', { class: 'note-attn', 'data-terr': '1', role: alertRole(), 'data-alert': '1', text: TERR, hidden: !textErr }));
+      put('terr', h('p', { id: 'brief-err', class: 'note-attn', 'data-terr': '1', role: alertRole(), 'data-alert': '1', text: TERR, hidden: !textErr }));
       // 참고 파일 점선 칸(작업 폴더 파일 목록을 여는 단추): Post 는 시안 글자, Sauce 는 예전 글자. 둘 다 "작업 폴더에서 고르기" 임을 먼저 말한다.
       var refText = post ? '작업 폴더에서 고르기 (회의록 · 고객 메일 · 기존 양식)' : '작업 폴더에서 고르기: 참고 파일(회의록 · 고객 메일 · 기존 양식)은 여기를 눌러 골라 넣으세요';
       put('ref', h('button', { type: 'button', class: 'refbox', 'data-ref-pick': '1', 'aria-label': '작업 폴더에서 참고 파일 고르기', title: '작업 폴더의 파일 목록을 열어 참고 파일을 골라요. 내 컴퓨터의 그림·PDF 는 옆의 첨부 단추로 붙여요.',
@@ -4145,9 +4141,9 @@
             effortOptions().map(function (o) { return h('option', { value: o.value, selected: o.value === draft.effort, text: effortLabel(o) }); })))));
       if (draft.modelCustom) {
         adv.appendChild(h('label', { for: 'model-custom', class: 'field-label', text: '모델 정식 이름' }));
-        adv.appendChild(h('input', { id: 'model-custom', class: 'input', type: 'text', value: draft.customName, placeholder: '예: claude-opus-4-1', autocomplete: 'off', spellcheck: 'false',
-          onInput: function (e) { draft.customName = e.target.value; modelErr = false; said.merr = ''; var m = root.querySelector('[data-merr]'); if (m) m.hidden = true; if (customOk()) window.BH.write('bh-model', draft.customName.trim()); } }));
-        adv.appendChild(h('p', { class: 'note-attn', 'data-merr': '1', role: alertRole(), 'data-alert': '1', text: MERR, hidden: !modelErr }));
+        adv.appendChild(h('input', { id: 'model-custom', class: 'input', type: 'text', 'aria-required': 'true', 'aria-invalid': modelErr ? 'true' : null, 'aria-describedby': modelErr ? 'model-err' : null, value: draft.customName, placeholder: '예: claude-opus-4-1', autocomplete: 'off', spellcheck: 'false',
+          onInput: function (e) { draft.customName = e.target.value; modelErr = false; said.merr = ''; e.target.removeAttribute('aria-invalid'); e.target.removeAttribute('aria-describedby'); var m = root.querySelector('[data-merr]'); if (m) m.hidden = true; if (customOk()) window.BH.write('bh-model', draft.customName.trim()); } }));
+        adv.appendChild(h('p', { id: 'model-err', class: 'note-attn', 'data-merr': '1', role: alertRole(), 'data-alert': '1', text: MERR, hidden: !modelErr }));
       }
       adv.appendChild(h('div', { class: 'field-pair' },
         h('div', { class: 'field' },
@@ -4163,7 +4159,7 @@
       panel.appendChild(h('div', { class: 'light po-launch' }, slot('brief'), slot('refchips'), slot('attachchips'), slot('terr'), h('div', { class: 'po-compbar' }, slot('ref'), slot('attachpick'), h('span', { class: 'sp' }), startBtn), slot('attachhint'), slot('attachmsg')));
       panel.appendChild(h('div', { class: 'po-ngrid' },
         h('div', { class: 'po-nleft' }, slot('devask'), slot('kinds'), slot('more')),
-        h('aside', { class: 'light po-flow' }, h('h3', { class: 'po-fh', text: '진행 순서' }), slot('preview'),
+        h('aside', { class: 'light po-flow' }, h('h2', { class: 'po-fh', text: '진행 순서' }), slot('preview'),
           h('div', { class: 'po-folder' }, icon('folder', 16), folderLine), slot('pick'), slot('warn'), slot('adv'), slot('started'))));
     }
     function drawAnalyzing(panel) {

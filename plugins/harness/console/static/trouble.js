@@ -516,7 +516,7 @@
       function drawPreview() {
         var s = slots.preview; if (!s) return; clear(s);
         var firstLine = lines('symptom')[0] || '', more = lines('symptom').length > 1 || firstLine.length > 60;
-        var parts = [h('h3', { text: PREFIX + (f.title || '(제목)') }),
+        var parts = [h('h2', { class: 'tb-ph', text: PREFIX + (f.title || '(제목)') }),
           h('span', { text: [f.pr.trim() ? 'PR #' + f.pr.replace('#', '').trim() : 'PR 없음', '단계 ' + (f.stage || '-'), '상태 ' + (f.solved ? '해결됨' : '아직 안 풀림')].join(' · ') }),
           h('h3', { text: '증상' }), h('span', { class: 'mono', text: (firstLine.slice(0, 60) || '(비어 있음)') + (more ? '…' : '') })];
         if (f.cause.trim()) parts.push(h('h3', { text: '원인' }), h('span', { text: f.cause.trim() }));
