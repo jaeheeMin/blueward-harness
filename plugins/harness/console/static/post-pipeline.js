@@ -11,7 +11,7 @@
   /* 한 요구사항에 세션이 여럿이면 이 순서로 앞선 세션을 카드에 단다(같으면 최근 것) */
   var PICK = ['blocked', 'turn', 'unk', 'run', 'wait', 'idle', 'done'];
   var MAX_FOLDERS = 12;
-  var NARROW = '(max-width: 820px)';  // 이 폭 이하에서는 칸을 세로로 쌓고 칸 머리로 접는다(시안 media query)
+  var NARROW = '(max-width: 768px)';  // 이 폭 이하에서는 칸을 세로로 쌓고 칸 머리로 접는다(시안 media query)
   var NUM_RE = /(^|[^A-Za-z])(?:REQ|DEV)-?(\d{1,6})(?!\d)/gi;  // pipeline.py NUM_RE 와 같다(브랜치의 dev013 도 13)
 
   function arr(v) { return Array.isArray(v) ? v : []; }

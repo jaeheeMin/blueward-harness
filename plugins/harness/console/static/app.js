@@ -554,7 +554,7 @@
   })();
   function isCollapsed() {
     if (collapsed !== null) return collapsed;
-    return appEl ? appEl.parentNode.clientWidth <= 760 : false;
+    return appEl ? appEl.parentNode.clientWidth <= (isPostTheme() ? 1024 : 760) : false;  // Post 는 레일 88 + 목록 280 을 빼면 1024 밑에서 본문이 480px 밑이라(R-LAYOUT-5) 그 폭부터 접는다
   }
   var foldRefocus = false;  // Post: 접기·펴기 단추를 눌러 목록을 다시 만들면 새 단추로 포커스를 돌려준다(키보드 사용자가 자리를 잃지 않게)
   function setCollapsed(v) { collapsed = v; window.BH.write('bh-side', v ? '1' : '0'); foldRefocus = isPostTheme() && !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('.fold-btn')); scheduleSide(); }
