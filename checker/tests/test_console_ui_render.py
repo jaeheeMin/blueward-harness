@@ -481,12 +481,14 @@ body{margin:0;font:14px/1.6 sans-serif;background:#fff;color:#000} main.main{dis
 .card{border:1px solid #888;padding:16px;margin:8px 0;width:420px}.wrap{padding:0;margin:8px 0;width:420px}
 .eb{font-size:12px} .badge{display:inline-flex;width:18px;height:18px;border-radius:999px;background:#0a0;color:#fff;font:600 12px/18px sans-serif;justify-content:center}
 .cnt{display:inline-block;height:16px;padding:0 4px;border-radius:999px;background:#00f;color:#fff;font:600 12px/16px sans-serif}
+.dr{display:inline-block;position:relative;width:18px;height:18px;border-radius:999px;background:#0a0}.dr::after{content:"";position:absolute;left:5px;top:5px;width:8px;height:8px;border-radius:50%;background:#fff}
 .tl{display:flex;flex-wrap:wrap;gap:8px}
 </style><main class=main><div class=page>
 <div class=box id=bx data-ui=field-box><input id=in data-ui=field-inner aria-label=검색></div>
 <input class=sr-only type=checkbox id=sr aria-label=숨김><input class=sr-only id=sri aria-label=숨김2 value=x>
 <div data-ui=illust id=il style="width:40px;height:40px;border-radius:5px;background:rgb(1,2,3);box-shadow:1px 1px 3px rgb(5,6,7)"><span style="display:block;width:10px;height:10px;border-radius:3px;background:rgb(9,8,7)"></span></div>
-<i class=badge data-ui=badge id=b1>✓</i> <b class=cnt data-ui=badge id=b2>3</b>
+<span data-ui=illust><span id=ilt style="font:800 21px/1.6 sans-serif">그림글</span></span><span id=nt style="font:800 21px/1.6 sans-serif">밖글</span>
+<i class=dr data-ui=badge id=b3></i> <i class=badge data-ui=badge id=b1>✓</i> <b class=cnt data-ui=badge id=b2>3</b>
 <div class="card q" id=cd><span class=eb id=eb1>칸 이름</span><p style="margin:0">본문 글</p></div>
 <div class=wrap><div class="card q" id=surfless style="border:0;padding:0;background:transparent;width:420px"><p style="margin:0">면 없는 칸</p></div></div>
 <div class=tl data-ui=toolbar id=tl><button class="ui-btn tool" data-ui=button data-variant=secondary data-size=sm>가</button><button class="ui-btn tool" data-ui=button data-variant=secondary data-size=sm>나</button></div>
@@ -605,3 +607,26 @@ def test_btn_3_group_aligned_to_neighbor_content_edge_also_passes():
 def test_badge_1_status_symbol_drawn_by_pseudo_element_is_not_a_dot():
     # 글자 없이 ::before 로 기호를 그리는 18px 원은 상태 기호다(measure.js 가 kind=status 로 보냄)
     assert rules.r_badge_1(_m(visual={"badge": [_badge(text="")]})) == []
+
+
+def test_badge_1_drawn_status_symbol_ignores_text_style_but_keeps_18px_circle():
+    d = _badge(text="", drawn=True, fs=14, fw="400")
+    assert rules.r_badge_1(_m(visual={"badge": [d]})) == []
+    assert rules.r_badge_1(_m(visual={"badge": [dict(d, w=12, h=12)]}))  # 도형 기호도 원은 18
+
+
+def test_shape_1_shadow_counts_by_shape_not_color():
+    def sh(c, y):
+        return {"shadow": f"{c} 0px {y}px 0px 0px", "sel": "button", "n": 1}
+    ms = [("post-light", 1440, "G-01", _m(extra={"shadows": [sh("rgb(1, 1, 1)", 2), sh("rgb(2, 2, 2)", 2), sh("rgb(3, 3, 3)", 2), sh("rgb(4, 4, 4)", 2)]}))]
+    assert rules.x_shape_1(ms) == []
+    ms = [("post-light", 1440, "G-01", _m(extra={"shadows": [sh("rgb(1, 1, 1)", y) for y in (1, 2, 3, 4)]}))]
+    assert rules.x_shape_1(ms)
+
+
+def test_real_dom_pseudo_drawn_badge_is_status_and_illust_text_is_not_typed(promised):
+    drawn = [b for b in promised["visual"]["badge"] if b["sel"].startswith("i.dr")]
+    assert drawn and drawn[0]["kind"] == "status" and drawn[0]["drawn"]
+    assert rules.r_badge_1(_m(visual={"badge": drawn})) == []
+    samples = [t["sample"] for t in promised["visual"]["type"]]
+    assert "밖글" in samples and "그림글" not in samples

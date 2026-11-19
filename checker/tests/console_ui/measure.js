@@ -619,7 +619,7 @@ function visual() {
     var col = parse((e instanceof SVGElement) ? s.fill : s.color), bd = backdrop(e, true);
     var cstyle = [fs + 'px', fw, lh, ff, ls].join('|');
     var selr = sel(e);
-    agg(out.type, mT, selr + '#' + cstyle, { sel: selr, role: role, fs: fs, fw: fw, lh: lh, ff: ff, ls: ls, half: fs % 1 !== 0 ? 'y' : 'n', sample: txt.slice(0, 24) });
+    if (!e.closest('[data-ui=illust]')) agg(out.type, mT, selr + '#' + cstyle, { sel: selr, role: role, fs: fs, fw: fw, lh: lh, ff: ff, ls: ls, half: fs % 1 !== 0 ? 'y' : 'n', sample: txt.slice(0, 24) });
     // 색(글자)
     var eff = col.slice(); eff[3] = col[3] * bd.op;
     var fg = over(eff, bd.c);
@@ -748,7 +748,10 @@ function visual() {
     if (r.width < 2 || r.height < 2) return;
     var t = (e.textContent || '').replace(/\s+/g, ' ').trim(), bg = parse(s.backgroundColor);
     var pc = function (ps) { var c = getComputedStyle(e, ps).content; return c && c !== 'none' && c !== 'normal' && c !== '""' && c !== "''"; };
-    out.badge.push({ sel: sel(e), text: t.slice(0, 12), kind: (t === '' && !pc('::before') && !pc('::after')) ? 'dot' : (/^\d+\+?$/.test(t) ? 'count' : 'status'), w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, radius: parseFloat(s.borderTopLeftRadius), fs: parseFloat(s.fontSize), fw: s.fontWeight,
+    // ::before/::after 가 크기를 가진 도형(content "" 이어도 width·height 가 있음)을 그리면 글자 없는 상태 기호다
+    var ps = function (p2) { var q = getComputedStyle(e, p2); return q.content !== 'none' && q.content !== 'normal' && q.display !== 'none' && parseFloat(q.width) > 0 && parseFloat(q.height) > 0; };
+    var drawn = t === '' && (ps('::before') || ps('::after'));
+    out.badge.push({ sel: sel(e), text: t.slice(0, 12), drawn: drawn, kind: (t === '' && !drawn && !pc('::before') && !pc('::after')) ? 'dot' : (/^\d+\+?$/.test(t) ? 'count' : 'status'), w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, radius: parseFloat(s.borderTopLeftRadius), fs: parseFloat(s.fontSize), fw: s.fontWeight,
       color: fmtc(parse(s.color)), bg: bg && bg[3] > 0 ? fmtc(bg) : 'none' });
   });
   out.meta.maxDepth = maxDepth; out.meta.deepSel = deepSel;
@@ -966,6 +969,7 @@ function extra() {
   function surf(e) {
     var s = cs(e), n = 0;
     if (/^(BUTTON|INPUT|SELECT|TEXTAREA|SUMMARY|TD|TH|TR|IMG|LI)$/.test(e.tagName)) return false;
+    if (e.matches('a.ui-btn, a.btn, a.pill, [role=button], [data-ui=button], [data-ui=icon-button], [data-ui=chip], [data-ui=badge], [data-ui=option]')) return false;  // 링크로 만든 단추·칩은 컨트롤이지 표면이 아니다
     var sides = ['Top', 'Right', 'Bottom', 'Left'].filter(function (d) { return parseFloat(s['border' + d + 'Width']) > 0 && s['border' + d + 'Style'] !== 'none' && !/rgba\(\d+, \d+, \d+, 0\)/.test(s['border' + d + 'Color']); }).length;
     var r = e.getBoundingClientRect();
     if (r.width < 40 || r.height < 20) return false;

@@ -543,7 +543,9 @@ def r_badge_1(m) -> list[V]:
                 bad.append(f"개수 배지 높이 {b['h']:g} (16)")
             if not pill:
                 bad.append(f"개수 배지 모서리 {b['radius']:g} (pill)")
-        if b["fs"] != 12 or int(b["fw"] or 400) != 600:
+        if b.get("drawn"):
+            pass  # 안에 도형(::before/::after)으로 기호를 그린 글자 없는 상태 기호: 글자 규칙은 보지 않는다
+        elif b["fs"] != 12 or int(b["fw"] or 400) != 600:
             bad.append(f"글자 {b['fs']:g}/{b['fw']} (12/600 고정)")
         for x in bad:
             out.append(V("R-BADGE-1", b["sel"], x, f"Badge '{b['text']}'({b['kind']}): {x}"))
@@ -671,20 +673,29 @@ def r_shape_1(m) -> list[V]:
     return out
 
 
+_SHADOW_COLOR = re.compile(r"(?:rgba?|color|hsla?)\([^)]*\)|#[0-9a-fA-F]{3,8}\b")
+
+
+def shadow_shape(v: str) -> str:
+    """그림자의 모양(겹·오프셋·번짐·퍼짐)만. 색은 뺀다: 같은 --sh-btn 이 버튼 색마다 다른 문자열로 읽힌다."""
+    return re.sub(r"\s+", " ", _SHADOW_COLOR.sub("", v)).strip()
+
+
 def x_shape_1(ms) -> list[Hit]:
     out = []
     by_theme = defaultdict(Counter)
     ex_by = defaultdict(dict)
     for theme, width, screen, m in ms:
         for s in (m.get("extra") or {}).get("shadows") or []:
-            by_theme[theme][s["shadow"]] += s["n"]
-            ex_by[theme].setdefault(s["shadow"], (screen, width, s["sel"]))
+            k = shadow_shape(s["shadow"])
+            by_theme[theme][k] += s["n"]
+            ex_by[theme].setdefault(k, (screen, width, s["sel"], s["shadow"]))
     for theme, cnt in by_theme.items():
         ordered = [k for k, _ in cnt.most_common()]
         if len(ordered) > 3:
             for k in ordered[3:]:
-                screen, width, sel = ex_by[theme][k]
-                out.append(Hit(theme, width, screen, "R-SHAPE-1", sel, k[:60], f"그림자가 {len(ordered)}가지(카드·팝업·버튼 셋뿐이어야 함), 이 값은 {cnt[k]}곳"))
+                screen, width, sel, full = ex_by[theme][k]
+                out.append(Hit(theme, width, screen, "R-SHAPE-1", sel, full[:60], f"그림자 모양이 {len(ordered)}가지(색 빼고 카드·팝업·버튼 셋뿐이어야 함), 이 모양은 {cnt[k]}곳"))
     return out
 
 
