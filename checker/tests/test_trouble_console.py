@@ -135,7 +135,7 @@ def test_item_parses_form_history_pr_and_similar(tmp_path, monkeypatch):
         status, d, _ = c.call("GET", "/api/trouble/item?repo=o/proj&number=842")
         assert status == 200 and d["symptom"] == "ATC 금지된 API 사용" and d["stage"] == "SAP 운송" and d["prNumber"] == 812
         assert [h["kind"] for h in d["history"]] == ["open", "try", "candidate"] and d["history"][2]["text"] == "XCO 로 바꾸기"
-        assert d["pr"]["state"] == "ok" and d["pr"]["label"] == "고쳐야 함" and d["pr"]["failed"] == 1
+        assert d["pr"]["state"] == "ok" and d["pr"]["label"] == "검사 실패" and d["pr"]["failed"] == 1
         assert c.call("GET", "/api/trouble/item?repo=o/proj&number=500")[0] == 404  # 기록 라벨이 없으면 기록이 아니다
         assert c.call("GET", "/api/trouble/item?repo=o/proj&number=1")[0] in (404, 502)
         assert c.call("GET", "/api/trouble/item?repo=x/other&number=842")[0] == 403
@@ -263,7 +263,7 @@ const kit={h,clear:el=>{el.children=[];el._t=null;return el;},qs:o=>'',link:(hre
  api:(m,u)=>Promise.resolve(u.indexOf('/api/trouble')===0?list:{})};
 const tb=T.create(kit); const root=h('div'); const v=tb.listView(root);
 setTimeout(()=>{const t=root.textContent; assert.ok(t.includes('팀이 겪은 문제와 푼 방법')&&t.includes('아직 안 풀림')&&t.includes('시도 2 · 후보 1'),t);
- assert.ok(t.includes('? 확인하지 못했어요')&&t.includes('GitHub 로그인이 필요해요')&&t.includes('프로젝트 1곳'),t); v.destroy();
+ assert.ok(t.includes('? 확인 못 함')&&t.includes('GitHub 로그인이 필요해요')&&t.includes('프로젝트 1곳'),t); v.destroy();
  /* 새 기록: 단계는 처음부터 골라져 있고, 올리기가 잠긴 이유를 단추 옆에 말한다 */
  const nroot=h('div'); const nv=tb.newView(nroot,{});
  setTimeout(()=>{const nt=nroot.textContent;

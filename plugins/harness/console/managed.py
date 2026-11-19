@@ -43,7 +43,7 @@ PERMISSION_LABELS = dict(PERMISSION_OPTIONS)
 MODE_REPLY_WAIT = 8.0
 AUTO_MODE = "auto"
 AUTO_UNAVAILABLE = ("auto 모드를 쓸 수 없는 것 같아요. 관리자가 꺼 뒀거나, 이 모델·Claude Code 버전이 지원하지 않을 수 있어요. "
-                    "그래서 다른 모드로 시작됐어요. 이유는 확인 못 함")
+                    "그래서 다른 모드로 시작됐어요. 이유는 확인하지 못했어요")
 DEFAULT_MODE_NAME = "default"
 # 플러그인 다시 불러오기: control_request(reload_plugins) 가 안 되면 user 메시지 /reload-plugins 로 대신한다(모델 비용 없는 합성 응답).
 RELOAD_SUBTYPE = "reload_plugins"
@@ -344,7 +344,7 @@ class Manager:
                 s.pop("interrupted", None)
                 s.pop("apiIssue", None)  # 새로 시키면 앞의 오류 안내는 닫고, 또 나면 다시 띄운다
                 names = ", ".join(a["name"] for a in attachments or [])
-                self.store.add_log(s, "보냄: " + (text.split("\n", 1)[0][:200] or "(글 없음)") + (f" + 첨부 {len(attachments)}개({names[:100]})" if attachments else ""))
+                self.store.add_log(s, "보냈어요: " + (text.split("\n", 1)[0][:200] or "(글 없음)") + (f" + 첨부 {len(attachments)}개({names[:100]})" if attachments else ""))
                 if attachments:  # 기록에는 이름·형식·크기만 남기고 base64 원본은 넣지 않는다
                     self.store.add_chat(s, "me", chat_clean(text) or "(첨부만 보냄)", attachments=attachments_mod.meta(attachments), uuid=msg_uuid)  # 되돌릴 지점
                 else:
@@ -368,7 +368,7 @@ class Manager:
                 return {"ok": False, "busy": True, "error": "지금 일하는 중이에요. 끝난 뒤에 요약해 주세요."}
             s["compact"] = {"state": "running", "at": self.store.clock()}
             s.update(turn_running=True, currentAction=COMPACT_ACTION)
-            self.store.add_log(s, "기억 요약을 요청함")
+            self.store.add_log(s, "기억 요약을 요청했어요")
         if not proc.write(user_message(COMPACT_COMMAND)):
             with self.store.lock:
                 s.pop("compact", None)
@@ -467,7 +467,7 @@ class Manager:
                 detail = str(response.get("error") or "알 수 없는 오류")[:200]
                 if mode == AUTO_MODE:
                     detail = f"{AUTO_UNAVAILABLE.split('. ', 1)[0]}. 원문: {detail}"
-                self._warn(real, f"권한 모드를 바꾸지 못함: {detail}")
+                self._warn(real, f"권한 모드를 바꾸지 못했어요: {detail}")
                 return {"ok": False, "live": True, "error": detail}
         with self.store.lock:
             s = self.store.get(real)
@@ -478,7 +478,7 @@ class Manager:
             if live:
                 s["permissionMode"] = mode or DEFAULT_MODE_NAME
             if mode != previous:
-                self.store.add_log(s, f"권한 모드: {PERMISSION_LABELS.get(previous, previous)} → {PERMISSION_LABELS.get(mode, mode)}"
+                self.store.add_log(s, f"권한 모드를 {PERMISSION_LABELS.get(previous, previous)}에서 {PERMISSION_LABELS.get(mode, mode)}(으)로 바꿨어요"
                                    + ("" if live else " (다음에 이어서 띄울 때 적용)"))
         self.store.touch(s)
         return {"ok": True, "live": live, "previous": previous, "mode": mode}
@@ -544,7 +544,7 @@ class Manager:
                 fallback = self._reload_by_message(proc, real)
                 if not fallback["ok"]:
                     error = f"control_request: {got['error']}; {RELOAD_COMMAND}: {fallback['error']}"
-                    self._warn(real, "플러그인 다시 불러오기 실패: " + error)
+                    self._warn(real, "플러그인을 다시 불러오지 못했어요: " + error)
                     return {"ok": False, "error": error}
                 result = fallback
         self._record_reload(real, result)
@@ -608,7 +608,7 @@ class Manager:
             with self.store.lock:
                 s = self.store.get(real)
                 if s is not None:
-                    self.store.add_log(s, f"MCP 서버 {name} 다시 연결 " + ("요청함" if got["ok"] else "실패: " + got["error"]))
+                    self.store.add_log(s, f"MCP 서버 {name} 다시 연결을 " + ("요청했어요" if got["ok"] else "하지 못했어요: " + got["error"]))
             status = self._mcp_status(proc, real)  # 다시 연결이 실패해도 새 상태(사유)를 받아 둔다
             if not got["ok"]:
                 return got
@@ -631,7 +631,7 @@ class Manager:
             if result["plugins"]:
                 s["pluginVersions"] = [dict(p) for p in result["plugins"]]
             mark_check(s, "reload", CHECK_DONE)
-            self.store.add_log(s, f"플러그인 다시 불러옴({result['method']}): {len(result['plugins'])}개, 오류 {result['errorCount']}개")
+            self.store.add_log(s, f"플러그인을 다시 불러왔어요({result['method']}): {len(result['plugins'])}개, 오류 {result['errorCount']}개")
         self.store.touch(s)
 
     def resume(self, sid: str, text: str, attachments: list[dict] | None = None) -> bool:
@@ -707,7 +707,7 @@ class Manager:
                 s["permissionMode"] = e["permissionMode"]  # 도중에 바꾼 모드가 실제로 반영됐다는 알림
                 if s.get("permissionChoice") == "plan" and e["permissionMode"] != "plan":  # 계획을 승인해 모드가 기본으로 돌아왔다(#861). 고른 값도 맞춰야 이어 띄울 때 다시 계획 모드로 가지 않는다
                     s["permissionChoice"] = ""
-                    self.store.add_log(s, "계획 승인: 권한 모드가 계획만 세우기에서 " + ("기본" if e["permissionMode"] == DEFAULT_MODE_NAME else e["permissionMode"][:40]) + "(으)로 바뀜")
+                    self.store.add_log(s, "계획을 승인했어요. 권한 모드가 계획만 세우기에서 " + ("기본" if e["permissionMode"] == DEFAULT_MODE_NAME else e["permissionMode"][:40]) + "(으)로 바뀌었어요")
             if kind == "system" and e.get("subtype") == "init":
                 s["starting"] = False
                 start_init = True
@@ -729,7 +729,7 @@ class Manager:
                     s["mcpServers"] = mcp_servers_of(e["mcp_servers"])
                     broken = [m["name"] for m in s["mcpServers"] if m["status"] != "connected"]
                     if broken:
-                        self.store.add_log(s, "연결되지 않은 MCP 서버: " + ", ".join(broken)[:300])
+                        self.store.add_log(s, "연결되지 않은 MCP 서버가 있어요: " + ", ".join(broken)[:300])
                         mcp_check = True
             elif kind == "system" and e.get("subtype") == "api_retry":
                 num = lambda v: v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None  # noqa: E731
@@ -786,7 +786,7 @@ class Manager:
                     self.store.add_log(s, "사용자가 작업을 중단했어요.")
                 elif failed:
                     detail = str(e.get("result") or e.get("subtype") or "").strip()
-                    self.store.add_log(s, "오류로 끝남" + (": " + detail[:200] if detail else ""))
+                    self.store.add_log(s, "오류로 끝났어요" + (": " + detail[:200] if detail else ""))
                     if s.get("permissionChoice") == AUTO_MODE and "auto" in detail.lower():
                         self._auto_note(s, f"{AUTO_UNAVAILABLE} (claude 가 낸 메시지 원문: {detail[:300]})")
                     else:
@@ -829,13 +829,13 @@ class Manager:
     def _auto_note(self, s: dict, text: str) -> None:
         """auto 모드를 못 쓴 사정을 세션 기록과 화면(permissionNote)에 쉬운 말로 남긴다. store.lock 안에서 부른다."""
         s["permissionNote"] = text
-        self.store.add_log(s, "권한 모드 auto: " + text)
+        self.store.add_log(s, "권한 모드 auto 안내를 받았어요: " + text)
 
     def _deny_control(self, proc: Proc, s: dict, e: dict) -> None:
         """can_use_tool 이 아니거나 우리가 다루지 못하는 요청은 거부로 답하고 로그에 남긴다."""
         req = e.get("request") if isinstance(e.get("request"), dict) else {}
         with self.store.lock:
-            self.store.add_log(s, f"처리할 수 없는 권한 요청을 거부함: {req.get('tool_name', '?')}")
+            self.store.add_log(s, f"처리할 수 없는 권한 요청을 거부했어요: {req.get('tool_name', '?')}")
         self._control_reply(proc, e, {"behavior": "deny", "message": "콘솔이 처리하지 못하는 요청이라 거부했습니다."})
 
     def _control_reply(self, proc: Proc, e: dict, response: dict) -> None:
@@ -851,17 +851,17 @@ class Manager:
         bad = ""
         if mode == "form":
             if elicitation_fields(req.get("requested_schema"), req.get("property_order")) is None:
-                bad = "입력 칸 모양을 알 수 없음"
+                bad = "입력 칸 모양을 알 수 없어요"
             tool_input.update(schema=req.get("requested_schema"), propertyOrder=req.get("property_order") if isinstance(req.get("property_order"), list) else [])
         elif mode == "url":
             if not isinstance(req.get("url"), str) or not req["url"].strip():
-                bad = "주소가 없음"
+                bad = "주소가 없어요"
             tool_input.update(url=str(req.get("url") or ""), elicitationId=str(req.get("elicitation_id") or ""))
         else:
             bad = f"알 수 없는 방식({str(mode)[:40]})"
         if bad:
             with self.store.lock:
-                self.store.add_log(s, f"처리할 수 없는 MCP 질문을 닫음({server or '?'}): {bad}")
+                self.store.add_log(s, f"처리할 수 없는 MCP 질문을 닫았어요({server or '?'}): {bad}")
             self._control_reply(proc, e, {"action": "cancel"})
             return
         key = "elicitation\0" + str(e.get("request_id"))  # 요청마다 따로(같은 글이라도 합치지 않는다)
@@ -869,12 +869,12 @@ class Manager:
             r, created = self.store.add_request(s["id"], "elicitation", "elicitation:" + server, tool_input, None, key)
         except RequestLimit:
             with self.store.lock:
-                self.store.add_log(s, f"대기 요청이 너무 많아 MCP 질문을 닫음: {server}")
+                self.store.add_log(s, f"대기 요청이 너무 많아 MCP 질문을 닫았어요: {server}")
             self._control_reply(proc, e, {"action": "cancel"})
             return
         if created:
             with self.store.lock:
-                self.store.add_log(s, f"MCP 질문: {server}")
+                self.store.add_log(s, f"MCP 질문이 왔어요: {server}")
 
         def answer() -> None:
             while not r.event.wait(1.0):
@@ -914,12 +914,12 @@ class Manager:
                                                 tool_key(tool, tool_input), risk=risk, risk_note=note, mcp=mcp, source="control")
         except RequestLimit:  # 조용히 허용하지 않고 거부한다
             with self.store.lock:
-                self.store.add_log(s, f"대기 요청이 너무 많아 거부함: {tool}")
+                self.store.add_log(s, f"대기 요청이 너무 많아 거부했어요: {tool}")
             self._control_reply(proc, e, {"behavior": "deny", "message": "대기 중인 승인 요청이 너무 많아 거부했습니다."})
             return
         if created:
             with self.store.lock:
-                self.store.add_log(s, f"승인 요청: {tool}")
+                self.store.add_log(s, f"승인 요청이 왔어요: {tool}")
 
         def answer() -> None:
             while not r.event.wait(1.0):
@@ -949,12 +949,12 @@ class Manager:
             if s.get("starting") and s.get("permissionChoice") == AUTO_MODE:  # 시작 신호(init)도 못 보내고 끝났다
                 raw = proc.last_result.strip()[:300]
                 self._auto_note(s, f"auto 모드로 시작하다 끝났어요. {AUTO_UNAVAILABLE.split('. ', 1)[0]}. "
-                                   + (f"claude 가 낸 메시지 원문: {raw}" if raw else "claude 가 남긴 메시지가 없어서 이유는 확인 못 함"))
+                                   + (f"claude 가 낸 메시지 원문: {raw}" if raw else "claude 가 남긴 메시지가 없어서 이유는 확인하지 못했어요"))
             if (s.get("compact") or {}).get("state") == "running":
                 self._compact_failed(s, "세션 프로세스가 끝났어요")
             s.update(managed_alive=False, starting=False, turn_running=False, ended=True)
-            self.store.close_session(s["id"], "세션이 끝나서 닫힘", code="expired")  # 결과 코드(#1018)
-            self.store.add_log(s, "세션 프로세스가 끝남")
+            self.store.close_session(s["id"], "세션이 끝나서 닫혔어요", code="expired")  # 결과 코드(#1018)
+            self.store.add_log(s, "세션 프로세스가 끝났어요")
         self.store.touch(s)
         self.store.touch_peers(s)
 

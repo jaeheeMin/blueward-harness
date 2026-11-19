@@ -24,7 +24,7 @@
   var JOB_FAIL = ['error', 'fail', 'failed', 'cancelled', 'canceled'];
   var PREVIEW_KINDS = ['md', 'table', 'slides', 'image'];
   var KIND_BADGE = { md: '글', table: '표', slides: '슬라이드', image: '그림', pdf: 'PDF', doc: '문서' };
-  var CHECK_TEXT = { pass: '검사 통과', fail: '검사 실패', pending: '검사 진행 중', none: '검사 없음' };
+  var CHECK_TEXT = { pass: '검사 통과', fail: '검사 실패', pending: '검사 중', none: '검사 없음' };
   var LIVE_ENDED = 'ended';
 
   function arr(v) { return Array.isArray(v) ? v : []; }
@@ -100,7 +100,7 @@
     return c;
   }
   function summaryText(c) {
-    return '세션 ' + c.total + '개 · 일하는 중 ' + c.running + ' · 답을 기다리는 일 ' + c.todo + (c.blocked ? ' · ✕ 막힘 ' + c.blocked : '') + (c.unsure ? ' · ? 확인 못 함 ' + c.unsure : '') + ' · 쉬는 중 ' + c.idle;
+    return '세션 ' + c.total + '개 · 일하는 중 ' + c.running + ' · 답 기다림 ' + c.todo + (c.blocked ? ' · ✕ 막힘 ' + c.blocked : '') + (c.unsure ? ' · ? 확인 못 함 ' + c.unsure : '') + ' · 쉬는 중 ' + c.idle;
   }
 
   /* ---- 순서 막대 ---- */
@@ -140,19 +140,19 @@
     function make(extra) { return Object.assign({}, base, extra); }
     if (step.kind === 'skill' && step.skill) {
       var again = lower(step.state) === 'active' && !busy;
-      return make({ type: 'skill', skill: step.skill, label: '/harness:' + step.skill + (again ? ' 다시 실행' : ' 실행'),
+      return make({ type: 'skill', skill: step.skill, label: '/harness:' + step.skill + (again ? ' 다시 실행하기' : ' 실행하기'),
         disabled: busy || !!cannot, disabledReason: busy ? '지금 Claude Code 가 일하는 중이에요.' : cannot, cannotSend: !busy && !!cannot });
     }
-    if (step.kind === 'work') return make({ type: 'done', label: '끝났어요' });
-    if (step.kind === 'human') return make({ type: 'human', label: '끝났어요', refreshLabel: '다시 확인' });
+    if (step.kind === 'work') return make({ type: 'done', label: '끝남으로 표시하기' });
+    if (step.kind === 'human') return make({ type: 'human', label: '끝남으로 표시하기', refreshLabel: '다시 확인하기' });
     // wait 와 그 밖: 상태를 보여 주고 다시 확인만 한다. 도우미 스킬이 있으면 보조로 둔다.
-    return make({ type: 'wait', label: '다시 확인', helper: step.helperSkill || '', helperDisabled: busy || !!cannot });
+    return make({ type: 'wait', label: '다시 확인하기', helper: step.helperSkill || '', helperDisabled: busy || !!cannot });
   }
 
   /* ---- 시안 G-09: 단계별 질문 한 줄 ---- */
-  // 올릴 차례(deliver)는 "질문 + 한 줄 설명 + 단추 둘(올리고 검토 요청 / 아직)". 다른 스킬 단계는 단계 이름과 설명을 그대로 쓴다.
+  // 올릴 차례(deliver)는 "질문 + 한 줄 설명 + 단추 둘(올리고 검토 요청하기 / 아직 올리지 않기)". 다른 스킬 단계는 단계 이름과 설명을 그대로 쓴다.
   var ASK_TEXT = {
-    deliver: { q: 'GitHub에 올려서 검토 요청(PR)을 만들까요?', sub: '팀 승인자가 확인해야 합쳐져요.', yes: '올리고 검토 요청',
+    deliver: { q: 'GitHub에 올려서 검토 요청(PR)을 만들까요?', sub: '팀 승인자가 확인해야 합쳐져요.', yes: '올리고 검토 요청하기',
       later: '아직 올리지 않을게요', laterSub: '준비되면 아래 단추를 눌러 주세요.' }
   };
 
@@ -303,7 +303,7 @@
     if (st === 'skipped') return 'skipped';
     return 'todo';
   }
-  var CHECK_LABEL = { done: '됐어요', run: '하는 중', fail: '다시 필요', unknown: '확인 못 함', skipped: '건너뜀', todo: '아직' };
+  var CHECK_LABEL = { done: '끝남', run: '하는 중', fail: '다시 필요', unknown: '확인 못 함', skipped: '건너뜀', todo: '아직' };
   // 자동 점검이 아직 안 끝났는가(새 세션이 첫 일을 하기 전). 건너뛴 항목은 끝난 것으로 본다.
   function autoChecksOpen(s) {
     return arr(s && s.startChecks).some(function (c) { return c && AUTO_CHECKS.indexOf(c.id) >= 0 && lower(c.state) === 'pending'; });
@@ -394,7 +394,7 @@
     if (st === 'merged') return { text: '합쳐짐', tone: 'ok', title: 'main 에 같은 내용이 있어요.' };
     if (st === 'review') {
       var nums = arr(u.prs).map(function (p) { return '#' + p.number; }).join(', ');
-      return { text: '검토 중', tone: 'ok', title: 'PR ' + nums + ' 에 들어 있어요 · 승인 기다림' };
+      return { text: '승인 기다림', tone: 'ok', title: 'PR ' + nums + ' 에 들어 있어요 · 검토 요청 중' };
     }
     return { text: '확인 못 함', tone: 'unk', title: u && u.reason ? String(u.reason) : '올렸는지 알 수 없어요.' };
   }
@@ -404,7 +404,7 @@
     if (f && f.changed) return { text: '안 올림', tone: 'warn', title: '아직 커밋 안 됨 · 내 PC에만 있어요.' };
     var pr = s && s.flowPr, st = pr && pr.number ? String(pr.state || '').toUpperCase() : '';
     if (st === 'MERGED') return { text: '합쳐짐', tone: 'ok', title: '이 세션의 ' + prSubject(pr.number, true) + ' 합쳐졌어요.' };
-    if (st === 'OPEN') return { text: '검토 중', tone: 'ok', title: '이 세션의 ' + prSubject(pr.number, true) + ' 승인을 기다려요.' };
+    if (st === 'OPEN') return { text: '승인 기다림', tone: 'ok', title: '이 세션의 ' + prSubject(pr.number, true) + ' 승인을 기다려요.' };
     return { text: '확인 못 함', tone: 'unk', title: '커밋은 됐지만 이 세션에서 PR 상태를 알 수 없어요.' };
   }
   // 홈 숫자 칸 "이번 주 산출물"(시안 G-11): mergeDocs 결과 중 최근 7일 안에 바뀐 문서 수. 시각은 초·밀리초 둘 다 받는다.
@@ -502,7 +502,7 @@
   function prBadge(pr) {
     if (!pr || !pr.number) return null;
     var text = CHECK_TEXT[pr.checks] || CHECK_TEXT.none, st = String(pr.state || '').toUpperCase();
-    if (pr.awaitApproval && pr.checks !== 'fail' && pr.checks !== 'pending') text = '승인 기다리는 중';
+    if (pr.awaitApproval && pr.checks !== 'fail' && pr.checks !== 'pending') text = '승인 기다림';
     if (st === 'MERGED') text = '합쳐짐';  // 병합·닫힌 PR 에 남은 검사 상태(진행 중 등)를 보이지 않는다(#1027 실사용 시험: 합쳐진 PR 이 "검사 진행 중")
     else if (st === 'CLOSED') text = '닫힘';
     return { number: pr.number, url: pr.url || '', title: pr.title || '', text: text, checks: pr.checks || 'none' };
@@ -539,7 +539,7 @@
       var st = String(pr.state || '').toUpperCase();
       // 열린 PR 의 자동 검사가 실패했으면 「검토 중」(초록)이 아니라 「검사 실패」(빨강) — 홈 「고쳐야 할 내 PR」 · 세션 목록 칩(prBadge)과 같은 판정(prNeedsFix, 데이터를 채운 점검 S3)
       return st === 'MERGED' ? { value: 'PR #' + pr.number + ' 합쳐짐', tone: 'g' } : st === 'CLOSED' ? { value: 'PR #' + pr.number + ' 닫힘', tone: 'w' }
-        : prNeedsFix(s) ? { value: 'PR #' + pr.number + ' 검사 실패', tone: 'r' } : { value: 'PR #' + pr.number + ' 검토 중', tone: 'g' };
+        : prNeedsFix(s) ? { value: 'PR #' + pr.number + ' 검사 실패', tone: 'r' } : { value: 'PR #' + pr.number + ' 승인 기다림', tone: 'g' };
     }
     // flowPr 를 아직 못 읽었어도 이 세션이 gh pr create 로 만든 PR(prCreated)이 있으면 번호를 먼저 보인다(#1027 D-1).
     // prLinks 는 PR 목록·상태 출력에 스친 남의 PR 주소까지 담아(실사용 시험: 다른 브랜치의 #32 가 보임) 갈래 세션에는 쓰지 않는다
@@ -616,8 +616,8 @@
   // 검사 두 줄: 앞 검사 status 이름(doc-guard·gitleaks)이 읽히면 그 값, 아니면 합친 값(checks)에서만 말한다.
   // 합친 값이 통과면 둘 다 통과(검사 단계가 하나라도 실패하면 합친 값이 실패다). 어느 쪽이 실패했는지 모르면 확인 못 함으로 둔다.
   var STEP_LINES = {
-    'doc-guard': { id: 'doc', name: '문서 검사', text: { pass: '양식에 맞아요', fail: '양식에 안 맞는 곳이 있어요', pending: '아직 돌고 있어요' } },
-    'gitleaks': { id: 'secret', name: '비밀값 검사', text: { pass: '없음', fail: '비밀값이 발견됐어요', pending: '아직 돌고 있어요' } }
+    'doc-guard': { id: 'doc', name: '문서 검사', text: { pass: '양식에 맞음', fail: '양식에 안 맞는 곳 있음', pending: '검사 중' } },
+    'gitleaks': { id: 'secret', name: '비밀값 검사', text: { pass: '없음', fail: '발견됨', pending: '검사 중' } }
   };
   var STEP_STATE = { pass: 'ok', fail: 'fail', pending: 'wait' };
   function stepLine(key, pr, overall) {
@@ -625,12 +625,12 @@
     if (!res) return { id: def.id, name: def.name, state: 'unk', text: overall === 'fail' ? '어느 검사가 실패했는지 확인 못 함' : '검사 결과를 확인 못 함' };
     return { id: def.id, name: def.name, state: STEP_STATE[res], text: def.text[res] };
   }
-  var TEAM_WAIT = { srs: '요구사항 문서라 승인자 확인이 필요 · 기다리는 중', spec: '개발 Spec 이라 승인자 확인이 필요 · 기다리는 중' };
+  var TEAM_WAIT = { srs: '요구사항 문서라 승인자 확인이 필요해요', spec: '개발 Spec 이라 승인자 확인이 필요해요' };
   function prLines(pr, flowId) {
     if (!pr || !pr.number) return [];
     var overall = pr.checks || 'none';
     var st = String(pr.state || '').toUpperCase();
-    var team = st === 'MERGED' ? ['ok', '합쳐졌어요'] : st === 'CLOSED' ? ['fail', '합치지 않고 닫혔어요'] : ['wait', (TEAM_WAIT[flowId] || '승인자 확인을 기다리는 중') + ' · 승인은 GitHub 에서 해요' + (flowId === 'fix' ? ' · ' + AGENT_MERGE_NOTE : '')];
+    var team = st === 'MERGED' ? ['ok', '합쳐짐'] : st === 'CLOSED' ? ['fail', '합치지 않고 닫힘'] : ['wait', '승인 기다림 · ' + (TEAM_WAIT[flowId] ? TEAM_WAIT[flowId] + ' · ' : '') + '승인은 GitHub 에서 해요' + (flowId === 'fix' ? ' · ' + AGENT_MERGE_NOTE : '')];
     return [stepLine('doc-guard', pr, overall), stepLine('gitleaks', pr, overall), { id: 'team', name: '팀 승인', state: team[0], text: team[1] }];
   }
   // 승인자를 기다리는 동안 검사가 실패했는지(실패면 AI 에게 고치라고 해야 해서 대화 입력칸을 남긴다)
@@ -652,8 +652,8 @@
   // 사이드바 한 줄: 승인 기다림 · PR #n / 끝 · PR #n 합쳐짐
   function phaseSide(s) {
     var n = s && s.flowPr && s.flowPr.number;
-    if (s && s.phase === 'approval') return '승인을 기다려요' + (n ? ' · PR #' + n : '');  // 상태 이름은 장면·칩과 같은 해요체(문구 6회차)
-    if (s && s.phase === 'finished') return prMerged(s) ? '끝났어요 · PR #' + prMerged(s) + ' 합쳐짐' : '끝났어요';
+    if (s && s.phase === 'approval') return '승인 기다림' + (n ? ' · PR #' + n : '');  // 상태 이름은 장면·칩과 같은 명사구
+    if (s && s.phase === 'finished') return prMerged(s) ? '끝남 · PR #' + prMerged(s) + ' 합쳐짐' : '끝남';
     return '';
   }
   // 맨 위 띠(갈래가 끝난 세션을 보고 있을 때): PR #n이 합쳐졌어 — 다음은 <다음 갈래>
@@ -666,7 +666,7 @@
     return prSubject(n, fix) + ' 합쳐졌어요' + (nx ? ' — 다음은 ' + nx.short : '');
   }
   function phaseLine(s, fix) {
-    if (s && s.phase === 'approval') return 'GitHub에 올렸어요 · 팀 승인을 기다리는 중';
+    if (s && s.phase === 'approval') return 'GitHub에 올렸어요 · 승인 기다림';
     if (s && s.phase === 'finished') {
       var n = prMerged(s), nx = nextFirst(s);
       return (n ? prSubject(n, fix) + ' 합쳐졌어요.' : '이 일은 끝났어요.') + (nx ? ' 다음 갈래는 ' + nx.short + (hasBatchim(nx.short) ? '이에요' : '예요') : '');
@@ -722,13 +722,13 @@
     var turned = (next.group === 'todo' && prev.group !== 'todo') || fresh.length > 0;
     if (cfg.turn && turned) {
       var rid = fresh[0] || pend[0], k = rid && opts.reqKind ? opts.reqKind(rid) : '';
-      out.push({ kind: 'turn', tag: 'bh-turn-' + next.id + (fresh.length ? '-' + fresh[0] : ''), title: '답을 기다려요 · ' + name,
+      out.push({ kind: 'turn', tag: 'bh-turn-' + next.id + (fresh.length ? '-' + fresh[0] : ''), title: '답 기다림 · ' + name,
         body: fresh.length ? ((k === 'question' || k === 'elicitation') ? '질문' : k === 'permission' ? '승인' : '답할 일') : '다음 단계', path: rid ? '/r/' + encodeURIComponent(rid) : '/s/' + encodeURIComponent(next.id) });
     }
     var nb = next.lastBlock, pb = prev.lastBlock;
     if (cfg.blocked && nb && nb.t != null && (!pb || nb.t > pb.t)) {
       var cant = nb.kind === 'cannot_check';
-      out.push({ kind: 'blocked', tag: 'bh-blocked-' + next.id + '-' + nb.t, title: (cant ? '확인하지 못했어요 · ' : '막혔어요 · ') + name,
+      out.push({ kind: 'blocked', tag: 'bh-blocked-' + next.id + '-' + nb.t, title: (cant ? '확인 못 함 · ' : '막힘 · ') + name,
         body: cant ? '확인하지 못한 일이 있어요' : '하네스 훅이 막았어요', path: '/s/' + encodeURIComponent(next.id) });
     }
     // 내 차례 알림이 이미 나가는 전환이면 끝남 알림은 겹치므로 생략한다.

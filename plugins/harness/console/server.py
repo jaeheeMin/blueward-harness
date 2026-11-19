@@ -147,7 +147,7 @@ def judge_claude(rc: int, out: str, found: bool) -> dict:
     logged = data.get("loggedIn") if isinstance(data, dict) else None
     if logged is True:
         how = {"claude.ai": "Claude 계정"}.get(data.get("authMethod"), "")
-        return {"state": "ok", "detail": "로그인됨" + (" · " + how if how else "")}
+        return {"state": "ok", "detail": "로그인했어요" + (" · " + how if how else "")}
     if logged is False:
         return {"state": "fail", "detail": "로그인이 안 돼 있어요", "fix": "터미널에서 claude auth login 을 하고 다시 점검해 주세요."}
     return {"state": "unknown", "detail": "확인 못 함 · 로그인 상태를 읽지 못했어요"}
@@ -163,7 +163,7 @@ def judge_version(loaded: str, latest: str | None) -> dict:
     if mine is None:
         return {"state": "unknown", "detail": "확인 못 함 · 실린 버전을 읽지 못했어요"}
     if newest is None:
-        return {"state": "unknown", "detail": loaded + " · 최신 버전은 확인 못 함"}
+        return {"state": "unknown", "detail": loaded + " · 최신 버전은 확인하지 못했어요"}
     if mine < newest:
         return {"state": "old", "detail": f"{loaded} → 새 버전 {latest}", "latest": latest,
                 "fix": "터미널에서 /harness:update 를 하면 돼요."}
@@ -577,7 +577,7 @@ class App:
         cond = self.cond_snapshot(s["cwd"], flow=flow)  # git·gh 는 잠금 밖에서 읽는다
         with self.store.lock:
             s["flowState"] = flows.new_state(flow, reason, self.clock(), cond)
-            self.store.add_log(s, f"갈래 지정: {flow['name']}")
+            self.store.add_log(s, f"갈래를 정했어요: {flow['name']}")
         self.store.touch(s)
         self.refresh_git(s["id"])
 
@@ -937,7 +937,7 @@ class App:
             raise HttpError(409, "AI 가 일하는 중에는 되돌릴 수 없어요. 끝나기를 기다리거나 작업을 멈춘 뒤에 해 주세요.")
         got = self.manager.rewind(s["id"], msg_uuid, dry)
         if not got["ok"]:
-            self.manager._warn(s["id"], ("되돌리기 확인 " if dry else "되돌리기 ") + "답을 못 받음: " + got["error"])
+            self.manager._warn(s["id"], ("되돌리기 확인 " if dry else "되돌리기 ") + "답을 받지 못했어요: " + got["error"])
             if not dry:  # 되돌렸는지 모르는 채로 끝났다는 것도 대화에 남긴다
                 with self.store.lock:
                     self.store.add_chat(s, "note", "되돌리기 답을 못 받았어요. 파일이 되돌려졌는지 알 수 없어요 (" + got["error"] + ")", tone="warn")
@@ -945,7 +945,7 @@ class App:
             raise HttpError(502, "되돌리기 요청에 답을 못 받았어요: " + got["error"] + ("" if dry else " 파일이 되돌려졌는지 알 수 없어요. 바뀐 파일 목록을 다시 확인해 주세요."))
         if not dry:
             with self.store.lock:
-                self.store.add_log(s, "이 요청 이전으로 되돌림" if got["canRewind"] else "되돌리지 못함: " + (got["error"] or "이유를 알려 주지 않았어요"))
+                self.store.add_log(s, "이 요청 이전으로 되돌렸어요" if got["canRewind"] else "되돌리지 못했어요: " + (got["error"] or "이유를 알려 주지 않았어요"))
                 # 화면 변수만으로는 새로 고치면 사라진다. 대화에 한 줄로 남긴다(기억 요약과 같은 note)
                 if got["canRewind"]:
                     self.store.add_chat(s, "note", "이 요청 이전으로 파일을 되돌렸어요. 대화는 그대로예요.", tone="ok")
@@ -985,7 +985,7 @@ class App:
         if r.kind == "permission":
             decision = b.get("decision")
             if decision == "allow":
-                reply, outcome, code = {"behavior": "allow"}, "허용함", "allow"
+                reply, outcome, code = {"behavior": "allow"}, "허용했어요", "allow"
             elif decision == "allow_session":
                 if r.risk == "irreversible":
                     raise HttpError(400, "되돌릴 수 없는 일은 '다시 묻지 않기'로 허용할 수 없어요. 이번만 허락해 주세요.")
@@ -994,12 +994,12 @@ class App:
                 mine = session_suggestions(r.suggestions)
                 if not mine:
                     raise HttpError(400, "이 요청에는 이 세션에서만 쓸 수 있는 '다시 묻지 않기' 규칙이 없어요.")
-                reply, outcome, code = {"behavior": "allow", "updatedPermissions": mine}, "허용하고 이 세션에서 다시 묻지 않음", "allow_session"
+                reply, outcome, code = {"behavior": "allow", "updatedPermissions": mine}, "허용하고 이 세션에서 다시 묻지 않기로 했어요", "allow_session"
             elif decision == "deny":
                 given = b["reason"].strip() if isinstance(b.get("reason"), str) else ""
                 reason = b.get("reason") if isinstance(b.get("reason"), str) and b["reason"].strip() else (
                     "계획을 고쳐 달라고 했어." if r.tool_name == "ExitPlanMode" else "콘솔에서 거부했어.")  # Claude 에게 돌아가는 거부 이유(화면 글 아님)
-                reply, outcome, code = {"behavior": "deny", "message": reason}, "거부함", "deny"
+                reply, outcome, code = {"behavior": "deny", "message": reason}, "거부했어요", "deny"
             else:
                 raise HttpError(400, "decision 은 allow, allow_session, deny 중 하나여야 해요.")
             response = permission_reply(reply)
@@ -1008,7 +1008,7 @@ class App:
             code = {"accept": "accept", "decline": "decline"}.get(response.get("action"), "cancel")
         else:
             response = question_reply(r.tool_input["questions"], self.check_answers(r, b.get("answers")))
-            outcome, code = "답변함", "answered"
+            outcome, code = "답했어요", "answered"
         if not self.store.resolve(r.rid, response, outcome, code, given):
             raise HttpError(409, f"이미 처리된 요청이에요: {r.outcome}")
         return 200, r.public()
@@ -1018,14 +1018,14 @@ class App:
         """MCP 질문 답을 검사한다. 보내기(accept)는 schema 와 맞아야 하고, 거절·닫기는 값 없이 받는다."""
         action = b.get("action")
         if action == "decline":
-            return {"action": "decline"}, "거절함"
+            return {"action": "decline"}, "거절했어요"
         if action == "cancel":
-            return {"action": "cancel"}, "닫음"
+            return {"action": "cancel"}, "닫았어요"
         if action != "accept":
             raise HttpError(400, "action 은 accept, decline, cancel 중 하나여야 해요.")
         ti = r.tool_input if isinstance(r.tool_input, dict) else {}
         if ti.get("mode") == "url":
-            return {"action": "accept"}, "보냄"  # 주소 열기는 사용자가 밖에서 했다. 값은 받지 않는다
+            return {"action": "accept"}, "보냈어요"  # 주소 열기는 사용자가 밖에서 했다. 값은 받지 않는다
         fields = elicitation_fields(ti.get("schema"), ti.get("propertyOrder"))
         if fields is None:
             raise HttpError(400, "이 질문의 입력 칸 모양을 알 수 없어서 보낼 수 없어요. 닫아 주세요.")
@@ -1080,7 +1080,7 @@ class App:
                 if f.get("maxItems") is not None and len(v) > f["maxItems"]:
                     raise HttpError(400, f"{topic(name)} {int(f['maxItems'])}개 이하로 골라야 해요.")
             out[k] = v
-        return {"action": "accept", "content": out}, "보냄"
+        return {"action": "accept", "content": out}, "보냈어요"
 
     @staticmethod
     def check_answers(r, answers) -> dict:
@@ -1426,7 +1426,7 @@ class App:
         if b["flowId"] is None:
             with self.store.lock:
                 s["flowState"] = None
-                self.store.add_log(s, "갈래 해제")
+                self.store.add_log(s, "갈래를 풀었어요")
             self.store.touch(s)
             return 200, self.model_of(s)
         if not isinstance(b["flowId"], str):
@@ -1450,7 +1450,7 @@ class App:
             why = flows.skip(s, b.get("reason"), self.clock(), cond)
             if why:
                 raise HttpError(400 if cur else 409, why)
-            self.store.add_log(s, f"단계 건너뜀: {name} - {b['reason'].strip()[:200]}")
+            self.store.add_log(s, f"단계를 건너뛰었어요: {name} - {b['reason'].strip()[:200]}")
         self.advance_flow(s)
         self.store.touch(s)
         return 200, self.model_of(s)
@@ -1470,7 +1470,7 @@ class App:
                 cur["confirmed"] = False  # 다른 근거가 아직 안 맞으면 누른 것을 무르고 알린다
             raise HttpError(409, " ".join(s["flowState"]["unknown"]) or "이 단계의 다른 완료 근거(변경 등)가 아직 맞지 않아요.")
         with self.store.lock:
-            self.store.add_log(s, f"단계 끝냄(사람 확인): {name}")
+            self.store.add_log(s, f"단계를 끝냈어요(사람 확인): {name}")
         self.store.touch(s)
         return 200, self.model_of(s)
 
@@ -1525,7 +1525,7 @@ class App:
                 return
             got = self.manager.reload_plugins(sid)  # 성공하면 Manager 가 로그와 점검 표시를 남긴다
             if not got["ok"]:
-                self.manager._warn(sid, "플러그인 다시 불러오기 실패: " + got["error"])
+                self.manager._warn(sid, "플러그인을 다시 불러오지 못했어요: " + got["error"])
         finally:
             with self.lock:
                 self.reload_queue.discard(sid)
@@ -1728,7 +1728,7 @@ class App:
         if error:
             raise HttpError(502, error)
         with self.store.lock:
-            self.store.add_log(self.get_session(g[0]), ("파일 열기: " if mode == "open" else "파일 위치 보기: ") + rel)
+            self.store.add_log(self.get_session(g[0]), ("파일을 열었어요: " if mode == "open" else "파일 위치를 열었어요: ") + rel)
         return 200, {"ok": True}
 
     # ---- 작업용 폴더(worktree) ----
@@ -1799,7 +1799,7 @@ class App:
         s = self.store.get(sid)
         if s is not None:
             with self.store.lock:
-                self.store.add_log(s, "다음 갈래로 넘기기 실패: " + why)
+                self.store.add_log(s, "다음 갈래로 넘기지 못했어요: " + why)
             self.store.touch(s)
 
     def run_next(self, job: dict, sid: str, flow: dict) -> None:
@@ -1874,7 +1874,7 @@ class App:
         s = self.store.get(job["fromSession"])
         if s is not None:
             with self.store.lock:
-                self.store.add_log(s, "다음 갈래로 넘기기 취소")
+                self.store.add_log(s, "다음 갈래로 넘기기를 취소했어요")
             self.store.touch(s)
         return 200, dict(job)
 
@@ -1930,7 +1930,7 @@ class App:
         """이전 세션에 넘어간 곳을 적는다. 같은 폴더 경고(sameFolder)에서는 넘어간 세션이 빠진다."""
         with self.store.lock:
             old["handedOffTo"] = new_id
-            self.store.add_log(old, "다음 세션으로 넘어감")
+            self.store.add_log(old, "다음 세션으로 넘어갔어요")
         self.store.touch(old)
         self.store.publish("session", {"id": new_id})  # 새 세션 화면이 sameFolder 를 다시 받는다
 

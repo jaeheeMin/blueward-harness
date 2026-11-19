@@ -179,14 +179,14 @@ def request_title(kind: str, tool_name, tool_input) -> str:
 def request_answer(r) -> str:
     """처리된 요청의 답 요약. 응답 구조를 알 수 없으면 outcome 만 쓴다(답을 지어내지 않는다)."""
     if r.status != "answered":
-        return r.outcome or "닫힘"
+        return r.outcome or "닫혔어요"
     if r.kind == "elicitation":
         action = r.response.get("action") if isinstance(r.response, dict) else None
         if action == "accept":
             ti = r.tool_input if isinstance(r.tool_input, dict) else {}
             got = elicitation_summary(r.response.get("content"), elicitation_fields(ti.get("schema"), ti.get("propertyOrder")))
-            return "보냄" + (": " + got if got else "")
-        return {"decline": "거절함", "cancel": "닫음"}.get(action, r.outcome or "처리함")
+            return "보냈어요" + (": " + got if got else "")
+        return {"decline": "거절했어요", "cancel": "닫았어요"}.get(action, r.outcome or "처리했어요")
     out = r.response.get("hookSpecificOutput") if isinstance(r.response, dict) else None
     out = out if isinstance(out, dict) else {}
     if r.kind == "question":
@@ -195,20 +195,20 @@ def request_answer(r) -> str:
             values = [" ".join(str(v).split()) for v in answers.values() if isinstance(v, str) and v.strip()]
             if values:
                 return " / ".join(values)[:400]
-        return r.outcome or "답변함"
+        return r.outcome or "답했어요"
     decision = out.get("decision") if isinstance(out.get("decision"), dict) else {}
     plan = r.tool_name == "ExitPlanMode"
     if decision.get("behavior") == "allow":
-        return "이 계획대로 진행하기로 함" if plan else "허락함(이 세션에서 다시 묻지 않기)" if decision.get("updatedPermissions") else "허락함"
+        return "이 계획대로 진행하기로 했어요" if plan else "허락했어요(이 세션에서 다시 묻지 않기)" if decision.get("updatedPermissions") else "허락했어요"
     if decision.get("behavior") == "deny":
-        return "고쳐 달라고 함" if plan else "거절함"
-    return r.outcome or "처리함"
+        return "고쳐 달라고 했어요" if plan else "거절했어요"
+    return r.outcome or "처리했어요"
 
 
 # 스킬 이름의 쉬운 말. static/app.js 의 SKILL_LABELS 와 같게 둔다.
 SKILL_TITLES = {
     "start": "작업 시작", "sync": "최신 받기", "deliver": "제출하기", "wrapup": "이슈로 남기기", "srs": "요구사항 문서",
-    "spec": "개발 Spec", "scaffold": "구조 만들기", "atc": "ATC 고치기", "prs": "내 PR", "approvals": "승인 대기",
+    "spec": "개발 Spec", "scaffold": "구조 만들기", "atc": "ATC 고치기", "prs": "내 PR", "approvals": "승인 기다림",
     "version": "버전 보기", "update": "업데이트", "open": "콘솔 열기",
 }
 
@@ -283,7 +283,7 @@ def mcp_view(s: dict) -> dict:
         return {"state": "none", "servers": [], "canReconnect": False}
     items = []
     for sv in servers:
-        text, bad = MCP_STATUS_TEXT.get(sv.get("status"), (f"상태를 확인하지 못했어요({sv.get('status') or '비어 있음'})", True))
+        text, bad = MCP_STATUS_TEXT.get(sv.get("status"), (f"상태를 확인하지 못했어요({sv.get('status') or '비어 있어요'})", True))
         items.append({"name": sv["name"], "status": sv.get("status", ""), "label": text, "problem": bad, "error": sv.get("error", ""),
                       "canReconnect": sv.get("status") == "failed" or text.startswith("상태를"),  # 로그인은 다시 연결로 안 풀린다
                       "connectorAuth": sv.get("status") == "needs-auth" and mcp_is_connector(sv)})  # 화면이 한 줄로 접는다(#1042)

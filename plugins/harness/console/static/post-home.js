@@ -88,7 +88,7 @@
       return lb === '승인' || lb === '계획' ? 'warn' : 'ask';
     }
     function kindLabel(it) {
-      if (it.kind === 'blocked') return PL.LABEL.blocked;  // 막힘·확인 못 함은 요청 종류가 아니라 상태라 상태 이름(「막혔어요」·「확인하지 못했어요」)으로 부른다
+      if (it.kind === 'blocked') return PL.LABEL.blocked;  // 막힘·확인 못 함은 요청 종류가 아니라 상태라 상태 이름(「막힘」·「확인 못 함」)으로 부른다
       if (it.kind === 'unk') return PL.LABEL.unk;
       if (it.fix) return '고쳐야 함';
       var r = it.pend && it.pend.r;
@@ -129,8 +129,8 @@
       return b;
     }
 
-    /* 상태 칩(시안 .st): 색 + 모양. 답을 기다려요 세모 · 일하는 중 채운 동그라미 · 승인 기다림 네모 · 쉬는 중 빈 동그라미 · 막힘 마름모 · 확인 못 함 점선 동그라미 · 끝 체크.
-       글은 장면·정리 줄·메모와 같은 상태 이름(PS.LABEL — 번들 LABEL 과 같은 해요체)이다. 칩만 따로 짧은 이름(「내 차례」·「끝남」)을 쓰던 것을 문구 6회차에 하나로 합쳤다. */
+    /* 상태 칩(시안 .st): 색 + 모양. 답 기다림 세모 · 일하는 중 채운 동그라미 · 승인 기다림 네모 · 쉬는 중 빈 동그라미 · 막힘 마름모 · 확인 못 함 점선 동그라미 · 끝 체크.
+       글은 장면·정리 줄·메모와 같은 상태 이름(PS.LABEL — 번들 LABEL 과 같은 명사구)이다. 칩만 따로 짧은 이름(「내 차례」·「끝남」)을 쓰던 것을 문구 6회차에 하나로 합쳤다. */
     function stChip(state, tone) { return h('span', { class: 'po-stc po-stc-' + state, 'data-color-role': tone || null, text: PS.LABEL[state] || '' }); }
     /* 세션 표의 상태 칩: Sauce 표(flow-ui.js homeTable)와 같은 판정이다. API 오류(#865)는 '끝남'·'쉬는 중' 이 아니라 오류로, PR 검사가 실패한 세션은 "내 차례" 가 아니라 "고쳐야 함" 으로 말한다.
        (막힘·확인 못 함은 stateOf 가 이미 가린다.) */
@@ -393,7 +393,7 @@
       }
 
       /* 장면에서 누른 사람이 덱(내 차례·막힘·확인 못 함)에 없는 세션일 때의 메모: 상태 · 팀 · 지난 시간, 제목, 세션으로 가는 링크. */
-      var PERSON_LINE = { run: 'AI가 일하고 있어요', wait: '팀 승인을 기다리고 있어요', idle: '이어서 할 일이 있으면 세션에서 말해 주세요', done: '이 세션의 일은 끝났어요' };  // 머리 첫 글이 이미 상태 이름(「쉬는 중이에요」 …)이라 같은 말을 되풀이하지 않는다
+      var PERSON_LINE = { run: 'AI가 일하고 있어요', wait: '팀 승인을 기다리고 있어요', idle: '이어서 할 일이 있으면 세션에서 말해 주세요', done: '이 세션의 일은 끝났어요' };  // 머리 첫 글이 이미 상태 이름(「쉬는 중」 …)이라 같은 말을 되풀이하지 않는다
       var inScene = false;  // 메모의 세션이 장면에 서 있는가(placeMemo)
       function narrowNow() { return (typeof matchMedia === 'function' && matchMedia(NARROW).matches) || stageFrame.clientWidth < UNDER_W; }
       function memoHidden() { return !memoId || over || shutId === memoId; }

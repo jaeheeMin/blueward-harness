@@ -472,7 +472,7 @@ def test_terminal_allowed_first_closes_request_via_post_tool_use(browser):
     browser.event("t1", "PostToolUse", tool_name="Bash", tool_input={"command": "touch same"})
     h["t"].join(5)
     assert h["r"] == (200, None, h["r"][2])
-    assert req.status == "closed" and req.outcome == "터미널에서 처리됨"
+    assert req.status == "closed" and req.outcome == "터미널에서 처리했어요"
     assert browser.call("POST", f"/api/requests/{req.rid}/answer", {"decision": "allow"})[0] == 409
 
 
@@ -553,8 +553,8 @@ def test_permission_without_browser_goes_to_terminal_and_leaves_one_log_line(aut
     authed.hook("permission", perm_body("t9"))
     authed.hook("permission", perm_body("t9"))  # 같은 호출이 거듭 와도 한 줄
     authed.hook("permission", perm_body("t9", command="touch b"))
-    logs = [l["text"] for l in authed.app.store.sessions["t9"]["log"] if "터미널로 넘김" in l["text"]]
-    assert logs == ["콘솔이 연결돼 있지 않아 터미널로 넘김: Bash"] * 2
+    logs = [l["text"] for l in authed.app.store.sessions["t9"]["log"] if "터미널로 넘겼어요" in l["text"]]
+    assert logs == ["콘솔이 연결돼 있지 않아 터미널로 넘겼어요: Bash"] * 2
 
 
 def test_permission_for_ask_user_question_is_left_to_question_hook(browser):
@@ -608,7 +608,7 @@ def test_question_times_out_after_300_seconds_with_injected_clock(browser):
     browser.clock.t += 2
     h["t"].join(30)
     assert "r" in h, "질문 훅 응답이 30초 안에 오지 않았다"
-    assert h["r"][1] is None and req.status == "closed" and req.outcome == "터미널로 넘어감"
+    assert h["r"][1] is None and req.status == "closed" and req.outcome == "터미널로 넘어갔어요"
 
 
 def test_question_deadline_counts_from_arrival_not_from_registration(browser):
@@ -628,7 +628,7 @@ def test_question_deadline_counts_from_arrival_not_from_registration(browser):
         browser.clock.t += 201  # 도착부터 301초
         h["t"].join(30)
         assert "r" in h, "마감이 등록 시점부터 재어져 300초에 넘어가지 않았다"
-        assert req.status == "closed" and req.outcome == "터미널로 넘어감"
+        assert req.status == "closed" and req.outcome == "터미널로 넘어갔어요"
     finally:
         store.add_request = original
 
@@ -1210,13 +1210,13 @@ def test_plan_request_keeps_claude_shape_and_answers_allow_and_deny(browser):
     assert browser.call("POST", f"/api/requests/{req.rid}/answer", {"decision": "allow"})[0] == 200
     h["t"].join(5)
     assert h["r"][1]["hookSpecificOutput"]["decision"] == {"behavior": "allow"}
-    assert browser.app.store.get("pl1")["chat"][-1]["answer"] == "이 계획대로 진행하기로 함"
+    assert browser.app.store.get("pl1")["chat"][-1]["answer"] == "이 계획대로 진행하기로 했어요"
     h = browser.hook_async("permission", dict(body, tool_input=dict(PLAN_INPUT, plan="다른 계획")))
     req = wait_for(lambda: (browser.pending("pl1") or [None])[0])
     assert browser.call("POST", f"/api/requests/{req.rid}/answer", {"decision": "deny", "reason": "테스트는 빼 줘"})[0] == 200
     h["t"].join(5)
     assert h["r"][1]["hookSpecificOutput"]["decision"] == {"behavior": "deny", "message": "테스트는 빼 줘"}
-    assert browser.app.store.get("pl1")["chat"][-1]["answer"] == "고쳐 달라고 함"
+    assert browser.app.store.get("pl1")["chat"][-1]["answer"] == "고쳐 달라고 했어요"
     h = browser.hook_async("permission", dict(body, tool_input=dict(PLAN_INPUT, plan="또 다른 계획")))
     req = wait_for(lambda: (browser.pending("pl1") or [None])[0])
     browser.call("POST", f"/api/requests/{req.rid}/answer", {"decision": "deny"})
@@ -1243,7 +1243,7 @@ def test_plan_control_request_is_bridged_with_input_unchanged_and_mode_follows_s
                                                                          "response": {"behavior": "allow", "updatedInput": PLAN_INPUT}}}
     m.on_event(proc, {"type": "system", "subtype": "status", "permissionMode": "default"})
     assert s["permissionMode"] == "default" and s["permissionChoice"] == ""
-    assert any("계획 승인" in x["text"] for x in s["log"])
+    assert any("계획을 승인했어요" in x["text"] for x in s["log"])
     m.on_event(proc, dict(ev, request_id="r2"))
     (req,) = store.pending_for("s1")
     store.resolve(req.rid, permission_reply({"behavior": "deny", "message": "범위를 줄여 줘"}), "거부함")
@@ -1296,7 +1296,7 @@ def test_elicitation_form_accept_passes_values_through_as_claude_shape(mconsole)
     assert c.call("POST", f"/api/requests/{req.rid}/answer", {"action": "accept", "content": content})[0] == 200
     wait_for(lambda: proc.written)
     assert proc.written == [{"type": "control_response", "response": {"subtype": "success", "request_id": "e1", "response": {"action": "accept", "content": content}}}]
-    assert c.app.store.get("s1")["chat"][-1]["answer"] == "보냄: 색=파랑, 팀 인원=4, 메모=메모해, 동의=아니오, 태그=a, c, 비율=0.5"  # 키 대신 칸 제목, 값 대신 보기 이름(558 지적)
+    assert c.app.store.get("s1")["chat"][-1]["answer"] == "보냈어요: 색=파랑, 팀 인원=4, 메모=메모해, 동의=아니오, 태그=a, c, 비율=0.5"  # 키 대신 칸 제목, 값 대신 보기 이름(558 지적)
     assert c.call("POST", f"/api/requests/{req.rid}/answer", {"action": "decline"})[0] == 409  # 이미 처리됨
 
 
@@ -1307,12 +1307,12 @@ def test_elicitation_decline_and_cancel_and_session_close_reply_cancel(mconsole)
     (req,) = c.app.store.pending_for("s1")
     assert c.call("POST", f"/api/requests/{req.rid}/answer", {"action": "decline"})[0] == 200
     wait_for(lambda: len(proc.written) == 1)
-    assert proc.written[0]["response"]["response"] == {"action": "decline"} and c.app.store.get("s1")["chat"][-1]["answer"] == "거절함"
+    assert proc.written[0]["response"]["response"] == {"action": "decline"} and c.app.store.get("s1")["chat"][-1]["answer"] == "거절했어요"
     c.app.manager.on_event(proc, elicit_form_event("e2"))
     (req,) = c.app.store.pending_for("s1")
     assert c.call("POST", f"/api/requests/{req.rid}/answer", {"action": "cancel"})[0] == 200
     wait_for(lambda: len(proc.written) == 2)
-    assert proc.written[1]["response"]["response"] == {"action": "cancel"} and c.app.store.get("s1")["chat"][-1]["answer"] == "닫음"
+    assert proc.written[1]["response"]["response"] == {"action": "cancel"} and c.app.store.get("s1")["chat"][-1]["answer"] == "닫았어요"
     c.app.manager.on_event(proc, elicit_form_event("e3"))
     c.app.store.close_session("s1", "세션이 끝나서 닫힘")  # 요청이 닫히면 cancel 로 답한다(지어낸 값을 보내지 않는다)
     wait_for(lambda: len(proc.written) == 3)
@@ -1382,7 +1382,7 @@ def test_elicitation_with_unknown_mode_or_shape_is_cancelled_and_logged(mconsole
     assert all(w["response"]["response"] == {"action": "cancel"} for w in proc.written)
     assert c.app.store.pending_for("s1") == []  # 카드로 띄우지 않는다
     logs = " ".join(x["text"] for x in c.app.store.get("s1")["log"])
-    assert "MCP 질문을 닫음" in logs and "wizard" in logs
+    assert "MCP 질문을 닫았어요" in logs and "wizard" in logs
     # 알 수 없는 subtype 은 지금처럼 거부
     c.app.manager.on_event(proc, control_event(subtype="something_else"))
     assert proc.written[-1]["response"]["response"]["behavior"] == "deny"
@@ -2225,12 +2225,12 @@ def test_interrupted_turn_is_logged_as_interruption_not_empty_error(tmp_path):
     m.on_event(proc, {"type": "result", "is_error": True, "result": ""})
     assert store.get("s1")["log"][-1]["text"] == "사용자가 작업을 중단했어요."
     m.on_event(proc, {"type": "result", "is_error": True, "result": ""})  # 중단 표시는 한 번만 쓴다
-    assert store.get("s1")["log"][-1]["text"] == "오류로 끝남"
+    assert store.get("s1")["log"][-1]["text"] == "오류로 끝났어요"
 
 
 def test_subagent_log_has_no_dangling_colon(browser):
     browser.event("t11", "SubagentStop")
-    assert browser.call("GET", "/api/sessions/t11")[1]["log"][-1]["text"] == "서브에이전트 끝"
+    assert browser.call("GET", "/api/sessions/t11")[1]["log"][-1]["text"] == "서브에이전트가 끝났어요"
 
 
 def _run_hook_post(args, stdin, port):
@@ -2621,7 +2621,7 @@ def test_approval_screen_shows_full_input_and_rules():
     assert "var friendly = tool === 'Bash' && input && input.description && !input.dangerouslyDisableSandbox && !input.run_in_background && (whyAsk || irrev);" in js
     assert "class: 'more', open: !friendly" in js
     # 시안 17 의 확인 카드: 이번만 허락 / 하지 마, Edit 은 원래 글 · 바꾼 글(#634)
-    assert "'이번만 허락'" in js and "'하지 않기'" in js and "row('원래 글'" in js and "row('바꾼 글'" in js
+    assert "'이번만 허락하기'" in js and "'하지 않기'" in js and "row('원래 글'" in js and "row('바꾼 글'" in js
     assert "바꿀 내용" not in js and "바뀌는 부분" not in js
     css = (CONSOLE / "static" / "app.css").read_text(encoding="utf-8")
     assert ".scroll" in css and "max-height" in css
@@ -3210,7 +3210,7 @@ def test_late_post_tool_use_does_not_close_a_newer_identical_request(browser):
     # 요청 뒤에 터미널에서 허용해 끝난 호출의 PostToolUse 는 닫는다
     browser.event("a6", "PostToolUse", ts=req.created + 1, tool_name="Bash", tool_input={"command": "touch same"}, tool_response="ok")
     h["t"].join(5)
-    assert req.status == "closed" and req.outcome == "터미널에서 처리됨"
+    assert req.status == "closed" and req.outcome == "터미널에서 처리했어요"
 
 
 def test_late_prompt_does_not_close_a_newer_terminal_request(browser):
@@ -3889,7 +3889,7 @@ def test_permission_change_on_live_session_sends_control_request(mconsole):
     status, body, _ = c.call("PUT", f"/api/sessions/{sid}/permission", {"mode": "plan"})
     assert status == 200 and body["live"] is True and body["mode"] == "plan"
     assert c.app.store.get(sid)["permissionChoice"] == "plan"
-    assert "권한 모드: 기본(그때그때 확인) → 계획만 세우기" in logs(c, sid)
+    assert "권한 모드를 기본(그때그때 확인)에서 계획만 세우기(으)로 바꿨어요" in logs(c, sid)
     wait_for(lambda: c.app.store.get(sid)["permissionMode"] == "plan")  # 가짜 claude 가 status 로 알린 실제 반영
     assert body["session"]["permissionChoice"] == "plan"
     assert c.call("PUT", f"/api/sessions/{sid}/permission", {"mode": ""})[1]["mode"] == ""  # 기본으로 되돌리기도 control_request(default)
@@ -3905,7 +3905,7 @@ def test_permission_change_ended_session_applies_on_resume(mconsole):
     wait_for(lambda: c.call("GET", f"/api/sessions/{sid}")[1]["status"] == "ended")
     status, body, _ = c.call("PUT", f"/api/sessions/{sid}/permission", {"mode": "acceptEdits"})
     assert status == 200 and body["live"] is False
-    assert any(t.startswith("권한 모드: 기본(그때그때 확인) → 파일 고치기는 자동 허용") for t in logs(c, sid))
+    assert any(t.startswith("권한 모드를 기본(그때그때 확인)에서 파일 고치기는 자동 허용") for t in logs(c, sid))
     assert c.call("POST", f"/api/sessions/{sid}/messages", {"text": "again"})[0] == 202
     wait_for(lambda: c.app.store.get(sid)["report"] == "echo: again")
     assert c.app.store.get(sid)["permissionMode"] == "acceptEdits"  # 새 프로세스가 --permission-mode acceptEdits 로 떴다
@@ -4171,9 +4171,9 @@ def test_flows_validate_catches_bad_data():
     # 근거(basis): 비었거나, 파일이 없거나, 문장이 그 파일에 없으면 오류다(#599)
     assert "basis" in broken(lambda d: d["flows"][1]["steps"][0].update(basis=[]))
     assert "basis" in broken(lambda d: d["flows"][1]["steps"][0].pop("basis"))
-    assert "읽을 수 없습니다" in broken(lambda d: d["flows"][1]["steps"][0].update(basis=[{"file": "skills/none/SKILL.md", "quote": "x"}]))
-    assert "읽을 수 없습니다" in broken(lambda d: d["flows"][1]["steps"][0].update(basis=[{"file": "../../README.md", "quote": "x"}]))
-    assert "문장이 skills/spec/SKILL.md 에 없습니다" in broken(lambda d: d["flows"][1]["steps"][0].update(basis=[{"file": "skills/spec/SKILL.md", "quote": "이 문장은 어디에도 없다"}]))
+    assert "읽을 수 없어요" in broken(lambda d: d["flows"][1]["steps"][0].update(basis=[{"file": "skills/none/SKILL.md", "quote": "x"}]))
+    assert "읽을 수 없어요" in broken(lambda d: d["flows"][1]["steps"][0].update(basis=[{"file": "../../README.md", "quote": "x"}]))
+    assert "문장이 skills/spec/SKILL.md 에 없어요" in broken(lambda d: d["flows"][1]["steps"][0].update(basis=[{"file": "skills/spec/SKILL.md", "quote": "이 문장은 어디에도 없다"}]))
     assert "next" in broken(lambda d: d["flows"][1]["next"].pop("basis"))
     assert "next.srsColumn.개발" in broken(lambda d: d["flows"][0]["next"]["srsColumn"]["branches"]["개발"].update(basis=[]))
     assert "도구 version" in broken(lambda d: d["tools"][0].update(basis=[]))
@@ -4904,7 +4904,7 @@ def test_set_flow_validates_and_atc_needs_adt_tiers(tmp_path, monkeypatch):
         assert status == 200 and body["flowId"] == "atc" and body["flowReason"] == "ATC 를 돌린다고 해서"
         assert set_flow(c, "v1", "fix")[1]["flowId"] == "fix"  # 갈래는 바꿀 수 있다
         assert set_flow(c, "v1", "review")[0] == 400 and set_flow(c, "v1", "new-customer")[0] == 400  # 없앤 옛 갈래
-        assert any("갈래 지정" in e["text"] for e in sess(c, "v1")["log"])
+        assert any("갈래를 정했어요" in e["text"] for e in sess(c, "v1")["log"])
     finally:
         c.close()
 
@@ -6282,7 +6282,7 @@ def test_reload_uses_control_request_and_records_versions(mconsole):
     model = c.call("GET", f"/api/sessions/{sid}")[1]
     assert plugin_versions(c, sid) == {"harness": "1.2.3", "other": "0.4"}
     assert {x["id"]: x["state"] for x in model["startChecks"]}["reload"] == "done"
-    assert any("플러그인 다시 불러옴(control)" in x["text"] for x in model["log"])
+    assert any("플러그인을 다시 불러왔어요(control)" in x["text"] for x in model["log"])
     assert model["report"] == "echo: 시작"  # 제어 요청은 모델을 부르지 않아 대화에 남지 않는다
 
 
@@ -6295,7 +6295,7 @@ def test_reload_falls_back_to_slash_command_message(mconsole, monkeypatch):
     assert status == 200 and body["method"] == "message" and body["errorCount"] == 0
     assert body["message"] == "Reloaded: 2 plugins · 0 errors" and body["plugins"] == [{"name": "harness", "version": ""}]
     wait_for(lambda: not c.app.store.get(sid)["turn_running"])
-    assert any("보냄: /reload-plugins" in x["text"] for x in c.app.store.get(sid)["log"])
+    assert any("보냈어요: /reload-plugins" in x["text"] for x in c.app.store.get(sid)["log"])
 
 
 def test_reload_fails_with_502_when_neither_way_works(mconsole, monkeypatch):
@@ -6338,7 +6338,7 @@ def test_reload_waits_for_the_running_turn_then_runs(mconsole, monkeypatch, tmp_
     gate.write_text("go", encoding="utf-8")
     wait_for(lambda: plugin_versions(c, sid).get("harness") == "1.2.3")
     logs = [x["text"] for x in c.app.store.get(sid)["log"]]
-    assert sum("플러그인 다시 불러옴(control)" in t for t in logs) == 1
+    assert sum("플러그인을 다시 불러왔어요(control)" in t for t in logs) == 1
     assert not c.app.reload_queue
 
 
@@ -6427,7 +6427,7 @@ def test_flow_next_hands_off_then_starts_new_session_with_checks(tmp_path, monke
     old = wait_for(lambda: (lambda m: m if m["status"] == "ended" else None)(c.call("GET", f"/api/sessions/{sid}")[1]))  # stdin 을 닫아 정상 종료
     assert old["handedOffTo"] == new and old["sameFolder"] == [] and model["handedOffTo"] is None
     old_log = " ".join(x["text"] for x in c.app.store.get(sid)["log"])
-    assert "보냄: /harness:handoff" in old_log and "다음 세션으로 넘어감" in old_log
+    assert "보냈어요: /harness:handoff" in old_log and "다음 세션으로 넘어갔어요" in old_log
 
 
 def test_flow_next_to_config_shows_the_dev_numbers_as_the_reason(tmp_path, monkeypatch, request):
@@ -6464,7 +6464,7 @@ def test_flow_next_stops_without_new_session_when_handoff_has_no_code_block(tmp_
     job = finished_job(c, body["jobId"])
     assert job["status"] == "failed" and "마지막 코드 블록" in job["error"] and job["sessionId"] is None
     assert len(c.call("GET", "/api/sessions")[1]) == 1  # 새 세션을 띄우지 않았다
-    assert any("다음 갈래로 넘기기 실패" in x["text"] for x in c.app.store.get(sid)["log"])
+    assert any("다음 갈래로 넘기지 못했어요" in x["text"] for x in c.app.store.get(sid)["log"])
     # 실패한 뒤에는 다시 시도할 수 있다
     assert c.call("POST", f"/api/sessions/{sid}/flow/next", {"flowId": "spec"})[0] == 202
 
@@ -6499,7 +6499,7 @@ def test_flow_next_waits_for_running_turn_and_rejects_a_second_job(tmp_path, mon
     assert status == 409 and "이미" in body["error"]
     assert c.call("GET", f"/api/jobs/{job_id}")[1]["status"] == "handoff"
     time.sleep(0.3)
-    assert not any("보냄: /harness:handoff" in x["text"] for x in c.app.store.get(sid)["log"])  # 턴이 도는 동안은 인계를 보내지 않는다
+    assert not any("보냈어요: /harness:handoff" in x["text"] for x in c.app.store.get(sid)["log"])  # 턴이 도는 동안은 인계를 보내지 않는다
     gate.write_text("go", encoding="utf-8")
     assert confirm_job(c, job_id)["status"] == "started"
 
@@ -6777,7 +6777,7 @@ def test_start_checks_all_ok_is_not_blocking(tmp_path, monkeypatch):
         assert body["blocking"] is False and body["newVersion"] is None and body["loading"] is False
         assert by["github"]["state"] == "ok" and by["github"]["detail"] == "me"
         assert by["version"]["state"] == "ok" and by["version"]["detail"] == "9.9.9"
-        assert by["claude"]["state"] == "ok" and by["claude"]["detail"] == "로그인됨 · Claude 계정"
+        assert by["claude"]["state"] == "ok" and by["claude"]["detail"] == "로그인했어요 · Claude 계정"
         assert "example.com" not in json.dumps(body)  # 계정 이메일은 화면에 옮기지 않는다
     finally:
         c.close()
@@ -6807,7 +6807,7 @@ def test_start_checks_claude_login_reads_auth_status(tmp_path, monkeypatch):
 
 def test_judge_claude_reads_json_even_with_noise_and_never_guesses():
     j = console_server.judge_claude
-    assert j(0, 'warning: x\n{"loggedIn": true, "authMethod": "apiKey"}\n', True) == {"state": "ok", "detail": "로그인됨"}
+    assert j(0, 'warning: x\n{"loggedIn": true, "authMethod": "apiKey"}\n', True) == {"state": "ok", "detail": "로그인했어요"}
     assert j(0, '{"loggedIn": false}', True)["state"] == "fail"
     assert j(1, '{"loggedIn": false}', True)["state"] == "fail"
     for rc, out in ((0, ""), (0, "not json"), (0, '{"other": 1}'), (124, ""), (1, "error")):
@@ -7186,19 +7186,19 @@ def test_chat_request_item_is_added_then_filled_with_the_answer(browser):
     assert _chat(browser, "t1")[-1]["title"] == "Bash 사용"
     browser.call("POST", f"/api/requests/{req.rid}/answer", {"decision": "allow"})
     h["t"].join(5)
-    assert _chat(browser, "t1")[-1]["answer"] == "허락함"
+    assert _chat(browser, "t1")[-1]["answer"] == "허락했어요"
 
     h = browser.hook_async("permission", perm_body("t1", "touch b"))
     req = wait_for(lambda: (browser.pending("t1") or [None])[0])
     browser.call("POST", f"/api/requests/{req.rid}/answer", {"decision": "deny"})
     h["t"].join(5)
-    assert _chat(browser, "t1")[-1]["answer"] == "거절함"
+    assert _chat(browser, "t1")[-1]["answer"] == "거절했어요"
 
     h = browser.hook_async("permission", perm_body("t1", "touch c"))
     wait_for(lambda: browser.pending("t1"))
     browser.event("t1", "SessionEnd")  # 터미널에서 닫히면 이유가 답 자리에 남는다
     h["t"].join(5)
-    assert _chat(browser, "t1")[-1]["answer"] == "세션이 끝나서 닫힘"
+    assert _chat(browser, "t1")[-1]["answer"] == "세션이 끝나서 닫혔어요"
 
 
 def test_chat_survives_save_and_load_and_old_sessions_get_empty_list(browser, tmp_path):
@@ -7835,10 +7835,10 @@ def test_needed_level_allows_safe_without_card_and_logs_once(browser):
     assert status == 200 and body == {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": "allow"}}}
     assert browser.pending("n1") == []
     s = browser.app.store.get("n1")
-    assert [e["text"] for e in s["log"] if e["text"].startswith("자동 허용")] == ["자동 허용: Bash: git status (git 으로 상태를 읽기만 해요)"]
+    assert [e["text"] for e in s["log"] if e["text"].startswith("자동으로 허용했어요")] == ["자동으로 허용했어요: Bash: git status (git 으로 상태를 읽기만 해요)"]
     assert not [c for c in s.get("chat") or [] if c.get("role") == "req"]  # 대화에는 남기지 않는다
     _perm(browser, "n1", "Bash", {"command": "git status"})  # 같은 호출을 훅과 콘솔 연결이 둘 다 물어도 한 줄
-    assert len([e for e in browser.app.store.get("n1")["log"] if e["text"].startswith("자동 허용")]) == 1
+    assert len([e for e in browser.app.store.get("n1")["log"] if e["text"].startswith("자동으로 허용했어요")]) == 1
     f = browser.work / "a.md"
     assert _perm(browser, "n1", "Edit", {"file_path": str(f), "old_string": "a", "new_string": "b"})[1]["hookSpecificOutput"]["decision"]["behavior"] == "allow"
     assert _perm(browser, "n1", "Read", {"file_path": str(f)})[1]["hookSpecificOutput"]["decision"]["behavior"] == "allow"
@@ -7853,7 +7853,7 @@ def test_unreadable_ask_setting_asks_for_everything(browser):
     assert req.risk == ""
     browser.call("POST", f"/api/requests/{req.rid}/answer", {"decision": "allow"})
     holder["t"].join(30)
-    assert not [e for e in browser.app.store.get("n9")["log"] if e["text"].startswith("자동 허용")]
+    assert not [e for e in browser.app.store.get("n9")["log"] if e["text"].startswith("자동으로 허용했어요")]
 
 
 def test_tier_file_servers_count_as_sap_servers(tmp_path):
@@ -7935,7 +7935,7 @@ def test_all_level_asks_for_everything_like_before(browser):
         req = wait_for(lambda: (browser.pending("n6") or [None])[0])
         browser.call("POST", f"/api/requests/{req.rid}/answer", {"decision": "allow"})
         holder["t"].join(30)
-    assert not [e for e in browser.app.store.get("n6")["log"] if e["text"].startswith("자동 허용")]
+    assert not [e for e in browser.app.store.get("n6")["log"] if e["text"].startswith("자동으로 허용했어요")]
 
 
 def test_terminal_session_without_browser_is_untouched_by_auto_allow(authed):
@@ -7943,7 +7943,7 @@ def test_terminal_session_without_browser_is_untouched_by_auto_allow(authed):
     authed.event("n7", "SessionStart")
     assert _perm(authed, "n7", "Bash", {"command": "git status"})[:2] == (200, None)
     assert _perm(authed, "n7", "Bash", {"command": "rm x"})[:2] == (200, None)
-    assert not [e for e in authed.app.store.get("n7")["log"] if e["text"].startswith("자동 허용")]
+    assert not [e for e in authed.app.store.get("n7")["log"] if e["text"].startswith("자동으로 허용했어요")]
 
 
 def test_ask_question_tool_is_never_auto_allowed(browser):
@@ -8062,7 +8062,7 @@ def test_managed_bridge_auto_allows_plan_file_only_in_plan_mode(tmp_path):
     plan = {"file_path": str(conf / "plans" / "wise-fox.md"), "content": "# 계획"}
     m.on_event(proc, {"type": "control_request", "request_id": "r1", "request": {"subtype": "can_use_tool", "tool_name": "Write", "input": plan}})
     assert proc.written[0]["response"]["response"] == {"behavior": "allow", "updatedInput": plan} and store.pending_for("s1") == []
-    assert any("자동 허용" in x["text"] and "계획 파일" in x["text"] for x in s["log"])
+    assert any("자동으로 허용했어요" in x["text"] and "계획 파일" in x["text"] for x in s["log"])
     m.on_event(proc, {"type": "control_request", "request_id": "r2", "request": {"subtype": "can_use_tool", "tool_name": "ExitPlanMode", "input": {"plan": "x"}}})
     assert len(store.pending_for("s1")) == 1 and len(proc.written) == 1  # 계획 확인 카드는 하나 뜬다
     s["permissionMode"] = "default"
@@ -8104,8 +8104,8 @@ def test_auto_mode_started_as_other_mode_shows_reason_with_original(tmp_path):
     store.ensure("s1", str(tmp_path)).update(managed=True, permissionChoice="auto")
     m.on_event(FakeProc(), _init_event("default"))
     note = store.get("s1")["permissionNote"]
-    assert "auto 모드를 쓸 수 없는 것 같아" in note and "원문: default" in note and "이유는 확인 못 함" in note
-    assert any(e["text"].startswith("권한 모드 auto:") for e in store.get("s1")["log"])
+    assert "auto 모드를 쓸 수 없는 것 같아" in note and "원문: default" in note and "이유는 확인하지 못했어요" in note
+    assert any(e["text"].startswith("권한 모드 auto 안내를 받았어요:") for e in store.get("s1")["log"])
     assert store.get("s1")["permissionMode"] == "default"
 
 
@@ -8128,7 +8128,7 @@ def test_auto_mode_error_result_and_early_exit_are_reported(tmp_path):
     proc = FakeProc()
     proc.session_id = proc.temp_id = "s3"
     m.on_exit(proc)
-    assert "확인 못 함" in store.get("s3")["permissionNote"]
+    assert "확인하지 못했어요" in store.get("s3")["permissionNote"]
     # 다른 모드를 고른 세션은 이 안내를 만들지 않는다
     store.ensure("s4", str(tmp_path)).update(managed=True, permissionChoice="plan", starting=True)
     proc = FakeProc()
@@ -8350,7 +8350,7 @@ def test_api_auth_error_is_an_issue_not_a_successful_report(tmp_path):
     assert issue["raw"] == "Invalid API key · Fix external API key"
     # subtype 이 success 라도 AI 말·보고로 쓰지 않는다
     assert not [c for c in s["chat"] if c.get("role") == "ai"] and s["report"] == ""
-    assert s["log"][-1]["text"].startswith("오류로 끝남")
+    assert s["log"][-1]["text"].startswith("오류로 끝났어요")
     pub = store_mod.public_session(store, s, [])
     assert pub["apiIssue"]["kind"] == "auth" and pub["status"] == "idle" and pub["lastBlock"] is None  # 훅 막힘과 섞지 않는다
 
@@ -8501,7 +8501,7 @@ def test_mcp_init_marks_failed_server_and_fetches_reason(tmp_path):
     reply["response"]["request_id"] = request["request_id"]
     m.on_event(proc, reply)
     wait_for(lambda: mcp_view(store.get("s1"))["servers"][0]["error"] == "Connection closed")
-    assert any("연결되지 않은 MCP 서버: abap-adt" in x["text"] for x in store.get("s1")["log"])
+    assert any("연결되지 않은 MCP 서버가 있어요: abap-adt" in x["text"] for x in store.get("s1")["log"])
 
 
 def test_mcp_all_connected_is_quiet_and_sends_nothing(tmp_path):
@@ -8579,7 +8579,7 @@ def test_mcp_routes_status_and_reconnect(mconsole, monkeypatch):
     assert c.call("POST", f"/api/sessions/{sid}/mcp/reconnect", {"server": "nope"})[0] == 404
     status, body, _ = c.call("POST", f"/api/sessions/{sid}/mcp/reconnect", {"server": "abap-adt"})
     assert status == 200 and body["session"]["mcp"]["state"] == "ok"  # 다시 연결해 모두 연결됨 → 화면은 조용해진다
-    assert any("MCP 서버 abap-adt 다시 연결 요청함" in x["text"] for x in c.app.store.get(sid)["log"])
+    assert any("MCP 서버 abap-adt 다시 연결을 요청했어요" in x["text"] for x in c.app.store.get(sid)["log"])
     c.event("term", "SessionStart")
     assert c.call("GET", "/api/sessions/term")[1]["mcp"]["state"] == "unknown"
     assert c.call("POST", "/api/sessions/term/mcp/reconnect", {"server": "abap-adt"})[0] == 409  # 터미널 세션
@@ -8727,7 +8727,7 @@ def test_rewind_dry_run_then_real(mconsole):
     assert not [x for x in c.app.store.get(sid)["chat"] if x.get("role") == "note"]  # 확인만 해서는 대화에 남기지 않는다
     status, body, _ = c.call("POST", f"/api/sessions/{sid}/rewind", {"uuid": u})
     assert status == 200 and body["canRewind"] is True and body["dryRun"] is False
-    assert any("이 요청 이전으로 되돌림" in x["text"] for x in c.app.store.get(sid)["log"])
+    assert any("이 요청 이전으로 되돌렸어요" in x["text"] for x in c.app.store.get(sid)["log"])
     notes = [x for x in c.app.store.get(sid)["chat"] if x.get("role") == "note"]  # 새로 고쳐도 남도록 대화에 한 줄
     assert notes[-1]["text"].startswith("이 요청 이전으로 파일을 되돌렸어") and notes[-1]["tone"] == "ok"
 
@@ -8740,7 +8740,7 @@ def test_rewind_passes_claude_reason_through_instead_of_hiding_it(mconsole, monk
     u = first_uuid(c, sid)
     status, body, _ = c.call("POST", f"/api/sessions/{sid}/rewind", {"uuid": u})  # 실제 되돌리기만 오류(subtype:error)
     assert status == 200 and body["canRewind"] is False and body["error"] == "Failed to rewind: disk"
-    assert any("되돌리지 못함: Failed to rewind: disk" in x["text"] for x in c.app.store.get(sid)["log"])
+    assert any("되돌리지 못했어요: Failed to rewind: disk" in x["text"] for x in c.app.store.get(sid)["log"])
     note = [x for x in c.app.store.get(sid)["chat"] if x.get("role") == "note"][-1]
     assert note["text"] == "되돌리지 못했어요: Failed to rewind: disk" and note["tone"] == "bad"
 
@@ -9367,7 +9367,7 @@ def test_start_version_check_uses_console_version_when_session_reports_none_and_
     _version_session(c, "v4")
     c.app.check_start_version("v4")
     state, reason = _check_states(c, "v4")["version"]
-    assert state == "unknown" and "최신 버전은 확인 못 함" in reason  # 못 읽은 것을 낡았다고도 최신이라고도 하지 않는다
+    assert state == "unknown" and "최신 버전은 확인하지 못했어요" in reason  # 못 읽은 것을 낡았다고도 최신이라고도 하지 않는다
     c.app.cache.clear()
 
     def boom():

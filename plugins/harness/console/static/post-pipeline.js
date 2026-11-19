@@ -7,7 +7,7 @@
   'use strict';
 
   var LANES = ['요구사항(SRS)', '개발 Spec', '개발', '검토(PR)', '합쳐짐'];
-  var LABEL = { turn: '답을 기다려요', blocked: '막혔어요', unk: '확인하지 못했어요', run: '일하는 중이에요', wait: '승인을 기다려요', done: '끝났어요', idle: '쉬는 중이에요' };  // post-logic.js LABEL·장면 번들과 같은 상태 이름(node 시험이 이 파일만 읽어 따로 둔다)
+  var LABEL = { turn: '답 기다림', blocked: '막힘', unk: '확인 못 함', run: '일하는 중', wait: '승인 기다림', done: '끝남', idle: '쉬는 중' };  // post-logic.js LABEL·장면 번들과 같은 상태 이름(node 시험이 이 파일만 읽어 따로 둔다)
   /* 한 요구사항에 세션이 여럿이면 이 순서로 앞선 세션을 카드에 단다(같으면 최근 것) */
   var PICK = ['blocked', 'turn', 'unk', 'run', 'wait', 'idle', 'done'];
   var MAX_FOLDERS = 12;
@@ -52,14 +52,14 @@
     if (!prs.length) return null;
     var work = prs.filter(function (p) { return p.kind === 'work'; }), pool = work.length ? work : prs;
     var p = pool.slice().sort(function (a, b) { return PR_RANK[prKey(a)] - PR_RANK[prKey(b)] || a.number - b.number; })[0], k = prKey(p);
-    if (k === 'fail') return { pr: p, g: 'blocked', tone: 'err', text: 'PR 검사가 실패했어요 · #' + p.number };
-    if (k === 'gate') return { pr: p, g: 'wait', tone: '', text: '승인을 기다려요 · PR #' + p.number };
-    if (k === 'draft') return { pr: p, g: 'idle', tone: '', text: '초안이에요 · PR #' + p.number };
-    if (k === 'pending') return { pr: p, g: 'run', tone: '', text: '검사 중이에요 · PR #' + p.number };
-    return { pr: p, g: 'wait', tone: '', text: '검토를 기다려요 · PR #' + p.number };
+    if (k === 'fail') return { pr: p, g: 'blocked', tone: 'err', text: '검사 실패 · PR #' + p.number };
+    if (k === 'gate') return { pr: p, g: 'wait', tone: '', text: '승인 기다림 · PR #' + p.number };
+    if (k === 'draft') return { pr: p, g: 'idle', tone: '', text: '초안 · PR #' + p.number };
+    if (k === 'pending') return { pr: p, g: 'run', tone: '', text: '검사 중 · PR #' + p.number };
+    return { pr: p, g: 'wait', tone: '', text: '검토 기다림 · PR #' + p.number };
   }
-  /* 카드 상태 글(판정 P4): 답을 기다리는 세션은 홈 덱과 같은 이름 — PR 검사 실패는 「고쳐야 해요」, 승인 · 계획 확인은 「승인을 기다려요」. tone = kit.turnTone(s). */
-  function sessLabel(st, tone) { return st === 'turn' && tone === 'err' ? '고쳐야 해요' : st === 'turn' && tone === 'warn' ? '승인을 기다려요' : LABEL[st] || ''; }
+  /* 카드 상태 글(판정 P4): 답을 기다리는 세션은 홈 덱과 같은 이름 — PR 검사 실패는 「고쳐야 함」, 승인 · 계획 확인은 「승인 기다림」. tone = kit.turnTone(s). */
+  function sessLabel(st, tone) { return st === 'turn' && tone === 'err' ? '고쳐야 함' : st === 'turn' && tone === 'warn' ? '승인 기다림' : LABEL[st] || ''; }
 
   function rank(state) { return state === 'blocked' ? 0 : state === 'turn' ? 1 : 2; }
 
@@ -146,7 +146,7 @@
         line ? h('span', { class: 'po-pl-sess' + (pl && pl.tone ? ' ' + pl.tone : '') }, s ? ring(s) : null, h('span', { text: line })) : null
       ];
       var prs = arr(it.prs).map(function (p) { return '#' + p.number; }).join(', ');
-      var tip = [slim ? (it.req ? it.req + ' · ' : '') + it.dev + ' ' + it.title + (it.done ? ' · 끝났어요' : '') : '', prs ? '열린 PR ' + prs : ''].filter(Boolean).join(' · ') || null;
+      var tip = [slim ? (it.req ? it.req + ' · ' : '') + it.dev + ' ' + it.title + (it.done ? ' · 끝남' : '') : '', prs ? '열린 PR ' + prs : ''].filter(Boolean).join(' · ') || null;
       cls += slim ? ' slim' : '';
       var node = s ? kit.link('/s/' + encodeURIComponent(s.id), { class: cls, title: tip, 'data-color-role': pl ? (pl.tone || null) : tone }, kids) : h('div', { class: cls, title: tip, 'data-color-role': pl && pl.tone ? pl.tone : null }, kids);
       return h('li', { 'data-req': String(it.number) }, node);
@@ -208,7 +208,7 @@
       // J11: 프로젝트를 바꾼 직후엔 앞 프로젝트 폴더의 결과가 남아 잠깐 그 칸이 보였다 — 지금 볼 폴더의 결과만 그리고, 하나도 없으면 새 결과를 읽는 중으로 둔다
       var want = folders(), res = st.results ? st.results.filter(function (r) { return want.indexOf(r.cwd) >= 0; }) : null;
       if (res && !res.length && st.results.length && want.length) res = null;
-      page.push(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '파이프라인' }), h('h1', { text: '요구사항이 지금 어디까지 왔나' }),
+      page.push(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '파이프라인' }), h('h1', { text: '요구사항 진행 상황' }),
         h('p', { class: 'line po-pl-lead', text: 'SRS → 개발 Spec → 개발 → 검토 → 합쳐짐. 하네스는 이 순서를 지키게 해요.' })));
       if (!res) {
         page.push(kit.loadingBox('요구사항을 읽는 중이에요.'));

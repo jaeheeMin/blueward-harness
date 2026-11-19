@@ -41,26 +41,26 @@ def basis_errors(where: str, basis, root: Path, cache: dict[str, str | None]) ->
     """basis: [{"file": 플러그인 기준 경로, "quote": 그 파일에 실제로 있는 문장}]. 비었거나, 파일이 없거나, 문장이 파일에 없으면 오류.
     줄바꿈·공백 차이는 무시한다(문서가 줄을 접어 쓰므로)."""
     if not isinstance(basis, list) or not basis:
-        return [f"{where}: basis(근거 스킬·규칙 문장)가 비어 있습니다. 근거 문장을 못 찾으면 이 항목을 넣지 않습니다."]
+        return [f"{where}: basis(근거 스킬·규칙 문장)가 비어 있어요. 근거 문장을 못 찾으면 이 항목을 넣지 마세요."]
     errors: list[str] = []
     for item in basis:
         if not isinstance(item, dict) or not isinstance(item.get("file"), str) or not isinstance(item.get("quote"), str) \
                 or not item["file"].strip() or not _squash(item["quote"]):
-            errors.append(f"{where}: basis 항목은 file 과 quote 문자열을 가져야 합니다.")
+            errors.append(f"{where}: basis 항목은 file 과 quote 문자열을 가져야 해요.")
             continue
         rel = item["file"]
         if rel not in cache:
             try:
                 path = (root / rel).resolve()
                 if not path.is_relative_to(root.resolve()) or not path.is_file() or path.stat().st_size > BASIS_READ_LIMIT:
-                    raise OSError("플러그인 안의 파일이 아니거나 없거나 너무 큽니다.")
+                    raise OSError("플러그인 안의 파일이 아니거나 없거나 너무 커요.")
                 cache[rel] = _squash(path.read_text(encoding="utf-8"))
             except (OSError, UnicodeDecodeError, ValueError):
                 cache[rel] = None
         if cache[rel] is None:
-            errors.append(f"{where}: basis 파일 {rel!r} 을 읽을 수 없습니다.")
+            errors.append(f"{where}: basis 파일 {rel!r} 을 읽을 수 없어요.")
         elif _squash(item["quote"]) not in cache[rel]:
-            errors.append(f"{where}: basis 문장이 {rel} 에 없습니다: {item['quote'][:40]!r}")
+            errors.append(f"{where}: basis 문장이 {rel} 에 없어요: {item['quote'][:40]!r}")
     return errors
 
 
@@ -77,55 +77,55 @@ def validate(data: dict, skill_names: set[str], root: Path | None = None) -> lis
     conditions = data.get("conditions") if isinstance(data.get("conditions"), dict) else {}
     for name, cond in conditions.items():
         if not isinstance(cond, dict) or cond.get("type") not in CONDITION_TYPES:
-            errors.append(f"조건 {name}: 종류가 {sorted(CONDITION_TYPES)} 중 하나여야 합니다.")
+            errors.append(f"조건 {name}: 종류가 {sorted(CONDITION_TYPES)} 중 하나여야 해요.")
             continue
         basis_ok(f"조건 {name}", cond)
         if cond.get("type") == "approver" and cond.get("whenNoFile", "admin") != "admin":
-            errors.append(f"조건 {name}: whenNoFile 은 \"admin\" 만 쓸 수 있습니다(엔진과 같은 판정).")
+            errors.append(f"조건 {name}: whenNoFile 은 \"admin\" 만 쓸 수 있어요(엔진과 같은 판정).")
         elif cond.get("type") == "paths":
             paths = cond.get("paths")
             if not isinstance(paths, list) or not paths or any(not isinstance(p, str) or not p or p.startswith("/") or ".." in p.split("/") for p in paths):
-                errors.append(f"조건 {name}: paths 는 저장소 안 상대 경로 문자열 목록이어야 합니다.")
+                errors.append(f"조건 {name}: paths 는 저장소 안 상대 경로 문자열 목록이어야 해요.")
             depth = cond.get("searchDepth", 0)
             if not isinstance(depth, int) or isinstance(depth, bool) or not 0 <= depth <= 5:
-                errors.append(f"조건 {name}: searchDepth 는 0~5 정수여야 합니다.")
+                errors.append(f"조건 {name}: searchDepth 는 0~5 정수여야 해요.")
             exempt = cond.get("exemptFile")
             if exempt is not None and (not isinstance(exempt, str) or not exempt or exempt.startswith("/") or ".." in exempt.split("/")):
-                errors.append(f"조건 {name}: exemptFile 은 저장소 안 상대 경로 문자열이어야 합니다.")
+                errors.append(f"조건 {name}: exemptFile 은 저장소 안 상대 경로 문자열이어야 해요.")
     flows = data.get("flows")
     if not isinstance(flows, list) or not flows:
-        return errors + ["flows 가 비어 있습니다."]
+        return errors + ["flows 가 비어 있어요."]
     ids = [f.get("id") for f in flows if isinstance(f, dict)]
     if len(set(ids)) != len(ids) or not all(isinstance(i, str) and i for i in ids):
-        errors.append("갈래 id 가 비었거나 겹칩니다.")
+        errors.append("갈래 id 가 비었거나 겹쳐요.")
 
     def skill_ok(where: str, skill) -> None:
         if skill not in skill_names:
-            errors.append(f"{where}: 스킬 {skill!r} 이 skills/ 에 없습니다.")
+            errors.append(f"{where}: 스킬 {skill!r} 이 skills/ 에 없어요.")
 
     def flow_ok(where: str, target) -> None:
         if target is not None and target not in ids:
-            errors.append(f"{where}: 갈래 {target!r} 이 없습니다.")
+            errors.append(f"{where}: 갈래 {target!r} 이 없어요.")
 
     for f in flows:
         if not isinstance(f, dict):
-            errors.append("갈래가 객체가 아닙니다.")
+            errors.append("갈래가 객체가 아니에요.")
             continue
         fid = f.get("id")
         basis_ok(f"갈래 {fid}", f)
         if f.get("requires") is not None and f["requires"] not in conditions:
-            errors.append(f"{fid}: requires {f['requires']!r} 조건이 없습니다.")
+            errors.append(f"{fid}: requires {f['requires']!r} 조건이 없어요.")
         steps = f.get("steps")
         if not isinstance(steps, list) or not steps:
-            errors.append(f"{fid}: steps 가 비어 있습니다.")
+            errors.append(f"{fid}: steps 가 비어 있어요.")
             continue
         step_ids = [s.get("id") for s in steps if isinstance(s, dict)]
         if len(set(step_ids)) != len(step_ids):
-            errors.append(f"{fid}: 단계 id 가 겹칩니다.")
+            errors.append(f"{fid}: 단계 id 가 겹쳐요.")
         for s in steps:
             where = f"{fid}/{s.get('id') if isinstance(s, dict) else '?'}"
             if not isinstance(s, dict) or s.get("kind") not in STEP_KINDS:
-                errors.append(f"{where}: kind 가 {sorted(STEP_KINDS)} 중 하나여야 합니다.")
+                errors.append(f"{where}: kind 가 {sorted(STEP_KINDS)} 중 하나여야 해요.")
                 continue
             basis_ok(where, s)
             if s["kind"] == "skill":
@@ -134,17 +134,17 @@ def validate(data: dict, skill_names: set[str], root: Path | None = None) -> lis
                 skill_ok(where + " helperSkill", s["helperSkill"])
             done = s.get("done")
             if not isinstance(done, list) or not done or any(t not in EVIDENCE_TOKENS for t in done):
-                errors.append(f"{where}: done {done!r} 은 {sorted(EVIDENCE_TOKENS)} 안의 값을 하나 이상 가진 목록이어야 합니다.")
+                errors.append(f"{where}: done {done!r} 은 {sorted(EVIDENCE_TOKENS)} 안의 값을 하나 이상 가진 목록이어야 해요.")
             elif "skill_done" in done and s["kind"] != "skill":
-                errors.append(f"{where}: skill_done 은 스킬 단계에만 쓸 수 있습니다.")
+                errors.append(f"{where}: skill_done 은 스킬 단계에만 쓸 수 있어요.")
             if s.get("onlyIf") is not None and s["onlyIf"] not in conditions:
-                errors.append(f"{where}: onlyIf {s['onlyIf']!r} 조건이 없습니다.")
+                errors.append(f"{where}: onlyIf {s['onlyIf']!r} 조건이 없어요.")
         rule = f.get("next")
         if isinstance(rule, dict):
             if "srsColumn" in rule:
                 col = rule["srsColumn"]
                 if not isinstance(col, dict) or not isinstance(col.get("branches"), dict) or not col.get("file") or not col.get("column"):
-                    errors.append(f"{fid}: next.srsColumn 형식이 맞지 않습니다.")
+                    errors.append(f"{fid}: next.srsColumn 형식이 맞지 않아요.")
                 else:
                     basis_ok(f"{fid}: next.srsColumn", col)
                     for value, branch in col["branches"].items():
@@ -152,20 +152,20 @@ def validate(data: dict, skill_names: set[str], root: Path | None = None) -> lis
                         basis_ok(f"{fid}: next.srsColumn.{value}", branch)
                         skip = branch.get("skipStatuses") if isinstance(branch, dict) else None
                         if skip is not None and (not isinstance(skip, list) or any(not isinstance(x, str) for x in skip)):
-                            errors.append(f"{fid}: next.srsColumn.{value}: skipStatuses 는 문자열 목록이어야 합니다.")
+                            errors.append(f"{fid}: next.srsColumn.{value}: skipStatuses 는 문자열 목록이어야 해요.")
             else:
                 flow_ok(f"{fid}: next", rule.get("flow"))
                 basis_ok(f"{fid}: next", rule)
     for t in data.get("tools") or []:
         where = f"도구 {t.get('id') if isinstance(t, dict) else '?'}"
         if not isinstance(t, dict) or t.get("kind") not in TOOL_KINDS:
-            errors.append(f"{where}: kind 가 {sorted(TOOL_KINDS)} 중 하나여야 합니다.")
+            errors.append(f"{where}: kind 가 {sorted(TOOL_KINDS)} 중 하나여야 해요.")
             continue
         basis_ok(where, t)
         if t["kind"] == "skill":
             skill_ok(where, t.get("skill"))
         if t.get("requires") is not None and t["requires"] not in conditions:
-            errors.append(f"{where}: requires {t['requires']!r} 조건이 없습니다.")
+            errors.append(f"{where}: requires {t['requires']!r} 조건이 없어요.")
     return errors
 
 
@@ -436,7 +436,7 @@ def compute_next(data: dict, flow: dict, root: str) -> dict | None:
     path = os.path.join(root, *col["file"].split("/")) if root else ""
     try:
         if not path or os.path.getsize(path) > SRS_READ_LIMIT:
-            raise OSError("파일이 없거나 너무 큽니다.")
+            raise OSError("파일이 없거나 너무 커요.")
         with open(path, encoding="utf-8") as fh:
             rows = read_column(fh.read(), col["column"], col.get("idColumn", "ID"), col.get("statusColumn", "Status"),
                                col.get("skipStatuses", []))

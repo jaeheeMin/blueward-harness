@@ -25,15 +25,15 @@
 
   /* ---------- 알림 종류 → 역할(색) · 이름표 · 아이콘 ----------
      말풍선·팝업·알림 단추 배지가 같은 표를 쓴다. 색만으로 전하지 않게 이름표(word)와 아이콘을 같이 그린다.
-     tone: ask 답을 기다려요(알림) · warn 승인 전 확인(경고) · err 막힘·검사 실패·오류 · unk 확인하지 못했어요 · ok 합쳐졌어요(성공) · info 새 소식.
+     tone: ask 답 기다림(알림) · warn 승인 전 확인(경고) · err 막힘·검사 실패·오류 · unk 확인 못 함 · ok 합쳐짐(성공) · info 새 소식.
      icon 은 app.js ICONS 의 이름이다. 모르는 종류는 새 소식(info)으로 둔다 — 급한 색을 지어내지 않는다. */
   var KIND = {
     question: { tone: 'ask', word: '질문', icon: 'chat' }, elicit: { tone: 'ask', word: '질문', icon: 'chat' },
-    req: { tone: 'ask', word: '요청', icon: 'chat' }, turn: { tone: 'ask', word: '답을 기다려요', icon: 'chat' },
+    req: { tone: 'ask', word: '요청', icon: 'chat' }, turn: { tone: 'ask', word: '답 기다림', icon: 'chat' },
     perm: { tone: 'warn', word: '승인 요청', icon: 'shield' }, plan: { tone: 'warn', word: '계획 확인', icon: 'doc' },
-    fix: { tone: 'err', word: '검사 실패', icon: 'wrench' }, blocked: { tone: 'err', word: '막혔어요', icon: 'close' }, api: { tone: 'err', word: '오류', icon: 'warn' },
-    cannot: { tone: 'unk', word: '확인하지 못했어요', icon: 'help' },
-    merged: { tone: 'ok', word: '합쳐졌어요', icon: 'check' }, ver: { tone: 'info', word: '새 버전', icon: 'bell' }
+    fix: { tone: 'err', word: '검사 실패', icon: 'wrench' }, blocked: { tone: 'err', word: '막힘', icon: 'close' }, api: { tone: 'err', word: '오류', icon: 'warn' },
+    cannot: { tone: 'unk', word: '확인 못 함', icon: 'help' },
+    merged: { tone: 'ok', word: '합쳐짐', icon: 'check' }, ver: { tone: 'info', word: '새 버전', icon: 'bell' }
   };
   var KIND_UNKNOWN = { tone: 'info', word: '알림', icon: 'bell' };
   function kindMeta(kind) { return Object.prototype.hasOwnProperty.call(KIND, kind) ? KIND[kind] : KIND_UNKNOWN; }
@@ -52,7 +52,7 @@
   /* ---------- 팝업 선택지: 승인 요청 화면(requestView)과 같은 규칙 ---------- */
   /* 되돌릴 수 없는 일이면 지우기·올리기를 가려 단추에 그대로 쓴다. */
   function permVerbs(req) {
-    var verbs = ['이번만 허락', '하지 않기'];
+    var verbs = ['이번만 허락하기', '하지 않기'];
     if (req && req.risk === 'irreversible') {
       var input = req.toolInput || req.tool_input || req.input || {};
       var text = String((input && (input.command || input.file_path)) || '') + ' ' + String(req.riskNote || req.title || '');
@@ -115,7 +115,7 @@
         text: (tone === 'err' ? '✕ ' : tone === 'warn' ? '⚠ ' : tone === 'unk' ? '? ' : '') + name + ' ' + (p || '?') + (when ? ' · ' + when.replace(/^오늘 /, '') : '') });
     });
     if (!chips.length) {
-      return { unknown: true, chips: [], text: '한도 알 수 없음',
+      return { unknown: true, chips: [], text: '한도 확인 못 함',
         title: failed ? '계정 한도를 읽지 못했어요. 0% 라는 뜻이 아니에요.' : '아직 Claude Code 가 계정 한도를 알려 주지 않았어요. 콘솔에서 연 작업이 한 번 돌거나, 설정의 "계정 한도 표시" 를 켠 뒤 Orca·터미널 세션이 한 번 응답하면 보여요. 0% 라는 뜻이 아니에요.' };
     }
     return { unknown: false, chips: chips, text: chips.map(function (c) { return c.text; }).join(' · '), title: chips.map(function (c) { return c.title; }).join('\n\n') };

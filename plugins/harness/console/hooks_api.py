@@ -139,10 +139,10 @@ class Hooks:
                     with self.store.lock:
                         others = req.waiters - 1
                     if others <= 0:
-                        self.store.close(req.rid, "연결이 끊겨 닫힘(터미널에서 거부하거나 취소함)", "closed")  # 결과 코드(#1018)
+                        self.store.close(req.rid, "연결이 끊겨 닫혔어요(터미널에서 거부하거나 취소했어요)", "closed")  # 결과 코드(#1018)
                     return
                 if deadline is not None and self.clock() >= deadline:
-                    self.store.close(req.rid, "터미널로 넘어감", "handoff")
+                    self.store.close(req.rid, "터미널로 넘어갔어요", "handoff")
                     return
         finally:
             with self.store.lock:
@@ -156,7 +156,7 @@ class Hooks:
         with self.store.lock:
             if s.get("lastTermKey") != key:
                 s["lastTermKey"] = key
-                self.store.add_log(s, f"콘솔이 연결돼 있지 않아 터미널로 넘김: {tool or '질문'}")
+                self.store.add_log(s, f"콘솔이 연결돼 있지 않아 터미널로 넘겼어요: {tool or '질문'}")
                 self.store.touch(s)
         return True
 
@@ -192,7 +192,7 @@ class Hooks:
         with self.store.lock:
             if s.get("lastAutoKey") != key:
                 s["lastAutoKey"] = key
-                self.store.add_log(s, f"자동 허용: {_action(tool, tool_input)[:160]} ({why})")
+                self.store.add_log(s, f"자동으로 허용했어요: {_action(tool, tool_input)[:160]} ({why})")
                 self.store.touch(s)
         return True
 
@@ -208,7 +208,7 @@ class Hooks:
             return 200, permission_reply({"behavior": "allow"})  # 사람 카드 없이 바로 허용
         if s["managed"] and self.store.late_hook_after_control(
                 s["id"], "permission", tool_key(tool, tool_input), body.get("permission_suggestions")):
-            self.store.add_log(s, f"늦게 온 승인 훅은 넘김(이미 답한 요청): {tool}")
+            self.store.add_log(s, f"늦게 온 승인은 넘겼어요(이미 답한 요청): {tool}")
             return 200, None  # 카드도 답도 없이 넘긴다. claude 는 control_request 쪽 답을 쓴다(#952)
         risk, why = self.risk_of(s, tool, tool_input)
         try:
@@ -216,10 +216,10 @@ class Hooks:
                 s["id"], "permission", tool, tool_input, body.get("permission_suggestions"), tool_key(tool, tool_input),
                 risk=risk, risk_note=why, source="hook")
         except RequestLimit:
-            self.store.add_log(s, f"대기 요청이 너무 많아 터미널로 넘김: {tool}")
+            self.store.add_log(s, f"대기 요청이 너무 많아 터미널로 넘겼어요: {tool}")
             return 200, None  # 조용히 허용하지 않는다. 빈 응답은 터미널 승인 창으로 넘어간다
         if created:
-            self.store.add_log(s, f"승인 요청: {tool}")
+            self.store.add_log(s, f"승인 요청이 왔어요: {tool}")
             self.store.touch(s)
         self.wait(req, alive)
         if req.status == "answered":
@@ -241,10 +241,10 @@ class Hooks:
             req, created = self.store.add_request(s["id"], "question", "AskUserQuestion", tool_input, None,
                                                   tool_key("AskUserQuestion", tool_input))
         except RequestLimit:
-            self.store.add_log(s, "대기 요청이 너무 많아 질문을 터미널로 넘김")
+            self.store.add_log(s, "대기 요청이 너무 많아 질문을 터미널로 넘겼어요")
             return 200, None
         if created:
-            self.store.add_log(s, "질문이 도착함")
+            self.store.add_log(s, "질문이 왔어요")
             self.store.touch(s)
         self.wait(req, alive, deadline)
         if req.status == "answered":
@@ -264,7 +264,7 @@ class Hooks:
         s["currentAction"] = ""
         asking = any(r.kind == "question" for r in self.store.pending_for(s["id"]))  # 질문 대기 중의 Stop 은 스킬 끝이 아니다(아래에서 닫기 전에 본다)
         if not s["managed"]:
-            self.store.close_session(s["id"], "터미널에서 처리됨", code="terminal")
+            self.store.close_session(s["id"], "터미널에서 처리했어요", code="terminal")
         for name, state in list(s["skillStates"].items()):
             if state == "active":
                 s["skillStates"][name] = "done"
@@ -295,7 +295,7 @@ class Hooks:
             if len(s["pending_stop"]) < MAX_PENDING_STOP:
                 s["pending_stop"].insert(0, item)
             s["turn_running"] = False
-            self.store.add_log(s, "예약 전송에 실패해 되돌림")
+            self.store.add_log(s, "예약 전송에 실패해서 되돌렸어요")
         self.store.touch(s)
 
     # ---- 막는 훅의 보고(#650) ----
@@ -310,7 +310,7 @@ class Hooks:
         if hook == "stop-deliver":
             # 마무리 확인(커밋 안 된 변경 알림)은 막힘이 아니라 안내다(#1027 D6). 막힘 카드·막힘 수에 넣지 않고 대화 기록 한 줄로만 쌓는다.
             if self.store.add_chat(s, "note", reason[:600], tone="warn"):
-                self.store.add_log(s, "마무리 안내: " + reason.split("\n", 1)[0][:200])
+                self.store.add_log(s, "마무리 안내를 받았어요: " + reason.split("\n", 1)[0][:200])
                 self.store.touch(s)
             return 200, None
         kind = block_kind(reason)
@@ -318,7 +318,7 @@ class Hooks:
         if "다음:" in reason:
             fix = strip_bypass(reason.split("다음:", 1)[1].strip())  # 우회 안내 문장은 카드·AI 전달 글에서 뺀다(원문 reason 은 그대로 남는다, #1018)
         if self.store.add_chat(s, "block", reason, hook=hook[:80], kind=kind, fix=fix[:2000], tool=tool[:120]):
-            self.store.add_log(s, ("검사 못 해 멈춤: " if kind == "cannot_check" else "하네스 훅이 막음: ") + reason.split("\n", 1)[0][:200])
+            self.store.add_log(s, ("검사를 못 해서 멈췄어요: " if kind == "cannot_check" else "하네스 훅이 막았어요: ") + reason.split("\n", 1)[0][:200])
             self.store.touch(s)
         return 200, None
 
@@ -334,7 +334,7 @@ class Hooks:
             if isinstance(title, str) and title.strip():
                 store.set_title(s, title, TITLE_SESSION)
             self.refresh_git(s["id"])
-            store.add_log(s, "세션 시작")
+            store.add_log(s, "세션이 시작됐어요")
             store.touch_peers(s)
         elif name == "HarnessStartSync":
             self._start_sync(s, body)
@@ -344,12 +344,12 @@ class Hooks:
                 s["reportFresh"] = False  # 새 턴이 시작됐다. 이전 보고는 화면에 남아도 질문 판정에는 쓰지 않는다
             prompt = body.get("prompt") if isinstance(body.get("prompt"), str) else ""
             if not s["managed"]:
-                store.close_session(s["id"], "터미널에서 처리됨", before=ts, code="terminal")  # 늦게 온 프롬프트가 그 뒤의 새 요청을 닫지 않게 한다
+                store.close_session(s["id"], "터미널에서 처리했어요", before=ts, code="terminal")  # 늦게 온 프롬프트가 그 뒤의 새 요청을 닫지 않게 한다
             if prompt and s.get("title_rank", 0) < TITLE_PROMPT:
                 title = prompt_title(prompt)
                 if title:
                     store.set_title(s, title, TITLE_PROMPT)
-            store.add_log(s, "요청: " + prompt.split("\n", 1)[0][:200])
+            store.add_log(s, "요청을 받았어요: " + prompt.split("\n", 1)[0][:200])
             store.add_chat(s, "me", chat_clean(prompt))
         elif name == "UserPromptExpansion":
             if not late:
@@ -380,7 +380,7 @@ class Hooks:
                 entry.update(self._take_pending_agent(s, body))
                 s["subagents"].append(entry)
                 del s["subagents"][:-MAX_SUBAGENTS]
-            store.add_log(s, "서브에이전트 시작" + (f": {body['agent_type']}" if body.get("agent_type") else ""))
+            store.add_log(s, "서브에이전트가 시작됐어요" + (f": {body['agent_type']}" if body.get("agent_type") else ""))
         elif name == "SubagentStop":
             found = False
             for a in s["subagents"]:
@@ -392,17 +392,17 @@ class Hooks:
                 self._subagent_done(entry)
                 s["subagents"].append(entry)
                 del s["subagents"][:-MAX_SUBAGENTS]
-            store.add_log(s, "서브에이전트 끝" + (f": {body['agent_type']}" if body.get("agent_type") else ""))
+            store.add_log(s, "서브에이전트가 끝났어요" + (f": {body['agent_type']}" if body.get("agent_type") else ""))
         elif name == "Notification":
-            store.add_log(s, "알림: " + str(body.get("message", ""))[:200])
+            store.add_log(s, "알림이 왔어요: " + str(body.get("message", ""))[:200])
         elif name == "PreCompact":
-            store.add_log(s, "대화 압축")
+            store.add_log(s, "대화를 압축했어요")
         elif name == "SessionEnd":
             if ts is not None:
                 s["boundaryTs"] = max(ts, s.get("boundaryTs", 0.0))
             s["ended"], s["turn_running"], s["currentAction"] = True, False, ""
-            store.close_session(s["id"], "세션이 끝나서 닫힘", code="expired")
-            store.add_log(s, "세션 끝")
+            store.close_session(s["id"], "세션이 끝나서 닫혔어요", code="expired")
+            store.add_log(s, "세션이 끝났어요")
             store.touch_peers(s)
             store.flush()
         store.touch(s)
@@ -415,7 +415,7 @@ class Hooks:
         reason = body.get("reason") if isinstance(body.get("reason"), str) else ""
         state = CHECK_DONE if raw == "ok" else CHECK_FAIL if raw in ("behind", "fail") else CHECK_UNKNOWN
         record_check(s, "sync", state, " ".join(reason.split())[:200])  # 점검 목록이 아직 없으면(실제 id 로 이어지기 전) 보관만 하고 이어질 때 반영한다
-        self.store.add_log(s, f"시작 때 최신 내용 받기: {raw or '알 수 없음'}")
+        self.store.add_log(s, f"시작할 때 최신 내용을 받았어요: {raw or '알 수 없음'}")
 
     def _agent_called(self, s: dict, body: dict, tool_input) -> None:
         """Agent·Task 호출의 맡은 일을 적어 둔다. 곧 오는 SubagentStart 와 짝을 맞춘다."""
@@ -478,7 +478,7 @@ class Hooks:
         s["currentSkill"] = skill
         flows.skill_started(s, skill)
         mark_check(s, skill, CHECK_DONE)  # 새 세션 점검(sync, version, update)이면 했음으로
-        self.store.add_log(s, f"스킬 시작: {skill}")
+        self.store.add_log(s, f"스킬을 시작했어요: {skill}")
 
     def _post_tool_use(self, s: dict, body: dict, ts: float | None = None) -> None:
         tool = str(body.get("tool_name", ""))
@@ -487,7 +487,7 @@ class Hooks:
         for r in self.store.pending_for(s["id"]):
             # 늦게 온 PostToolUse 가 그 뒤에 같은 도구·입력으로 새로 생긴 요청을 닫으면 안 된다
             if r.kind == "permission" and r.tool_name == tool and r.key == key and (ts is None or r.created <= ts):
-                self.store.close(r.rid, "터미널에서 처리됨", "terminal")  # 훅 연결은 끊기지 않으므로 여기서 닫는다
+                self.store.close(r.rid, "터미널에서 처리했어요", "terminal")  # 훅 연결은 끊기지 않으므로 여기서 닫는다
         if tool in EDIT_TOOLS and isinstance(tool_input, dict):
             path = tool_input.get("file_path") or tool_input.get("notebook_path")
             if isinstance(path, str) and path not in s["changedFiles"] and len(s["changedFiles"]) < MAX_CHANGED_FILES:
