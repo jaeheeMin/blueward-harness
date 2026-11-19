@@ -1517,7 +1517,9 @@ def load_render_rules(root):
             except (OSError, SyntaxError):
                 continue
             for node in ast.walk(tree):
-                if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'RULES' for t in node.targets):
+                is_rules = (isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'RULES' for t in node.targets)) or \
+                    (isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id == 'RULES')
+                if is_rules:
                     seg = ast.get_source_segment(src, node) or ''
                     ids.update(re.findall(r'R-[A-Z0-9]+-\d+', seg))
                     found = True
