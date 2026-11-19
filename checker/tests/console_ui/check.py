@@ -179,6 +179,7 @@ def run_worker(args) -> int:
                             if shots:
                                 d = shots / t
                                 d.mkdir(parents=True, exist_ok=True)
+                                br.evaluate("document.activeElement && document.activeElement.blur && document.activeElement.blur()")  # Tab 검사가 남긴 포커스(건너뛰기 링크 등)가 캡처에 찍히지 않게
                                 br.screenshot(d / f"{sid}-{w}.png")
                             if w == 1440 and t != "sauce" and opt.get("dialog"):
                                 got["dialog"] = _probe_dialog(br, lib.BASE, path, cfg, opt["dialog"])
