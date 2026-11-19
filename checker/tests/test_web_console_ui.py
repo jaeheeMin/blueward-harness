@@ -3544,7 +3544,7 @@ def test_post_colors_are_assigned_by_role():
     assert light_raw["--attn"] == "var(--warn)" and light_raw["--danger"] == "var(--err-fill)" and light_raw["--st-now"] == "var(--pri)"
     assert "--accent" not in _post_vars(css.split(':root[data-theme="post"][data-mode="dark"] {', 1)[1].split("\n}", 1)[0])  # 어두운 모드는 역할 값만 바꾼다
     # 판정 D4 가: 덱 맨 위 카드는 메모와 같은 남색 실선 + 단단한 그림자, 점선은 확인하지 못했어요에만
-    assert '.po-dc.is-top { padding: var(--s-4) var(--s-5); border: var(--line-w-2) solid var(--btn-edge);' in css and "box-shadow: 0 3px 0 var(--btn-drop); }" in css
+    assert '.po-dc.is-top { padding: var(--s-4) var(--s-5); border: var(--line-w-2) solid var(--btn-edge);' in css and "box-shadow: var(--sh-btn); }" in css
     assert '.po-dc-unk.is-top { border-color: var(--unk-line); }' in css and "dashed var(--ask-line)" not in css and "outline: 6px solid var(--paper)" not in css
     # 사용자 2026-11-19: 확인 못 함 카드 · 알림 말풍선도 실선
     assert '.po-dc-unk { border-color: var(--st-unk); }' in css and 'nb-bubble[data-color-role="unk"] { --bub-bg: var(--unk-bg); --bub-ink: var(--unk); --bub-hover: var(--unk-bg); border-color' in css
