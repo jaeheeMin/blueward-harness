@@ -319,8 +319,8 @@
 :root[data-theme="post"] .po-stack { display: grid; gap: 10px; }
 :root[data-theme="post"] .po-dc { min-width: 0; padding: 12px 16px; border: 1.5px solid var(--bd); border-radius: 12px; background: var(--paper); color: var(--lightink); }
 :root[data-theme="post"] .po-dc.is-top { padding: 16px 20px; border: 1.5px solid var(--btn-edge); border-radius: 14px; background: var(--btn-face); box-shadow: 0 3px 0 var(--btn-drop); }  /* 맨 위 카드 = 장면 위 메모와 같은 말씨(판정 D4 가): 남색 실선 + 아래 단단한 그림자. 종류는 기호 · 이름 색이 말한다 */
-:root[data-theme="post"] .po-dc-unk { border-style: dashed; border-color: var(--st-unk); }
-:root[data-theme="post"] .po-dc-unk.is-top { border-style: dashed; border-color: var(--unk-line); }  /* 점선은 확인하지 못했어요에만 */
+:root[data-theme="post"] .po-dc-unk { border-color: var(--st-unk); }  /* 확인 못 함 카드도 실선(사용자 2026-11-19) — 보라 선과 「?」 기호가 말한다 */
+:root[data-theme="post"] .po-dc-unk.is-top { border-color: var(--unk-line); }
 :root[data-theme="post"] .po-dc[data-color-role="ask"] .po-dc-kind { color: var(--ask); }
 :root[data-theme="post"] .po-dc[data-color-role="warn"] .po-dc-kind { color: var(--warn); }
 :root[data-theme="post"] .po-dc[data-color-role="err"] .po-dc-kind { color: var(--err); }
@@ -829,7 +829,7 @@
 :root[data-theme="post"] .top .nb-bubble[data-color-role="warn"] { --bub-bg: var(--warn-fill); --bub-ink: var(--on-warn); --bub-hover: #FFE08A; }
 :root[data-theme="post"] .top .nb-bubble[data-color-role="err"] { --bub-bg: var(--err-fill); --bub-ink: var(--on-err); --bub-hover: #B03126; }
 :root[data-theme="post"] .top .nb-bubble[data-color-role="ok"] { --bub-bg: var(--ok-fill); --bub-ink: var(--on-ok); --bub-hover: #286D4F; }
-:root[data-theme="post"] .top .nb-bubble[data-color-role="unk"] { --bub-bg: var(--unk-bg); --bub-ink: var(--unk); --bub-hover: var(--unk-bg); border-style: dashed; border-color: var(--unk-line); box-shadow: 0 2px 0 var(--unk-line); }
+:root[data-theme="post"] .top .nb-bubble[data-color-role="unk"] { --bub-bg: var(--unk-bg); --bub-ink: var(--unk); --bub-hover: var(--unk-bg); border-color: var(--unk-line); box-shadow: 0 2px 0 var(--unk-line); }
 :root[data-theme="post"] .top .nb-bubble[data-color-role="unk"]::before { border-color: var(--unk-line); }
 :root[data-theme="post"] .top .nb-bubble[data-color-role="info"] { --bub-bg: var(--btn-face); --bub-ink: var(--text); --bub-hover: var(--btn-lift); }
 :root[data-theme="post"] .top .nb-bubble:has(.nb-say:hover) { transform: translateY(-1px); box-shadow: 0 3px 0 var(--btn-drop); }
