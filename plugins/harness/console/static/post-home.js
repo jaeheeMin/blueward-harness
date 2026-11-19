@@ -318,7 +318,7 @@
       /* 장면이 작은 창(Document PiP)에 가 있으면 번들이 알려 주는 f.win 이 그 창이다. 메모는 그 창 문서 안 장면 위에 그린다.
          그 창 문서에는 콘솔 CSS 가 없어 필요한 스타일시트와 html 속성(data-theme·data-mode)을 붙인다. 장면이 돌아오면 메모도 본 창 장면 틀로 돌아온다. */
       function pipWin() { var w = foc && foc.win; try { return w && !w.closed && w.document && w.document.body ? w : null; } catch (e) { return null; } }
-      var PIP_SHEETS = ['/app.css', '/theme-post.css'], pipDocs = typeof WeakSet === 'function' ? new WeakSet() : null;
+      var PIP_SHEETS = ['/app.css', '/cozy-base.css', '/theme-post.css'], pipDocs = typeof WeakSet === 'function' ? new WeakSet() : null;
       function pipStyles(w) {
         var d = w.document, root = document.documentElement;
         ['data-theme', 'data-mode', 'data-fx'].forEach(function (k) { var v = root.getAttribute(k); if (v == null) d.documentElement.removeAttribute(k); else if (d.documentElement.getAttribute(k) !== v) d.documentElement.setAttribute(k, v); });

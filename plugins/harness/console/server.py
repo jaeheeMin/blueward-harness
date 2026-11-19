@@ -213,7 +213,7 @@ def error_page(title: str, message: str, action: tuple[str, str] | None = None) 
     act = f'<a class="btn primary" href="{esc(action[0])}">{esc(action[1])}</a>' if action else ""
     return ('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             f"<title>{esc(title)} · Blueward Harness</title>"
-            '<link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/theme-post.css"><script src="/theme.js"></script></head>'
+            '<link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/cozy-base.css"><link rel="stylesheet" href="/theme-post.css"><script src="/theme.js"></script></head>'
             f'<body><main class="sv-page" role="alert"><div class="state"><div class="glyph">{_PAGE_ICON}</div><h1>{esc(title)}</h1><p>{body}</p>{act}</div></main></body></html>'
             ).encode("utf-8")
 

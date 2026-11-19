@@ -1,0 +1,94 @@
+/* Cozy Office 의미 토큰 (UI_RULES.md 1장). 정의만 있고 아직 쓰는 곳이 없다(옛 변수 --pri · --accent 따위는 그대로 둔다).
+   theme-post.css 다음에 불러온다. 색 리터럴은 이 파일의 토큰 정의 블록에만 둔다(R-TOKEN-1).
+   역할마다 -fg(글자) -fill(채움 바탕) -on(채움 위 글자) -soft(옅은 바탕) -line(선) -hover -active 일곱 값. */
+
+:root[data-theme="post"] {
+  /* 역할 8개 */
+  /* primary: 남색 */
+  --c-primary-fg: #24304A; --c-primary-fill: #24304A; --c-primary-on: #FFFCF6; --c-primary-soft: #E7EAF1;
+  --c-primary-line: #24304A; --c-primary-hover: #2E3B5C; --c-primary-active: #121A2C;
+  /* secondary: 종이 + 남색 선 */
+  --c-secondary-fg: #24304A; --c-secondary-fill: #FFFCF6; --c-secondary-on: #24304A; --c-secondary-soft: #FBF6EC;
+  --c-secondary-line: #24304A; --c-secondary-hover: #FFF3C8; --c-secondary-active: #FFEDB0;
+  /* success: 초록 */
+  --c-success-fg: #1F5C42; --c-success-fill: #2F7D5B; --c-success-on: #FFFFFF; --c-success-soft: #DCEFE4;
+  --c-success-line: #2F7D5B; --c-success-hover: #286D4F; --c-success-active: #1B4E38;
+  /* warning: 노랑 */
+  --c-warning-fg: #8A4B00; --c-warning-fill: #FFD66B; --c-warning-on: #24304A; --c-warning-soft: #FFF1C9;
+  --c-warning-line: #C47A12; --c-warning-hover: #FFCB45; --c-warning-active: #F2B91F;
+  /* danger: 빨강 */
+  --c-danger-fg: #A82A20; --c-danger-fill: #C2372C; --c-danger-on: #FFFFFF; --c-danger-soft: #FBE3DF;
+  --c-danger-line: #C2372C; --c-danger-hover: #B03126; --c-danger-active: #84231B;
+  /* neutral: 회남색 + 종이 */
+  --c-neutral-fg: #5B647D; --c-neutral-fg-muted: #5B647D; --c-neutral-fill: #5B647D; --c-neutral-on: #FFFFFF; --c-neutral-soft: #EFE7D8;
+  --c-neutral-line: #D9CDB8; --c-neutral-hover: #E8DFCF; --c-neutral-active: #DDD2BE;
+  /* info: 파랑 */
+  --c-info-fg: #2F5FA6; --c-info-fill: #2F5FA6; --c-info-on: #FFFFFF; --c-info-soft: #E3ECF8;
+  --c-info-line: #2F5FA6; --c-info-hover: #285496; --c-info-active: #214781;
+  /* unknown: 보라(점선 표시와 함께 쓴다) */
+  --c-unknown-fg: #5A47A8; --c-unknown-fill: #5A47A8; --c-unknown-on: #FFFFFF; --c-unknown-soft: #ECE8F8;
+  --c-unknown-line: #6550B8; --c-unknown-hover: #4E3D96; --c-unknown-active: #43347F;
+
+  /* 상태 */
+  --c-selected-bg: #24304A; --c-selected-fg: #FFFCF6; --c-selected-line: #24304A;
+  --c-disabled-bg: #8A8F9C; --c-disabled-fg: #FFFFFF; --c-disabled-line: #767B89;
+  --c-focus: #3D6FB6;
+
+  /* 표면·글자·선 */
+  --c-page: #F6F1E7; --c-panel: #EFE7D8; --c-card: #FFFCF6; --c-field: #FFFFFF;
+  --c-line: #D9CDB8; --c-line-strong: #8A8FA3;
+  --c-text: #24304A; --c-text-2: #445069; --c-text-muted: #5B647D;
+
+  /* 여백(4px 스케일) */
+  --s-0: 0; --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px;
+
+  /* 글자 일곱 스타일: 크기 / 굵기 / 줄높이 */
+  --t-title-size: 22px; --t-title-weight: 700; --t-title-lh: 1.3;
+  --t-heading-size: 16px; --t-heading-weight: 700; --t-heading-lh: 1.4;
+  --t-subheading-size: 14px; --t-subheading-weight: 600; --t-subheading-lh: 1.4;
+  --t-body-size: 14px; --t-body-weight: 400; --t-body-lh: 1.6;
+  --t-caption-size: 12px; --t-caption-weight: 400; --t-caption-lh: 1.5;
+  --t-label-size: 12px; --t-label-weight: 600; --t-label-lh: 1.3;
+  --t-code-size: 13px; --t-code-weight: 400; --t-code-lh: 1.5;
+
+  /* 모서리·그림자 */
+  --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-pill: 999px;
+  --sh-card: 0 1px 0 #E8DFCF, 0 10px 24px -18px rgba(36,48,74,.35);
+  --sh-pop: 0 1px 0 #E8DFCF, 0 14px 28px -14px rgba(36,48,74,.5);
+  --sh-btn: 0 2px 0 #24304A;
+
+  /* 본문 폭·선 두께 */
+  --w-wide: 1296px; --w-narrow: 640px; --w-box: 560px;
+  --line-w: 1px; --line-w-2: 2px;
+}
+
+:root[data-theme="post"][data-mode="dark"] {
+  --c-primary-fg: #F3EEE3; --c-primary-fill: #F3EEE3; --c-primary-on: #161B27; --c-primary-soft: #2D364B;
+  --c-primary-line: #F3EEE3; --c-primary-hover: #FFFFFF; --c-primary-active: #CFC8B8;
+  --c-secondary-fg: #F3EEE3; --c-secondary-fill: #262E41; --c-secondary-on: #F3EEE3; --c-secondary-soft: #262E41;
+  --c-secondary-line: #AEB6C8; --c-secondary-hover: #343E57; --c-secondary-active: #3D4863;
+  --c-success-fg: #8FD9B4; --c-success-fill: #2F7D5B; --c-success-on: #FFFFFF; --c-success-soft: #1F3A30;
+  --c-success-line: #5FC79B; --c-success-hover: #286D4F; --c-success-active: #1B4E38;
+  --c-warning-fg: #F2B24C; --c-warning-fill: #FFD66B; --c-warning-on: #24304A; --c-warning-soft: #3A3020;
+  --c-warning-line: #C98A2B; --c-warning-hover: #FFCB45; --c-warning-active: #F2B91F;
+  --c-danger-fg: #FF9A90; --c-danger-fill: #C2372C; --c-danger-on: #FFFFFF; --c-danger-soft: #3F2630;
+  --c-danger-line: #E5675C; --c-danger-hover: #B03126; --c-danger-active: #84231B;
+  --c-neutral-fg: #9CA3B5; --c-neutral-fg-muted: #9CA3B5; --c-neutral-fill: #9CA3B5; --c-neutral-on: #161B27; --c-neutral-soft: #262E41;
+  --c-neutral-line: #2F384E; --c-neutral-hover: #2D364B; --c-neutral-active: #343E57;
+  --c-info-fg: #9CC0F5; --c-info-fill: #3D6FB6; --c-info-on: #FFFFFF; --c-info-soft: #1F2D47;
+  --c-info-line: #6F9BE0; --c-info-hover: #4A7CC6; --c-info-active: #34609E;
+  --c-unknown-fg: #BDB0F5; --c-unknown-fill: #5A47A8; --c-unknown-on: #FFFFFF; --c-unknown-soft: #2E2A4A;
+  --c-unknown-line: #A596E6; --c-unknown-hover: #6A57B8; --c-unknown-active: #4B3A92;
+
+  --c-selected-bg: #F3EEE3; --c-selected-fg: #161B27; --c-selected-line: #F3EEE3;
+  --c-disabled-bg: #848585; --c-disabled-fg: #161B27; --c-disabled-line: #6F7076;
+  --c-focus: #8DB4F0;
+
+  --c-page: #161B27; --c-panel: #1B2130; --c-card: #202738; --c-field: #1B2130;
+  --c-line: #2F384E; --c-line-strong: #7C849A;
+  --c-text: #F3EEE3; --c-text-2: #CFC8B8; --c-text-muted: #9CA3B5;
+
+  --sh-card: none;
+  --sh-pop: 0 1px 0 #2A3245, 0 14px 28px -14px rgba(0,0,0,.6);
+  --sh-btn: 0 2px 0 #0A0D14;
+}

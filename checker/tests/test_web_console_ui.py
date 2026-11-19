@@ -14,6 +14,14 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 STATIC = ROOT / "plugins" / "harness" / "console" / "static"
+_SAUCE_ONLY = ':where(:root:not([data-theme="post"]))'
+
+
+def sauce_css(name: str = "app.css") -> str:
+    """app.css·trouble.css 는 모든 선택자 앞에 Sauce 용 :where(:root:not([data-theme="post"])) 접두가 붙어 있다(Cozy 는 cozy-base.css). 규칙 모양을 보는 시험은 접두를 뗀 글을 본다."""
+    t = (STATIC / name).read_text(encoding="utf-8")
+    t = t.replace(_SAUCE_ONLY + " {", ":root {").replace(_SAUCE_ONLY + " ", "")
+    return t.replace(_SAUCE_ONLY.replace(":root", "html"), "html").replace(_SAUCE_ONLY, ":root")
 JS_FILES = sorted(STATIC.glob("*.js"))
 NODE = shutil.which("node")
 
@@ -1342,7 +1350,7 @@ def test_static_js_rules():
 
 def test_session_screen_has_no_skill_button_row_and_keeps_slash_assist():
     app = (STATIC / "app.js").read_text(encoding="utf-8")
-    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    css = sauce_css("app.css")
     assert "skillBar" not in app and "skill-bar" not in css
     assert "withAssist(" in app and "skillItems" in app  # / 자동완성은 그대로
 
@@ -1543,7 +1551,7 @@ def test_post_home_memo_follows_scene_bundle():
     assert "is-loose" in home and "foc.id !== memoId" in home
     # 작은 창(PiP)에서도 번들이 onFocus 를 알린다: f 에 창(win)과 좌표 기준 요소(host)를 실어 주고, 콘솔이 메모를 그 창 문서에 그린다
     assert "win:this.win,host:this.view" in bundle.replace(" ", "") and "작은 창에서는 null" not in bundle
-    for need in ("function pipWin()", "function pipStyles(w)", "function moveMemo(w)", "'/app.css', '/theme-post.css'", "'data-theme', 'data-mode', 'data-fx'",
+    for need in ("function pipWin()", "function pipStyles(w)", "function moveMemo(w)", "'/app.css', '/cozy-base.css', '/theme-post.css'", "'data-theme', 'data-mode', 'data-fx'",
                  "d.addEventListener('keydown', onKey)", "window.focus()", "H - mh - (pw ? 8 : 58)", "if (gone) return;"):
         assert need in home, need
     assert "memo.classList.toggle('is-pip', !!w)" in home
@@ -1553,7 +1561,7 @@ def test_post_home_memo_follows_scene_bundle():
 
 def test_main_scroller_is_containing_block_for_sr_only():
     # 문서가 안쪽 .main 스크롤 칸보다 더 내려가던 문제: .sr-only 는 absolute 1px 이라 .main 이 위치 기준이 아니면 스크롤 칸 밖(문서)으로 빠져 문서 스크롤 높이를 늘린다
-    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    css = sauce_css("app.css")
     assert ".sr-only { position: absolute;" in css
     main_rule = [ln for ln in css.splitlines() if ln.startswith(".main { overflow-y: auto") or ln.startswith(".main { position: relative; overflow-y: auto")]
     assert main_rule and main_rule[0].startswith(".main { position: relative; overflow-y: auto")
@@ -1704,7 +1712,7 @@ def test_post_outputs_tab_lists_each_file_once():
     assert ".filter(L.isFormOutput)" in ui and "아직 양식으로 뽑은 산출물이 없어" in ui
     # #1067: 산출물 탭(/docs, docsPage)도 같은 함수로 거르고 빈 안내가 같다
     assert "files: kit.listOf(d, 'files').filter(L.isFormOutput)" in ui and "'아직 양식으로 뽑은 산출물이 없어요.'" in ui
-    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    css = sauce_css("app.css")
     assert re.search(r"\.sess-side \.docs-pane \.preview \{[^}]*font-size: 13px", css)
 
 
@@ -1722,7 +1730,7 @@ def test_post_scripts_loaded_in_order_and_use_shared_logic():
 
 def test_no_theme_or_design_switch_left():
     app = (STATIC / "app.js").read_text(encoding="utf-8")
-    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    css = sauce_css("app.css")
     theme = (STATIC / "theme.js").read_text(encoding="utf-8")
     for needle in ("data-design", "data-tone", "design-quick", "getDesign", "setDesign", "BH.DESIGNS"):  # 테마(getTheme·BH.THEMES)는 #1013 에서 다시 생겼다
         assert needle not in app and needle not in css and needle not in theme, needle
@@ -1758,7 +1766,7 @@ _TEXT_PAIRS = [("text", "bg"), ("text", "surface"), ("sec", "bg"), ("sec", "surf
 
 
 def test_sauce_text_contrast_is_at_least_4_5():
-    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    css = sauce_css("app.css")
     v = _root_vars(css)
     low = [(f, b, round(_ratio(v[f], v[b]), 2)) for f, b in _TEXT_PAIRS if _ratio(v[f], v[b]) < 4.5]
     assert not low, low
@@ -1767,7 +1775,7 @@ def test_sauce_text_contrast_is_at_least_4_5():
 
 
 def test_no_text_larger_than_22px_and_no_native_widgets():
-    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    css = sauce_css("app.css")
     sizes = [(m.group(0), float(m.group(1))) for m in re.finditer(r"font-size:\s*(\d+(?:\.\d+)?)px", css)]
     assert sizes and not [m for m, n in sizes if n > 22], [m for m, n in sizes if n > 22]
     assert "clamp(" not in "".join(re.findall(r"font-size:[^;]*;", css))
@@ -1811,7 +1819,7 @@ def test_event_storm_is_coalesced_not_redrawn_per_event():
 
 
 def test_design_states_have_shape_cues_not_only_color():
-    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    css = sauce_css("app.css")
     for needle in ("\\2713", "\\2715", "content: '!", "content: '?'", "dashed", "\\25CF"):
         assert needle in css, needle
 
@@ -1819,7 +1827,7 @@ def test_design_states_have_shape_cues_not_only_color():
 def test_markdown_table_cells_do_not_break_per_letter():
     """#904: .md 의 overflow-wrap:anywhere 를 표 칸이 물려받으면 좁은 미리보기에서 REQ-001 이 글자마다 쪼개진다.
     표 칸은 낱말 단위로만 줄을 바꾸고 첫 열은 한 줄, 넘치는 표는 .md-table 가로 스크롤. (실제 그림은 G-09 SRS 미리보기로 확인)"""
-    css = re.sub(r"\s+", " ", (STATIC / "app.css").read_text(encoding="utf-8"))
+    css = re.sub(r"\s+", " ", sauce_css("app.css"))
     assert ".md { font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }" in css  # 이 규칙을 물려받는 것이 원인
     assert ".md th, .md td { overflow-wrap: normal; word-break: keep-all; }" in css
     assert ".md td:first-child { white-space: nowrap; }" in css
@@ -2575,7 +2583,7 @@ def test_session_screen_checks_card_blocked_card_and_fold(tmp_path):
 
 
 def test_third_chunk_css_and_legend():
-    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    css = sauce_css("app.css")
     for needle in (".q.blocked", ".q.unsure", ".tagx.fail", ".tagx.unk", ".seg button", ".radio", ".rd.on", ".dgrid", ".drow", ".chip2", ".legend", ".dresult", ".folder-opt.proj"):
         assert needle in css, needle
     assert "border: 2px solid var(--danger)" in css and "border: 2px dashed var(--st-unk)" in css  # 막힘 = 빨간 실선, 확인 못 함 = 보라 점선
@@ -2584,7 +2592,7 @@ def test_third_chunk_css_and_legend():
 
 
 def test_work_screen_css_blocks_and_responsive_rules():
-    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    css = sauce_css("app.css")
     for needle in (".sess-grid", ".strip", ".msgs", ".ask", ".qopt", ".bad", ".todo", ".crow", ".flow", ".fs", ".docs-pane", "details.more"):
         assert needle in css, needle
     # 시안 .split: 넓을 때 옆, 좁을 때 줄바꿈으로 아래(flex-wrap)
@@ -2611,7 +2619,7 @@ def test_intro_screen_first_run_and_blocking(tmp_path):
         assert need in text, need
     assert "<div.crow.ok>" in dump and "<div.crow.unk>" in dump and "다시 점검" not in text  # 확인 못 함은 ? 줄, 문제로 치지 않는다
     assert "<div.ptitle>" not in dump and "<section.light.intro-box>" in dump  # 홈을 그리지 않고 가운데 판 하나(헤더·목록은 CSS 가 숨긴다)
-    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    css = sauce_css("app.css")
     assert '#app[data-intro="1"] .top' in css and '#app[data-intro="1"] .side' in css
     blocked = [dict(_OK_CHECKS[0], state="fail", detail="로그인이 안 돼 있어요", fix="터미널에서 gh auth login 을 하고 다시 점검해 주세요.")] + _OK_CHECKS[1:]
     got = _smoke(tmp_path, "", [_session("s1")], extra=_start(blocking=True, checks=blocked))  # 첫 실행이 아니어도 막는 문제면 뜬다
@@ -3604,7 +3612,7 @@ def test_notice_bubble_line_and_post_button_parts(tmp_path):
 def test_notice_assets_wired_and_css_uses_variables_only():
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     assert html.index('src="/api-notice.js"') < html.index('src="/notice-logic.js"') < html.index('src="/app.js"')
-    css = (STATIC / "app.css").read_text(encoding="utf-8").split("알림 말풍선 · 팝업 · 헤더 계정 한도(#1016)", 1)[1]
+    css = sauce_css("app.css").split("알림 말풍선 · 팝업 · 헤더 계정 한도(#1016)", 1)[1]
     assert "prefers-reduced-motion: no-preference" in css and "animation: nb-in" in css  # 움직임 줄이기면 등장 효과 없음
     assert ".nb-bubble[hidden]" in css and "max-width: min(460px, calc(100vw - 32px))" in css  # 좁은 화면에서 넘치지 않게
     body = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
@@ -4127,7 +4135,7 @@ def test_post_sweep_design_fixes_css():
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     # 세션 오른쪽 기술·기록 탭: app.css 의 .mt-* 가 !important 라 Post 의 12px 도 !important 여야 위 빈 칸이 사라진다. 기록 탭 제목은 한 번만
-    assert ".mt-16 { margin-top: 16px !important; }" in (STATIC / "app.css").read_text(encoding="utf-8")
+    assert ".mt-16 { margin-top: 16px !important; }" in sauce_css("app.css")
     assert ':root[data-theme="post"] .po-ipanel .mt-64 { margin-top: 12px !important; }' in css
     assert ':root[data-theme="post"] .po-ipanel [data-r="log"] > section > h2.label { display: none; }' in css
     assert "var sec = h('section', { class: 'mt-64' }, h('h2', { class: 'label', text: '이 세션에서 일어난 일' }));" in app
@@ -4365,7 +4373,7 @@ def test_post_regress_sweep_fixes():
     assert rail.index("var n = d.todo.length") < rail.index("if (isPostTheme()")  # Sauce 는 요청 수 그대로
     # 2. 좁은 화면에서 붙어 있는 위 메뉴줄(z 5)을 스크롤할 때 머리 줄 말풍선(.nb-bubble 40)·도장(.po-seal 6)이 덮었다
     #    → 메뉴줄을 그 위로, 대화상자·알림 창·연결 끊김 띠(.conn, 전처럼 메뉴줄 위)는 그보다 위
-    acss = (STATIC / "app.css").read_text(encoding="utf-8")
+    acss = sauce_css("app.css")
     narrow = [b for b in css.split("@container shell (max-width: 768px) {")[1:] if '#app > .prail { position: sticky;' in b.split("\n}", 1)[0]]
     assert len(narrow) == 1
     block = narrow[0].split("\n}", 1)[0]
@@ -4398,7 +4406,7 @@ def test_cozy_office_display_name():
     # 길잡이의 Cozy Office 장면 말은 사무실 말(창구·손님·편지는 다른 탭의 비유에만 있다)
     assert "1번 창구" not in guide and "검토 창구 직원" not in guide and "그 세션의 손님" not in guide and "요구분석팀 · 요구사항" in guide
     # 설정 테마 카드 미리보기(.tc-post)는 항공우편 줄무늬(135deg)가 아니라 창문 줄 + 책상
-    appcss = (STATIC / "app.css").read_text(encoding="utf-8")
+    appcss = sauce_css("app.css")
     assert ".tc-prev.tc-post {" in appcss and "135deg" not in appcss[appcss.index(".tc-prev.tc-post {"):appcss.index(".tc-prev.tc-post {") + 300]
     # 사무실 번들이 없을 때만 쓰는 옛 라인아트 장면의 읽기 프로그램 안내·로그도 우체국 말이 아니다
     tp = (STATIC / "theme-post.js").read_text(encoding="utf-8")
