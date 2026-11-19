@@ -433,10 +433,9 @@
           var flows = kit.listOf(r.data, 'flows').filter(function (f) { return !(f.exposure && f.exposure.visible === false); });
           var grid = h('div', { class: 'flowpick-grid' });
           flows.forEach(function (f) {
-            // ui-allow R-BTN-1: 갈래 고르기 카드(이름·설명·순서 세 줄)라 한 줄 글자 버튼 규격이 안 맞는다
-            grid.appendChild(h('button', { type: 'button', class: 'opt', disabled: st.busy, 'data-flow': f.id, onClick: function () { choose(f.id); } },
+            grid.appendChild(UI.Option({ legacy: 'opt', disabled: st.busy, attrs: { 'data-flow': f.id }, onClick: function () { choose(f.id); }, children: [
               h('span', { class: 't', text: f.name }), f.description ? h('span', { class: 'd', text: f.description }) : null,
-              f.steps ? h('span', { class: 'd order', text: '순서: ' + L.orderText(f) }) : null));
+              f.steps ? h('span', { class: 'd order', text: '순서: ' + L.orderText(f) }) : null] }));
           });
           box.appendChild(grid);
         }
@@ -638,10 +637,8 @@
         if (!p.sheets.length) box.appendChild(UI.EmptyState({ legacy: 'note-muted', text: '표가 비어 있어요.' }));
         else {
           var idx = Math.min(ctx.sheet, p.sheets.length - 1);
-          if (!ctx.header || p.sheets.length > 1) box.appendChild(h('div', { class: 'sheet-tabs', role: 'tablist' }, p.sheets.map(function (sh, i) {
-            return UI.Button({ variant: i === idx ? 'primary' : 'secondary', size: 'sm', legacy: 'chip', attrs: { role: 'tab', 'aria-selected': String(i === idx), 'aria-pressed': String(i === idx) }, text: sh.name || ('시트 ' + (i + 1)),
-              onClick: function () { ctx.setSheet(i); } });
-          })));
+          if (!ctx.header || p.sheets.length > 1) box.appendChild(UI.Segmented({ label: '시트', role: 'tablist', legacy: 'sheet-tabs', optionLegacy: 'chip', value: idx, onChange: function (v) { ctx.setSheet(v); },
+            options: p.sheets.map(function (sh, i) { return { value: i, text: sh.name || ('시트 ' + (i + 1)) }; }) }));
           var rows = kit.listOf(p.sheets[idx], 'rows');
           var table = h('table', { class: 'sheet' }, h('tbody', null, rows.map(function (r) {
             return h('tr', null, (Array.isArray(r) ? r : [r]).map(function (c) { return h(ctx.header && r === rows[0] ? 'th' : 'td', { text: c == null ? '' : String(c) }); }));
@@ -778,11 +775,10 @@
         var f = entry.file, on = st.sel === entry.key, c = entry.chip, lb = L.docLabel(f.path), post = isPost();
         var tail = lb.ver ? ' v' + lb.ver + ' · ' + lb.ext : '';
         var second = post ? [lb.ver ? 'v' + lb.ver : '', when(f.mtime), multiSess ? entry.session.title || kit.baseName(entry.session.cwd) : ''].filter(Boolean).join(' · ') : '';
-        // ui-allow R-BTN-1: 문서 목록 한 줄(확장자·이름·상태 칩을 담은 줄 전체가 눌리는 선택 줄)이라 한 줄 글자 버튼 규격이 안 맞는다
-        return h('button', { type: 'button', class: 'drow' + (on ? ' on' : '') + (sub ? ' sub' : ''), 'aria-pressed': String(on), 'data-path': f.path, title: rowTitle(entry), 'data-dkey': post ? entry.key : null, onClick: function () { pick(entry, true); } },
+        return UI.RowButton({ legacy: 'drow' + (sub ? ' sub' : ''), legacyOn: 'on', selected: on, attrs: { 'data-path': f.path, title: rowTitle(entry), 'data-dkey': post ? entry.key : null }, onClick: function () { pick(entry, true); }, children: [
           post ? h('span', { class: 'ext ext-' + (lb.ext || 'doc'), 'aria-hidden': 'true', text: (lb.ext || '문서').toUpperCase() }) : null,
           h('span', { class: 'dn' }, h('span', { class: 'dl' }, h('b', { text: lb.name }), tail && !post ? h('span', { class: 'dv', text: tail }) : null), second ? h('small', { text: second }) : null),
-          c ? chipOf(c.tone, c.text, c.title, 'chip2 ' + c.tone) : null);
+          c ? chipOf(c.tone, c.text, c.title, 'chip2 ' + c.tone) : null] });
       }
       function listBox(all) {
         var box = h('div', { class: 'lt dlist' }), unsure = false;
@@ -1026,11 +1022,10 @@
 
       function item(f, sub) {
         var picked = st.selected === f.path, c = sub ? null : L.docChip(f, last, st.unknown != null);
-        // ui-allow R-BTN-1: 문서 목록 한 줄(이름·정보·상태 칩을 담은 줄 전체가 눌리는 선택 줄)이라 한 줄 글자 버튼 규격이 안 맞는다
-        return h('button', { type: 'button', class: 'drow' + (picked ? ' on' : '') + (sub ? ' sub' : ''), 'aria-pressed': String(picked), 'data-path': f.path, onClick: function () { selectFile(f); } },
+        return UI.RowButton({ legacy: 'drow' + (sub ? ' sub' : ''), legacyOn: 'on', selected: picked, attrs: { 'data-path': f.path }, onClick: function () { selectFile(f); }, children: [
           h('span', { class: 'dn' }, h('b', { class: 'wrap-any', text: kit.baseName(f.path) }),
             h('small', { text: [L.kindBadge(f), f.size != null ? kit.fmtSize(f.size) : '', f.mtime ? kit.clock(f.mtime) : ''].filter(Boolean).join(' · ') })),
-          c ? chipOf(c.tone, c.text, c.title, 'chip2 ' + c.tone) : null);
+          c ? chipOf(c.tone, c.text, c.title, 'chip2 ' + c.tone) : null] });
       }
       // 처음엔 가장 최근 양식 파일(xlsx·pptx·docx)을 미리 보여 준다(#1037: md 는 이 목록에 없다). 사람이 닫을 방법은 없다(다른 문서를 고르면 바뀐다).
       function autoPick() {
@@ -1190,7 +1185,7 @@
           el.appendChild(h('p', { class: 'note-muted', text: '어느 쪽에 더 가까운지 골라 주세요. ' + (found.reason || '') }));
           var two = UI.Row({ legacy: 'chips', wrap: true });
           [found.id, found.alternativeId].forEach(function (id) {
-            two.appendChild(UI.Button({ variant: picked === id ? 'primary' : 'secondary', legacy: 'btn', attrs: { 'aria-pressed': String(picked === id), 'data-flow': id }, text: nameOf(flows, id, foundName(found, id)), onClick: function () { last.onPick(id); } }));
+            two.appendChild(UI.Option({ legacy: 'btn', selected: picked === id, attrs: { 'data-flow': id }, text: nameOf(flows, id, foundName(found, id)), onClick: function () { last.onPick(id); } }));
           });
           el.appendChild(two);
         } else if (cur && cur.id === L.NO_FLOW_ID) {
@@ -1210,7 +1205,7 @@
         if (open) {
           grid.hidden = false;
           flows.forEach(function (f) {
-            grid.appendChild(UI.Button({ variant: f.id === picked ? 'primary' : 'secondary', size: 'sm', legacy: 'chip', attrs: { 'aria-pressed': String(f.id === picked), 'data-flow': f.id }, text: f.name, onClick: function () { last.onPick(f.id); } }));
+            grid.appendChild(UI.Option({ size: 'sm', legacy: 'chip', selected: f.id === picked, attrs: { 'data-flow': f.id }, text: f.name, onClick: function () { last.onPick(f.id); } }));
           });
         }
       }
@@ -1447,8 +1442,7 @@
         });
       }).then(null, function (e) { console.debug('마지막 폴더를 읽지 못했습니다', e); });
       var grid = h('div', { class: 'kinds' }, KINDS.map(function (k) {
-        // ui-allow R-BTN-1: 새 작업 종류 타일(이름과 설명 두 줄)이라 한 줄 글자 버튼 규격이 안 맞는다
-        return h('button', { type: 'button', class: 'kind', 'data-kind': k[0], onClick: function () { startNew(k[2]); } }, h('b', { text: k[0] }), h('small', { text: k[1] }));
+        return UI.RowButton({ legacy: 'kind', attrs: { 'data-kind': k[0] }, onClick: function () { startNew(k[2]); }, children: [h('b', { text: k[0] }), h('small', { text: k[1] })] });
       }));
       var input = h('input', { id: 'home-brief', class: 'comp-in', type: 'text', placeholder: '하고 싶은 일을 적어 주세요. 예: 구매오더 조회 앱 요구사항 써 줘', autocomplete: 'off' });
       var form = h('form', { class: 'comp', onSubmit: function (e) { e.preventDefault(); startNew(input.value); } },

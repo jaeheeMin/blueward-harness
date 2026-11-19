@@ -123,6 +123,78 @@
 :root[data-theme="post"] .ui-dialog-title:focus-visible { outline: var(--line-w-2) solid var(--c-focus); outline-offset: 2px; }
 :root[data-theme="post"] .ui-dialog-body { font-size: var(--t-body-size); line-height: var(--t-body-lh); }
 
+/* ---------- 선택 컨트롤(R-STATE-1) ---------- */
+/* 골랐을 때의 모양은 하나: --c-selected-bg 바탕 + --c-selected-fg 글자 + --c-selected-line 선. 상태는 aria-pressed/selected/checked 로만 읽는다.
+   기본(안 골랐을 때) 모양은 :where 로 점수 0 이라 자리마다 옛 class(.qopt .kind .folder-opt …)의 레이아웃·여백이 이긴다. 고른 모양·초점·크기 규격은 옛 규칙을 이긴다. */
+:where(:root[data-theme="post"]) :where(.ui-option, .ui-segment, .ui-row-button, .ui-radio, .ui-switch) { box-sizing: border-box; font-family: inherit; cursor: pointer; }
+:where(:root[data-theme="post"]) :where(.ui-option) { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: var(--s-10); padding: 0 var(--s-4);
+  border: var(--line-w) solid var(--c-neutral-line); border-radius: var(--r-md); background: var(--c-card); color: var(--c-text);
+  font-size: var(--t-body-size); font-weight: var(--t-body-weight); line-height: var(--t-body-lh); }
+:where(:root[data-theme="post"]) :where(.ui-option)[data-size="sm"] { min-height: var(--s-8); padding: 0 var(--s-3); font-size: var(--t-label-size); line-height: var(--t-label-lh); }
+:where(:root[data-theme="post"]) :where(.ui-option):hover:not(:disabled) { background: var(--c-neutral-hover); }
+:where(:root[data-theme="post"]) :where(.ui-row-button) { display: flex; align-items: center; gap: var(--s-3); max-width: 100%; text-align: left; padding: var(--s-3);
+  border: var(--line-w) solid var(--c-line); border-radius: var(--r-lg); background: var(--c-card); color: var(--c-text); font-size: var(--t-body-size); line-height: var(--t-body-lh); }
+:where(:root[data-theme="post"]) :where(.ui-row-button):hover:not(:disabled) { background: var(--c-neutral-hover); }
+:where(:root[data-theme="post"]) :where(.ui-segment) { display: inline-flex; align-items: center; justify-content: center; min-height: var(--s-8); padding: 0 var(--s-3);
+  border: 0; border-radius: var(--r-md); background: transparent; color: var(--c-text-2);
+  font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); }
+:where(:root[data-theme="post"]) :where(.ui-segment):hover:not(:disabled) { background: var(--c-neutral-hover); }
+:where(:root[data-theme="post"]) :where([data-ui="segmented"]) { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
+:where(:root[data-theme="post"]) :where(.ui-switch) { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--s-8); padding: 0; border: 0; background: transparent; color: var(--c-text); text-align: left; font-size: var(--t-body-size); }
+:where(:root[data-theme="post"]) :where(.ui-radio) { display: flex; align-items: flex-start; gap: var(--s-2); max-width: 100%; text-align: left; padding: var(--s-2) var(--s-3);
+  border: var(--line-w) solid var(--c-neutral-line); border-radius: var(--r-md); background: var(--c-card); color: var(--c-text); font-size: var(--t-body-size); }
+:where(:root[data-theme="post"]) :where(.ui-option, .ui-segment, .ui-row-button, .ui-radio, .ui-switch):disabled { border-color: var(--c-disabled-line); background: var(--c-disabled-bg); color: var(--c-disabled-fg); cursor: not-allowed; }
+
+/* 고른 모양(탭·세그먼트는 굵게, 선택지·줄·라디오는 선) */
+:root[data-theme="post"] [data-ui="option"][aria-pressed="true"][data-ui][data-ui][data-ui][data-ui],
+:root[data-theme="post"] [data-ui="row-button"][aria-pressed="true"][data-ui][data-ui][data-ui][data-ui],
+:root[data-theme="post"] [data-ui="segment"][aria-selected="true"][data-ui][data-ui][data-ui][data-ui],
+:root[data-theme="post"] [data-ui="segment"][aria-checked="true"][data-ui][data-ui][data-ui][data-ui] {
+  border-color: var(--c-selected-line); background: var(--c-selected-bg); color: var(--c-selected-fg); box-shadow: none; }
+:root[data-theme="post"] [data-ui="segment"][aria-selected="true"][data-ui][data-ui][data-ui][data-ui], :root[data-theme="post"] [data-ui="segment"][aria-checked="true"][data-ui][data-ui][data-ui][data-ui] { border: 0; font-weight: var(--t-label-weight); line-height: var(--t-label-lh); }
+:root[data-theme="post"] [data-ui="option"][aria-pressed="true"][data-ui][data-ui][data-ui][data-ui] :is(b, small, .t, .dn, .dl, .pn),
+:root[data-theme="post"] [data-ui="row-button"][aria-pressed="true"][data-ui][data-ui][data-ui][data-ui] :is(b, small, .t, .dn, .dl, .pn, .nm) { color: inherit; }
+:root[data-theme="post"] [data-ui="radio"][aria-checked="true"][data-ui][data-ui][data-ui][data-ui] { border-color: var(--c-selected-line); background: var(--c-card); }
+:root[data-theme="post"] [data-ui="radio"] .ui-radio-dot.ui-radio-dot.ui-radio-dot.ui-radio-dot { flex: none; width: var(--s-4); height: var(--s-4); margin-top: var(--s-1); border: var(--line-w-2) solid var(--c-neutral-fg); border-radius: var(--r-pill); background: transparent; box-shadow: none; }
+:root[data-theme="post"] [data-ui="radio"][aria-checked="true"] .ui-radio-dot.ui-radio-dot.ui-radio-dot.ui-radio-dot { border-color: var(--c-selected-line); background: radial-gradient(circle, var(--c-selected-fg) 0 var(--s-1), var(--c-selected-bg) var(--s-1)); }
+:root[data-theme="post"] [data-ui="radio"][data-ui] small { display: block; color: var(--c-text-muted); font-size: var(--t-caption-size); line-height: var(--t-caption-lh); }
+:root[data-theme="post"] [data-ui="radio"][aria-checked="true"][data-ui] b { font-weight: var(--t-subheading-weight); }
+:root[data-theme="post"] [data-ui="switch"] .ui-switch-track.ui-switch-track.ui-switch-track.ui-switch-track { flex: none; position: relative; width: var(--s-10); height: var(--s-6); border: var(--line-w) solid var(--c-neutral-fg); border-radius: var(--r-pill); background: var(--c-neutral-soft); }
+:root[data-theme="post"] [data-ui="switch"] .ui-switch-track.ui-switch-track.ui-switch-track.ui-switch-track::after { content: ''; position: absolute; top: var(--s-1); left: var(--s-1); width: var(--s-4); height: var(--s-4); border-radius: var(--r-pill); background: var(--c-neutral-fg); box-shadow: none; transition: left .12s; }
+:root[data-theme="post"] [data-ui="switch"][aria-checked="true"] .ui-switch-track.ui-switch-track.ui-switch-track.ui-switch-track { border-color: var(--c-selected-line); background: var(--c-selected-bg); }
+:root[data-theme="post"] [data-ui="switch"][aria-checked="true"] .ui-switch-track.ui-switch-track.ui-switch-track.ui-switch-track::after { left: calc(100% - var(--s-4) - var(--s-1) - var(--line-w) * 2); background: var(--c-selected-fg); }
+:root[data-theme="post"] [data-ui="switch"][data-ui] b { font-weight: var(--t-body-weight); }
+:root[data-theme="post"] [data-ui="switch"]:disabled[data-ui][data-ui] .ui-switch-track.ui-switch-track.ui-switch-track.ui-switch-track { border-color: var(--c-disabled-line); background: var(--c-disabled-bg); }
+
+/* 안 골랐을 때의 모양도 규격 하나(옛 class 의 값이 아니라 이 컴포넌트가 정한다): 크기·여백·글자·모서리·선 */
+:root[data-theme="post"] [data-ui="option"][data-ui][data-ui][data-ui][data-ui] { display: inline-flex; align-items: center; gap: var(--s-1); padding: var(--s-2) var(--s-4); border: var(--line-w) solid var(--c-neutral-fg); border-radius: var(--r-md);
+  background: var(--c-card); color: var(--c-text); font-size: var(--t-body-size); font-weight: var(--t-body-weight); line-height: var(--t-body-lh); }
+:root[data-theme="post"] [data-ui="option"][data-size="sm"][data-ui][data-ui][data-ui][data-ui] { padding: var(--s-1) var(--s-3); font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); }
+:root[data-theme="post"] [data-ui="option"][data-ui][data-ui][data-ui][data-ui] :is(small, .d) { font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); line-height: var(--t-caption-lh); }
+:root[data-theme="post"] [data-ui="option"]:hover:not(:disabled):not([aria-pressed="true"])[data-ui][data-ui][data-ui][data-ui] { background: var(--c-neutral-hover); }
+:root[data-theme="post"] [data-ui="segmented"][data-ui][data-ui][data-ui][data-ui] { padding: var(--s-1); gap: var(--s-1); }
+:root[data-theme="post"] [data-ui="segment"][data-ui][data-ui][data-ui][data-ui] { display: inline-flex; align-items: center; justify-content: center; padding: 0 var(--s-3); border: 0; border-radius: var(--r-md); background: transparent; color: var(--c-text-2);
+  font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); line-height: var(--t-caption-lh); }
+:root[data-theme="post"] [data-ui="segment"]:hover:not(:disabled):not([aria-selected="true"]):not([aria-checked="true"])[data-ui][data-ui][data-ui][data-ui] { background: var(--c-neutral-hover); color: var(--c-text); }
+:root[data-theme="post"] [data-ui="radio"][data-ui][data-ui][data-ui][data-ui] { align-self: flex-start; gap: var(--s-2); padding: var(--s-2) var(--s-3); border: var(--line-w) solid var(--c-neutral-fg); border-radius: var(--r-md); background: var(--c-card); box-shadow: none; color: var(--c-text);
+  font-size: var(--t-body-size); line-height: var(--t-body-lh); }
+:root[data-theme="post"] [data-ui="radio"][aria-checked="true"][data-ui][data-ui][data-ui][data-ui] { border-color: var(--c-selected-line); }
+:root[data-theme="post"] [data-ui="row-button"][data-ui][data-ui][data-ui][data-ui] { border-color: var(--c-neutral-fg); }
+:root[data-theme="post"] [data-ui="row-button"][aria-pressed="true"][data-ui][data-ui][data-ui][data-ui] { border-color: var(--c-selected-line); }
+/* 쓸 수 없을 때: 안 고른 것만 회색(고른 것은 고른 채로 보인다) */
+:root[data-theme="post"] [data-ui="option"]:disabled:not([aria-pressed="true"])[data-ui][data-ui][data-ui][data-ui], :root[data-theme="post"] [data-ui="segment"]:disabled:not([aria-selected="true"]):not([aria-checked="true"])[data-ui][data-ui][data-ui][data-ui],
+:root[data-theme="post"] [data-ui="radio"]:disabled:not([aria-checked="true"])[data-ui][data-ui][data-ui][data-ui], :root[data-theme="post"] [data-ui="row-button"]:disabled:not([aria-pressed="true"])[data-ui][data-ui][data-ui][data-ui] { border-color: var(--c-disabled-line); background: var(--c-disabled-bg); color: var(--c-disabled-fg); cursor: not-allowed; }
+
+:root[data-theme="post"] [data-ui="switch"][data-ui][data-ui][data-ui][data-ui] { display: inline-flex; align-self: flex-start; gap: var(--s-2); }
+
+/* 크기 규격: 선택지 md 40 · sm 32(여러 줄 카드는 최소 높이), 세그먼트 32 */
+:root[data-theme="post"] [data-ui="option"][data-ui][data-ui][data-ui][data-ui]{ min-height: var(--s-10); }
+:root[data-theme="post"] [data-ui="option"][data-size="sm"][data-ui][data-ui][data-ui][data-ui] { min-height: var(--s-8); }
+:root[data-theme="post"] [data-ui="segment"][data-ui][data-ui][data-ui][data-ui] { min-height: var(--s-8); }
+
+/* 포커스는 하나 */
+:root[data-theme="post"] :is([data-ui="option"], [data-ui="segment"], [data-ui="row-button"], [data-ui="radio"], [data-ui="switch"]):focus-visible[data-ui][data-ui][data-ui][data-ui] { outline: var(--line-w-2) solid var(--c-focus); outline-offset: 2px; }
+
 @media (prefers-reduced-motion: reduce) { :root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn { transition: none; } }
 :root[data-theme="post"] [data-ui="button-group"][hidden], :root[data-theme="post"] [data-ui="row"][hidden], :root[data-theme="post"] [data-ui="stack"][hidden] { display: none; }
 /* 알림 건수(.nb-dot)는 글자 대신 data-count 를 그린다: 아이콘 단추에 글자가 남지 않게 */
