@@ -126,7 +126,14 @@ def _px(s, default=0.0) -> float:
 
 def _pads(pad: str) -> list[float]:
     p = [_px(x) for x in (pad or "").split()]
-    return (p * 4)[:4] if len(p) == 1 else (p + [0, 0, 0, 0])[:4]
+    # CSS 줄임 표기: 1값 = 넷 다, 2값 = 위아래 / 좌우, 3값 = 위 / 좌우 / 아래, 4값 = 위 오른쪽 아래 왼쪽
+    if len(p) == 1:
+        return p * 4
+    if len(p) == 2:
+        return [p[0], p[1], p[0], p[1]]
+    if len(p) == 3:
+        return [p[0], p[1], p[2], p[1]]
+    return (p + [0, 0, 0, 0])[:4]
 
 
 def _rows(m) -> list[dict]:
@@ -325,8 +332,10 @@ def r_btn_3(m) -> list[V]:
         ab = rl.get("above")
         if (not cr or not pad or pad[2] < 8) and ab and rl.get("groupUi") == "button-group":
             gr = rl["rect"][0] + rl["rect"][2]
-            if abs(ab["right"] - gr) > 2.5 and ab.get("w", 0) > 120:
-                bad.append(f"오른쪽 끝이 위 내용 끝선과 {abs(ab['right'] - gr):g}px 다름")
+            # 위 이웃의 border-box 오른쪽 끝이나 안쪽 여백을 뺀 내용 끝 어느 쪽에든 맞으면 같은 영역 끝에 맞춘 것이다
+            d = min(abs(ab["right"] - gr), abs(ab.get("rightIn", ab["right"]) - gr))
+            if d > 2.5 and ab.get("w", 0) > 120:
+                bad.append(f"오른쪽 끝이 위 내용 끝선과 {d:g}px 다름")
         if ab and rl.get("groupUi") == "button-group" and abs(ab["gap"] - 16) > 2:
             bad.append(f"위 내용과 간격 {ab['gap']:g}px (16)")
         if bad:
@@ -466,7 +475,7 @@ def r_btn_6(m) -> list[V]:
 def r_dialog_2(m) -> list[V]:
     out = []
     for r in _rows(m):
-        if _action(r) and variant(r) == "danger" and r.get("region") != "dialog":
+        if _action(r) and variant(r) == "danger" and r.get("region") not in ("dialog", "confirm"):
             out.append(V("R-DIALOG-2", _sel(r), "danger 버튼이 대화상자 밖", f"'{r['text'][:14]}' danger 채움 버튼은 확인 단계(대화상자) 안에서만"))
     return out
 
@@ -497,6 +506,14 @@ def r_badge_1(m) -> list[V]:
     for b in (m.get("visual") or {}).get("badge") or []:
         bad = []
         pill = b["radius"] * 2 >= b["h"] - 1
+        if b["kind"] == "dot":
+            if abs(b["w"] - b["h"]) > 0.6 or not (8 <= b["w"] <= 16):
+                bad.append(f"점 배지는 8~16 중 하나의 원 {b['w']:g}x{b['h']:g}")
+            elif not pill:
+                bad.append(f"점 배지는 원 모서리 {b['radius']:g}")
+            for x in bad:
+                out.append(V("R-BADGE-1", b["sel"], x, f"Badge 점({b['kind']}): {x}"))
+            continue
         if b["kind"] == "status":
             if abs(b["w"] - 18) > 0.6 or abs(b["h"] - 18) > 0.6:
                 bad.append(f"상태 기호는 18x18 원 {b['w']:g}x{b['h']:g}")
