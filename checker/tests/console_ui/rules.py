@@ -22,9 +22,9 @@ RULES: dict[str, str] = {
     "R-LAYOUT-2": "테두리·그림자 표면이 세 겹을 넘음",
     "R-LAYOUT-3": "같은 컴포넌트 class 의 모서리·여백·그림자가 둘 이상",
     "R-LAYOUT-4": "가로 넘침·겹침·화면 폭만큼 늘어난 버튼·한 줄에 한 낱말",
-    "R-LAYOUT-5": "본문 폭이 세 값(1296/640/560) 밖이거나 본문이 480px 밑",
+    "R-LAYOUT-5": "본문 폭이 세 값(1296/640/560) 밖(세션형 화면은 목록+본문 합이 1296 이 아님)이거나 본문이 480px 밑",
     "R-LAYOUT-6": "떠 있는 것(말풍선·메뉴·대화상자)이 화면 밖으로 나가거나 버튼을 가림",
-    "R-LAYOUT-7": "카드 안 글 시작 x 가 카드 안쪽 여백(16px)이 아니거나, 같은 줄 카드가 높이를 맞추려 늘어남",
+    "R-LAYOUT-7": "카드 안 일반 글(칩·아이콘·버튼 안 글 제외) 시작 x 가 카드 안쪽 여백(16px)이 아니거나, 같은 줄 카드가 높이를 맞추려 늘어남",
     "R-BTN-1": "버튼 모양이 변형 넷×크기 둘(높이 40/32) 밖, 그룹 안 크기 차이, 그림자 없음·모양(선 두께·모서리·그림자)이 하나가 아님",
     "R-BTN-2": "비활성 버튼이 활성과 모양이 다름(선·그림자 없음), 색이 하나가 아님, opacity·cursor",
     "R-BTN-3": "버튼 그룹 오른쪽 끝이 영역 내용·위 카드 끝선과 다름, 간격 8px 이 아님, 위 내용과 16px 이 아님, 주요 버튼이 마지막 하나가 아님",
@@ -37,13 +37,16 @@ RULES: dict[str, str] = {
     "R-A11Y-1": "글자 대비 4.5:1(큰 글자 3:1)·경계 3:1·누름 크기 24px·div 에 손 모양 커서",
     "R-DIALOG-1": "대화상자 키보드 약속(제목 포커스·Tab 가둠·Esc·포커스 복귀)이나 제목(h2)이 어긋남",
     "R-DIALOG-2": "danger 버튼이 확인 대화상자 밖에 있음",
-    "R-SAUCE-1": "Sauce 깨지지 않음: 안 보이는 버튼(글자 대비 1.5 미만)",
+    "R-SAUCE-1": "Sauce 가 기준선(sauce_baseline.json)보다 나빠짐: 안 보이는 버튼(글자 대비 1.5 미만), 기준선에 없는 R-LAYOUT-4·6 위반",
 }
 
 # 어느 폭에서도 재는 규칙(나머지는 폭 1440 에서만 재서 같은 위반이 세 번 나오지 않게 한다)
 EVERY_WIDTH = {"R-LAYOUT-4", "R-LAYOUT-5", "R-LAYOUT-6", "R-LAYOUT-7", "R-BTN-3", "R-SAUCE-1"}
 # Sauce 에는 이 규칙만 적용한다(UI_RULES.md 적용 범위)
 SAUCE_RULES = {"R-LAYOUT-4", "R-LAYOUT-6", "R-SAUCE-1"}
+
+# Sauce 는 '기준선보다 늘지 않음'(UI_RULES.md R-SAUCE-1): 이 규칙들의 위반을 작업 전 코드의 측정값(sauce_baseline.json)과 견준다
+BASELINE_RULES = {"R-LAYOUT-4", "R-LAYOUT-6", "R-SAUCE-1"}
 
 # 한 아이콘 = 한 뜻(R-BTN-6). 라벨에 들어 있는 말 -> 써야 할 아이콘.
 ICON_MEANINGS: dict[str, tuple[str, ...]] = {"bell": ("알림",), "menu": ("메뉴",), "close": ("닫기", "닫"), "back": ("뒤로",)}
@@ -68,6 +71,31 @@ class Hit(NamedTuple):
     sel: str
     value: str
     desc: str
+
+
+# ---------------------------------------------------------------- Sauce 기준선 요소 키
+def _tags(sel: str) -> str:
+    """선택자에서 요소 태그만(class 가 늘고 줄어도 같은 요소로 본다). 'a X b'(겹침)는 둘 다, 'p > t.c1.c2' 는 마지막 요소."""
+    out = []
+    for part in (sel or "").split(" X "):
+        last = part.split(" > ")[-1].strip()
+        m = re.match(r"[A-Za-z][A-Za-z0-9]*", last)
+        out.append(m.group(0).lower() if m else "?")
+    return "+".join(out)
+
+
+def elem_key(rule: str, sel: str, value: str, desc: str) -> str:
+    """위반 하나를 가리키는 키: 요소 역할(태그) | 위반 종류 | 요소 글. class 이름·크기·좌표는 쓰지 않아 ui-btn 같은 class 가 붙어도 같은 키다."""
+    quoted = re.findall(r"'([^']*)'", desc or "")
+    texts = " / ".join(re.sub(r"\s+", " ", q).strip() for q in quoted)
+    head = re.sub(r"\([^)]*\)", "", (desc or "").split("'")[0]).strip(" :")
+    if rule == "R-LAYOUT-6":
+        kind = "버튼을 가림" if "가림" in (value or "") else (value or "").strip()  # 가로 화면 밖 / 세로 화면 밖 / 버튼을 가림
+    elif rule == "R-SAUCE-1":
+        kind = "안 보이는 버튼 글자"
+    else:
+        kind = head
+    return f"{_tags(sel)}|{kind}|{texts}"
 
 
 # ---------------------------------------------------------------- 도우미
@@ -586,11 +614,18 @@ def r_layout_4(m) -> list[V]:
 
 
 def r_layout_5(m) -> list[V]:
+    """본문 폭은 세 값 중 하나. 세션형 화면은 세션 목록(280)과 본문이 나란히 서므로 '목록 + 본문 합'이 --w-wide(1296)다."""
     L = m.get("layout") or {}
     out = []
     pg, mn = L.get("page"), L.get("main")
     W = L.get("W", 0)
-    if pg:
+    side = L.get("sideRect")
+    sess = bool(pg and side and side["right"] <= pg["left"] + 1 and not pg.get("isState"))  # 목록이 본문 왼쪽에 서 있으면 세션형(상태 상자는 목록 옆에 떠도 자기 폭 560 이 본문 폭)
+    if pg and sess:
+        total = pg["left"] + pg["width"] - side["left"]
+        if W == 1440 and abs(total - 1296) > 1:
+            out.append(V("R-LAYOUT-5", pg["sel"], f"{total:g}px", f"세션형 화면에서 세션 목록 + 본문 폭이 1296 이 아님(목록 {side['right'] - side['left']:g} + 간격 {pg['left'] - side['right']:g} + 본문 {pg['width']:g})"))
+    elif pg:
         if pg["maxWidth"] not in BODY_WIDTHS:
             out.append(V("R-LAYOUT-5", pg["sel"], f"max-width {pg['maxWidth']}", "본문 최대 폭이 세 값(1296/640/560) 밖"))
         elif W == 1440 and f"{pg['width']:g}px" not in BODY_WIDTHS:

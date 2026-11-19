@@ -141,7 +141,10 @@ function buttons() {
     return noBg && noBorder && tx !== '' && (/underline/.test(c.textDecorationLine) || parseFloat(c.paddingLeft) <= 2) && b.getBoundingClientRect().height < 40 && !b.matches('.nb-x,.nb-btn,.fold-btn') && !/tab|seg|kind|radio|swrow|row/.test(b.getAttribute('class') || '');
   }
   var CARDS = ['.bad', '.ask', '.call', '.prcard', '.nextstep', '.nextflow', '.contbox', '.banner', '.q', '.dresult', '.nb-bubble', 'section.light', '.docs-pane', '.tile'];
-  function cardEl(b) { for (var n = b.parentElement; n; n = n.parentElement) { for (var i = 0; i < CARDS.length; i++) if (n.matches(CARDS[i])) return n; } return null; }
+  // 패널·페이지 큰 틀(채팅 패널 section.light, 문서 칸 .docs-pane)은 카드가 아니다: 건너뛰고 가장 가까운 카드(테두리나 그림자가 있는 작은 표면)를 쓴다
+  var PANELS = ['section.light', '.docs-pane'];
+  function isPanel(n) { for (var i = 0; i < PANELS.length; i++) if (n.matches(PANELS[i])) return true; return false; }
+  function cardEl(b) { for (var n = b.parentElement; n; n = n.parentElement) { if (isPanel(n)) continue; for (var i = 0; i < CARDS.length; i++) if (n.matches(CARDS[i])) return n; } return null; }
   function cardOf(b) { var n = cardEl(b); if (!n) return ''; return n.tagName.toLowerCase() + '.' + (n.getAttribute('class') || '').split(/\s+/).filter(Boolean).slice(0, 3).join('.'); }
   function cardText(b) { var n = cardEl(b); return n ? (n.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 160) : ''; }
   function cardPad(b) { var n = cardEl(b); if (!n) return null; var c = getComputedStyle(n); return [parseFloat(c.paddingLeft), parseFloat(c.paddingTop), parseFloat(c.paddingRight)]; }
@@ -352,16 +355,18 @@ function layout() {
 
   // 2) 본문 상자
   var main = document.querySelector('main.main'), mr = main && main.getBoundingClientRect();
-  var page = main && (main.querySelector('.page') || (function () { var d = Array.prototype.filter.call(main.querySelectorAll(':scope > div:not([data-conn])'), visible)[0]; return d && d.firstElementChild; })());
+  var page = main && (main.querySelector('.page') || (function () { var d = Array.prototype.filter.call(main.querySelectorAll(':scope > div:not([data-conn])'), visible)[0]; if (!d) return null; var st = d.matches('.state') ? d : d.querySelector(':scope > .state'); return st || d.firstElementChild; })());
+  if (page && !page.matches('.state') && page.closest('.state')) page = page.closest('.state');  // 상태 상자 안 글머리·아이콘(.glyph)이 아니라 상자 자체가 본문이다
   var introBox = document.querySelector('.intro-box');
   var pg = page || introBox;
   out.main = mr ? { left: num(mr.left), width: num(mr.width), right: num(W - mr.right), clientW: main.clientWidth, scrollW: main.scrollWidth } : null;
   var rail = document.querySelector('.prail'), side = document.querySelector('aside.side, .side');
   out.rail = rail && visible(rail) ? num(rail.getBoundingClientRect().width) : 0;
   out.side = side && visible(side) ? num(side.getBoundingClientRect().width) : 0;
+  out.sideRect = side && visible(side) ? { left: num(side.getBoundingClientRect().left), right: num(side.getBoundingClientRect().right) } : null;  // 세션형 화면: 목록 + 본문의 합 폭(R-LAYOUT-5)
   if (pg && visible(pg)) {
     var pr = pg.getBoundingClientRect(), pc = cs(pg);
-    out.page = { sel: sel(pg), left: num(pr.left), width: num(pr.width), marginL: num(pr.left), marginR: num(W - pr.right), inMainL: mr ? num(pr.left - mr.left) : null, inMainR: mr ? num(mr.right - pr.right) : null, maxWidth: pc.maxWidth, padL: pc.paddingLeft, padR: pc.paddingRight };
+    out.page = { sel: sel(pg), left: num(pr.left), width: num(pr.width), marginL: num(pr.left), marginR: num(W - pr.right), inMainL: mr ? num(pr.left - mr.left) : null, inMainR: mr ? num(mr.right - pr.right) : null, maxWidth: pc.maxWidth, padL: pc.paddingLeft, padR: pc.paddingRight, isState: pg.matches('.state, .intro-box') };
   } else out.page = null;
   var h1 = main && main.querySelector('h1');
   out.h1 = h1 && visible(h1) ? { left: num(h1.getBoundingClientRect().left), text: txt(h1) } : null;
@@ -387,11 +392,13 @@ function layout() {
 
   // 4) 겹침: 서로 다른 상호작용 요소의 보이는 영역이 겹침
   var INT = 'button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [tabindex]:not([tabindex="-1"])';
+  var DLG = '[role=dialog], [aria-modal=true], dialog[open], .nb-dialog, .modal';
   var els = Array.prototype.filter.call(document.body.querySelectorAll(INT), function (e) { return visible(e) && !e.closest('svg'); }).map(function (e) { return { e: e, r: clipRect(e) }; }).filter(function (o) { return o.r.width >= 4 && o.r.height >= 4; });
   var ov = [];
   for (var i = 0; i < els.length; i++) for (var j = i + 1; j < els.length; j++) {
     var a = els[i], b = els[j];
     if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
+    if (!!a.e.closest(DLG) !== !!b.e.closest(DLG)) continue;  // 대화상자 안과 그 뒤 화면 요소는 겹쳐 보여도 뒤 화면이 inert 로 가려지는 것이 설계라 세지 않는다(대화상자 안끼리는 센다)
     if (a.e.matches('.of-view') || b.e.matches('.of-view')) continue;  // 사무실 장면 전체를 덮는 입력 판(.of-view)은 메모·말풍선이 그 위에 뜨는 것이 설계라 뺀다(측정 못 한 것이 아니라 제외한 것)
     var w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), hh = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
     if (w > 0 && hh > 0 && w * hh >= T.OVERLAP_MIN) ov.push({ a: sel(a.e), aText: txt(a.e), b: sel(b.e), bText: txt(b.e), area: num(w * hh), w: num(w), h: num(hh) });
@@ -401,6 +408,7 @@ function layout() {
 
   // 5) 왼쪽 기준선(카드 안 콘텐츠 x 시작점)
   var CARD = '.light, .q, .call, .bad, .ask, .banner, .po-panel, .po-dc, .tile2, .kind, .nextstep, .contbox, .docs-pane, .tiles2 > *, .ann, .strip, .state, .startchecks, .nextflow, .intro-box, .po-memo';
+  var INLINE_UI = '[data-ui=button], [data-ui=icon-button], [data-ui=chip], [data-ui=option], [data-ui=segmented], [data-ui=switch], [data-ui=radio], [data-ui=row-button], button, [role=button], [role=tab], summary, svg, .tagx, .tag, .eb, .chip, [class*=chip], .pill, .glyph, .ico, .icon, .badge, i';  // .eb = 눈썹 라벨 칩, i = 아이콘 글자
   var cardEls = main ? Array.prototype.filter.call(main.querySelectorAll(CARD), function (e) { var r = e.getBoundingClientRect(); return visible(e) && r.width >= T.CARD_MIN_W && r.height >= T.CARD_MIN_H; }) : [];
   var rows = [];
   cardEls.forEach(function (e) {
@@ -412,8 +420,12 @@ function layout() {
     while ((n = walker.nextNode())) {
       if (!n.nodeValue.trim()) continue;
       var pe = n.parentElement; if (!pe || !visible(pe) || pe.closest('script,style')) continue;
+      // 칩·아이콘·버튼·배지 안의 글은 그 칩의 안쪽 여백만큼 밀려 시작하므로 카드 안 일반 글의 시작 x 만 잰다(정렬선은 글 블록 기준)
+      var sk = pe.closest(INLINE_UI); if (sk && sk !== e && e.contains(sk)) continue;
+      if (pe.closest('.sr-only')) continue;  // 화면 읽기용 숨김 글은 1px 로 잘라 둔 것이라 정렬선이 아니다
       rg.selectNodeContents(n); var q = rg.getClientRects()[0]; if (!q || q.width < 1) continue;
-      if (!first || q.top < first.top - 3 || (Math.abs(q.top - first.top) <= 3 && q.left < first.left)) first = { top: q.top, left: q.left };
+      // 정렬선 = 일반 글 블록들이 시작하는 가장 왼쪽 x(오른쪽에 붙은 말풍선·들여쓴 목록 줄이 첫 줄이어도 흔들리지 않는다)
+      if (!first || q.left < first.left) first = { top: q.top, left: q.left };
     }
     var nested = false; for (var p = e.parentElement; p && p !== main; p = p.parentElement) { if (p.matches && p.matches(CARD)) { nested = true; break; } }
     // 높이
