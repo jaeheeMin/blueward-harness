@@ -1360,7 +1360,7 @@
     function today() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
     function issueOf(s) { var m = /^[\w.-]+\/(\d+)-/.exec(s.branch || ''); return m ? m[1] : ''; }
     function tile(label, value, cls) {
-      return h('div', { class: 'tile2' + (cls ? ' ' + cls : '') }, h('span', { class: 'eb', text: label }), h('span', { class: 'v', text: value }));
+      return h('div', { class: 'tile2' + (cls ? ' ' + cls : '') }, h('span', { class: 'eb', text: label }), h('data', { class: 'v', text: value }));
     }
     function tbar(s) {
       var steps = s.flowId ? L.barSteps(s) : [];
@@ -1421,11 +1421,11 @@
     /* 홈 숫자 칸의 "승인 기다리는 PR"·"이번 주 산출물"·"팀 기록" 세 칸과 그 값을 채우는 함수. Sauce 홈과 Post 홈(post-home.js)이 같이 쓴다.
        load() 를 부르면 팀 기록 숫자를 읽어 온다. */
     function homeStats() {
-      var prVal = h('span', { class: 'v', text: '…' });
+      var prVal = h('data', { class: 'v', text: '…' });
       var prTile = h('div', { class: 'tile2', 'data-pr-tile': '1' }, h('span', { class: 'eb', text: '승인 기다리는 PR' }), prVal);
       prTile.hidden = true;
       // 시안 G-11 의 넷째 칸 "이번 주 산출물". 값은 최근 산출물 칸이 읽은 문서 목록으로 센다(새로 묻지 않는다).
-      var weekVal = h('span', { class: 'v', text: '…' });
+      var weekVal = h('data', { class: 'v', text: '…' });
       var weekTile = h('div', { class: 'tile2', 'data-week-tile': '1' }, h('span', { class: 'eb', text: '이번 주 산출물' }), weekVal);
       function showWeek(n) {
         weekVal.textContent = n == null ? '확인 못 함' : String(n);

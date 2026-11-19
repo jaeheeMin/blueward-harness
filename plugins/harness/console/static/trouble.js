@@ -137,10 +137,10 @@
           h('span', { class: 'line', text: d.loading && !d.projects.length ? '읽는 중이에요' : '프로젝트 ' + ok.length + '곳 · 기록 ' + st.total + '건' + (isPostNow() ? '' : ' · 아직 안 풀린 것 ' + st.open) +  // Post: 안 풀린 수는 바로 아래 「아직 안 풀림」 칸 한 곳에만
             (st.truncated && st.truncated.length ? ' (최근 ' + st.limit + '건만 읽은 곳 있음)' : '') })));
         page.appendChild(h('div', { class: 'strip' },
-          h('div', null, h('span', { class: 'eb', text: '이번 달 기록' }), h('span', { class: 'x', text: String(st.month) })),
-          h('div', null, h('span', { class: 'eb', text: '아직 안 풀림' }), h('span', { class: 'x' + (st.open ? ' w' : ''), text: String(st.open) })),
-          h('div', null, h('span', { class: 'eb', text: '해결됨' }), h('span', { class: 'x', text: String(st.solved) })),
-          h('div', null, h('span', { class: 'eb', text: '많이 겪은 단계' }), h('span', { class: 'x', text: st.topStage || '-' }))));
+          h('div', null, h('span', { class: 'eb', text: '이번 달 기록' }), h('data', { class: 'x', text: String(st.month) })),
+          h('div', null, h('span', { class: 'eb', text: '아직 안 풀림' }), h('data', { class: 'x' + (st.open ? ' w' : ''), text: String(st.open) })),
+          h('div', null, h('span', { class: 'eb', text: '해결됨' }), h('data', { class: 'x', text: String(st.solved) })),
+          h('div', null, h('span', { class: 'eb', text: '많이 겪은 단계' }), h('data', { class: 'x', text: st.topStage || '-' }))));
         var light = h('section', { class: 'light tb-light' });
         var seg = UI.Segmented({ label: '상태', legacy: 'seg', value: filter.status, onChange: function (v) { filter.status = v; reload(false); },
           options: [['all', '전체'], ['open', '아직'], ['solved', '해결됨']].map(function (o) { return { value: o[0], text: o[1] }; }) });

@@ -41,6 +41,7 @@
 :where(:root[data-theme="post"]) input::placeholder, :where(:root[data-theme="post"]) textarea::placeholder { color: var(--c-neutral-fg-muted); }
 :where(:root[data-theme="post"]) :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 :where(:root[data-theme="post"]) h1, :where(:root[data-theme="post"]) h2, :where(:root[data-theme="post"]) h3, :where(:root[data-theme="post"]) p, :where(:root[data-theme="post"]) ul, :where(:root[data-theme="post"]) ol, :where(:root[data-theme="post"]) dl, :where(:root[data-theme="post"]) dd, :where(:root[data-theme="post"]) pre { margin: 0; }
+:where(:root[data-theme="post"]) :is(small, dt) { font-size: var(--t-caption-size); line-height: var(--t-caption-lh); }  /* 12px 보조 글은 줄 높이도 caption(1.5). 크기만 정하고 본문 1.6 이 남지 않게 */
 :where(:root[data-theme="post"]) ul, :where(:root[data-theme="post"]) ol { padding: 0; }
 /* 카드·칸 제목(UI.Title)은 h2·h3 로 온다: 브라우저 기본 크기·여백이 새지 않게 heading 스타일 하나로 */
 :where(:root[data-theme="post"]) :is(h2, h3) { font-size: var(--t-heading-size); font-weight: var(--t-heading-weight); line-height: var(--t-heading-lh); }
@@ -116,11 +117,11 @@
 :where(:root[data-theme="post"]) [data-r="memtop"]:empty { display: none; }
 :where(:root[data-theme="post"]) [data-r="memtop"] .banner.mem { margin: 0 0 var(--s-4); }
 :where(:root[data-theme="post"]) .banner.mem { padding: var(--s-4) var(--s-5); gap: var(--s-3) var(--s-5); justify-content: flex-start; }  /* 시안 .banner 와 같은 간격 */
-:where(:root[data-theme="post"]) .banner.mem .mem-t { font-weight: var(--t-label-weight); }
+:where(:root[data-theme="post"]) .banner.mem .mem-t { font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); }
 :where(:root[data-theme="post"]) .banner.mem .mem-d { flex: 1 1 0; min-width: 0; font-weight: var(--t-body-weight); font-size: var(--t-body-size); line-height: var(--t-body-lh); }  /* 시안 G-18: 설명은 본문 14px, 남은 너비를 채우고 모자라면 줄바꿈 */
 :where(:root[data-theme="post"]) .banner.mem .mem-acts { margin: 0; flex: none; }
 :where(:root[data-theme="post"]) .banner.mcp { margin-top: var(--s-6); padding: var(--s-3) var(--s-5); gap: var(--s-2) var(--s-4); justify-content: flex-start; }
-:where(:root[data-theme="post"]) .banner.mcp .mcp-t { font-weight: var(--t-label-weight); }
+:where(:root[data-theme="post"]) .banner.mcp .mcp-t { font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); }
 :where(:root[data-theme="post"]) .banner.mcp .mcp-d { flex: 1 1 260px; font-weight: var(--t-body-weight); font-size: var(--t-body-size); line-height: var(--t-body-lh); }
 :where(:root[data-theme="post"]) .banner.mcp .mcp-l { flex: 1 1 100%; margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-2); font-size: var(--t-body-size); line-height: var(--t-body-lh); }
 :where(:root[data-theme="post"]) .banner.mcp .mcp-l li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); }
@@ -134,9 +135,9 @@
 :where(:root[data-theme="post"]) .sinfo small { font-size: var(--t-caption-size); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: var(--t-caption-lh); }
 :where(:root[data-theme="post"]) .sinfo small.w { color: var(--attn); }
 :where(:root[data-theme="post"]) .sinfo small.w::before { content: '! '; font-weight: var(--t-heading-weight); }
-:where(:root[data-theme="post"]) .sinfo small.bk.fail { color: var(--danger); font-weight: var(--t-label-weight); }
-:where(:root[data-theme="post"]) .sinfo small.bk.unk { color: var(--st-unk-ink); font-weight: var(--t-label-weight); }
-:where(:root[data-theme="post"]) .sinfo small.bk.err { color: var(--attn); font-weight: var(--t-label-weight); }
+:where(:root[data-theme="post"]) .sinfo small.bk.fail { color: var(--danger); font-weight: var(--t-label-weight); font-size: var(--t-label-size); line-height: var(--t-label-lh); }
+:where(:root[data-theme="post"]) .sinfo small.bk.unk { color: var(--st-unk-ink); font-weight: var(--t-label-weight); font-size: var(--t-label-size); line-height: var(--t-label-lh); }
+:where(:root[data-theme="post"]) .sinfo small.bk.err { color: var(--attn); font-weight: var(--t-label-weight); font-size: var(--t-label-size); line-height: var(--t-label-lh); }
 :where(:root[data-theme="post"]) .rail-ring.bk::after { content: ''; position: absolute; top: var(--s-1); right: var(--s-1); width: 10px; height: 10px; border-radius: var(--r-pill); outline: var(--line-w-2) solid var(--bg); }
 :where(:root[data-theme="post"]) .rail-ring.bk.fail::after { background: var(--danger); }
 :where(:root[data-theme="post"]) .rail-ring.bk.err::after { background: var(--attn); border-radius: var(--r-sm); }  /* 네모: 빨간 동그라미(막힘)와 모양으로도 다르다 */
@@ -198,7 +199,7 @@
 :where(:root[data-theme="post"]) .btn.primary:hover:not(:disabled) { background: var(--btn); opacity: .9; }
 :where(:root[data-theme="post"]) .btn.sm { padding: 0 var(--s-4); border-radius: var(--rb); font-size: var(--t-body-size); line-height: var(--t-body-lh); }
 :where(:root[data-theme="post"]) .btn-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); }
-:where(:root[data-theme="post"]) .linkbtn { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text); font-weight: var(--t-label-weight); }
+:where(:root[data-theme="post"]) .linkbtn { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text); font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); }
 :where(:root[data-theme="post"]) .backbtn { display: flex; align-items: center; gap: var(--s-2); min-height: 44px; margin-top: var(--s-3); padding: 0; border: 0; background: transparent; color: var(--sec); font-size: var(--t-body-size); line-height: var(--t-body-lh); }
 :where(:root[data-theme="post"]) .backbtn:hover { color: var(--text); }
 :where(:root[data-theme="post"]) .input, :where(:root[data-theme="post"]) .textarea { width: 100%; min-height: 44px; padding: 0 var(--s-5); border-radius: var(--rb); border: var(--line-w) solid var(--line2); background: var(--surface); color: var(--text); }
@@ -217,7 +218,7 @@
 /* 세션 */
 :where(:root[data-theme="post"]) .banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-5); padding: var(--s-4) var(--s-5); border-radius: var(--rc); background: var(--attn); color: var(--lightink); }
 :where(:root[data-theme="post"]) .banner.info { margin-top: var(--s-6); padding: var(--s-2) var(--s-4); border-radius: var(--r-md); border: var(--line-w) solid var(--line2); background: transparent; color: var(--sec); border-color: var(--line2); }
-:where(:root[data-theme="post"]) .banner a { display: inline-flex; align-items: center; color: var(--text); font-weight: var(--t-label-weight); }
+:where(:root[data-theme="post"]) .banner a { display: inline-flex; align-items: center; color: var(--text); font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); }
 :where(:root[data-theme="post"]) .banner:not(.info) a { color: var(--lightink); text-decoration: underline; text-underline-offset: 3px; }  /* 노란 채움 위 흰 글자 방지 */
 :where(:root[data-theme="post"]) .conn { position: sticky; top: var(--s-2); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-3); min-height: 44px; margin: 0 0 var(--s-5); padding: var(--s-1) var(--s-4); border-radius: var(--r-md); background: var(--bg); border: var(--line-w) solid var(--attn); color: var(--attn); font-weight: var(--t-label-weight); }
 
@@ -338,8 +339,8 @@
 
 @media (prefers-reduced-motion: reduce) { :where(:root[data-theme="post"]) .progress i { animation: none; width: 100%; opacity: .4; } :where(:root[data-theme="post"]) .disclose svg { transition: none; } }
 :where(:root[data-theme="post"]) .started { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); margin-top: var(--s-6); padding: var(--s-2) var(--s-4); border-radius: var(--r-md); border: var(--line-w) solid var(--accent); }
-:where(:root[data-theme="post"]) .started span { color: var(--accent); font-weight: var(--t-label-weight); }
-:where(:root[data-theme="post"]) .started a { display: inline-flex; align-items: center; min-height: 44px; font-weight: var(--t-label-weight); }
+:where(:root[data-theme="post"]) .started span { color: var(--accent); font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); }
+:where(:root[data-theme="post"]) .started a { display: inline-flex; align-items: center; min-height: 44px; font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); }
 
 /* 설정 */
 :where(:root[data-theme="post"]) .scale { border-color: var(--line2); }
@@ -360,7 +361,7 @@
 /* 승인 화면: 입력 전체와 규칙 안내는 접지 않고, 긴 값은 스크롤로 끝까지 본다 */
 :where(:root[data-theme="post"]) .scroll { max-height: 320px; overflow: auto; }
 :where(:root[data-theme="post"]) dd.scroll { white-space: pre-wrap; padding: var(--s-2) var(--s-3); border-radius: var(--r-md); background: var(--surface); }
-:where(:root[data-theme="post"]) .attn-text { color: var(--attn, var(--c-danger-fg)); font-weight: var(--t-label-weight); }
+:where(:root[data-theme="post"]) .attn-text { color: var(--attn, var(--c-danger-fg)); font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); }
 :where(:root[data-theme="post"]) .sugg { padding: var(--s-4) var(--s-4); border-radius: var(--rc); border: var(--line-w) solid var(--line); background: var(--surface); }
 :where(:root[data-theme="post"]) .sugg-h { font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); margin-bottom: var(--s-2); line-height: var(--t-subheading-lh); }
 :where(:root[data-theme="post"]) .sugg-l { margin: 0 0 var(--s-2); padding-left: var(--s-5); font-size: var(--t-caption-size); overflow-wrap: anywhere; line-height: var(--t-caption-lh); }
@@ -1337,4 +1338,4 @@
 :where(:root[data-theme="post"]) .attach-x:hover { background: var(--stbg); color: var(--lightink); }
 :where(:root[data-theme="post"]) .attach-note { flex-basis: 100%; margin: 0; font-size: var(--t-body-size); color: var(--lightink); line-height: var(--t-body-lh); }
 /* 대화상자·첫 화면 카드 안 버튼 그룹: 위 내용과 16(카드 세로 간격 12 + 그룹 여백 4) */
-:where(:root[data-theme="post"]) :is(.ui-dialog, .intro-box[data-pick]) > [data-ui="button-group"] { margin-top: var(--s-1); }
+:where(:root[data-theme="post"]) .ui-dialog > [data-ui="button-group"].mt-24 { margin-top: var(--s-1) !important; }  /* 대화상자 단추 줄: 옛 .mt-24(24)가 아니라 위 내용과 16(= 대화상자 gap 12 + 4). 나머지 gap 12 칸은 ui.css */
