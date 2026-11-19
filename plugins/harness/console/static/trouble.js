@@ -337,7 +337,8 @@
           if (state.dead) return null;
           if (d.loading && !d.projects.some(function (p) { return p.ok; })) { setTimeout(function () { api('GET', '/api/trouble').then(wait, fail); }, 1200); return null; }
           projects = d.projects.filter(function (p) { return p.ok; });
-          if (!projects.some(function (p) { return p.slug === f.repo; })) f.repo = projects[0] ? projects[0].slug : '';
+          // 프로젝트 기본값: 저장해 둔 글 · 초안의 프로젝트 > 목록에서 거르고 있는 프로젝트 > 첫 프로젝트(판정 T2 — 첫 프로젝트로 두면 다른 저장소에 이슈가 올라가기 쉬웠다)
+          if (!projects.some(function (p) { return p.slug === f.repo; })) f.repo = projects.some(function (p) { return p.slug === filter.project; }) ? filter.project : projects[0] ? projects[0].slug : '';
           draw();
           if (f.pr) checkPr();
           recheck(); findSimilar();
@@ -370,7 +371,8 @@
         simTimer = setTimeout(function () {
           var text = f.title + ' ' + (f.symptom.split('\n')[0] || '');
           if (text.trim().length < 4) { similarList = []; drawSimilar(); return; }
-          api('GET', '/api/trouble/similar' + qs({ repo: f.repo, q: text })).then(function (r) { if (!state.dead) { similarList = r.items || []; simFail = r.ok === false; drawSimilar(); } }, function () { similarList = []; simFail = true; drawSimilar(); });
+          // 판정 T2: 쓰는 동안에도 모든 프로젝트에서 찾는다 — 기록 화면 · 목록과 같은 범위. 같은 문제(gitleaks · 권한 · 훅)는 프로젝트를 넘어 반복된다
+          api('GET', '/api/trouble/similar' + qs({ q: text })).then(function (r) { if (!state.dead) { similarList = r.items || []; simFail = r.ok === false; drawSimilar(); } }, function () { similarList = []; simFail = true; drawSimilar(); });
         }, 500);
       }
 
@@ -477,6 +479,7 @@
         el.focus();
         try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) { console.debug('커서를 칸 끝으로 옮기지 못했어', e); }
       }
+      function projName(slug) { var p = projects.filter(function (x) { return x.slug === slug; })[0]; return p ? p.name : String(slug || '').split('/').pop(); }
       function drawSimilar() {
         var s = slots.similar; if (!s) return; clear(s);
         var it = similarList[0];
@@ -485,7 +488,7 @@
           return;
         }
         s.appendChild(h('div', { class: 'lt' }, h('span', { class: 'eb', text: '이미 비슷한 기록이 있어요' }), h('b', { class: 'tb-b6', text: '#' + it.number + ' ' + M(it.title) }),
-          h('span', { class: 'tb-s125', text: it.author + ' · ' + dateText(it.createdAt) + ' · ' + (it.solved ? '해결됨' : '아직 안 풀림') }),
+          h('span', { class: 'tb-s125', text: [it.repo !== f.repo ? '프로젝트 ' + projName(it.repo) : '', it.author, dateText(it.createdAt), it.solved ? '해결됨' : '아직 안 풀림'].filter(Boolean).join(' · ') }),  // 다른 프로젝트 기록이면 어느 프로젝트인지
           h('div', { class: 'acts' }, link(itemHref(it.repo, it.number), { class: 'pill line', text: '거기에 더하기' }))));
       }
       function canSubmit() { return !busy && f.repo && f.stage && f.title.trim() && f.symptom.trim() && !hits.length && (!f.solved || f.solution.trim()); }

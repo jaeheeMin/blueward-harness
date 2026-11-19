@@ -480,6 +480,9 @@ def test_similar_by_session_folder_and_unknown_when_unreadable(tmp_path, monkeyp
         q = urllib.parse.quote("ATC 검사에서 운송이 막힘 금지된 API")
         status, body, _ = c.call("GET", f"/api/trouble/similar?cwd={urllib.parse.quote(str(c.work))}&q={q}")
         assert status == 200 and body["ok"] and body["slug"] == SLUG and body["items"] and body["items"][0]["number"] == 842
+        # 판정 T2: 새 기록 칸은 repo 없이 묻는다 — 모든 프로젝트에서 찾고, 찾은 기록마다 저장소(repo)가 붙는다
+        status, body, _ = c.call("GET", f"/api/trouble/similar?q={q}")
+        assert status == 200 and body["ok"] and body["slug"] == "" and body["items"][0]["number"] == 842 and body["items"][0]["repo"] == SLUG
         (tmp_path / "b").mkdir()
         bad = trouble_console(tmp_path / "b", monkeypatch, FakeGh(fail="gh auth login required (not logged in)"))
         try:
@@ -544,3 +547,12 @@ process.stdout.write(JSON.stringify(samples.map(L.maskSecrets)));
     assert server[0] == "client_secret=" + trouble.MASK and "abcd1234efgh" not in server[15] and "pa55word" not in server[14]
     for keep in _MASK_SAMPLES[16:]:
         assert trouble.mask_secrets(keep) == keep, keep  # 값이 없는 말·이미 가린 값·자리표시는 그대로
+
+
+def test_new_record_similar_spans_all_projects_and_defaults_to_filtered_project():
+    """판정 T2: 새 기록의 비슷한 기록은 기록 화면 · 목록과 같이 모든 프로젝트에서, 프로젝트 기본값은 목록에서 거른 프로젝트."""
+    js = (STATIC / "trouble.js").read_text(encoding="utf-8")
+    assert "'/api/trouble/similar' + qs({ q: text })" in js and "qs({ repo: f.repo, q: text })" not in js
+    assert "p.slug === filter.project; }) ? filter.project : projects[0]" in js
+    assert "it.repo !== f.repo ? '프로젝트 ' + projName(it.repo)" in js  # 다른 프로젝트 기록이면 어느 프로젝트인지
+
