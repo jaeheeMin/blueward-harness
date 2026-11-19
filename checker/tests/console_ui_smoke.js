@@ -185,6 +185,7 @@ const tick = (n) => new Promise(r => setTimeout(r, n || 20));
   out.dot = root.querySelectorAll('.nb-dot').length;
   out.limits = root.querySelector('.lim') ? root.querySelector('.lim').textContent : '';
   out.limitsTitle = root.querySelector('.lim') ? root.querySelector('.lim').attrs.title : '';
+  out.activeAttached = !!(document.activeElement && root.contains(document.activeElement)); out.activeValue = document.activeElement ? document.activeElement.value : null; out.activeClass = document.activeElement && document.activeElement.attrs ? document.activeElement.attrs['class'] || '' : '';  // 다시 그린 뒤에도 포커스가 화면에 붙은 입력칸에 있는가
   out.activeId = document.activeElement && document.activeElement.attrs ? document.activeElement.attrs.id || '' : '';
   out.pressed =Array.from(root.querySelectorAll('.qopt')).map(b => b.attrs['aria-pressed']);
   out.head =root.querySelector('header') ? root.querySelector('header').textContent : '';

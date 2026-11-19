@@ -3240,6 +3240,19 @@ def _elicit_url(url):
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
+def test_redraw_keeps_focus_and_value_of_inline_question_input(tmp_path):
+    """다시 그려도(세션 이벤트·15초 주기) 대화 안 질문 카드의 '직접 적기' 입력칸은 포커스와 값을 잃지 않는다."""
+    chat = [{"t": 1, "role": "req", "id": "q1", "kind": "question", "title": "우선순위는?", "answer": None}]
+    q1 = {"id": "q1", "sessionId": "s1", "kind": "question", "status": "pending", "questions": [{"question": "우선순위는?", "options": [{"label": "높음"}]}]}
+    sess = [_session("s1", chat=chat, pendingRequestIds=["q1"], status="waiting")]
+    acts = [{"click": ".qopt", "index": 1}, {"wait": 50}, {"focus": ".q-other"}, {"type": ".q-other", "value": "구매팀 김OO"}, {"focus": ".q-other"},
+            {"emit": ["session", {"id": "s1"}]}, {"emit": ["session", {"id": "s1"}]}, {"read": ".q-other"}]
+    got = _smoke(tmp_path, "s/s1", sess, [q1], actions=acts)
+    assert got["activeAttached"] and "q-other" in got["activeClass"] and got["activeValue"] == "구매팀 김OO", got
+    assert got["values"][-1] == "구매팀 김OO"
+
+
+@pytest.mark.skipif(not NODE, reason="node 없음")
 def test_elicitation_form_draws_fields_and_send_needs_required(tmp_path):
     """#885: MCP 질문 폼은 질문 카드 모양(.q·.qopt)으로 그려지고, 꼭 채워야 하는 칸이 비면 [보내기] 가 잠긴다."""
     sess = [_session("s1", pendingRequestIds=["e1"])]

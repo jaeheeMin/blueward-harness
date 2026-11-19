@@ -36,6 +36,50 @@
     for (i = 0; i < nu.attributes.length; i++) { a = nu.attributes[i]; if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value); }
     patchChildren(old, Array.prototype.slice.call(nu.childNodes));
   }
+  /* 입력 중인 칸 지키기. 화면을 다시 그리면(세션 이벤트·15초 주기 읽기) 카드 안 입력칸이 새 노드로 바뀌어 포커스가 빠지고 그 뒤 키 입력이 사라진다.
+     그리기 전에 포커스가 있는 입력칸의 열쇠·값·커서를 적어 두고, 그린 뒤 같은 열쇠의 새 입력칸에 값·포커스·커서를 되돌린다.
+     한글 같은 조합(IME) 중에는 그리기를 조합이 끝날 때까지 미룬다(조합 중인 노드를 바꾸면 조합이 끊긴다). */
+  var composing = false, afterCompose = [];
+  document.addEventListener('compositionstart', function () { composing = true; });
+  document.addEventListener('compositionend', function () {
+    composing = false;
+    setTimeout(function () { if (composing) return; var q = afterCompose; afterCompose = []; q.forEach(function (f) { f(); }); }, 0);
+  });
+  var FIELD_SEL = 'input,textarea,select';
+  function fieldKey(container, el) {
+    var sig = function (e) { return (e.getAttribute('id') ? '#' + e.getAttribute('id') : '') + '|' + e.tagName + '|' + (e.getAttribute('aria-label') || e.getAttribute('placeholder') || e.getAttribute('class') || ''); };
+    var list = container.querySelectorAll(FIELD_SEL), n = 0, mine = sig(el);
+    for (var i = 0; i < list.length; i++) { if (list[i] === el) return mine + '@' + n; if (sig(list[i]) === mine) n++; }
+    return '';
+  }
+  function typingIn(container) {
+    var a = document.activeElement;
+    return !!(a && a.tagName && /^(INPUT|TEXTAREA)$/.test(a.tagName) && container.contains(a));
+  }
+  function keepFocus(container, fn) {
+    var a = document.activeElement;
+    if (!typingIn(container)) { fn(); return; }
+    var key = fieldKey(container, a), val = a.value, ss = a.selectionStart, se = a.selectionEnd;
+    fn();
+    if (document.activeElement === a && container.contains(a)) return;  // 같은 노드가 그대로 남았다
+    if (!key) return;
+    var list = container.querySelectorAll(FIELD_SEL);
+    for (var i = 0; i < list.length; i++) {
+      if (fieldKey(container, list[i]) !== key) continue;
+      var nu = list[i];
+      if (nu.disabled) return;
+      if (val != null && nu.value !== val) nu.value = val;
+      try { nu.focus({ preventScroll: true }); } catch (e) { nu.focus(); }
+      try { if (ss != null) nu.setSelectionRange(ss, se); } catch (e) { /* 선택 범위를 못 정하는 칸 */ }
+      return;
+    }
+  }
+  /* 조합 중이면 true 를 돌려주고, 끝난 뒤 fn 을 한 번 더 부르게 맡긴다 */
+  function deferWhileComposing(container, fn) {
+    if (!composing || !typingIn(container)) return false;
+    if (afterCompose.indexOf(fn) < 0) afterCompose.push(fn);
+    return true;
+  }
   var icon = UI.icon;
   function toDate(v) {
     if (v == null || v === '') return null;
@@ -2660,7 +2704,7 @@
           : ButtonGroup({ legacy: 'acts', children: [Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', text: '작업 멈추기', onClick: function () { interruptAsk = true; draw(); } })] }));
       }
       chatCache = chatNext;
-      keepLeading(regions.msgsList, out);  // 앞에서부터 그대로인 칸은 건드리지 않는다(레이아웃이 뒤쪽만 다시 돈다, #793)
+      keepFocus(regions.msgsList, function () { keepLeading(regions.msgsList, out); });  // 입력 중인 칸은 새 노드로 바뀌어도 포커스·값·커서를 되돌린다. 앞에서부터 그대로인 칸은 건드리지 않는다(레이아웃이 뒤쪽만 다시 돈다, #793)
       regions.after.hidden = s.phase !== 'approval';
       regions.after.replaceChildren.apply(regions.after, s.phase === 'approval' ? [Button({ variant: 'secondary', legacy: 'skiplink', text: '다시 확인하기', attrs: { 'data-recheck': '1' }, onClick: function () {
           api('POST', '/api/sessions/' + encodeURIComponent(id) + '/flow/refresh', {}).then(refetchSoon, function () {});
@@ -2671,6 +2715,11 @@
     }
 
     function paint(s) {
+      if (deferWhileComposing(root, paintAgain)) return;
+      keepFocus(root, function () { paintNow(s); });
+    }
+    function paintAgain() { if (!gone && built) paint(cur()); }
+    function paintNow(s) {
       var tt = s.title || baseName(s.cwd) || '세션';
       setTitle(tt);
       paintHead(s); paintStages(s); paintStrip(s); paintNotices(s);
@@ -2949,6 +2998,10 @@
 
     var post = false;  // Post 일 때만 요청 화면을 시안 틀(뒤로 · 눈썹 · 제목 · 손 든 세션 사람 · 요청 카드 · 오른쪽 최근 대화)로 짠다. 그릴 때마다 정한다
     function draw() {
+      if (deferWhileComposing(root, draw)) return;
+      keepFocus(root, drawNow);
+    }
+    function drawNow() {
       clear(root);
       post = isPostTheme() && !!window.BHPostSession;
       if (!req) {
