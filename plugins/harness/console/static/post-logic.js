@@ -90,7 +90,7 @@
   /* 세션 목록 위의 걸러보기. 나를 찾는 사람 = 답을 기다려요·막혔어요·확인하지 못했어요(시안은 한 묶음으로 센다), 일하는 중 = 일하는 중·승인 기다림. 쉬는 중은 "전체" 에만 있다.
      이 묶음(세션 수)은 장면 버튼·덱 머리 「나를 찾는 사람」 과 같은 사람들이라 같은 이름이다(문구 6회차 — 전에는 「할 일」).
      띠·알림 설정의 「답을 기다리는 일 N건」 은 답할 요청 건수(막힘·확인 못 함 빼고)라 다른 이름이다. */
-  var FILTERS = [{ id: 'all', label: '전체' }, { id: 'turn', label: '나를 찾는 사람' }, { id: 'run', label: '일하는 중' }, { id: 'done', label: '끝남' }];
+  var FILTERS = [{ id: 'all', label: '전체' }, { id: 'turn', label: '나를 찾는 사람', short: '찾는 사람' }, { id: 'run', label: '일하는 중' }, { id: 'done', label: '끝남' }];
   var FILTER_OF = { turn: 'turn', blocked: 'turn', unk: 'turn', run: 'run', wait: 'run', done: 'done' };
   function filterMatch(f, state) { return f === 'all' || FILTER_OF[state] === f; }
   function filterCounts(states) {

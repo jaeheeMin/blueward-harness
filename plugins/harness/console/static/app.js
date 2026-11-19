@@ -1539,7 +1539,7 @@
     var states = rows.map(function (s) { return PL.stateOf(s, L); }), cnt = PL.filterCounts(states), tags = projectScope().tag;
     if (guest) { tags = Object.assign({}, tags); tags[guest.s.id] = guest.tag; }
     var tabs = h('div', { class: 'po-ftabs', role: 'tablist', 'aria-label': '세션 걸러보기' }, PL.FILTERS.map(function (f) {
-      return h('button', { type: 'button', role: 'tab', 'data-pf': f.id, 'aria-selected': String(postFilter === f.id), tabindex: postFilter === f.id ? '0' : '-1', text: f.label + ' ' + cnt[f.id] });
+      return h('button', { type: 'button', role: 'tab', 'data-pf': f.id, 'aria-selected': String(postFilter === f.id), tabindex: postFilter === f.id ? '0' : '-1', 'aria-label': f.label + ' ' + cnt[f.id], text: (f.short || f.label) + ' ' + cnt[f.id] });  // 보이는 글은 짧게(판정 E1 나 — 접힌 목록과 같은 「찾는 사람」), 읽는 이름은 그대로
     }), foldBtn(false));
     var list = h('div', { class: 'nav-list', role: 'tabpanel' });
     var shown = 0;

@@ -4324,6 +4324,10 @@ def test_post_regress_sweep_fixes():
     assert "if (isPostTheme() && window.BHPostScene) {" in rail
     assert "window.BHPostLogic.filterMatch('turn', window.BHPostLogic.stateOf(s, window.BHLogic))" in rail and "n = turnRows.length;" in rail
     assert "countHref = d.todo.length ? d.todo[0].href : '/'" in rail and "link(countHref, { class: 'rail-count'" in rail
+    # 판정 E1 나: 걸러보기 네 칸 같은 폭, 보이는 글 「찾는 사람」, 읽는 이름 그대로, 지금 보는 세션은 실선
+    _css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
+    assert "grid-template-columns: repeat(4, minmax(0, 1fr)) 28px" in _css and '.srow[aria-current="page"] { border-color: var(--btn-edge); border-style: solid;' in _css
+    assert "'aria-label': f.label + ' ' + cnt[f.id], text: (f.short || f.label)" in (STATIC / "app.js").read_text(encoding="utf-8")
     assert "railShort = '찾는 사람'" in rail and "text: railShort || railName, 'aria-hidden': 'true'" in rail  # 판정 C2: 좁은 칸 보이는 글만 한 줄로, 읽는 이름은 그대로
     assert rail.index("var n = d.todo.length") < rail.index("if (isPostTheme()")  # Sauce 는 요청 수 그대로
     # 2. 좁은 화면에서 붙어 있는 위 메뉴줄(z 5)을 스크롤할 때 머리 줄 말풍선(.nb-bubble 40)·도장(.po-seal 6)이 덮었다
@@ -4927,10 +4931,11 @@ def test_cozy_summary_one_place():
     sess = (STATIC / "post-session.js").read_text(encoding="utf-8")
     assert "PL.hereTitle(k, flow, state)" in sess and "PL.hereLine(state)));" not in sess
     assert "(isPostNow() ? '' : ' · 아직 안 풀린 것 ' + st.open)" in (STATIC / "trouble.js").read_text(encoding="utf-8")
-    # 작은 창 목록(번들): 정리 줄과 같은 묶음을 이름까지 — 나를 찾는 사람 · 끝낸 일 · 일하는 사람, 쉬는 중이에요은 수
+    # 작은 창(번들, 사용자 2026-11-19): 옆 목록 없이 큰 장면과 똑같이 — 버튼 넷 + 「여기로 돌려놓기」, 확대 · 축소(Ctrl/Cmd+휠 · 핀치)
     bundle = (STATIC / "post" / "office" / "office-post.js").read_text(encoding="utf-8")
-    for need in ("나를 찾는 사람", "지금은 나를 찾는 사람이 없어요.", "일하는 사람", "지금은 일하는 사람이 없어요.", "쉬는 중 "):
-        assert need in bundle, need
+    for gone in ("지금은 나를 찾는 사람이 없어요.", "지금은 일하는 사람이 없어요."):
+        assert gone not in bundle, gone
+    assert "여기로 돌려놓기" in bundle and "ctrlKey" in bundle and "metaKey" in bundle and "passive:!1" in bundle.replace(" ", "")
     assert "답을 기다리는 일" not in bundle
 
 
