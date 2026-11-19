@@ -156,7 +156,7 @@ class Hooks:
         with self.store.lock:
             if s.get("lastTermKey") != key:
                 s["lastTermKey"] = key
-                self.store.add_log(s, f"콘솔이 연결돼 있지 않아 터미널로 넘겼어요: {tool or '질문'}")
+                self.store.add_log(s, f"콘솔이 열려 있지 않아 Claude Code 화면으로 넘겼어요: {tool or '질문'}")
                 self.store.touch(s)
         return True
 

@@ -393,7 +393,7 @@ const cases = {
     const fin = find(panel.el, e => e.tag === 'button');
     assert.deepStrictEqual(fin.map(b => b.textContent), ['새 세션에서 개발 Spec 시작하기', '넘길 내용 고치기', '여기서 계속하기', '권한 양식준비 중']);
     assert.ok(!fin[0].disabled && fin[3].disabled === true);
-    assert.ok(panel.el.textContent.includes('개발 Spec 만들기 — 새 세션에서 시작하길 권해요') && panel.el.textContent.includes('새 세션에 넘길 것'));
+    assert.ok(panel.el.textContent.includes('개발 Spec 만들기 · 새 세션에서 시작하길 권해요') && panel.el.textContent.includes('새 세션에 넘길 것'));
     find(panel.el, e => e.attrs['data-next-stay'])[0].click();  // [여기서 계속] 은 이 세션에서 이어 가기(되돌리는 단추가 남는다)
     assert.ok(panel.el.textContent.includes('이 세션에서 계속 이어 가는 중이에요') && find(panel.el, e => e.attrs['data-next-again']).length === 1);
     // 시안 G-09: 올릴 차례는 질문 한 줄 + 단추 둘, 건너뛰기는 같은 줄의 글자 단추. [아직] 은 카드를 접는다
@@ -464,7 +464,7 @@ const cases = {
     assert.ok(L.prLines({ number: 6, state: 'OPEN', checks: 'pending' }, 'srs')[2].text.startsWith('승인 기다림 · 요구사항 문서라 승인자 확인이 필요해요'));
     // 승인 기다림·끝났어요의 글(시안 G-10·12)
     const done = { phase: 'finished', flowPr: { number: 6, state: 'MERGED' }, nextFlow: { options: [{ flow: 'spec', name: '개발 Spec', label: '개발 Spec 만들기', ids: ['REQ-001'] }] } };
-    assert.strictEqual(L.finishedBand(done), 'PR #6이 합쳐졌어요 — 다음은 개발 Spec');
+    assert.strictEqual(L.finishedBand(done), 'PR #6이 합쳐졌어요. 다음은 개발 Spec');
     assert.strictEqual(L.phaseLine(done), 'PR #6이 합쳐졌어요. 다음 갈래는 개발 Spec이에요');
     assert.strictEqual(L.phaseSide(done), '끝남 · PR #6 합쳐짐');
     assert.strictEqual(L.phaseSide({ phase: 'approval', flowPr: { number: 7, state: 'OPEN' } }), '승인 기다림 · PR #7');
@@ -672,7 +672,7 @@ const cases = {
       assert.strictEqual(L.devBlock('dev', v), null);
     }
     const none = L.devReadyView({ state: 'yes', specReady: 0, setup: 1, needSpec: [{ number: 1, label: 'REQ-001(구매오더)' }, { number: 2, label: 'REQ-002(판매)' }], needSpecCount: 2 });
-    assert.deepStrictEqual(L.kindHint('dev', none), { tone: 'dim', text: 'Spec 있는 건 없음 — 개발 Spec 먼저' });
+    assert.deepStrictEqual(L.kindHint('dev', none), { tone: 'dim', text: 'Spec 있는 건 없음 · 개발 Spec 먼저' });
     assert.deepStrictEqual(L.kindHint('spec', none), { tone: 'hot', text: '할 차례 REQ-001(구매오더) 외 1건' });
     assert.deepStrictEqual(L.kindHint('config', none), { tone: '', text: '설정 건 1개' });
     assert.strictEqual(L.kindHint('srs', none), null);
@@ -685,7 +685,7 @@ const cases = {
     assert.strictEqual(L.devBlock('dev', some), null);
     // 요구사항(SRS)이 없는 건은 Spec 이 있어도 세지 않고 따로 알린다(#837)
     const noReq = L.devReadyView({ state: 'yes', specReady: 0, setup: 0, needSpec: [], needSpecCount: 0, noReq: [{ number: 9, label: 'DEV-009(x)' }], noReqCount: 1 });
-    assert.strictEqual(L.kindHint('dev', noReq).text, 'Spec 있는 건 없음 — 요구사항 없는 건 1개, 요구사항 먼저');
+    assert.strictEqual(L.kindHint('dev', noReq).text, 'Spec 있는 건 없음 · 요구사항 없는 건 1개, 요구사항 먼저');
     assert.ok(L.devBlock('dev', noReq).includes('요구사항(SRS)에 없는 개발은 시작할 수 없어'));
     const mixed = L.devReadyView({ state: 'yes', specReady: 2, setup: 0, needSpec: [], needSpecCount: 0, noReqCount: 1 });
     assert.strictEqual(L.kindHint('dev', mixed).text, 'Spec 있는 건 2개 · 요구사항 없는 건 1개(요구사항 먼저)');
@@ -753,7 +753,7 @@ const cases = {
     const ch = ui.flowChooser();
     ch.update(base); await tick(); await tick();
     // AI 와 다르면 갈래 카드 대신 묻는 카드: AI 이유와 두 버튼. 두 후보 고르기 칩은 없다.
-    assert.ok(ch.el.textContent.includes('AI 는 개발 Spec 부터 하자고 해요 — Spec 이 없어서 먼저 해야 해'));
+    assert.ok(ch.el.textContent.includes('AI 는 개발 Spec 부터 하자고 해요: Spec 이 없어서 먼저 해야 해'));
     assert.strictEqual(find(ch.el, e => e.attrs['data-flow']).length, 0);
     assert.strictEqual(find(ch.el, e => e.attrs['data-ask-block']).length, 0);
     const sw = find(ch.el, e => e.attrs['data-ask-switch'])[0], keep = find(ch.el, e => e.attrs['data-ask-keep'])[0];
@@ -1769,7 +1769,7 @@ def test_app_frame_ann_only_with_todo_and_menu_paths():
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     # 맨 위 띠는 답을 기다리는 일가 없으면 만들지 않는다(buildAnn 이 만들고 renderAnn 은 달라진 곳만 고친다, #793)
     ann =app[app.index("function renderAnn"):app.index("function projectOf")]
-    assert re.search(r"function buildAnn\(d, annEl\) \{\s*if \(d\.todo\.length\) \{", ann) and "답 기다림 ' + d.todo.length + '건 — ' + (first.fix ?" in ann and "'“' + first.sname + '” 세션이 답을 기다려요'" in ann and "'“' + first.sname + '” PR 의 검사 실패를 고쳐야 해요'" in ann  # 제목에 조사가 바로 붙지 않게(#790), 검사 실패 PR 은 고치라는 문구(G-24)
+    assert re.search(r"function buildAnn\(d, annEl\) \{\s*if \(d\.todo\.length\) \{", ann) and "답 기다림 ' + d.todo.length + '건 · ' + (first.fix ?" in ann and "'“' + first.sname + '” 세션이 답을 기다려요'" in ann and "'“' + first.sname + '” PR 의 검사 실패를 고쳐야 해요'" in ann  # 제목에 조사가 바로 붙지 않게(#790), 검사 실패 PR 은 고치라는 문구(G-24)
     # 메뉴: 내 일 → /, 작업 → 가장 위 세션, 산출물 → /docs, 새 작업 → /new, 설정 → /settings.
     head = app[app.index("function renderHead"):app.index("function renderSide")]
     assert "link('/', { text: '내 일'" in head and "link(newHref(), { text: '새 작업'" in head and "link('/settings'" in head
@@ -1943,13 +1943,13 @@ def test_work_screen_finished_session_shows_handoff_card(tmp_path):
     steps = [dict(s, state="done") for s in _STEPS]
     got = _smoke(tmp_path, "s/s2", [_session("s2", flowFinished=True, phase="finished", group="idle", stepIndex=2, flowSteps=steps, flowPr=dict(_PR, state="MERGED"), nextFlow=nxt)])
     text = got["text"]
-    for need in ("→ 다음: 개발 Spec", "요구사항 만들기·바꾸기 · 끝남", "PR #6이 합쳐졌어요. 다음 갈래는 개발 Spec이에요", "다음 일", "개발 Spec 만들기 — 새 세션에서 시작하길 권해요", "새 세션에 넘길 것",
-                 "REQ-001 — DEV-001 번호로 개발 Spec 하기", "새 세션에서 개발 Spec 시작하기", "넘길 내용 고치기", "여기서 계속하기", "새 세션은 최신 내용 받기와 플러그인 버전 확인을 스스로 해", "권한 양식준비 중",
+    for need in ("→ 다음: 개발 Spec", "요구사항 만들기·바꾸기 · 끝남", "PR #6이 합쳐졌어요. 다음 갈래는 개발 Spec이에요", "다음 일", "개발 Spec 만들기 · 새 세션에서 시작하길 권해요", "새 세션에 넘길 것",
+                 "REQ-001 → DEV-001 번호로 개발 Spec", "새 세션에서 개발 Spec 시작하기", "넘길 내용 고치기", "여기서 계속하기", "새 세션은 최신 내용 받기와 플러그인 버전 확인을 스스로 해", "권한 양식준비 중",
                  "요구사항REQ-001 확정", "개발 번호DEV-001", "단계3 / 3 끝", "PR #6 합쳐짐"):
         assert need in text, need
     assert "<div.nextflow.handoff>" in got["dump"] and "<ol.stepbar.big>" in got["dump"]
     assert "AI 진행" not in text and "<div.q.prcard>" not in got["dump"] and "<aside.sess-side>" in got["dump"]  # 끝났어요: AI 진행 칸·PR 카드 없음, 산출물 칸은 숨김(hidden)
-    assert "답을 기다리는 일" not in got["ann"] and "PR #6이 합쳐졌어요 — 다음은 개발 Spec" in got["ann"]
+    assert "답을 기다리는 일" not in got["ann"] and "PR #6이 합쳐졌어요. 다음은 개발 Spec" in got["ann"]
     assert "끝남 · PR #6 합쳐짐" in got["side"]
 
 
@@ -2169,7 +2169,7 @@ def test_session_screen_mcp_status_quiet_when_ok_loud_when_failed_honest_for_ter
     none = _smoke(tmp_path, "s/s1", [_session("s1", mcp={"state": "none", "servers": [], "canReconnect": False})])
     assert "data-mcp" not in none["dump"]
     bad = _smoke(tmp_path, "s/s1", [_session("s1", mcp=_MCP_BAD)])
-    assert "연결이 안 된 도구가 있어요" in bad["text"] and "abap-adt — 연결하지 못했어요" in bad["text"] and "다시 연결" in bad["text"]
+    assert "연결이 안 된 도구가 있어요" in bad["text"] and "abap-adt · 연결하지 못했어요" in bad["text"] and "다시 연결" in bad["text"]
     assert "Connection closed" in bad["text"] and "echosrv" not in bad["text"]  # 사유는 "자세히" 안, 멀쩡한 서버는 안 보인다
     assert "<details.mcp-more>" in bad["dump"] and "<div.banner.mcp>" in bad["dump"]
     term = _smoke(tmp_path, "s/s1", [_session("s1", managed=False, mcp={"state": "unknown", "servers": [], "canReconnect": False})])
@@ -2860,7 +2860,7 @@ def test_blocked_session_shows_apart_from_my_turn_in_home_side_and_banner(tmp_pa
     assert text.count("가서 보기") == 2 and "답을 기다리는 일1" in text  # 막힘 둘은 답을 기다리는 일 숫자에 안 들어가고, 묻는 요청이 있는 세션만 답을 기다리는 일
     assert "✕ 막힘 · 고친 뒤 이어서" in got["side"] and "? 확인 못 함 · 검사 결과 없음" in got["side"]  # 사이드바
     assert "막힌 일 1건 · 확인 못 함 1건" in got["ann"]  # 시안 G-16: 둘을 세되 초록 띠 한 줄
-    assert "답 기다림 1건 — “질문 일” 세션이 답을 기다려요" in got["ann"]  # 제목에 조사가 바로 붙지 않는다
+    assert "답 기다림 1건 · “질문 일” 세션이 답을 기다려요" in got["ann"]  # 제목에 조사가 바로 붙지 않는다
     # 풀린 막힘(뒤에 말이 이어짐)과 목록이 열림 여부를 안 알려 주는 옛 서버는 막힘으로 치지 않는다
     calm = _smoke(tmp_path, "", [_session("s3", status="idle", lastBlock={"t": 4, "kind": "blocked", "open": False}), _session("s5", status="idle", lastBlock={"t": 4, "kind": "blocked"})])
     assert "<span.tagx.fail>" not in calm["dump"] and "✕ 막힘" not in calm["ann"]
@@ -2900,7 +2900,7 @@ def test_session_meets_trouble_records_g23(tmp_path):
     sim = {"ok": True, "slug": "o/p", "items": [{"number": 790, "repo": "o/p", "title": "deliver 가 git 명령 검사에 막힘", "solved": True}, {"number": 655, "repo": "o/p", "title": "맨손 git push 가 거절됨", "solved": False}]}
     extra = {"GET /api/trouble/similar": sim, "POST /api/trouble/ai-draft": {"id": "d-abc", "hidden": 0}}
     got = _smoke(tmp_path, "s/s1", [_session("s1", status="idle", chat=chat)], extra=extra)
-    assert "비슷한 기록 2건 — #790 deliver 가 git 명령 검사에 막힘(해결됨) · #655 맨손 git push 가 거절됨(아직 안 풀림)" in got["text"]
+    assert "비슷한 기록 2건: #790 deliver 가 git 명령 검사에 막힘(해결됨) · #655 맨손 git push 가 거절됨(아직 안 풀림)" in got["text"]
     assert "기록해 둘까요?" in got["text"] and "방금 푼 문제를 팀 기록으로 남길까요?" in got["text"] and "기록하기" in got["text"] and "기록하지 않기" in got["text"]
     assert not [p for p in got["posts"] if "ai-draft" in p[1]]  # 보기만 해서는 초안을 만들지 않는다(자동 실행 없음)
     assert any("cwd=" in c and "similar" in c for c in got["calls"])
@@ -2982,17 +2982,22 @@ def test_settings_notify_state_line_tells_waiting_dismissed_denied_and_granted_a
 def test_console_tells_when_requests_went_to_terminal_while_disconnected(tmp_path):
     import time
     later = time.time() + 60
-    mark = {"time": later, "text": "콘솔이 연결돼 있지 않아 터미널로 넘겼어요: Bash"}
+    mark = {"time": later, "text": "콘솔이 열려 있지 않아 Claude Code 화면으로 넘겼어요: Bash"}
     sessions = [_session("s1", log=[mark, mark])]
     def gone(logs):  # 끊김 -> (그 사이 서버가 남긴 기록) -> 다시 붙음
         return [{"es": "error"}, {"set": {"GET /api/sessions": {"sessions": [_session("s1", log=logs)]}}}, {"es": "open"}]
     got = _smoke(tmp_path, "", [_session("s1")], actions=gone([mark, mark]))
-    assert "연결이 끊긴 사이 AI가 2번 허락이나 질문을 터미널에서 물었어" in got["head"] + got["text"] + got["dump"]
+    seen = got["head"] + got["text"] + got["dump"]
+    assert "지난 질문" in seen and "Claude Code 화면에서 2번 물었어요" in seen and "data-handoff" not in got["dump"]  # 띠가 아니라 알림 목록(≡)에
+    # 옛 기록 글(터미널로 넘겼어요)도 센다
+    oldmark = dict(mark, text="콘솔이 연결돼 있지 않아 터미널로 넘겼어요: Bash")
+    legacy = _smoke(tmp_path, "", [_session("s1")], actions=gone([oldmark]))
+    assert "Claude Code 화면에서 1번 물었어요" in legacy["head"] + legacy["text"] + legacy["dump"]
     # 끊긴 적 없으면, 또는 끊긴 사이가 아닌 옛 기록이면 알리지 않는다
     never = _smoke(tmp_path, "", sessions, actions=[{"es": "open"}])
-    assert "터미널에서 물었어" not in never["dump"] + never["text"]
+    assert "번 물었어요" not in never["dump"] + never["text"] + never["head"]
     old = _smoke(tmp_path, "", [_session("s1")], actions=gone([dict(mark, time=1700000000)]))
-    assert "터미널에서 물었어" not in old["dump"] + old["text"]
+    assert "번 물었어요" not in old["dump"] + old["text"] + old["head"]
 
 
 def _live(tmp_path, sessions, actions, cfg=_ALL, requests=None, **env):
@@ -3102,7 +3107,7 @@ def test_idle_terminal_resume_panel_follows_the_liveness_check(tmp_path):
     managed = _smoke(tmp_path, "s/s1", [_session("s1")])
     assert not [c for c in managed["calls"] if c.endswith("/liveness")] and "터미널이 닫힌 걸 확인했어" not in managed["text"]  # 콘솔 세션엔 확인도 없다(칸은 숨김)
     forked = _smoke(tmp_path, "s/s2", [_session("s2", forkedFrom="s1")])
-    assert "터미널 세션에서 갈라서 이어 감" in forked["text"] and "원래 세션 보기" in forked["text"]
+    assert "터미널 세션에서 갈라서 이어 가요" in forked["text"] and "원래 세션 보기" in forked["text"]
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
@@ -3714,7 +3719,7 @@ def test_1042_claude_ai_connectors_fold_into_one_line_project_mcp_stays_loud(tmp
     assert "<div.banner.mcp>" not in only["dump"] and "<details.mcp-conn>" in only["dump"]
     mixed_mcp = dict(_MCP_CONN, servers=_MCP_CONN["servers"] + [_MCP_BAD["servers"][0]])
     mixed = _smoke(tmp_path, "s/s1", [_session("s1", mcp=mixed_mcp)])
-    assert "연결이 안 된 도구가 있어요" in mixed["text"] and "abap-adt — 연결하지 못했어요" in mixed["text"] and "claude.ai 커넥터 2개가 로그인 전이에요" in mixed["text"]
+    assert "연결이 안 된 도구가 있어요" in mixed["text"] and "abap-adt · 연결하지 못했어요" in mixed["text"] and "claude.ai 커넥터 2개가 로그인 전이에요" in mixed["text"]
     assert "<div.banner.mcp>" in mixed["dump"] and "<details.mcp-conn>" in mixed["dump"]
     assert "claude.ai Gmail — 로그인이 필요해" not in mixed["text"]  # 큰 목록에 커넥터가 따로 오르지 않는다
 
@@ -4346,7 +4351,7 @@ def test_post_regress_sweep_fixes():
     assert "postTheme() && s.cwd && r.error && r.error.status === 403" in pick
     assert "'일 목록: 이 세션의 작업 폴더가 없어져서(지운 폴더 등) 일을 고를 수 없어요.'" in pick and ": failText(r.error, '일 목록') }));" in pick
     # 4. 팀 기록에서 못 읽은 프로젝트 줄이 「? 확인하지 못했어요 · projC · 확인 못 함 — …」 로 같은 말을 두 번
-    assert "' · ' + p.name + (isPostNow() ? ' — ' : ' · 확인 못 함 — ') + p.reason" in tb  # Sauce 는 전 문구 그대로
+    assert "' · ' + p.name + (isPostNow() ? ' · ' : ' · 확인 못 함 · ') + p.reason" in tb  # Sauce 는 전 문구 그대로
 
 
 def test_cozy_office_display_name():
@@ -4358,8 +4363,7 @@ def test_cozy_office_display_name():
     assert "'파이프라인은 Cozy Office 테마에서 보여요', '설정에서 테마를 Cozy Office 로 바꾸면" in app
     assert "장면 그림은 낮 모습 그대로 두고" in app and "낮 우체국" not in app
     assert "themeNow === 'post'" in app and "data-theme-opt" in app  # 내부 id 는 그대로
-    # 위쪽 줄 테마 단추는 이름을 THEMES 에서 읽는다(글자를 따로 적지 않는다)
-    assert "'테마 바꾸기 · 누르면 ' + nx.name" in app and "'테마 ' + (cur ? cur.name : '')" in app
+    assert "ptop-theme" not in app  # 위쪽 줄 테마 단추는 없다(설정에서 고른다)
     guide = (ROOT / "docs" / "guide" / "harness-guide.html").read_text(encoding="utf-8")
     assert "테마(Sauce · Cozy Office)" in guide and "Cozy Office 를 고르면 새로 고침 없이" in guide
     assert "Post" not in guide and "우체국" not in guide
@@ -4738,7 +4742,7 @@ def test_cozy_office_design_g1_to_g10(tmp_path):
     assert ".po-clerk img { position: absolute; left: 50%; top: -36px; width: 104px;" in css and ".po-clerk.is-ask img { top: -24px; }" in css
     assert ".po-av.is-kid img { width: 127px; top: -79px; }" in css and "(who === 'kid' ? ' is-kid' : '')" in (STATIC / "theme-post.js").read_text(encoding="utf-8")
     # G2: 좁은 폭 위쪽 줄은 화면마다 같은 자리(프로젝트 + 테마 / 한도 · 판 · 알림)
-    assert "#app > .top > .ptop-proj { flex: 1 1 100%; }" in css and "#app > .top > .ptop-theme { margin-left: auto; }" in css and ".ptop-theme { order" not in css  # 순서는 DOM 그대로(Tab 순서)
+    assert "#app > .top > .ptop-proj { flex: 1 1 100%; }" in css and "ptop-theme" not in css and "class: 'ptop-theme'" not in app  # 테마는 설정에서만 고른다  # 순서는 DOM 그대로(Tab 순서)
     # G3: 요청 수와 시각은 한 묶음, 좁은 폭 카드 머리는 격자(열기는 둘째 줄)
     assert ".po-dc-h { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; }" in css and ".po-dc-wait + .po-dc-wait" not in css
     # G4: 단계 칸은 짧은 이름(전체 이름은 title), 칸은 열 맞춘 격자
@@ -4763,7 +4767,7 @@ def test_cozy_office_design_g1_to_g10(tmp_path):
       console.log(JSON.stringify({ a: P.stampedLine('allow'), d: P.stampedLine('deny'), q: P.stampedLine('answer'),
         w1: N.whenShort('11월 21일 09:00'), w2: N.whenShort('09:00'), w3: N.whenShort('1월 3일 23:05') }));
     """, str(STATIC / "post-logic.js"), str(STATIC / "notice-logic.js")], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
-    assert out == {"a": "방금 승인했어요 — 보냄 도장을 찍었어요", "d": "방금 돌려보냈어요 — 반송 도장을 찍었어요", "q": "방금 답했어요 — 접수 도장을 찍었어요",
+    assert out == {"a": "방금 승인했어요, 보냄 도장을 찍었어요", "d": "방금 돌려보냈어요, 반송 도장을 찍었어요", "q": "방금 답했어요, 접수 도장을 찍었어요",
                    "w1": "11.21 09:00", "w2": "09:00", "w3": "01.03 23:05"}
     assert "방금 답했어 — 처리됐어" not in (STATIC / "post-home.js").read_text(encoding="utf-8") and "decision: stamps[rid].decision" in app
     # G10: 세션 없을 때 새 소식도 단으로, 점검 탭 빈 칸은 간격을 먹지 않는다
@@ -4803,7 +4807,7 @@ def test_cozy_office_judge_j6_to_j14():
     assert "res = st.results ? st.results.filter(function (r) { return want.indexOf(r.cwd) >= 0; }) : null;" in pipe
     assert "var chosen = kit.projectPath ? kit.projectPath() : '';" in ui
     # J12: 브라우저를 닫아 둔 사이 터미널로 넘어간 요청도 다시 열면 알린다(Cozy Office)
-    assert "SEEN_KEY = 'bh-post-seen'" in app and "readSeen(); setConn('ok');" in app and "(closed ? '콘솔을 닫아 둔 사이' : '연결이 끊긴 사이')" in app
+    assert "SEEN_KEY = 'bh-post-seen'" in app and "readSeen(); setConn('ok');" in app and "(handoffInfo.closed ? '콘솔을 닫아 둔 동안' : '콘솔 연결이 끊긴 동안')" in app
     # J14: 본문 밖 초점(테마 단추·건너뛰기)이 테마 전환으로 떨어지면 같은 단추나 본문 제목으로, 고른 문서의 세션은 12개 밖이어도 모은다
     assert "function themeRefocus(was)" in app and "if (a && a !== document.body) return;" in app
     assert "var pin = isPost() && st.picked && st.picked.session ? st.picked.session.id : '';" in ui

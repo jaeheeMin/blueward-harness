@@ -302,7 +302,7 @@ def repo_root(app, slug: str) -> str:
     unread = [p for p in projects if not p["ok"] and not p["slug"]]
     if unread:
         raise HttpError(403, "이 기록의 프로젝트를 확인하지 못했어요. 저장소를 읽지 못한 프로젝트가 있어요: "
-                        + "; ".join(f"{p['name']} — {p['reason']}" for p in unread))
+                        + "; ".join(f"{p['name']}: {p['reason']}" for p in unread))
     raise HttpError(403, "콘솔이 아는 프로젝트의 저장소가 아니에요.")
 
 
@@ -460,7 +460,7 @@ def invalidate(app, slug: str) -> None:
         app.last.pop(key_of("list", slug), None)
 
 
-UNSURE = "올렸는지 확인 못 함 — gh 가 제때 답하지 않았어요. 목록을 새로고침해서 확인해 주세요."
+UNSURE = "올렸는지 확인 못 함. gh 가 제때 답하지 않았어요. 목록을 새로고침해서 확인해 주세요."
 
 
 def gh_write(app, args: list[str], root: str, what: str, slug: str = "", create: bool = False) -> str:

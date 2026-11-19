@@ -460,16 +460,16 @@
             box.appendChild(h('b', { text: '이 세션에서 계속 이어 가는 중이에요' }));
             box.appendChild(h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill line', 'data-next-again': '1', text: '다음 일 다시 보기', onClick: function () { st.stay[s.id] = false; draw(); } })));
           } else {
-            var title = main ? L.nextBase(first.label || main.label) + ' — 새 세션에서 시작하길 권해요' : '다음에 이어서 할 일을 골라 주세요';
+            var title = main ? L.nextBase(first.label || main.label) + ' · 새 세션에서 시작하길 권해요' : '다음에 이어서 할 일을 골라 주세요';
             box.appendChild(h('span', { class: 'eb', text: '다음 일' }));
             box.appendChild(h('b', { text: title }));
             box.appendChild(h('p', { class: 'sub', 'data-memory': mem.kind, text: (mem.kind === 'pct' ? '이 세션이 기억을 ' + mem.pct + '% 썼어요. ' : mem.kind === 'tokens' ? '이 세션이 기억을 ' + mem.words + ' 썼어요(%는 확인 못 함). ' : '')
               + '새로 시작하면 앞 대화를 다시 읽지 않아 더 빠르고 정확해요.' }));
             if (main) {
               var hand = h('div', { class: 'handoff-list', 'data-handoff-list': '1' }, h('span', { class: 'eb', text: '새 세션에 넘길 것' }));
-              if (main.ids && main.ids.length) hand.appendChild(h('span', { text: '· ' + main.ids.join(', ') + ' — ' + main.ids.map(function (i) { return 'DEV-' + i.slice(4); }).join(', ') + ' 번호로 ' + first.short + ' 하기' }));
-              hand.appendChild(h('span', { text: '· 지금까지 한 일과 남은 일 — 정리해서 넘겨요' }));
-              hand.appendChild(h('span', { text: '· 지켜야 할 규칙과 이 세션 상태(브랜치 · 열린 PR) — 시작 전에 읽고 고칠 수 있어요' }));
+              if (main.ids && main.ids.length) hand.appendChild(h('span', { text: '· ' + main.ids.join(', ') + ' → ' + main.ids.map(function (i) { return 'DEV-' + i.slice(4); }).join(', ') + ' 번호로 ' + first.short }));
+              hand.appendChild(h('span', { text: '· 지금까지 한 일과 남은 일을 정리해서 넘겨요' }));
+              hand.appendChild(h('span', { text: '· 지켜야 할 규칙과 이 세션 상태(브랜치 · 열린 PR)를 시작 전에 읽고 고칠 수 있어요' }));
               box.appendChild(hand);
             }
             var row = h('div', { class: 'acts' });
@@ -834,7 +834,7 @@
         else if (!st.preview) pane.appendChild(h('p', { class: 'note-muted', role: 'status', text: '불러오는 중이에요.' }));
         else pane.appendChild(renderPreview(st.preview, { sheet: st.sheet, name: kit.baseName(f.path), btnAt: isPost() ? '위' : '', setSheet: function (i) { st.sheet = i; draw(); } }));
         box.appendChild(pane);
-        box.appendChild(composer(entry, can, '"' + f.path + '" 을(를) 고쳐 줘: ', '이 문서 고쳐 달라고 하기 — 예: 표시 항목에 납품일 추가'));
+        box.appendChild(composer(entry, can, '"' + f.path + '" 을(를) 고쳐 줘: ', '이 문서 고쳐 달라고 하기. 예: 표시 항목에 납품일 추가'));
         if (!can) box.appendChild(h('p', { class: 'note-muted', text: s.cannotSendReason || '이 세션에는 지금 말을 보낼 수 없어요.' }));
         if (st.say) box.appendChild(h('p', { class: noteCls(st.say), role: 'status', text: st.say }));
         return box;
@@ -1130,7 +1130,7 @@
           el.hidden = false;
           el.appendChild(askCard({
             id: 'flow', label: 'AI 추천 확인',
-            lead: ['AI 는 ', h('b', { text: aiName }), ' 부터 하자고 해요' + (conflict.reason ? ' — ' + conflict.reason : '')],
+            lead: ['AI 는 ', h('b', { text: aiName }), ' 부터 하자고 해요' + (conflict.reason ? ': ' + conflict.reason : '')],
             block: last.insist ? L.devBlock(last.kindFlowId, last.ready) : '',
             switchText: aiName + ' 쪽으로 바꾸기 (추천)', keepText: last.kindName || '그래도 ' + nameOf(flows, last.kindFlowId, ''),
             onSwitch: function () { last.onPick(conflict.id); }, onKeep: function () { last.onKeep(); }
@@ -1400,7 +1400,7 @@
       var grid = h('div', { class: 'kinds' }, KINDS.map(function (k) {
         return h('button', { type: 'button', class: 'kind', 'data-kind': k[0], onClick: function () { startNew(k[2]); } }, h('b', { text: k[0] }), h('small', { text: k[1] }));
       }));
-      var input = h('input', { id: 'home-brief', class: 'comp-in', type: 'text', placeholder: '하고 싶은 일을 적어 주세요 — 예: 구매오더 조회 앱 요구사항 써 줘', autocomplete: 'off' });
+      var input = h('input', { id: 'home-brief', class: 'comp-in', type: 'text', placeholder: '하고 싶은 일을 적어 주세요. 예: 구매오더 조회 앱 요구사항 써 줘', autocomplete: 'off' });
       var form = h('form', { class: 'comp', onSubmit: function (e) { e.preventDefault(); startNew(input.value); } },
         h('label', { class: 'sr-only', for: 'home-brief', text: '하고 싶은 일' }), input,
         h('button', { type: 'submit', class: 'pill dark', text: '보내기' }));
@@ -1499,7 +1499,7 @@
           var bk = L.blockOf(s);
           var fixRow = !bk && !ended && g !== 'running' && !pendingOf(s) && L.prNeedsFix(s);  // 시안 G-24: PR 검사가 실패한 세션(일하는 중이 아닐 때)
           var an = !bk && window.BHApiNotice ? window.BHApiNotice.notice(s) : null;  // API 오류(#865)는 '끝남'·'쉬는 중' 이 아니라 ⚠ 오류로
-          var chip = an && an.sideTone === 'err' ? h('span', { class: 'tagx err', title: an.title, text: an.side }) : bk ? h('span', { class: 'tagx ' + (bk.kind === 'cannot_check' ? 'unk' : 'fail'), title: bk.kind === 'cannot_check' ? '검사를 못 해서 멈췄어요 — 통과도 실패도 아니에요' : '하네스 검사가 막았어요 — 고친 뒤 이어서 해요', text: bk.kind === 'cannot_check' ? '? 확인하지 못했어요' : '✕ 막혔어요' })
+          var chip = an && an.sideTone === 'err' ? h('span', { class: 'tagx err', title: an.title, text: an.side }) : bk ? h('span', { class: 'tagx ' + (bk.kind === 'cannot_check' ? 'unk' : 'fail'), title: bk.kind === 'cannot_check' ? '검사를 못 해서 멈췄어요. 통과도 실패도 아니에요' : '하네스 검사가 막았어요. 고친 뒤 이어서 해요', text: bk.kind === 'cannot_check' ? '? 확인하지 못했어요' : '✕ 막혔어요' })
             : todoRow || fixRow ? h('span', { class: 'tag', title: tip, text: fixRow ? '고쳐야 함' : '답을 기다려요' }) : h('span', { class: 'tag ok', title: tip, text: ended ? '끝났어요' : g === 'running' ? '일하는 중이에요' : '쉬는 중이에요' });
           var issue = issueOf(s), pr = prChip(s);
           var nums = h('td', { 'data-l': '번호' }, issue ? h('span', { class: 'mono', text: '이슈 #' + issue }) : null, pr, !issue && !pr ? h('span', { class: 'none', text: '–' }) : null);
@@ -1560,7 +1560,7 @@
           var href = pend ? '/r/' + encodeURIComponent(pend.rid) : '/s/' + encodeURIComponent(s.id);
           var plan = !!(pend && pend.r && kit.isPlan && kit.isPlan(pend.r));  // 계획 확인 요청(#861)
           var verb = pend && pend.r && (kit.kindOf(pend.r) === 'elicitation' || kit.kindOf(pend.r) === 'question') ? '가서 답하기' : plan ? '가서 계획 보기' : pend ? '가서 승인하기' : '가서 확인하기';
-          var what = pend ? (kit.requestTitle ? kit.requestTitle(pend.r) : (pend.r && pend.r.title) || '요청을 확인해 주세요') : s.turnSkill === 'deliver' ? kit.skillLabel(s.turnSkill) + ' 끝남 — 다음을 정해 주세요' : '확인할 일이 있어요';  // 제목은 「확인할 일이 있어요」(눈썹 「답을 기다려요」 와 겹치지 않게, 문구 6회차). Post 덱(post-home.js cardAct)도 같은 글
+          var what = pend ? (kit.requestTitle ? kit.requestTitle(pend.r) : (pend.r && pend.r.title) || '요청을 확인해 주세요') : s.turnSkill === 'deliver' ? kit.skillLabel(s.turnSkill) + ' 끝남. 다음을 정해 주세요' : '확인할 일이 있어요';  // 제목은 「확인할 일이 있어요」(눈썹 「답을 기다려요」 와 겹치지 않게, 문구 6회차). Post 덱(post-home.js cardAct)도 같은 글
           return h('div', { class: 'call', 'data-call': s.id },
             h('div', { class: 'ct' }, h('span', { class: 'eb', text: '답을 기다려요 · ' + name }), h('b', { text: what })),
             kit.link(href, { class: 'pill dark', text: verb }));
@@ -1586,7 +1586,7 @@
           if (!bk) return;
           var cant = bk.kind === 'cannot_check', name = s.title || folderName(s) || '이름 없는 세션';
           page.appendChild(h('div', { class: 'call', 'data-call-block': s.id, 'data-block-kind': bk.kind },
-            h('div', { class: 'ct' }, h('span', { class: 'eb', text: (cant ? '? 확인하지 못했어요 · ' : '✕ 막혔어요 · ') + name }), h('b', { text: cant ? '검사를 못 해서 멈췄어요 — 통과도 실패도 아니에요' : '하네스 검사가 막았어요 — 고친 뒤 이어서 해요' })),
+            h('div', { class: 'ct' }, h('span', { class: 'eb', text: (cant ? '? 확인하지 못했어요 · ' : '✕ 막혔어요 · ') + name }), h('b', { text: cant ? '검사를 못 해서 멈췄어요. 통과도 실패도 아니에요' : '하네스 검사가 막았어요. 고친 뒤 이어서 해요' })),
             kit.link('/s/' + encodeURIComponent(s.id), { class: 'pill dark', text: '가서 보기' })));
         });
 

@@ -156,7 +156,7 @@
         if (d.loading && !d.items.length) rows.appendChild(h('div', { class: 'tb-empty', role: 'status', text: 'GitHub 에서 읽는 중이에요…' }));
         light.appendChild(rows);
         bad.forEach(function (p) {
-          light.appendChild(h('div', { class: 'tb-empty' }, h('span', { class: 'tb-unk-t', text: '? 확인 못 함' }), ' · ' + p.name + (isPostNow() ? ' — ' : ' · 확인 못 함 — ') + p.reason + ' ',  // Post: 앞 표시(? 확인 못 함)와 같은 말을 한 줄에 두 번 쓰지 않는다
+          light.appendChild(h('div', { class: 'tb-empty' }, h('span', { class: 'tb-unk-t', text: '? 확인 못 함' }), ' · ' + p.name + (isPostNow() ? ' · ' : ' · 확인 못 함 · ') + p.reason + ' ',  // Post: 앞 표시(? 확인 못 함)와 같은 말을 한 줄에 두 번 쓰지 않는다
             h('button', { type: 'button', class: 'tb-again', text: '다시 확인하기', onClick: function () { reload(true); } })));
         });
         if (d.items.length || ok.length) {
@@ -231,7 +231,7 @@
           summaryRow('증상', h('span', { class: 'mono tb-sym', text: M(d.symptom) || '(적지 않았어요)' })),
           summaryRow('원인', h('span', { text: M(d.cause) || '아직 몰라요' })),
           summaryRow('해결 방법', d.solution ? h('span', { text: M(d.solution) }) :
-            h('span', { class: 'tb-lm', text: "아직 없어요 — 아래 후보 중 하나를 '이걸로 해결하기' 를 누르면 여기 채워져요" }))));
+            h('span', { class: 'tb-lm', text: "아직 없어요. 아래 후보에서 '이걸로 해결하기' 를 누르면 여기 채워져요" }))));
         var hist = h('div', { class: 'lt' }, h('span', { class: 'eb', text: '이력' }));
         d.history.forEach(function (c) {
           var k = KIND[c.kind] || KIND.note, text = h('span');
@@ -292,7 +292,7 @@
         }
         right.appendChild(prCard);
         var sim = h('div', { class: 'lt' }, h('span', { class: 'eb', text: '비슷한 기록' }));
-        if (d.similarOk === false) sim.appendChild(h('span', null, h('span', { class: 'tb-unk-t', text: '? ' }), h('span', { class: 'tb-lm', text: '비슷한 기록을 확인하지 못했어요 — 목록을 읽지 못했어요' })));
+        if (d.similarOk === false) sim.appendChild(h('span', null, h('span', { class: 'tb-unk-t', text: '? ' }), h('span', { class: 'tb-lm', text: '비슷한 기록을 확인하지 못했어요. 목록을 읽지 못했어요' })));
         else if (!d.similar.length) sim.appendChild(h('span', { class: 'tb-lm', text: '비슷한 기록이 아직 없어요' }));
         d.similar.forEach(function (s) {
           sim.appendChild(link(itemHref(s.repo, s.number), { class: 'tb-row tb-simrow' }, h('span', { text: '#' + s.number + ' ' + M(s.title) }), chip(s.solved)));
@@ -484,7 +484,7 @@
         var s = slots.similar; if (!s) return; clear(s);
         var it = similarList[0];
         if (!it) {
-          if (simFail) s.appendChild(h('span', { class: 'tb-s125' }, h('span', { class: 'tb-unk-t', text: '? ' }), '비슷한 기록을 확인하지 못했어요 — 목록을 읽지 못했어요'));
+          if (simFail) s.appendChild(h('span', { class: 'tb-s125' }, h('span', { class: 'tb-unk-t', text: '? ' }), '비슷한 기록을 확인하지 못했어요. 목록을 읽지 못했어요'));
           return;
         }
         s.appendChild(h('div', { class: 'lt' }, h('span', { class: 'eb', text: '이미 있는 비슷한 기록' }), h('b', { class: 'tb-b6', text: '#' + it.number + ' ' + M(it.title) }),
@@ -576,7 +576,7 @@
           setRow('제목', '', titleIn),
           setRow('증상', '오류 문구를 붙여 넣어 주세요', h('div', { class: 'tb-symwrap' }, mirror, symTa)),
           setRow('원인', '모르면 비워 두세요', textarea('cause', 2)),
-          setRow('상태', '', radios([{ value: 'yes', text: '해결됐어요' }, { value: 'no', text: '아직이에요 — 후보만 있어요' }], f.solved ? 'yes' : 'no', function (v) { f.solved = v === 'yes'; draw(); })),
+          setRow('상태', '', radios([{ value: 'yes', text: '해결됐어요' }, { value: 'no', text: '아직이에요. 후보만 있어요' }], f.solved ? 'yes' : 'no', function (v) { f.solved = v === 'yes'; draw(); })),
           setRow('해결 방법', '또는 후보', textarea('solution', 2)));
         var left = h('div', { class: 'tb-left' }, form, slot('bad'));
         var right = h('div', { class: 'tb-right tb-right280' }, slot('similar'), slot('preview'));
@@ -622,7 +622,7 @@
       var line = h('span', { 'data-similar-line': '1' });
       if (st.state === 'fail') line.appendChild(h('span', { class: 'tb-unk-t', text: '? 비슷한 기록 확인 못 함' + (st.reason ? ' · ' + st.reason : '') }));
       else {
-        line.appendChild(document.createTextNode('비슷한 기록 ' + st.items.length + '건 — '));
+        line.appendChild(document.createTextNode('비슷한 기록 ' + st.items.length + '건: '));
         st.items.forEach(function (it, i) {
           if (i) line.appendChild(document.createTextNode(' · '));
           line.appendChild(link(itemHref(it.repo, it.number), { 'data-similar-item': String(it.number), text: '#' + it.number + ' ' + M(it.title) + '(' + (it.solved ? '해결됨' : '아직 안 풀림') + ')' }));

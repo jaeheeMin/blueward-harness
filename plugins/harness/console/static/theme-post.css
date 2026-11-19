@@ -204,9 +204,6 @@
 :root[data-theme="post"] .ptop-ver { position: relative; font-size: 12px; color: var(--muted); }
 :root[data-theme="post"] .ptop-ver:hover { color: var(--text); }
 :root[data-theme="post"] .ptop-vdot { position: absolute; top: -2px; right: -7px; width: 6px; height: 6px; border-radius: 50%; background: var(--ask-fill); }  /* 새 판 = 새 소식(알림) */
-:root[data-theme="post"] .ptop-theme { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1.5px solid var(--btn-edge); border-radius: 10px; background: var(--btn-face); color: var(--text); box-shadow: 0 2px 0 var(--btn-drop); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: transform .08s, box-shadow .08s, background-color .12s; }
-:root[data-theme="post"] .ptop-theme:hover { background: var(--btn-lift); transform: translateY(-1px); box-shadow: 0 3px 0 var(--btn-drop); }
-:root[data-theme="post"] .ptop-theme:active { transform: translateY(2px); box-shadow: 0 0 0 transparent; }
 
 @container shell (max-width: 760px) {
   :root[data-theme="post"] #app, :root[data-theme="post"] #app[data-collapsed="true"] { display: block; height: auto; }
@@ -220,10 +217,7 @@
      전에는 폴더 이름 길이에 따라 줄바꿈이 달라져 오늘 화면은 테마가 첫 줄, 세션·새 작업 화면은 둘째 줄이었다. 줄만 나누고 순서는 DOM 그대로(Tab 순서 = 보이는 순서) */
   :root[data-theme="post"] #app > .top > .ptop-proj { flex: 1 1 100%; }
   :root[data-theme="post"] #app > .top > .sp { display: none; }
-  :root[data-theme="post"] #app > .top > .ptop-theme { margin-left: auto; }
   :root[data-theme="post"] #app > .top > .nb-host:not(:has(.nb-bubble:not([hidden]))) { margin-left: auto; }  /* 말풍선이 있으면 아래 규칙대로 셋째 줄(order 9) */
-  :root[data-theme="post"] #app > .top > .nb-host:not(:has(.nb-bubble:not([hidden]))) + .ptop-theme { margin-left: 0; }
-  :root[data-theme="post"] .ptop-theme span { display: none; }
   :root[data-theme="post"] .ptop-lim { flex-wrap: wrap; gap: 4px 12px; }
   :root[data-theme="post"] #app > .shell, :root[data-theme="post"] #app[data-collapsed="true"] > .shell { display: block; padding: 0 16px 24px; }
   :root[data-theme="post"] #app .main { padding: 16px 0 40px; }
@@ -729,7 +723,7 @@
 :root[data-theme="post"] .pill.quiet-edge { border-color: transparent; box-shadow: none; }
 /* 초점: 버튼 선이 남색이라 초점 고리는 파랑으로 따로 보인다 */
 :root[data-theme="post"] :focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { :root[data-theme="post"] .btn, :root[data-theme="post"] .pill, :root[data-theme="post"] .prail-new, :root[data-theme="post"] .nb-bubble, :root[data-theme="post"] .nb-btn, :root[data-theme="post"] .ptop-theme { transition: none; } }
+@media (prefers-reduced-motion: reduce) { :root[data-theme="post"] .btn, :root[data-theme="post"] .pill, :root[data-theme="post"] .prail-new, :root[data-theme="post"] .nb-bubble, :root[data-theme="post"] .nb-btn { transition: none; } }
 :root[data-theme="post"] .input, :root[data-theme="post"] .textarea, :root[data-theme="post"] .light .input, :root[data-theme="post"] .light .textarea, :root[data-theme="post"] .tb-fld { border: 1.5px solid var(--bd); background-color: var(--field); color: var(--text); border-radius: 10px; }
 :root[data-theme="post"] .textarea { border-radius: 12px; }
 :root[data-theme="post"] .input:focus, :root[data-theme="post"] .textarea:focus, :root[data-theme="post"] .tb-fld:focus { outline: 2px solid var(--focus); outline-offset: 1px; }

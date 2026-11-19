@@ -15,7 +15,7 @@
   }
   /* 닫은 알림 표시 정리: 더는 없는 알림(풀린 막힘·끝난 차례 등)은 잊어서 같은 일이 다시 생기면 다시 뜨게 한다.
      화면에 따라 있다 없다 하는 알림(merged·ver)은 지우지 않는다. 항목 수는 100개까지만 둔다. */
-  var KEEP = /^(merged|ver):/;
+  var KEEP = /^(merged|ver|handoff):/;
   function pruneDismissed(dismissed, items) {
     var live = {}, out = {};
     (items || []).forEach(function (it) { live[it.id] = true; });
@@ -33,7 +33,7 @@
     perm: { tone: 'warn', word: '승인 요청', icon: 'shield' }, plan: { tone: 'warn', word: '계획 확인', icon: 'doc' },
     fix: { tone: 'err', word: '검사 실패', icon: 'wrench' }, blocked: { tone: 'err', word: '막힘', icon: 'close' }, api: { tone: 'err', word: '오류', icon: 'warn' },
     cannot: { tone: 'unk', word: '확인 못 함', icon: 'help' },
-    merged: { tone: 'ok', word: '합쳐짐', icon: 'check' }, ver: { tone: 'info', word: '새 버전', icon: 'bell' }
+    merged: { tone: 'ok', word: '합쳐짐', icon: 'check' }, handoff: { tone: 'info', word: '지난 질문', icon: 'bell' }, ver: { tone: 'info', word: '새 버전', icon: 'bell' }
   };
   var KIND_UNKNOWN = { tone: 'info', word: '알림', icon: 'bell' };
   function kindMeta(kind) { return Object.prototype.hasOwnProperty.call(KIND, kind) ? KIND[kind] : KIND_UNKNOWN; }

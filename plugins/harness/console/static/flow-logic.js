@@ -663,7 +663,7 @@
     var n = prMerged(s);
     if (!s || s.phase !== 'finished' || !n) return '';
     var nx = nextFirst(s);
-    return prSubject(n, fix) + ' 합쳐졌어요' + (nx ? ' — 다음은 ' + nx.short : '');
+    return prSubject(n, fix) + ' 합쳐졌어요' + (nx ? '. 다음은 ' + nx.short : '');
   }
   function phaseLine(s, fix) {
     if (s && s.phase === 'approval') return 'GitHub에 올렸어요 · 승인 기다림';
@@ -689,7 +689,7 @@
     if (flowId === 'dev') {
       // 요구사항(SRS)이 없는 건은 Spec 이 있어도 센 수에 넣지 않고, 있으면 따로 알린다(#837).
       var noReq = v.noReqCount > 0 ? ' · 요구사항 없는 건 ' + v.noReqCount + '개(요구사항 먼저)' : '';
-      return v.specReady === 0 ? { tone: 'dim', text: 'Spec 있는 건 없음 — ' + (noReq ? '요구사항 없는 건 ' + v.noReqCount + '개, 요구사항 먼저' : '개발 Spec 먼저') }
+      return v.specReady === 0 ? { tone: 'dim', text: 'Spec 있는 건 없음 · ' + (noReq ? '요구사항 없는 건 ' + v.noReqCount + '개, 요구사항 먼저' : '개발 Spec 먼저') }
         : { tone: '', text: 'Spec 있는 건 ' + v.specReady + '개' + noReq };
     }
     if (flowId === 'spec') return v.need.length ? { tone: 'hot', text: '할 차례 ' + v.need[0].label + (v.needCount > 1 ? ' 외 ' + (v.needCount - 1) + '건' : '') } : null;

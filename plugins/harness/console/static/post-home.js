@@ -104,10 +104,10 @@
       var s = it.s;
       if (it.kind !== 'turn') {
         var cant = it.kind === 'unk';
-        return { q: cant ? '검사를 못 해서 멈췄어요 — 통과도 실패도 아니에요' : '하네스 검사가 막았어요 — 고친 뒤 이어서 해요', href: '/s/' + encodeURIComponent(s.id), verb: '가서 보기' };
+        return { q: cant ? '검사를 못 해서 멈췄어요. 통과도 실패도 아니에요' : '하네스 검사가 막았어요. 고친 뒤 이어서 해요', href: '/s/' + encodeURIComponent(s.id), verb: '가서 보기' };
       }
       var pend = it.pend, r = pend && pend.r, k = r && kit.kindOf(r);
-      if (it.fix) return { q: 'PR #' + s.flowPr.number + ' 의 자동 검사가 실패했어요 — 고친 뒤 다시 올려요', href: '/s/' + encodeURIComponent(s.id), verb: '가서 고치기' };
+      if (it.fix) return { q: 'PR #' + s.flowPr.number + ' 의 자동 검사가 실패했어요. 고친 뒤 다시 올려요', href: '/s/' + encodeURIComponent(s.id), verb: '가서 고치기' };
       if (inline && it.stampRid) { var sq = qc.inlineQuestion(it.stampRid); if (sq) return { node: sq }; }
       if (it.stampRid && !pend) return { q: PL.stampedLine(it.stampDecision), href: '/s/' + encodeURIComponent(s.id), verb: '세션 보기' };  // 도장이 잠깐 남은 카드(메모에는 폼이 없다). 카드에 찍힌 도장 글자로 말한다
       if (inline && pend && r && k === 'question') {
