@@ -4,7 +4,7 @@
 
   /* ---------- 작은 도구 ---------- */
   var UI = window.UI, h = UI.h, add = UI.add;  // h·icon 은 ui.js 로 옮겼다(동작 같게)
-  var Button = UI.Button, ButtonGroup = UI.ButtonGroup, IconButton = UI.IconButton;
+  var NoticeBubble = UI.NoticeBubble, Button = UI.Button, ButtonGroup = UI.ButtonGroup, IconButton = UI.IconButton;
   var Option = UI.Option, Segmented = UI.Segmented, Switch = UI.Switch, Radio = UI.Radio, RowButton = UI.RowButton;  // 선택 컨트롤(R-STATE-1)
   var Row = UI.Row, EmptyState = UI.EmptyState, Loading = UI.Loading, ErrorState = UI.ErrorState, Notice = UI.Notice;
   function withKids(el) { for (var i = 1; i < arguments.length; i++) add(el, arguments[i]); return el; }  // 컴포넌트가 돌려준 요소에 안쪽 조각을 붙인다
@@ -879,18 +879,18 @@
     var btn = IconButton({ icon: 'bell', label: btnName, size: 40, legacy: 'nb-btn', attrs: { 'aria-haspopup': 'dialog' },
       onClick: function (e) { openNotices(null, e.currentTarget); },
       children: n ? h('i', { class: 'nb-dot', 'aria-hidden': 'true', 'data-color-role': top.tone, 'data-count': post ? (n > 99 ? '99+' : String(n)) : null }) : null });  // 건수는 ::after 로 그려 단추에 글자가 남지 않게(아이콘 단추)
-    var say = null, later = null;
+    var bub;
     if (it && post) {
       // 알림이 모두 몇 건인지는 바로 옆 알림 단추의 숫자 한 곳에만 있다. 전에는 말풍선에도 「+N」(= 그 수 − 1, 「나중에」 로 접은 알림까지 셈)이 나란히 있었다
-      say = withKids(Button({ variant: 'secondary', legacy: 'nb-say', attrs: { title: it.word + (it.text ? ' · ' + it.text : '') + ' · 눌러서 열기' }, onClick: open }),
-        h('i', { class: 'nb-ic', 'aria-hidden': 'true' }, icon(it.icon, 14)), h('b', { class: 'nb-kind', text: it.word }), it.text ? h('span', { class: 'nb-line', text: it.text }) : null,
-        h('i', { class: 'nb-go', 'aria-hidden': 'true' }, icon('chev', 14)));
-      later = Button({ variant: 'secondary', size: 'sm', legacy: 'nb-x', text: '닫기', attrs: { 'aria-label': '이 알림 나중에 보기: ' + NB_LATER, title: NB_LATER }, onClick: dismissBubble });
+      bub = NoticeBubble({ legacy: 'nb-bubble', role: it.tone, kind: it.kind, mainLegacy: 'nb-say', mainAttrs: { title: it.word + (it.text ? ' · ' + it.text : '') + ' · 눌러서 열기' }, onOpen: open,
+        mainKids: [h('i', { class: 'nb-ic', 'aria-hidden': 'true' }, icon(it.icon, 14)), h('b', { class: 'nb-kind', text: it.word }), it.text ? h('span', { class: 'nb-line', text: it.text }) : null,
+          h('i', { class: 'nb-go', 'aria-hidden': 'true' }, icon('chev', 14))],
+        closeLegacy: 'nb-x', closeText: '닫기', closeLabel: '이 알림 나중에 보기: ' + NB_LATER, closeTitle: NB_LATER, onClose: dismissBubble });
     } else if (it) {
-      say = withKids(Button({ variant: 'secondary', legacy: 'nb-say', attrs: { title: it.line }, onClick: open }), h('span', { text: it.line }));
-      later = IconButton({ icon: 'close', label: '닫기', size: 32, legacy: 'nb-x', attrs: { 'aria-label': '이 알림 나중에 보기: ' + NB_LATER, title: NB_LATER }, onClick: dismissBubble });
-    }
-    return h('span', { class: 'nb-host' }, btn, h('div', { class: 'nb-bubble', role: 'status', hidden: !it, 'data-color-role': it ? it.tone : null, 'data-kind': it ? it.kind : null }, say, later));
+      bub = NoticeBubble({ legacy: 'nb-bubble', role: it.tone, kind: it.kind, mainLegacy: 'nb-say', mainAttrs: { title: it.line }, onOpen: open, mainKids: [h('span', { text: it.line })],
+        closeLegacy: 'nb-x', closeLabel: '이 알림 나중에 보기: ' + NB_LATER, closeTitle: NB_LATER, onClose: dismissBubble });
+    } else bub = NoticeBubble({ legacy: 'nb-bubble', hidden: true });
+    return h('span', { class: 'nb-host' }, btn, bub);
   }
   function limitEl() {
     var lv = window.BHNotice.limitView(limits.windows, Date.now(), limits.failed);

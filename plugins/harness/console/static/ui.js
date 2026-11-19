@@ -447,16 +447,37 @@
     return el;
   }
 
+  /* NoticeBubble({ role, kind, mainKids, mainLegacy, mainAttrs, onOpen, closeText, closeLabel, closeTitle, onClose, legacy }): 알림 말풍선(쪼갠 버튼).
+     바깥 data-ui="bubble" 하나 안에 왼쪽 열기(data-ui="bubble-main")와 오른쪽 닫기(data-ui="bubble-close")가 붙는다. 선택 컨트롤처럼 버튼과 다른 계열이라
+     ui-btn 을 달지 않는다(버튼 모양 규칙 R-BTN-1·3·4·6 밖, 말풍선 규격은 UI_RULES 「알림 말풍선」). closeText 가 없으면 닫기는 close 아이콘이다(Sauce). */
+  function noticeBubble(o) {
+    o = o || {};
+    if (o.hidden) return h('div', { class: cls(o.legacy) || null, 'data-ui': 'bubble', role: 'status', hidden: true });  // 알림이 없을 때는 말풍선 자리(role=status)만 둔다
+    var main = h('button', { type: 'button', class: cls(o.mainLegacy) || null, 'data-ui': 'bubble-main' });
+    setAttrs(main, o.mainAttrs);
+    (function flat(c) { if (Array.isArray(c)) c.forEach(flat); else if (c) main.appendChild(c); })(o.mainKids);
+    if (typeof o.onOpen === 'function') main.addEventListener('click', o.onOpen);
+    var close = null;
+    if (o.onClose || o.closeText) {
+      if (!o.closeLabel) problem('NoticeBubble: closeLabel(aria-label)이 필요해요');
+      close = h('button', { type: 'button', class: cls(o.closeLegacy) || null, 'data-ui': 'bubble-close', 'aria-label': o.closeLabel || null, title: o.closeTitle || null });
+      if (o.closeText) close.appendChild(document.createTextNode(o.closeText)); else close.appendChild(icon('close', 14));
+      if (typeof o.onClose === 'function') close.addEventListener('click', o.onClose);
+    }
+    var el = h('div', { class: cls(o.legacy) || null, 'data-ui': 'bubble', role: 'status', 'data-color-role': o.role || null, 'data-kind': o.kind || null }, main, close);
+    return el;
+  }
+
   var UI = {
     h: h, add: add, icon: icon, ICON_MEANINGS: ICON_MEANINGS,
     button: button, buttonGroup: buttonGroup, iconButton: iconButton, row: row, stack: stack, chip: chip,
     input: input, textarea: textarea, select: select, dialog: dialog,
     emptyState: emptyState, loading: loading, errorState: errorState, notice: notice,
-    title: title, option: optionBtn, rowButton: rowButton, segmented: segmented, switchBtn: switchBtn, radio: radio
+    title: title, noticeBubble: noticeBubble, option: optionBtn, rowButton: rowButton, segmented: segmented, switchBtn: switchBtn, radio: radio
   };
   UI.Button = button; UI.ButtonGroup = buttonGroup; UI.IconButton = iconButton; UI.Row = row; UI.Stack = stack; UI.Chip = chip;
   UI.Input = input; UI.Textarea = textarea; UI.Select = select; UI.Dialog = dialog;
   UI.EmptyState = emptyState; UI.Loading = loading; UI.ErrorState = errorState; UI.Notice = notice;
-  UI.Title = title; UI.Option = optionBtn; UI.RowButton = rowButton; UI.Segmented = segmented; UI.Switch = switchBtn; UI.Radio = radio;
+  UI.Title = title; UI.NoticeBubble = noticeBubble; UI.Option = optionBtn; UI.RowButton = rowButton; UI.Segmented = segmented; UI.Switch = switchBtn; UI.Radio = radio;
   window.UI = UI;
 })();

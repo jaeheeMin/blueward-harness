@@ -890,6 +890,18 @@ function extra() {
       padL: parseFloat(s.paddingLeft) + (inn ? parseFloat(si.paddingLeft) : 0), padR: parseFloat(s.paddingRight) + (inn ? parseFloat(si.paddingRight) : 0), radius: parseFloat(s.borderTopLeftRadius), fs: parseFloat(si.fontSize), ff: si.fontFamily.split(',')[0].replace(/["']/g, '').trim(),
       bw: parseFloat(s.borderTopWidth), name: inn ? accName(inn) : '', hasPlaceholder: !!(inn && inn.getAttribute('placeholder') != null), required: false, invalid: '', hidden: false, inDialog: !!b.closest('[role=dialog],.nb-dialog,.modal') });
   });
+  // 알림 말풍선(data-ui=bubble, Cozy 쪼갠 버튼): 높이·두 부분 겹침·구분선. Sauce 에선 규격 밖이라 재지 않는다
+  out.bubbles = [];
+  if (document.documentElement.getAttribute('data-theme') === 'post') Array.prototype.forEach.call(document.querySelectorAll('[data-ui=bubble]'), function (b) {
+    if (!vis(b)) return;
+    var m = b.querySelector('[data-ui=bubble-main]'), c = b.querySelector('[data-ui=bubble-close]'), r = b.getBoundingClientRect(), bs = cs(b);
+    var mr = m ? m.getBoundingClientRect() : null, cr = c ? c.getBoundingClientRect() : null;
+    var ov = mr && cr ? Math.max(0, Math.min(mr.right, cr.right) - Math.max(mr.left, cr.left)) : 0;
+    var cb = c ? cs(c) : null, mb = m ? cs(m) : null;
+    out.bubbles.push({ sel: sel(b), h: Math.round(r.height * 10) / 10, bw: parseFloat(bs.borderTopWidth) || 0, overlap: Math.round(ov * 10) / 10, hasClose: !!c,
+      closeH: cr ? Math.round(cr.height * 10) / 10 : 0, closeTop: cr ? Math.round(cr.top) : null, closeBorder: cb ? parseFloat(cb.borderLeftWidth) || 0 : 0,
+      btnLike: !!(b.querySelector('.ui-btn') || (mb && (parseFloat(mb.borderTopWidth) > 0 || mb.boxShadow !== 'none')) || (cb && (parseFloat(cb.borderTopWidth) > 0 || cb.boxShadow !== 'none'))) });
+  });
   // 도구 줄(data-ui=toolbar): 줄바꿈·정렬·간격
   out.toolbars = [];
   Array.prototype.forEach.call(document.querySelectorAll('[data-ui=toolbar]'), function (b) {

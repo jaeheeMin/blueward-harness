@@ -141,13 +141,18 @@ def _selctl(r) -> bool:
     return (r.get("selUi") or r.get("dataUi")) in SEL_UI or r.get("dataUi") == "segmented"
 
 
+def _bubble(r) -> bool:
+    """알림 말풍선(쪼갠 버튼)의 열기·닫기 부분(data-ui=bubble-main·bubble-close). 버튼 규칙(R-BTN-1·3·4·6)이 아니라 말풍선 규격으로 본다."""
+    return (r.get("dataUi") or "") in ("bubble-main", "bubble-close")
+
+
 def _is_tab_like(r) -> bool:
     return bool(re.search(r"tab|seg|kind|radio|swrow|(^|\s)row(\s|$)|nb-x|fold-btn", r.get("cls", "")))
 
 
 def _action(r, header_ok=True) -> bool:
     """모양·그룹 판정 대상인 동작 버튼(아이콘·카드형·분할 탭 제외)."""
-    if _selctl(r) or r.get("iconOnly") or r.get("card") or r.get("pattern") == "segmented-fill" or _is_tab_like(r):
+    if _selctl(r) or _bubble(r) or r.get("iconOnly") or r.get("card") or r.get("pattern") == "segmented-fill" or _is_tab_like(r):
         return False
     return header_ok or r.get("region") not in ("header", "nav")
 
@@ -200,6 +205,20 @@ def _label(g) -> str:
 # ---------------------------------------------------------------- 버튼
 def r_btn_1(m) -> list[V]:
     out = []
+    for b in (m.get("extra") or {}).get("bubbles") or []:  # 알림 말풍선(쪼갠 버튼): 높이 40(버튼 md 와 같게), 열기·닫기 두 부분이 겹치지 않음, 닫기 쪽에 구분선
+        bad = []
+        if abs(b["h"] - 40) > 0.6:
+            bad.append(f"말풍선 높이 {b['h']:g} (40)")
+        if b.get("overlap", 0) > 0.5:
+            bad.append(f"열기·닫기 두 부분이 {b['overlap']:g}px 겹침")
+        if b.get("closeTop") is not None and abs(b["closeH"] - b["h"] + 2 * b["bw"]) > 1:
+            bad.append(f"닫기 부분 높이 {b['closeH']:g} 가 말풍선 안쪽 높이와 다름")
+        if b.get("closeBorder", 0) <= 0 and b.get("hasClose"):
+            bad.append("닫기 부분 왼쪽 구분선 없음")
+        if b.get("btnLike"):
+            bad.append("열기·닫기 부분에 버튼(.ui-btn) 테두리·그림자가 따로 있음")
+        for x in bad:
+            out.append(V("R-BTN-1", b["sel"], x, f"알림 말풍선: {x}"))
     for r in _rows(m):
         if not _action(r) or r.get("linklike") and not r.get("variant"):
             continue
@@ -419,7 +438,7 @@ def r_btn_5(m) -> list[V]:
         by_group[r["group"]].append(r)
     for gid, g in by_group.items():
         for r in g:
-            if _selctl(r) or r.get("iconOnly") or r.get("region") in ("header", "nav") or r.get("pattern") == "segmented-fill":
+            if _selctl(r) or _bubble(r) or r.get("iconOnly") or r.get("region") in ("header", "nav") or r.get("pattern") == "segmented-fill":
                 continue
             if r.get("linklike") and r["tag"] == "button":
                 peers = [x for x in g if x is not r and not x.get("linklike") and not x.get("iconOnly")]
