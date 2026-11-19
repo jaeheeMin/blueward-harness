@@ -74,6 +74,9 @@ function buttons() {
   function classPrimary(e) { return /(^|[\s_-])(pri|primary|go|cta|accent|acc|dark|main|ok|submit)([\s_-]|$)/i.test(e.getAttribute('class') || ''); }
   function region(e) {
     if (e.closest('dialog,[role=dialog],.modal,.overlay')) return 'dialog';
+    // 되돌릴 수 없는 일의 승인 카드(data-risk=irreversible, 알림 말풍선의 .nb-warn 카드)는 그 자체가 확인 단계다(R-DIALOG-2)
+    if (e.closest('[data-risk=irreversible]')) return 'confirm';
+    var cardC = e.closest('.nb-bubble, .bad'); if (cardC && cardC.querySelector('.nb-warn')) return 'confirm';
     if (e.closest('header')) return 'header';
     if (e.closest('aside')) return 'aside';
     if (e.closest('nav')) return 'nav';
@@ -133,7 +136,7 @@ function buttons() {
     var n = P.previousElementSibling; while (n && (!vis(n) || n.getBoundingClientRect().height < 1)) n = n.previousElementSibling;
     if (!n) return null;
     var q = n.getBoundingClientRect(), r = P.getBoundingClientRect();
-    return { gap: Math.round((r.top - q.bottom) * 10) / 10, right: Math.round((q.right - parseFloat(getComputedStyle(n).paddingRight || 0)) * 10) / 10, w: Math.round(q.width) };  // right: 이웃의 내용 오른쪽 끝(안쪽 여백 뺀 것)
+    return { gap: Math.round((r.top - q.bottom) * 10) / 10, right: Math.round(q.right * 10) / 10, rightIn: Math.round((q.right - parseFloat(getComputedStyle(n).paddingRight || 0)) * 10) / 10, w: Math.round(q.width) };  // right: 이웃의 border-box 오른쪽 끝(안쪽 여백을 빼면 같은 영역 끝에 맞춘 묶음이 어긋나 보인다)
   }
   function linklike(b, c) {
     var noBg = bgAlpha(b) < 0.1 && !(hasBgImg(b)), noBorder = parseFloat(c.borderTopWidth) === 0 && parseFloat(c.borderBottomWidth) === 0 && parseFloat(c.borderLeftWidth) === 0;
@@ -542,6 +545,7 @@ function visual() {
   }
   function isChip(e) {
     if (e.getAttribute && e.getAttribute('data-ui') === 'badge') return false;  // 상태 기호·개수 배지는 칩이 아니라 R-BADGE-1 로 본다
+    if (e.getAttribute && e.getAttribute('role') === 'status' && e.tagName === 'P') return false;  // 상태 안내 글 줄(role=status 문단)은 칩이 아니라 글이다
     if (e.getAttribute && e.getAttribute('data-ui') === 'chip') return true;
     if (e.getAttribute && /^(option|segment|switch|radio|row-button)$/.test(e.getAttribute('data-ui') || '')) return false;  // 선택 컨트롤은 칩이 아니라 R-STATE-1 로 본다(옛 class 이름이 chip 이어도)
     var cl = (typeof e.className === 'string' ? e.className : '').split(/\s+/);
@@ -689,6 +693,7 @@ function visual() {
       var heur = false;
       if (visSet.get(e) && !isChip(e) && !inter && /^(span|i|b|em|small|div|strong|label)$/.test(tag) && short.length >= 1 && short.length <= 16 && r.height >= 14 && r.height <= 34 && r.width <= 220 && /^inline/.test(s.display) || (visSet.get(e) && !isChip(e) && !inter && /^(span|i|b|em|small|strong)$/.test(tag) && short.length >= 1 && short.length <= 16 && r.height >= 14 && r.height <= 34 && r.width <= 220)) {
         var hb = parse(s.backgroundColor), hs = sideInfo(s).filter(Boolean).length;
+        if (/^\d{1,2}$/.test(short) && Math.abs(r.width - r.height) < 1) hb = null, hs = 0;  // 숫자 하나뿐인 정사각 원(흐름 단계 번호)은 칩이 아니라 번호 표시다
         heur = (hb && hb[3] >= 0.05 && parseFloat(s.borderTopLeftRadius) >= 4) || (hs >= 3 && parseFloat(s.borderTopLeftRadius) >= 4);
       }
       var asChip = visSet.get(e) && (isChip(e) || heur) && r.width >= 2 && !e.closest('[data-ui=badge]');
@@ -742,7 +747,8 @@ function visual() {
     var r = e.getBoundingClientRect(), s = getComputedStyle(e);
     if (r.width < 2 || r.height < 2) return;
     var t = (e.textContent || '').replace(/\s+/g, ' ').trim(), bg = parse(s.backgroundColor);
-    out.badge.push({ sel: sel(e), text: t.slice(0, 12), kind: /^\d+\+?$/.test(t) ? 'count' : 'status', w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, radius: parseFloat(s.borderTopLeftRadius), fs: parseFloat(s.fontSize), fw: s.fontWeight,
+    var pc = function (ps) { var c = getComputedStyle(e, ps).content; return c && c !== 'none' && c !== 'normal' && c !== '""' && c !== "''"; };
+    out.badge.push({ sel: sel(e), text: t.slice(0, 12), kind: (t === '' && !pc('::before') && !pc('::after')) ? 'dot' : (/^\d+\+?$/.test(t) ? 'count' : 'status'), w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, radius: parseFloat(s.borderTopLeftRadius), fs: parseFloat(s.fontSize), fw: s.fontWeight,
       color: fmtc(parse(s.color)), bg: bg && bg[3] > 0 ? fmtc(bg) : 'none' });
   });
   out.meta.maxDepth = maxDepth; out.meta.deepSel = deepSel;

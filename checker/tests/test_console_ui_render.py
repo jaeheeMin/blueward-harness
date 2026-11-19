@@ -557,3 +557,51 @@ def test_console_ui_render_has_no_violations(tmp_path):
     _browser_or_skip()
     p = subprocess.run([sys.executable, "-m", "checker.tests.console_ui.check", "--json", str(tmp_path / "out.json")], cwd=str(REPO), capture_output=True, text=True, timeout=1800)
     assert p.returncode == 0, (p.stdout[-3000:] + p.stderr[-500:])
+
+
+# ---------------------------------------------------------------- w5tool 오판 바로잡기
+def _chip(**kw):
+    c = {"sel": "span.tag", "how": "class", "sample": "통과", "padding": "0px 8px", "radius": "999px", "h": 24, "fs": 12, "fw": "600"}
+    c.update(kw)
+    return c
+
+
+def test_chip_1_two_value_padding_reads_left_right_correctly():
+    assert rules.r_chip_1(_m(visual={"chip": [_chip()]})) == []
+    assert rules.r_chip_1(_m(visual={"chip": [_chip(padding="0px 12px")]}))
+    assert rules._pads("0px 8px") == [0, 8, 0, 8] and rules._pads("1px 2px 3px") == [1, 2, 3, 2]
+
+
+def test_btn_3_above_neighbor_uses_border_box_right():
+    a, b = _btn("a", x=0, variant="secondary"), _btn("b", x=88, variant="primary")
+    gr = 168.0
+    for r in (a, b):
+        r.update(groupUi="button-group", above={"gap": 16.0, "right": gr, "w": 600})
+    assert rules.r_btn_3(_m([a, b])) == []
+
+
+def test_dialog_2_danger_inside_irreversible_confirm_card_passes():
+    r = _btn("이번만 지우기", variant="danger", region="confirm")
+    assert rules.r_dialog_2(_m([r])) == []
+    r2 = _btn("이번만 지우기", variant="danger", region="main")
+    assert rules.r_dialog_2(_m([r2]))
+
+
+def test_badge_1_dot_is_a_circle_of_8_to_16_without_text():
+    ok = _badge(kind="dot", text="", w=12, h=12, fs=14, fw="400")
+    assert rules.r_badge_1(_m(visual={"badge": [ok]})) == []
+    assert rules.r_badge_1(_m(visual={"badge": [dict(ok, w=20, h=20)]}))
+    assert rules.r_badge_1(_m(visual={"badge": [dict(ok, w=12, h=10)]}))
+    assert rules.r_badge_1(_m(visual={"badge": [dict(ok, radius=2)]}))
+
+
+def test_btn_3_group_aligned_to_neighbor_content_edge_also_passes():
+    a, b = _btn("a", x=0, variant="secondary"), _btn("b", x=88, variant="primary")
+    for r in (a, b):
+        r.update(groupUi="button-group", above={"gap": 16.0, "right": 184.0, "rightIn": 168.0, "w": 600})
+    assert rules.r_btn_3(_m([a, b])) == []
+
+
+def test_badge_1_status_symbol_drawn_by_pseudo_element_is_not_a_dot():
+    # 글자 없이 ::before 로 기호를 그리는 18px 원은 상태 기호다(measure.js 가 kind=status 로 보냄)
+    assert rules.r_badge_1(_m(visual={"badge": [_badge(text="")]})) == []
