@@ -844,7 +844,7 @@
           secs.push(h('section', { class: 'dm-sec' }, h('h3', { text: '버전 이력' }),
             h('ol', { class: 'vers' }, items.map(function (v, i) {
               var vl = L.docLabel(v.path), tx = [when(v.mtime), v.chip ? v.chip.text : ''].filter(Boolean).join(' · ');
-              return h('li', { class: i === 0 ? 'on' : '', 'aria-current': i === 0 ? 'true' : null }, h('b', { text: vl.ver ? 'v' + vl.ver : kit.baseName(v.path) }), tx ? h('span', { text: tx }) : null);
+              return h('li', { 'aria-current': i === 0 ? 'true' : null }, h('b', { text: vl.ver ? 'v' + vl.ver : kit.baseName(v.path) }), tx ? h('span', { text: tx }) : null);
             }))));
         }
         if (L.isFormOutput(f) && /\.xlsx$/i.test(f.path)) {  // 문서 검사: 양식 칸을 세어 본 결과(고객 양식 xlsx 만)
