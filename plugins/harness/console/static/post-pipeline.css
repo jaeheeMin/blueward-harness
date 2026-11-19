@@ -30,6 +30,7 @@
 :root[data-theme="post"] .po-pl-req.turn[data-color-role="err"], :root[data-theme="post"] .po-pl-req.blocked { border-color: color-mix(in srgb, var(--st-fail) 60%, transparent); }
 :root[data-theme="post"] .po-pl-req > .po-st { grid-row: span 2; }
 :root[data-theme="post"] .po-pl-req > .po-st-idle { border: var(--line-w-2) solid var(--line2); }
+:root[data-theme="post"] .po-pl-req > .po-st-idle::after { content: ""; width: 7px; height: 7px; border-radius: var(--r-pill); box-sizing: border-box; border: var(--line-w-2) solid var(--muted); }  /* 쉬는 중 기호: 범례(.po-sum)와 같은 안쪽 빈 점 */
 :root[data-theme="post"] .po-pl-rid { font: var(--t-caption-size) var(--font); color: var(--muted); overflow-wrap: anywhere; }
 :root[data-theme="post"] .po-pl-t { grid-column: 2; font-weight: var(--t-subheading-weight); font-size: var(--t-subheading-size); line-height: var(--t-subheading-lh); overflow-wrap: anywhere; }
 :root[data-theme="post"] .po-pl-kind { grid-column: 2; justify-self: start; display: inline-flex; align-items: center; height: 18px; padding: 0 var(--s-2); border-radius: var(--r-pill); background: var(--surface); color: var(--sec); font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); }

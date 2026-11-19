@@ -43,6 +43,8 @@
   --c-scrim: rgba(36,48,74,.4);
   /* 어두운 판(남색 질문 카드 따위) 위 글자: 낮밤 같은 밝은 값 */
   --c-inverse-fg: #D5DBE8; --c-inverse-fg-muted: #C9D0E0; --c-inverse-fg-strong: #FFFFFF;
+  /* 어두운 판 위 버튼(R-BTN-1 어두운 표면 위 변형): 주 = 크림 채움 + 남색 글자, 보조 = 투명 + 크림 선 + 크림 글자 */
+  --c-inv-btn-fill: #FFFCF6; --c-inv-btn-on: #24304A; --c-inv-btn-hover: #FFF3C8; --c-inv-btn-ghost-hover: rgba(255,252,246,.16);
 
   /* 여백(4px 스케일) */
   --s-0: 0; --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px;
@@ -95,6 +97,7 @@
   --c-text: #F3EEE3; --c-text-2: #CFC8B8; --c-text-muted: #9CA3B5;
 
   --c-scrim: rgba(8,11,18,.6);
+  --c-inv-btn-fill: #F3EEE3; --c-inv-btn-on: #161B27; --c-inv-btn-hover: #FFFFFF; --c-inv-btn-ghost-hover: rgba(243,238,227,.16);
   --sh-card: none;
   --sh-pop: 0 1px 0 #2A3245, 0 14px 28px -14px rgba(0,0,0,.6);
   --c-shadow-solid: #0A0D14;
