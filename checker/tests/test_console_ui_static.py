@@ -1,7 +1,7 @@
 """웹 콘솔 UI 규칙 정적 검사(scripts/check_console_ui.py)의 시험.
 
 규칙마다 어긴 조각과 지킨 조각으로 판정을 확인하고, UI_RULES.md 와 스크립트의 규칙 번호가 같은지 본다.
-마지막 시험은 저장소 전체가 위반 0 이라는 것이다. UI 규칙을 적용하는 동안은 실패하므로 xfail 로 둔다.
+마지막 시험은 저장소 전체가 위반 0 이라는 것이다.
 """
 from __future__ import annotations
 
@@ -426,7 +426,6 @@ def test_cli_missing_rule_in_md_is_meta2(tmp_path, capsys):
 
 
 # ---------------------------------------------------------------- 저장소 전체
-@pytest.mark.xfail(strict=False, reason="UI 규칙 적용 중 — 끝나면 xfail 을 뗀다")
 def test_repository_has_no_violations():
     res = cu.run(str(ROOT))
     assert res["errors"] == []
