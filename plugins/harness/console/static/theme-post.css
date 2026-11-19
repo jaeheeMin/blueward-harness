@@ -449,8 +449,8 @@
 :root[data-theme="post"] .po-foot { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); align-items: start; gap: var(--s-5); }
 :root[data-theme="post"] .po-foot > :empty { display: none; }
 :root[data-theme="post"] .po-mini { padding: var(--s-5) var(--s-5); }
-:root[data-theme="post"] .po-mini > .eb:first-child { font-family: var(--font); font-size: var(--t-heading-size); font-weight: var(--t-heading-weight); letter-spacing: 0; text-transform: none; color: var(--lightink); line-height: var(--t-heading-lh); }
-:root[data-theme="post"] .po-prslot .lt > .eb:first-child { font-family: var(--font); font-size: var(--t-heading-size); font-weight: var(--t-heading-weight); letter-spacing: 0; text-transform: none; color: var(--lightink); line-height: var(--t-heading-lh); }
+:root[data-theme="post"] .po-mini > .eb:first-child { font-family: var(--font); font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); letter-spacing: 0; text-transform: none; color: var(--lightink); line-height: var(--t-subheading-lh); }
+:root[data-theme="post"] .po-prslot .lt > .eb:first-child { font-family: var(--font); font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); letter-spacing: 0; text-transform: none; color: var(--lightink); line-height: var(--t-subheading-lh); }
 :root[data-theme="post"] .po-prslot .lt { gap: var(--s-2); padding: 0; border: 0; background: none; box-shadow: none; }  /* 바깥 판(.po-mini)이 이미 판이라 안쪽 .lt 는 판 모양을 벗는다 */
 :root[data-theme="post"] .po-prslot a.lm, :root[data-theme="post"] .approvals a.lm { color: var(--lightink); text-decoration: underline; text-underline-offset: 3px; }  /* 승인할 PR·검토 요청 줄(세션이 없을 때 따로 선 승인 칸 포함)은 GitHub 링크인데 흐린 글자뿐이라 눌리는 줄로 안 보였다 — Post 의 다른 글자 링크(건너뛰기·되돌리기)처럼 밑줄 */
 :root[data-theme="post"] .po-foot .wn, :root[data-theme="post"] .po-rest > .wn-slot .wn { margin: 0; border: var(--line-w) solid var(--bd); background: var(--paper); color: var(--lightink); box-shadow: var(--sh-card); }
@@ -864,7 +864,7 @@
 :root[data-theme="post"] .po-nwrap { display: grid; gap: var(--s-5); min-width: 0; }
 :root[data-theme="post"] .po-nwrap .po-launch, :root[data-theme="post"] .po-launch { gap: var(--s-3); padding: var(--s-3); border: var(--line-w) solid var(--c-line-strong); border-radius: var(--r-md); }
 :root[data-theme="post"] .po-launch .assist-wrap { display: block; }
-:root[data-theme="post"] .po-launch #brief { min-height: 84px; padding: var(--s-2) var(--s-1); border: 0; background: transparent; font-size: var(--t-body-size); line-height: var(--t-body-lh); border-radius: 0; resize: none; outline: none; box-shadow: none; }
+:root[data-theme="post"] .po-launch #brief { min-height: 84px; padding: var(--s-2) 0; border: 0; background: transparent; font-size: var(--t-body-size); line-height: var(--t-body-lh); border-radius: 0; resize: none; outline: none; box-shadow: none; }
 :root[data-theme="post"] .po-launch #brief::placeholder { color: var(--c-neutral-fg-muted); }
 :root[data-theme="post"] .po-compbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
 :root[data-theme="post"] .po-compbar .sp { flex: 1 1 0; }
