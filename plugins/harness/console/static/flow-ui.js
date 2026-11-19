@@ -172,7 +172,7 @@
       var closed = postTheme() && String(pr.state || '').toUpperCase() === 'CLOSED';
       return h('div', { class: 'q prcard' + (failed ? ' blocked' : unsure ? ' unsure' : ''), 'data-pr-card': '1' },
         failed ? chipOf('fail', '✕ 막힘', null, 'tagx fail') : unsure ? chipOf('unk', '? 확인 못 함', null, 'tagx unk') : null,
-        closed ? h('span', { class: 'sub', text: '이 검토 요청(PR)은 합쳐지지 않고 닫혔어요. GitHub 에서 다시 열거나 새로 올려야 넘어가요.' })
+        closed ? h('span', { class: 'sub', text: '이 PR은 머지되지 않고 닫혔어요. GitHub 에서 다시 열거나 새로 올려야 넘어가요.' })
           : failed ? h('span', { class: 'sub', text: '자동 검사가 잘못을 찾았어요. 고쳐서 다시 올려야 넘어가요.' }) : unsure ? h('span', { class: 'sub', text: '검사 결과를 못 읽었어요. 통과도 실패도 아니에요.' }) : null,
         h('div', { class: 'qh' }, h('b', { text: label })),
         lines.map(function (ln) {
@@ -189,7 +189,7 @@
     // 도구 하나를 실행하고 사람이 읽을 결과 글을 돌려준다.
     function runTool(s, toolId, name) {
       if (toolId === 'reload') {
-        return api('POST', '/api/sessions/' + sid(s) + '/reload', {}).then(function (d) { return L.reloadResult(d); }, function (e) { return failText(e, '다시 불러오기'); });
+        return api('POST', '/api/sessions/' + sid(s) + '/reload', {}).then(function (d) { return L.reloadResult(d); }, function (e) { return failText(e, '다시 적용하기'); });
       }
       return runSkill(s, toolId).then(function () {
         if (toolId === 'update') { updatePressed = true; notifyStrip(); }
@@ -217,14 +217,14 @@
         clear(strip);
         if (!info) return;
         strip.appendChild(UI.Row({ children: [h('span', { text: info.text + ' · ' }),
-          UI.Button({ variant: 'secondary', size: 'sm', legacy: 'btn sm ui-row-end', text: '모두 다시 불러오기', onClick: reloadAll })] }));
+          UI.Button({ variant: 'secondary', size: 'sm', legacy: 'btn sm ui-row-end', text: '모두 다시 적용하기', onClick: reloadAll })] }));
       }
       function reloadAll() {
         say('모두 다시 불러오는 중이에요.');
         api('POST', '/api/reload-all', {}).then(function (d) {
           updatePressed = false; notifyStrip();
           say(d && d.queued ? '지금 하는 일이 끝나면 다시 불러올게요.' : '돌고 있는 세션을 다시 불러왔어요.');
-        }, function (e) { say(failText(e, '모두 다시 불러오기')); });
+        }, function (e) { say(failText(e, '모두 다시 적용하기')); });
       }
       function paint() {
         var ctx = getCtx(), s = ctx.session;
@@ -469,7 +469,7 @@
             var title = main ? L.nextBase(first.label || main.label) + ' · 새 세션에서 시작하길 권해요' : '다음에 이어서 할 일을 골라 주세요';
             box.appendChild(h('span', { class: 'eb', text: '다음 일' }));
             box.appendChild(h('b', { text: title }));
-            box.appendChild(h('p', { class: 'sub', 'data-memory': mem.kind, text: (mem.kind === 'pct' ? '이 세션이 기억을 ' + mem.pct + '% 썼어요. ' : mem.kind === 'tokens' ? '이 세션이 기억을 ' + mem.words + ' 썼어요(%는 확인 못 함). ' : '')
+            box.appendChild(h('p', { class: 'sub', 'data-memory': mem.kind, text: (mem.kind === 'pct' ? '이 세션이 컨텍스트를 ' + mem.pct + '% 썼어요. ' : mem.kind === 'tokens' ? '이 세션이 컨텍스트를 ' + mem.words + ' 썼어요(%는 확인 못 함). ' : '')
               + '새로 시작하면 앞 대화를 다시 읽지 않아 더 빠르고 정확해요.' }));
             if (main) {
               var hand = h('div', { class: 'handoff-list', 'data-handoff-list': '1' }, h('span', { class: 'eb', text: '새 세션에 넘길 것' }));
@@ -771,7 +771,7 @@
             }
           });
         });
-        box.appendChild(h('span', { class: 'dnote', text: '안 올림 = 내 PC에만 · 승인 기다림 = 검토 요청 중 · 합쳐짐 = 팀 공용본' + (unsure ? ' · 확인 못 함 = 알 수 없음' : '') }));
+        box.appendChild(h('span', { class: 'dnote', text: '안 올림 = 내 PC에만 · 승인 기다림 = PR 검토 중 · 머지됨 = 팀 공용본' + (unsure ? ' · 확인 못 함 = 알 수 없음' : '') }));
         return box;
       }
 
@@ -1129,7 +1129,7 @@
         clear(el); clear(line); clear(tail); clear(grid);
         el.hidden = true; grid.hidden = true;
         if (!last || !r) return;
-        if (!r.ok) { el.hidden = false; el.appendChild(h('p', { class: 'note-muted', text: failText(r.error, '일 갈래') })); return; }
+        if (!r.ok) { el.hidden = false; el.appendChild(h('p', { class: 'note-muted', text: failText(r.error, '작업 플로우') })); return; }
         var flows = kit.listOf(r.data, 'flows').filter(function (f) { return !(f.exposure && f.exposure.visible === false); });
         if (!flows.length) return;
         // 도구 스킬만 쓰는 일(scaffold, cts, role, manual …)은 어느 갈래에도 억지로 넣지 않는다. 서버가 같은 id(none)로 알아듣는다.
@@ -1163,7 +1163,7 @@
         } else if (cur) {
           line.appendChild(document.createTextNode(' 이 일은 '));
           line.appendChild(h('b', { text: cur.name }));
-          line.appendChild(document.createTextNode(' 갈래예요.' + (found && found.id === cur.id && found.reason ? ' ' + found.reason : '')));
+          line.appendChild(document.createTextNode(' 플로우예요.' + (found && found.id === cur.id && found.reason ? ' ' + found.reason : '')));
           el.hidden = false;
           el.appendChild(flowCells(cur, { review: true, flows: flows }));
         } else {
@@ -1171,7 +1171,7 @@
         }
         var blocked = last.kindFlowId === 'dev' && picked === 'dev' ? L.devBlock('dev', last.ready) : '';  // 종류 버튼으로 개발을 골랐는데 Spec 이 없다고 확실할 때
         if (blocked) { el.hidden = false; el.appendChild(h('p', { class: 'note-attn', role: 'alert', 'data-ask-block': '1', text: blocked })); }
-        tail.appendChild(UI.Button({ variant: 'secondary', size: 'sm', icon: 'chev', legacy: 'disclose', attrs: { 'aria-expanded': String(open) }, text: '다른 갈래로 바꾸기', onClick: function () { open = !open; draw(r); } }));
+        tail.appendChild(UI.Button({ variant: 'secondary', size: 'sm', icon: 'chev', legacy: 'disclose', attrs: { 'aria-expanded': String(open) }, text: '다른 플로우로 바꾸기', onClick: function () { open = !open; draw(r); } }));
         if (open) {
           grid.hidden = false;
           flows.forEach(function (f) {
@@ -1503,7 +1503,7 @@
     }
     /* 홈의 "내 세션" 표와 "검토 요청(PR)" 칸. Sauce 홈과 Post 홈(post-home.js)이 같은 데이터·같은 칸을 쓴다. */
     function homeTable(list) {
-        var head = h('tr', null, ['작업', '단계', '번호', '기억', '상태'].map(function (t) { return h('th', { scope: 'col', text: t }); }));
+        var head = h('tr', null, ['작업', '단계', '번호', '컨텍스트', '상태'].map(function (t) { return h('th', { scope: 'col', text: t }); }));
         var rows = list.map(function (s) {
           var g = L.groupOf(s, openIds), todoRow = g === 'todo' && !L.blockOf(s), ended = s.status === 'ended';
           var title = s.title || folderName(s) || '이름 없는 세션';
@@ -1520,10 +1520,10 @@
           var nums = h('td', { 'data-l': '번호' }, issue ? h('span', { class: 'mono', text: '이슈 #' + issue }) : null, pr, !issue && !pr ? h('span', { class: 'none', text: '–' }) : null);
           return h('tr', { class: todoRow ? 'attn' : '', 'data-session': s.id },
             h('td', { 'data-l': '작업' }, kit.link('/s/' + encodeURIComponent(s.id), { class: 'rt', text: title }),
-              h('span', { class: 'rs', text: s.flowId ? (s.flowName || s.flowId) : '정해진 갈래 없음', title: s.cwd || null })),
+              h('span', { class: 'rs', text: s.flowId ? (s.flowName || s.flowId) : '정해진 플로우 없음', title: s.cwd || null })),
             h('td', { 'data-l': '단계' }, tbar(s)),
             nums,
-            h('td', { 'data-l': '기억' }, (function () {
+            h('td', { 'data-l': '컨텍스트' }, (function () {
               var m = L.memoryOf(s);
               return h('span', { class: 'mono' + (m.kind === 'unknown' ? ' unk' : '') + (m.level ? ' ' + m.level : ''), title: m.title, text: m.text });
             })()),
@@ -1534,11 +1534,11 @@
     }
     function homePrBox(list, approvals) {
         var own = list.filter(function (s) { return s.flowPr && s.flowPr.number; }).slice(0, 4);
-        return h('div', { class: 'lt', 'data-pr-box': '1' }, h('span', { class: 'eb', text: '검토 요청(PR)' }),
+        return h('div', { class: 'lt', 'data-pr-box': '1' }, h('span', { class: 'eb', text: 'PR' }),
           own.length ? own.map(function (s) {
             var pr = L.prBadge(s.flowPr);
             return h('div', { class: 'srow2' }, h('span', { class: 'lm', text: 'PR #' + pr.number + (pr.title ? ' ' + pr.title : '') }), h('span', { text: pr.text }));
-          }) : UI.EmptyState({ legacy: 'quiet', text: '이 콘솔의 세션에 연결된 검토 요청이 없어요.' }),
+          }) : UI.EmptyState({ legacy: 'quiet', text: '이 콘솔의 세션에 연결된 PR 이 없어요.' }),
           approvals);
     }
     function homeView(root) {

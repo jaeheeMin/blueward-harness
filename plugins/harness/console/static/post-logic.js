@@ -13,7 +13,7 @@
   var STATION = [
     { name: '요구사항', hint: '무엇을 만들지 쓰기' }, { name: '개발 Spec', hint: '어떻게 만들지 설계' },
     { name: '개발', hint: 'AI가 만드는 중' }, { name: '검토', hint: '팀 승인 받기', desk: '리뷰 룸' },
-    { name: '합쳐짐', hint: '끝, 반영됨', desk: '완료' }
+    { name: '머지됨', hint: '끝, 반영됨', desk: '완료' }
   ];
   /* 단계 번호 2 는 개발·설정·표준·유지보수 갈래가 같이 쓴다(장면의 자리는 팀마다 따로). 안내판·정보 칸의 단계 이름은 갈래 일에 맞게 부른다(9회차 ②). */
   var STAGE_OF = { config: '설정', standard: '표준', fix: '수정' };
@@ -124,7 +124,7 @@
   }
 
   /* 정보 줄: 단계 · 요구사항 · 개발 번호 · 작업 기록 · 검토 요청. 값이 없는 칸은 지어내지 않고 "–" 로 둔다. cells 는 BHLogic.sessionStrip 의 칸들. */
-  var INFO = [['단계', 'step'], ['요구사항', 'req'], ['개발 번호', 'dev'], ['작업 기록', 'issue'], ['검토 요청', 'pr']];
+  var INFO = [['단계', 'step'], ['요구사항', 'req'], ['개발 번호', 'dev'], ['작업 기록', 'issue'], ['PR', 'pr']];
   function infoRow(cells, stepName) {
     var by = {};
     (cells || []).forEach(function (c) { by[c.id] = c; });
@@ -161,7 +161,7 @@
     return { list: out, tag: tag };
   }
 
-  var INSP = ['산출물', '검사', '기억', '기록', '기술'];
+  var INSP = ['산출물', '검사', '컨텍스트', '기록', '기술'];
 
   /* 요청 화면 한 줄(가이드 2.5): 그림이 그 세션 사람이라(post-session.js clerk) 글도 세션이 주어다. 질문·승인·계획 모두 그 세션이 앉은 곳을 붙이고(문구 6회차부터 승인·계획도), 앉은 곳을 모르면(팀 없음·완료) 곳 이름 없이 말한다.
      승인·계획에 있던 「리뷰 룸에서 검토 담당이」 는 뺐다 — 새 사무실 장면에는 검토 담당이 없고 승인을 기다리는 세션도 자기 자리에서 손을 든다. */
@@ -251,7 +251,7 @@
     var b = teamBasisOf(s);
     if (b.flow && teamOf(b.flow)) {
       var why = b.by === 'skill' ? '쓴 스킬 /harness:' + b.skill : '브랜치 이슈 #' + b.issue + ' 의 ' + b.dev;
-      out = out.map(function (c) { return c.id === 'step' ? { id: 'step', label: c.label, tone: '', value: stageName(k, b.flow), title: '콘솔에서 고른 갈래가 아니에요. ' + teamOf(b.flow) + '을 정한 근거: ' + why } : c; });
+      out = out.map(function (c) { return c.id === 'step' ? { id: 'step', label: c.label, tone: '', value: stageName(k, b.flow), title: '콘솔에서 고른 플로우가 아니에요. ' + teamOf(b.flow) + '을 정한 근거: ' + why } : c; });
     }
     if (b.req && !has('req')) out.push({ id: 'req', label: '요구사항', tone: '', value: b.req });
     if (b.dev && !has('dev')) out.push({ id: 'dev', label: '개발 번호', tone: '', value: b.dev });

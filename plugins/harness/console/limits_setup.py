@@ -143,7 +143,7 @@ def status(state: Path, env=None, home: Path | None = None) -> dict:
     rec = _record(state)
     out["originalKept"] = rec is not None
     if out["enabled"] and rec is None:
-        out.update(canEnable=False, problem="이미 감싸개로 바뀌어 있는데 원래 값을 기억한 파일이 없어서 끄기로 되돌릴 수 없어요. settings.json 의 statusLine 을 직접 고쳐 주세요.")
+        out.update(canEnable=False, problem="이미 래퍼로 바뀌어 있는데 원래 값을 기억한 파일이 없어서 끄기로 되돌릴 수 없어요. settings.json 의 statusLine 을 직접 고쳐 주세요.")
     elif cur is not None and not out["enabled"] and not (isinstance(cur, dict) and out["currentCommand"].strip()):
         out.update(canEnable=False, problem="지금 statusLine 이 command 형식이 아니라서 감싸지 않았어요.")
     return out
@@ -174,7 +174,7 @@ def enable(state: Path, console_dir: Path, env=None, home: Path | None = None) -
             "version": 1, "settingsPath": str(sp), "present": cur is not None, "value": cur, "command": cmd, "enabledAt": time.time(),
             "before": None if before is None else base64.b64encode(before).decode("ascii"), "afterSha": _sha(new_raw)}, ensure_ascii=False).encode("utf-8"))
     except OSError as e:
-        raise LimitsError(f"감싸개를 상태 폴더에 두지 못했어요: {e}")
+        raise LimitsError(f"래퍼를 상태 폴더에 두지 못했어요: {e}")
     try:
         _write_bytes(sp, new_raw)
     except LimitsError:
@@ -197,7 +197,7 @@ def disable(state: Path, env=None, home: Path | None = None) -> dict:
             (state / ORIG_FILE).unlink()
         except OSError:
             pass
-        return dict(status(state, env, home), note="statusLine 이 이미 감싸개가 아니라서 settings.json 은 건드리지 않았어요.")
+        return dict(status(state, env, home), note="statusLine 이 이미 래퍼가 아니라서 settings.json 은 건드리지 않았어요.")
     if rec is None:
         raise LimitsError("원래 statusLine 값을 기억한 파일이 없어서 되돌릴 수 없어요. settings.json 의 statusLine 을 직접 고쳐 주세요.")
     try:

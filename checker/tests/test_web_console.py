@@ -727,7 +727,7 @@ def test_skill_detection_from_both_paths(browser):
     assert s["currentSkill"] == "" and {f["skill"]: f["state"] for f in s["flow"]}["prs"] == "done"
     assert s["usedSkills"] == ["deliver", "prs"]  # 턴이 끝나 currentSkill 이 비어도 쓴 스킬은 남는다(Cozy Office 팀 배정, 2026-11-18)
     browser.event("t1", "UserPromptExpansion", command_name="harness:deliver", expansion_type="slash_command")
-    assert browser.call("GET", "/api/sessions/t1")[1]["usedSkills"] == ["prs", "deliver"]  # 다시 쓴 스킬은 맨 뒤로(가장 나중에 쓴 갈래 스킬을 가리려고)
+    assert browser.call("GET", "/api/sessions/t1")[1]["usedSkills"] == ["prs", "deliver"]  # 다시 쓴 스킬은 맨 뒤로(가장 나중에 쓴 플로우 스킬을 가리려고)
 
 
 def test_post_tool_use_collects_changed_files_and_pr_links(browser):
@@ -4049,7 +4049,7 @@ def test_subagent_cap_still_holds_with_new_fields(browser):
     assert len(subs_of(browser, "g8")) == 200
 
 
-# ---- 갈래(flows.json)와 단계 진행(#558) ----
+# ---- 플로우(flows.json)와 단계 진행(#558) ----
 
 FAKE_ANALYSIS_FLOW = Path(__file__).with_name("fake_claude_analysis_flow.py")
 FLOWS_FILE = PLUGIN / "workflow.json"  # 작업 순서의 정본은 플러그인 안의 workflow.json 이다(#599)
@@ -4065,13 +4065,13 @@ SRS_TABLE = ("| ID | Title | Status | 다음 단계 |\n|---|---|---|---|\n| REQ-
 
 
 def gated_flows_file(tmp_path):
-    """시험 전용 사본: 실제 workflow.json 에 조건부 단계(onlyIf)와 조건부 갈래(requires)를 더한다.
+    """시험 전용 사본: 실제 workflow.json 에 조건부 단계(onlyIf)와 조건부 플로우(requires)를 더한다.
     실제 순서에는 이런 것이 없지만, 엔진(flows.py)의 조건 처리는 데이터와 상관없이 계속 시험해야 한다."""
     data = json.loads(FLOWS_FILE.read_text(encoding="utf-8"))
     basis = [{"file": "skills/atc/SKILL.md", "quote": "SAP ATC(ABAP Test Cockpit) 지적을 돌려 보고 처리 순서에 따라 고친다."}]
     dev = next(f for f in data["flows"] if f["id"] == "dev")
     dev["steps"].insert(2, {"id": "atc", "name": "ATC 지적 확인", "kind": "skill", "skill": "atc", "onlyIf": "adt-tiers", "done": ["skill_done"], "basis": basis})
-    data["flows"].append({"id": "atc", "name": "ATC 지적 고치기", "description": "시험용 조건부 갈래", "requires": "adt-tiers", "basis": basis,
+    data["flows"].append({"id": "atc", "name": "ATC 지적 고치기", "description": "시험용 조건부 플로우", "requires": "adt-tiers", "basis": basis,
                           "steps": [{"id": "atc", "name": "ATC 돌리고 분류하기", "kind": "skill", "skill": "atc", "done": ["skill_done"], "basis": basis}],
                           "next": None})
     path = tmp_path / "gated-workflow.json"
@@ -4148,7 +4148,7 @@ def test_flows_data_is_valid_and_every_skill_exists():
     assert next(t for t in data["tools"] if t["id"] == "atc")["requires"] == "adt-tiers"
     assert next(t for t in data["tools"] if t["id"] == "approvals")["requires"] == "approver"
     assert next(t for t in data["tools"] if t["id"] == "scaffold")["requires"] == "project-not-ready"
-    # scaffold 는 갈래가 아니라 프로젝트 준비 조건·도구이고, ATC 는 단계가 아니라 도구다(#599)
+    # scaffold 는 플로우가 아니라 프로젝트 준비 조건·도구이고, ATC 는 단계가 아니라 도구다(#599)
     assert all(st.get("skill") not in ("scaffold", "atc") for f in data["flows"] for st in f["steps"])
     assert all(f.get("requires") is None for f in data["flows"])
 
@@ -4295,7 +4295,7 @@ def test_recent_folders_unreadable_is_unknown_not_ready_or_not(tmp_path, monkeyp
     finally:
         c.close()
     (tmp_path / "x").mkdir()
-    c = Console(tmp_path / "x", monkeypatch)  # 갈래 데이터가 없는 콘솔
+    c = Console(tmp_path / "x", monkeypatch)  # 플로우 데이터가 없는 콘솔
     try:
         c.login()
         _register_folders(c, tmp_path / "x", "b")
@@ -4367,7 +4367,7 @@ def test_folder_intro_memory_keeps_only_the_newest_200(tmp_path, monkeypatch):
 
 
 def test_exposure_hides_atc_without_adt_tiers_and_shows_it_with(tmp_path, monkeypatch):
-    c = flow_console(tmp_path, monkeypatch, flows_file=gated_flows_file(tmp_path))  # 조건부 갈래·단계는 시험용 사본으로 본다
+    c = flow_console(tmp_path, monkeypatch, flows_file=gated_flows_file(tmp_path))  # 조건부 플로우·단계는 시험용 사본으로 본다
     try:
         c.event("e1", "SessionStart")
         q = "/api/flows?cwd=" + urllib.parse.quote(str(c.work))
@@ -4689,7 +4689,7 @@ def test_analysis_classifies_flow_and_filters_flows_by_folder(tmp_path, monkeypa
         assert job["result"]["flow"] == {"id": "srs", "name": "요구사항 만들기·바꾸기", "reason": "요구사항을 바꾸는 일이다",
                                          "confident": True, "alternativeId": None, "alternativeName": ""}
         text = prompt_file.read_text(encoding="utf-8")
-        assert "- srs:" in text and "- atc:" not in text  # adt-tiers 가 없는 폴더에는 atc 갈래를 묻지 않는다
+        assert "- srs:" in text and "- atc:" not in text  # adt-tiers 가 없는 폴더에는 atc 플로우를 묻지 않는다
         (c.work / "env").mkdir()
         (c.work / "env" / "adt-tiers.yaml").write_text("x", encoding="utf-8")
         analyse("SRS 바꿔줘")
@@ -4720,18 +4720,18 @@ def test_start_saves_flow_on_session_and_first_message_uses_its_first_skill(tmp_
         jid = job("SRS 바꿔줘")
         assert c.call("GET", f"/api/new/{jid}/preview?flow=fix")[1]["message"].splitlines()[0] == "/harness:start"
         assert c.call("GET", f"/api/new/{jid}/preview?flow=spec")[1]["message"].splitlines()[0] == "/harness:spec"
-        assert c.call("GET", f"/api/new/{jid}/preview?flow=new-customer")[0] == 400  # 없앤 옛 갈래
+        assert c.call("GET", f"/api/new/{jid}/preview?flow=new-customer")[0] == 400  # 없앤 옛 플로우
         assert c.call("GET", f"/api/new/{jid}/preview?flow=ghost")[0] == 400
         status, body, _ = c.call("POST", f"/api/new/{jid}/start", {})
         assert status == 202 and body["flowId"] == "srs" and sent[-1].splitlines()[0] == "/harness:srs"
         model = sess(c, "sx")
         assert model["flowId"] == "srs" and model["flowReason"] == "요구사항을 바꾸는 일이다" and len(model["flowSteps"]) == 3
-        # 사용자가 다른 갈래를 고르면 그것이 우선한다
+        # 사용자가 다른 플로우를 고르면 그것이 우선한다
         other = job("SRS 바꿔줘")
         assert c.call("POST", f"/api/new/{other}/start", {"flow": "config"})[1]["flowId"] == "config"
         assert sent[-1].splitlines()[0] == "/harness:start" and sess(c, "sx")["flowId"] == "config"
         assert c.call("POST", f"/api/new/{other}/start", {"flow": "ghost"})[0] == 400
-        # 분류가 목록 밖이면 갈래 없이 시작한다
+        # 분류가 목록 밖이면 플로우 없이 시작한다
         c.call("PUT", "/api/sessions/sx/flow", {"flowId": None})
         bad = job("엉뚱한 일")
         assert c.call("POST", f"/api/new/{bad}/start", {})[1]["flowId"] is None and sess(c, "sx")["flowId"] is None
@@ -4742,11 +4742,11 @@ def test_start_saves_flow_on_session_and_first_message_uses_its_first_skill(tmp_
 def test_first_message_never_puts_another_skill_before_a_skill_the_user_wrote_or_a_tool_only_job():
     fm = analysis.first_message
     assert fm("/harness:scaffold 구조 만들어줘", [], {}, "", True).splitlines()[0] == "/harness:scaffold 구조 만들어줘"  # start 를 앞에 붙이지 않는다
-    assert fm("/harness:scaffold x", [], {}, "", True, "srs").splitlines()[0] == "/harness:scaffold x"  # 갈래의 첫 스킬도 붙이지 않는다
+    assert fm("/harness:scaffold x", [], {}, "", True, "srs").splitlines()[0] == "/harness:scaffold x"  # 플로우의 첫 스킬도 붙이지 않는다
     assert fm("/harness:cts 추가", [], {}, "", True).splitlines()[0] == "/harness:cts 추가"
     assert fm("/harness:cts 추가", [], {}, "", False).splitlines()[0].startswith("아래는 사용자가 콘솔에서 보낸")  # git 저장소가 아니면 기존 안전 문장
     assert fm("/x", [], {}, "", True).splitlines()[0] == "/harness:start"  # 플러그인 스킬 꼴이 아니면 직접 적은 스킬로 보지 않는다
-    assert fm("CTS 관리대장에 추가해줘", [], {}, "", True, None, True) == "CTS 관리대장에 추가해줘"  # 갈래 없이 도구만: 앞에 아무것도 없다
+    assert fm("CTS 관리대장에 추가해줘", [], {}, "", True, None, True) == "CTS 관리대장에 추가해줘"  # 플로우 없이 도구만: 앞에 아무것도 없다
     assert fm("판매오더 앱 만들어줘", [], {}, "", True).splitlines()[0] == "/harness:start"  # 보통 일은 그대로
     assert fm("/etc/hosts 를 고쳐줘", [], {}, "", False).splitlines()[0].startswith("아래는 사용자가 콘솔에서 보낸")  # 경로는 스킬이 아니다
     assert analysis.direct_skill("  /harness:role 배정") == "harness:role" and analysis.direct_skill("abc /harness:role") == ""
@@ -4891,7 +4891,7 @@ def test_sessions_without_flow_have_empty_flow_fields(tmp_path, monkeypatch):
 
 
 def test_set_flow_validates_and_atc_needs_adt_tiers(tmp_path, monkeypatch):
-    c = flow_console(tmp_path, monkeypatch, flows_file=gated_flows_file(tmp_path))  # requires 가 있는 갈래는 시험용 사본에만 있다
+    c = flow_console(tmp_path, monkeypatch, flows_file=gated_flows_file(tmp_path))  # requires 가 있는 플로우는 시험용 사본에만 있다
     try:
         c.event("v1", "SessionStart")
         assert c.call("PUT", "/api/sessions/v1/flow", {})[0] == 400
@@ -4902,9 +4902,9 @@ def test_set_flow_validates_and_atc_needs_adt_tiers(tmp_path, monkeypatch):
         (c.work / "env" / "adt-tiers.yaml").write_text("x", encoding="utf-8")
         status, body, _ = set_flow(c, "v1", "atc", reason="ATC 를 돌린다고 해서")
         assert status == 200 and body["flowId"] == "atc" and body["flowReason"] == "ATC 를 돌린다고 해서"
-        assert set_flow(c, "v1", "fix")[1]["flowId"] == "fix"  # 갈래는 바꿀 수 있다
-        assert set_flow(c, "v1", "review")[0] == 400 and set_flow(c, "v1", "new-customer")[0] == 400  # 없앤 옛 갈래
-        assert any("갈래를 정했어요" in e["text"] for e in sess(c, "v1")["log"])
+        assert set_flow(c, "v1", "fix")[1]["flowId"] == "fix"  # 플로우는 바꿀 수 있다
+        assert set_flow(c, "v1", "review")[0] == 400 and set_flow(c, "v1", "new-customer")[0] == 400  # 없앤 옛 플로우
+        assert any("플로우를 정했어요" in e["text"] for e in sess(c, "v1")["log"])
     finally:
         c.close()
 
@@ -4929,14 +4929,14 @@ def test_out_of_order_skill_is_409_but_tools_are_always_allowed(tmp_path, monkey
         def run(skill):
             return c.call("POST", f"/api/sessions/o1/skills/{skill}/run", {})[0]
 
-        assert run("deliver") == 202  # 갈래가 없으면 제한이 없다
+        assert run("deliver") == 202  # 플로우가 없으면 제한이 없다
         set_flow(c, "o1", "srs")
         status, body, _ = c.call("POST", "/api/sessions/o1/skills/deliver/run", {})
         assert status == 409 and "SRS 쓰기" in body["error"]
         assert run("spec") == 409 and run("start") == 409
         assert run("srs") == 202
         for tool in ("version", "sync", "update", "handoff", "wrapup", "prs", "approvals", "atc", "role", "cts", "unittest", "manual", "scaffold"):
-            assert run(tool) == 202, tool  # 도구는 갈래와 상관없이 언제나 된다
+            assert run(tool) == 202, tool  # 도구는 플로우와 상관없이 언제나 된다
         assert run("nope") == 404
         assert c.call("PUT", "/api/sessions/o1/skills/deliver/reservation", {})[0] == 409  # 예약도 같은 순서를 따른다
         set_flow(c, "o1", "config")
@@ -4949,7 +4949,7 @@ def test_skip_needs_a_reason_and_records_it(tmp_path, monkeypatch):
     c = flow_console(tmp_path, monkeypatch)
     try:
         c.event("k1", "SessionStart")
-        assert c.call("POST", "/api/sessions/k1/flow/skip", {"reason": "x"})[0] == 409  # 갈래가 없다
+        assert c.call("POST", "/api/sessions/k1/flow/skip", {"reason": "x"})[0] == 409  # 플로우가 없다
         set_flow(c, "k1", "fix")
         for body in ({}, {"reason": "   "}, {"reason": 3}):
             assert c.call("POST", "/api/sessions/k1/flow/skip", body)[0] == 400
@@ -4978,7 +4978,7 @@ def test_skip_makes_the_next_skill_runnable(tmp_path, monkeypatch):
 
 
 def drive_srs_to_deliver(c, sid):
-    """srs 갈래를 SRS 쓰기 단계까지 끝내 deliver 단계에 둔다."""
+    """srs 플로우를 SRS 쓰기 단계까지 끝내 deliver 단계에 둔다."""
     turn(c, sid)
     set_flow(c, sid, "srs")
     skill_event(c, sid, "srs")
@@ -5020,7 +5020,7 @@ def test_srs_flow_follows_git_and_pr_evidence_to_the_end(tmp_path, monkeypatch):
         listed["data"] = [pr_json("MERGED")]
         m = c.call("POST", "/api/sessions/s1/flow/refresh", {})[1]
         assert m["flowFinished"] is True and states(m) == ["done", "done", "done"]
-        assert m["phase"] == "finished" and m["group"] == "idle"  # 갈래가 끝났어도 내 차례로 세지 않는다
+        assert m["phase"] == "finished" and m["group"] == "idle"  # 플로우가 끝났어도 내 차례로 세지 않는다
         opts = {o["value"]: o for o in m["nextFlow"]["options"]}
         assert opts["개발"]["flow"] == "spec" and opts["개발"]["ids"] == ["REQ-001", "REQ-002"]  # Dropped 는 세지 않는다
         assert opts["설정"]["flow"] == "config" and opts["설정"]["count"] == 1 and opts["설정"]["ids"] == ["REQ-003"]  # On Hold(REQ-006)도 세지 않는다
@@ -5029,7 +5029,7 @@ def test_srs_flow_follows_git_and_pr_evidence_to_the_end(tmp_path, monkeypatch):
         assert "새 세션" in m["nextFlow"]["hint"]
         assert any("gh pr view 7" in call for call in run.calls)
         c.event("s1", "UserPromptSubmit", prompt="z")
-        assert c.call("POST", "/api/sessions/s1/skills/deliver/run", {})[0] == 409  # 끝난 갈래에서도 도구만 된다
+        assert c.call("POST", "/api/sessions/s1/skills/deliver/run", {})[0] == 409  # 끝난 플로우에서도 도구만 된다
         assert c.call("POST", "/api/sessions/s1/skills/prs/run", {})[0] == 202
     finally:
         c.close()
@@ -5095,7 +5095,7 @@ def test_config_flow_starts_with_the_dev_number_configures_then_delivers_and_end
         assert m["stepIndex"] == 1 and m["flowSteps"][1]["kind"] == "work" and "Configuration Considerations" in m["flowSteps"][1]["hint"]
         assert "Status" in m["flowSteps"][2]["hint"] and "ssot-approval" in m["flowSteps"][3]["hint"]
         assert "자동으로 병합" not in m["flowSteps"][3]["hint"]  # SRS PR 은 사람 승인이 병합 조건이다(자동 병합 설명은 dev·fix 에만)
-        std = set_flow(c, "n1", "standard", reason="표준 DEV-003")[1]  # 표준 갈래는 설정과 같은 모양(#718)
+        std = set_flow(c, "n1", "standard", reason="표준 DEV-003")[1]  # 표준 플로우는 설정과 같은 모양(#718)
         assert std["flowName"] == "표준 기능으로 처리하기" and [st["id"] for st in std["flowSteps"]] == ["start", "document", "deliver", "merge"]
         assert "Status" in std["flowSteps"][2]["hint"] and "ssot-approval" in std["flowSteps"][3]["hint"]
         dev = set_flow(c, "n1", "dev")[1]
@@ -5119,7 +5119,7 @@ def test_dev_deliver_step_hint_explains_branch_only_push_and_flow_has_no_atc_ste
 
 
 def test_sessions_saved_with_removed_flows_keep_their_saved_values(tmp_path, monkeypatch):
-    """#599: new-customer·atc·review 갈래는 없앴다. 그 갈래로 저장된 세션은 정의를 못 찾으니 저장된 이름·단계가 그대로 보인다."""
+    """#599: new-customer·atc·review 플로우는 없앴다. 그 플로우로 저장된 세션은 정의를 못 찾으니 저장된 이름·단계가 그대로 보인다."""
     c = flow_console(tmp_path, monkeypatch)
     try:
         c.event("r1", "SessionStart")
@@ -5219,7 +5219,7 @@ def test_session_files_reports_unknown_when_git_cannot_run(tmp_path, monkeypatch
 
 
 def test_dev_config_and_fix_flows_end_without_a_next_flow_and_spec_points_to_dev(tmp_path):
-    """#599: '권한·CTS 양식(준비 중)' 다음 갈래는 지웠다. role·cts·manual 은 도구다."""
+    """#599: '권한·CTS 양식(준비 중)' 다음 플로우는 지웠다. role·cts·manual 은 도구다."""
     data, _ = flows.load(FLOWS_FILE)
     for fid in ("dev", "config", "fix"):
         assert flows.compute_next(data, flows.flow_def(data, fid), str(tmp_path)) is None
@@ -5233,7 +5233,7 @@ def test_public_fields_shows_current_step_names_for_a_session_saved_before_the_r
     flow = flows.flow_def(data, "srs")
     state = flows.new_state(flow, "", 1.0, lambda name: False)
     old = {"flowState": json.loads(json.dumps(state))}
-    old["flowState"]["name"] = "옛 갈래 이름"
+    old["flowState"]["name"] = "옛 플로우 이름"
     old["flowState"]["steps"][1].update(name="커밋·푸시·PR", hint="옛 설명")
     shown = flows.public_fields(old, data)
     assert shown["flowName"] == flow["name"]
@@ -5254,13 +5254,13 @@ def test_public_fields_keeps_saved_values_when_the_definition_is_gone():
     state["steps"][1].update(id="removed-step", name="없어진 단계", hint="저장된 설명")
     shown = flows.public_fields({"flowState": state}, data)
     assert shown["flowSteps"][1]["name"] == "없어진 단계" and shown["flowSteps"][1]["hint"] == "저장된 설명"
-    state["id"], state["name"] = "gone-flow", "없어진 갈래"
+    state["id"], state["name"] = "gone-flow", "없어진 플로우"
     shown = flows.public_fields({"flowState": state}, data)
-    assert shown["flowName"] == "없어진 갈래" and shown["flowSteps"][0]["name"] == state["steps"][0]["name"]
+    assert shown["flowName"] == "없어진 플로우" and shown["flowSteps"][0]["name"] == state["steps"][0]["name"]
 
 
 def test_in_progress_srs_flow_previews_next_flow_from_srs(tmp_path, monkeypatch):
-    """#858: 진행 중(올릴 차례)에도 SRS 의 다음 단계 열로 다음 갈래를 미리 알려 준다(upcomingFlow). 끝난 갈래의 nextFlow 와 같은 계산이고,
+    """#858: 진행 중(올릴 차례)에도 SRS 의 다음 단계 열로 다음 플로우를 미리 알려 준다(upcomingFlow). 끝난 플로우의 nextFlow 와 같은 계산이고,
     SRS 를 못 읽으면 지어내지 않고 unknown 사유를 둔다. 판정마다 파일을 읽지 않게 30초에 한 번만 다시 읽는다."""
     c = flow_console(tmp_path, monkeypatch)
     try:
@@ -5276,7 +5276,7 @@ def test_in_progress_srs_flow_previews_next_flow_from_srs(tmp_path, monkeypatch)
         m = c.call("POST", "/api/sessions/s1/flow/refresh", {})[1]
         opts = {o["value"]: o for o in m["upcomingFlow"]["options"]}
         assert opts["개발"]["flow"] == "spec" and opts["개발"]["name"] == "개발 Spec" and opts["개발"]["ids"] == ["REQ-001", "REQ-002"]
-        assert m["nextFlow"] is None and m["flowFinished"] is False  # 미리보기일 뿐, 갈래가 끝난 것이 아니다
+        assert m["nextFlow"] is None and m["flowFinished"] is False  # 미리보기일 뿐, 플로우가 끝난 것이 아니다
     finally:
         c.close()
 
@@ -5338,7 +5338,7 @@ def test_checks_summary_does_not_count_human_approval_gates_as_failures():
 
 
 def test_open_pr_moves_a_work_step_to_waiting_for_merge_without_pressing_done(tmp_path, monkeypatch):
-    """#1027 D-1: fix 갈래가 '고치기'(has_changes+manual)에 머물러도 PR 이 열리면 병합 기다리기로, 병합되면 끝으로 간다."""
+    """#1027 D-1: fix 플로우가 '고치기'(has_changes+manual)에 머물러도 PR 이 열리면 병합 기다리기로, 병합되면 끝으로 간다."""
     listed = {"data": []}
     run = FakeRun(gh_pr_list=lambda a: (0, json.dumps(listed["data"])), gh_pr_view=lambda a: (0, json.dumps(listed["data"][0])))
     c = flow_console(tmp_path, monkeypatch, run=run)
@@ -5443,7 +5443,7 @@ def test_gitstate_inspect_reports_commits_ahead(tmp_path):
     assert info["ahead"] == 3 and info["skill"] == "deliver"
 
 
-# ---- 서버 기능 넷: 플러그인 다시 불러오기, 만든 문서 보기, 같은 폴더·작업용 폴더, 다음 갈래 넘기기 ----
+# ---- 서버 기능 넷: 플러그인 다시 불러오기, 만든 문서 보기, 같은 폴더·작업용 폴더, 다음 플로우 넘기기 ----
 import zipfile  # noqa: E402
 
 import docfiles  # noqa: E402
@@ -6372,7 +6372,7 @@ def test_init_event_plugin_versions_keep_known_versions():
     assert managed.plugin_list("nope") == [] and managed.plugin_list([1, {"name": ""}, {"version": "1"}]) == []
 
 
-# ---- 다음 갈래로 넘어가기 ----
+# ---- 다음 플로우로 넘어가기 ----
 
 def next_console(tmp_path, monkeypatch, request, flows_file=None):
     c = flow_console(tmp_path, monkeypatch, claude_cmd=fake_cmd, flows_file=flows_file)
@@ -6418,7 +6418,7 @@ def test_flow_next_hands_off_then_starts_new_session_with_checks(tmp_path, monke
     first = wait_for(lambda: (lambda r: r if r.startswith("echo: ") else None)(c.app.store.get(new)["report"]))
     assert first.startswith("echo: 새 세션 시작 점검: /harness:sync 로 최신을 받고, 플러그인 판(/harness:version)을 확인해 낡았으면 알려 줘")
     assert "그다음 인계 내용을 이어서: 앞선 작업: SRS 를 끝냈다. 이어서 Spec 을 만든다." in first
-    assert "/harness:spec" in first  # 그 갈래의 첫 스킬 지시
+    assert "/harness:spec" in first  # 그 플로우의 첫 스킬 지시
     model = c.call("GET", f"/api/sessions/{new}")[1]
     assert model["managed"] and model["cwd"] == str(c.work) and model["flowId"] == "spec"
     assert (model["modelChoice"], model["effortChoice"], model["permissionChoice"]) == ("haiku", "low", "plan")  # 이전 세션 값을 승계
@@ -6431,7 +6431,7 @@ def test_flow_next_hands_off_then_starts_new_session_with_checks(tmp_path, monke
 
 
 def test_flow_next_to_config_shows_the_dev_numbers_as_the_reason(tmp_path, monkeypatch, request):
-    """#599: SRS 다음 단계가 '설정' 인 요구사항(REQ-003)은 '설정하기' 갈래로 넘어가고, 화면에는 '설정 DEV-003' 으로 보인다."""
+    """#599: SRS 다음 단계가 '설정' 인 요구사항(REQ-003)은 '설정하기' 플로우로 넘어가고, 화면에는 '설정 DEV-003' 으로 보인다."""
     c = next_console(tmp_path, monkeypatch, request)
     sid = launch(c, "첫 작업")
     wait_for(lambda: c.app.store.get(sid)["report"] == "echo: 첫 작업")
@@ -6464,7 +6464,7 @@ def test_flow_next_stops_without_new_session_when_handoff_has_no_code_block(tmp_
     job = finished_job(c, body["jobId"])
     assert job["status"] == "failed" and "마지막 코드 블록" in job["error"] and job["sessionId"] is None
     assert len(c.call("GET", "/api/sessions")[1]) == 1  # 새 세션을 띄우지 않았다
-    assert any("다음 갈래로 넘기지 못했어요" in x["text"] for x in c.app.store.get(sid)["log"])
+    assert any("다음 플로우로 넘기지 못했어요" in x["text"] for x in c.app.store.get(sid)["log"])
     # 실패한 뒤에는 다시 시도할 수 있다
     assert c.call("POST", f"/api/sessions/{sid}/flow/next", {"flowId": "spec"})[0] == 202
 
@@ -8597,7 +8597,7 @@ def test_mcp_reconnect_failure_is_502_and_keeps_failed_state(mconsole, monkeypat
     assert c.call("GET", f"/api/sessions/{sid}")[1]["mcp"]["state"] == "problem"  # 못 고쳤는데 연결됨으로 바꾸지 않는다
 
 
-# ---- 기억 요약(/compact, #863) ----
+# ---- 컨텍스트 요약(/compact, #863) ----
 def _compact_setup(tmp_path, tokens=35779):
     store = Store(None)
     proc = FakeProc()
@@ -8629,7 +8629,7 @@ def test_compact_sends_command_and_boundary_updates_state_chat_and_memory(tmp_pa
     m.on_event(proc, {"type": "result", "subtype": "success", "is_error": False, "result": "", "session_id": "s1"})
     s = _ctx(store)
     assert s["compact"] == {"state": "done", "pre": 35779, "post": 8449, "auto": False} and s["status"] != "running"
-    assert s["chat"][-1]["role"] == "note" and s["chat"][-1]["text"] == "기억을 요약했어요 · 35,779 → 8,449 토큰"
+    assert s["chat"][-1]["role"] == "note" and s["chat"][-1]["text"] == "컨텍스트를 요약했어요 · 35,779 → 8,449 토큰"
     assert s["context"]["tokens"] == 8449 and s["context"]["pct"] == 1  # 새 답이 오기 전에는 요약 뒤 크기로 맞춘다
     f.write_text(f.read_text(encoding="utf-8") + _asst(1, 0, 9100, model="claude-haiku-5-5") + "\n", encoding="utf-8")
     assert _ctx(store)["context"]["tokens"] == 9101  # 새 답이 오면 대화 기록 값
@@ -8880,7 +8880,7 @@ def test_continue_resume_refused_unless_terminal_is_confirmed_ended(mconsole, st
     c = mconsole
     sid = _terminal(c, state=(state, "이유 글"))
     code, body, _ = c.call("POST", f"/api/sessions/{sid}/continue", {"mode": "resume", "text": "이어서"})
-    assert code == 409 and "이유 글" in body["error"] and "갈라서" in body["error"]
+    assert code == 409 and "이유 글" in body["error"] and "포크" in body["error"]
     assert not c.app.manager.procs and c.app.store.get(sid)["managed"] is False  # 아무 프로세스도 띄우지 않았다
 
 
@@ -8896,15 +8896,15 @@ def test_continue_resume_when_ended_merges_into_the_same_session(mconsole):
 def test_continue_fork_works_even_if_terminal_is_open_and_marks_the_new_session(mconsole):
     c = mconsole
     sid = _terminal(c)
-    code, body, _ = c.call("POST", f"/api/sessions/{sid}/continue", {"mode": "fork", "text": "갈라서"})
+    code, body, _ = c.call("POST", f"/api/sessions/{sid}/continue", {"mode": "fork", "text": "포크"})
     new = body["id"]
     assert code == 202 and body["forked"] is True and new != sid and new.startswith("fake-")
-    wait_for(lambda: c.app.store.get(new)["report"] == "echo: 갈라서")
+    wait_for(lambda: c.app.store.get(new)["report"] == "echo: 포크")
     shown = c.call("GET", f"/api/sessions/{new}")[1]
-    assert shown["managed"] is True and shown["forkedFrom"] == sid and "갈라서 이어 감" in shown["title"]
+    assert shown["managed"] is True and shown["forkedFrom"] == sid and "포크함" in shown["title"]
     original = c.call("GET", f"/api/sessions/{sid}")[1]
     assert original["managed"] is False and original["forkedFrom"] is None  # 원래 터미널 세션은 그대로
-    assert all(m.get("text") != "갈라서" for m in c.app.store.get(sid)["chat"])
+    assert all(m.get("text") != "포크" for m in c.app.store.get(sid)["chat"])
 
 
 def test_continue_bad_requests(mconsole):
@@ -9133,7 +9133,7 @@ def test_1042_session_title_priority_and_analysis_title_passthrough(tmp_path):
 # ---- #1059: 끝난 세션의 PR 다시 읽기 · 시작 점검 결과 전달 ----
 
 def _wait_step(number=None, state="OPEN"):
-    """병합을 기다리는 단계에 선 갈래 상태(손으로 만든 것). PR 증거만으로 판정이 되는 단계다."""
+    """병합을 기다리는 단계에 선 플로우 상태(손으로 만든 것). PR 증거만으로 판정이 되는 단계다."""
     step = {"id": "w", "name": "합쳐지기 기다리기", "kind": "wait", "state": "active", "done": ["pr_merged"], "skill": None, "skillDone": False, "confirmed": False}
     return {"id": "fix", "name": "고치기", "reason": "", "finished": False, "unknown": [], "stepIndex": 0, "steps": [step], "next": None, "prNumber": number,
             "pr": {"number": number, "state": state, "url": "", "title": "t", "checks": "pass", "stepChecks": {}, "awaitApproval": False} if number else None}
@@ -9179,12 +9179,12 @@ def test_ended_sessions_pr_is_reread_once_per_repo_and_flow_follows_it(tmp_path,
         assert not c.views and inspected == []  # 목록에 다 있으니 따로 읽지 않고, 끝난 세션의 브랜치는 읽지 않는다
         assert not any(x.startswith(("git status", "git rev-parse --abbrev-ref", "git fetch")) for x in calls)
         m7, m8, m9 = sess(c, "e7"), sess(c, "e8"), sess(c, "e9")
-        assert m7["flowPr"]["state"] == "MERGED" and m7["flowFinished"] is True and m7["status"] == "ended"  # 병합이면 갈래가 끝난다
+        assert m7["flowPr"]["state"] == "MERGED" and m7["flowFinished"] is True and m7["status"] == "ended"  # 병합이면 플로우가 끝난다
         assert m8["flowPr"]["state"] == "CLOSED" and m8["flowFinished"] is False  # 닫힘은 끝난 것이 아니다. 화면 칩이 "PR #8 닫힘" 이 된다
         assert m9["flowPr"]["state"] == "OPEN" and m9["flowFinished"] is False
         assert m7["flowUnknown"] == [] and m8["flowUnknown"] == []  # 읽지 않은 증거(변경·조건)를 확인 못 함 사유로 남기지 않는다
         calls.clear()
-        assert c.app.refresh_open_prs() == 1  # 합쳐짐·닫힘은 이제 다시 읽지 않는다. 열린 것(9)만 다시 본다
+        assert c.app.refresh_open_prs() == 1  # 머지됨·닫힘은 이제 다시 읽지 않는다. 열린 것(9)만 다시 본다
         assert len([x for x in calls if x.startswith("gh pr list")]) == 1
     finally:
         c.close()
@@ -9475,7 +9475,7 @@ def test_pipeline_reads_requirements_ledger_and_open_prs_from_origin_main(tmp_pa
         assert body["repo"]["name"] == "work" and body["repo"]["key"]
         items = {i["number"]: i for i in body["items"]}
         assert 4 not in items and body["hidden"] == 1  # Dropped 는 판에 올리지 않고 센다
-        assert items[1]["done"] is True and items[1]["req"] == "REQ-001" and items[1]["title"] == "구매오더 조회"  # 원장 상태 완료 = 합쳐짐
+        assert items[1]["done"] is True and items[1]["req"] == "REQ-001" and items[1]["title"] == "구매오더 조회"  # 원장 상태 완료 = 머지됨
         assert items[2]["spec"] is True and [(p["number"], p["kind"], p["checks"]) for p in items[2]["prs"]] == [(21, "work", "fail")]
         assert items[3]["kind"] == "설정" and items[6]["kind"] == "표준"
         assert items[5]["unsure"] is True and items[5]["prs"][0]["kind"] == "spec"  # 다음 단계 미정 + Spec PR(바뀐 Spec 파일 이름의 번호)

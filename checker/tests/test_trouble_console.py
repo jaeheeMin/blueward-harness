@@ -343,7 +343,7 @@ def test_write_timeout_is_reported_as_unknown_outcome_not_failure(tmp_path, monk
         status, body, _ = c.call("POST", "/api/trouble", create_body())
         assert status == 504 and "올렸는지 확인 못 함" in body["error"] and "같은 제목" in body["error"] and "못 했어" not in body["error"]
         status, body, _ = c.call("POST", "/api/trouble/comment", {"repo": SLUG, "number": 842, "kind": "try", "text": "x"})
-        assert status == 504 and "목록을 새로고침" in body["error"]
+        assert status == 504 and "목록을 다시 확인" in body["error"]
         assert c.call("POST", "/api/trouble/resolve", {"repo": SLUG, "number": 842, "commentId": "IC842-2"})[0] == 504
         gh.write_timeout = False
         gh.issues.append(issue(950, "응답 없던 기록"))

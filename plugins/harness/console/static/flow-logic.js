@@ -16,7 +16,7 @@
   ];
   var NO_FLOW_ID = 'none';  // 갈래 없이 도구만 쓰는 일(서버 analysis.NO_FLOW 와 같다)
   var CHECK_ORDER =['sync', 'version', 'update', 'reload'];
-  var CHECK_NAMES = { sync: '최신 내용 받기', version: '하네스 버전', update: '갱신', reload: '다시 불러오기' };
+  var CHECK_NAMES = { sync: '최신 내용 받기', version: '하네스 버전', update: '갱신', reload: '다시 적용하기' };
   // 시안 G-13: 새 세션이 스스로 하는 점검은 이 두 줄뿐이다. 갱신·다시 불러오기는 도구 줄(자세히)에서 직접 한다.
   var AUTO_CHECKS = ['sync', 'version'];
   var CHECK_STATES = { done: ['ok', 'done', 'pass', 'passed', 'fresh', 'same'], run: ['running', 'active', 'doing'], fail: ['fail', 'failed', 'error', 'stale', 'differs', 'old'], unknown: ['unknown'] };
@@ -152,8 +152,8 @@
   /* ---- 시안 G-09: 단계별 질문 한 줄 ---- */
   // 올릴 차례(deliver)는 "질문 + 한 줄 설명 + 단추 둘(올리고 검토 요청하기 / 아직 올리지 않기)". 다른 스킬 단계는 단계 이름과 설명을 그대로 쓴다.
   var ASK_TEXT = {
-    deliver: { q: 'GitHub에 올려서 검토 요청(PR)을 만들까요?', sub: '팀 승인자가 확인해야 합쳐져요.', yes: '올리고 검토 요청하기',
-      later: '아직 올리지 않을게요', laterSub: '준비되면 아래 단추를 눌러 주세요.' }
+    deliver: { q: 'GitHub에 올려서 PR 을 만들까요?', sub: '팀 승인자가 확인해야 머지돼요.', yes: '올리고 PR 만들기',
+      later: '아직 올리지 않을게요', laterSub: '준비되면 아래 버튼을 눌러 주세요.' }
   };
 
   /* ---- 건너뛰기 이유 ---- */
@@ -224,7 +224,7 @@
     [/^(?:WebFetch|WebSearch)$/, '웹에서 찾는 중'],
     [/^Bash$/, '명령 실행 중'],
     [/^TodoWrite$/, '할 일 정리하는 중'],
-    [/^Compact$/, '기억을 요약하는 중']
+    [/^Compact$/, '컨텍스트를 요약하는 중']
   ];
   function plainAction(text, labelFn) {
     var t = String(text == null ? '' : text).trim();
@@ -282,7 +282,7 @@
   function liveCount(list) { return list.filter(function (s) { return s.status !== LIVE_ENDED; }).length; }
   function reloadStrip(updatePressed, list) {
     var n = liveCount(list);
-    return updatePressed && n > 0 ? { count: n, text: '돌고 있는 세션 ' + n + '개 다시 불러오기 필요' } : null;
+    return updatePressed && n > 0 ? { count: n, text: '돌고 있는 세션 ' + n + '개 다시 적용 필요' } : null;
   }
   function reloadResult(d) {
     if (d && d.queued) return '지금 하는 일이 끝나면 다시 불러올게요.';
@@ -391,10 +391,10 @@
     // '안 올림' 은 노랑(warn) — 시안 G-11·G-14 처럼 손봐야 할 상태로 보인다
     if (st === 'local') return { text: '안 올림', tone: 'warn', title: '아직 커밋 안 됨 · 내 PC에만 있어요.' };
     if (st === 'committed') return { text: '안 올림', tone: 'warn', title: '커밋은 됐지만 열린 PR 이 없어요 · 아직 팀에 안 올림' };
-    if (st === 'merged') return { text: '합쳐짐', tone: 'ok', title: 'main 에 같은 내용이 있어요.' };
+    if (st === 'merged') return { text: '머지됨', tone: 'ok', title: 'main 에 같은 내용이 있어요.' };
     if (st === 'review') {
       var nums = arr(u.prs).map(function (p) { return '#' + p.number; }).join(', ');
-      return { text: '승인 기다림', tone: 'ok', title: 'PR ' + nums + ' 에 들어 있어요 · 검토 요청 중' };
+      return { text: '승인 기다림', tone: 'ok', title: 'PR ' + nums + ' 에 들어 있어요 · PR 검토 중' };
     }
     return { text: '확인 못 함', tone: 'unk', title: u && u.reason ? String(u.reason) : '올렸는지 알 수 없어요.' };
   }
@@ -403,7 +403,7 @@
     if (unknown) return { text: '확인 못 함', tone: 'unk', title: 'git 상태를 읽지 못해 올렸는지 알 수 없어요.' };
     if (f && f.changed) return { text: '안 올림', tone: 'warn', title: '아직 커밋 안 됨 · 내 PC에만 있어요.' };
     var pr = s && s.flowPr, st = pr && pr.number ? String(pr.state || '').toUpperCase() : '';
-    if (st === 'MERGED') return { text: '합쳐짐', tone: 'ok', title: '이 세션의 ' + prSubject(pr.number, true) + ' 합쳐졌어요.' };
+    if (st === 'MERGED') return { text: '머지됨', tone: 'ok', title: '이 세션의 ' + prSubject(pr.number, true) + ' 머지됐어요.' };
     if (st === 'OPEN') return { text: '승인 기다림', tone: 'ok', title: '이 세션의 ' + prSubject(pr.number, true) + ' 승인을 기다려요.' };
     return { text: '확인 못 함', tone: 'unk', title: '커밋은 됐지만 이 세션에서 PR 상태를 알 수 없어요.' };
   }
@@ -503,7 +503,7 @@
     if (!pr || !pr.number) return null;
     var text = CHECK_TEXT[pr.checks] || CHECK_TEXT.none, st = String(pr.state || '').toUpperCase();
     if (pr.awaitApproval && pr.checks !== 'fail' && pr.checks !== 'pending') text = '승인 기다림';
-    if (st === 'MERGED') text = '합쳐짐';  // 병합·닫힌 PR 에 남은 검사 상태(진행 중 등)를 보이지 않는다(#1027 실사용 시험: 합쳐진 PR 이 "검사 진행 중")
+    if (st === 'MERGED') text = '머지됨';  // 머지·닫힌 PR 에 남은 검사 상태(진행 중 등)를 보이지 않는다(#1027 실사용 시험: 머지진 PR 이 "검사 진행 중")
     else if (st === 'CLOSED') text = '닫힘';
     return { number: pr.number, url: pr.url || '', title: pr.title || '', text: text, checks: pr.checks || 'none' };
   }
@@ -538,7 +538,7 @@
     if (pr && pr.number) {
       var st = String(pr.state || '').toUpperCase();
       // 열린 PR 의 자동 검사가 실패했으면 「검토 중」(초록)이 아니라 「검사 실패」(빨강) — 홈 「고쳐야 할 내 PR」 · 세션 목록 칩(prBadge)과 같은 판정(prNeedsFix, 데이터를 채운 점검 S3)
-      return st === 'MERGED' ? { value: 'PR #' + pr.number + ' 합쳐짐', tone: 'g' } : st === 'CLOSED' ? { value: 'PR #' + pr.number + ' 닫힘', tone: 'w' }
+      return st === 'MERGED' ? { value: 'PR #' + pr.number + ' 머지됨', tone: 'g' } : st === 'CLOSED' ? { value: 'PR #' + pr.number + ' 닫힘', tone: 'w' }
         : prNeedsFix(s) ? { value: 'PR #' + pr.number + ' 검사 실패', tone: 'r' } : { value: 'PR #' + pr.number + ' 승인 기다림', tone: 'g' };
     }
     // flowPr 를 아직 못 읽었어도 이 세션이 gh pr create 로 만든 PR(prCreated)이 있으면 번호를 먼저 보인다(#1027 D-1).
@@ -556,7 +556,7 @@
   function tokenText(n) { return n >= 10000 ? Math.round(n / 10000) + '만 토큰' : n + ' 토큰'; }
   function memoryOf(s) {
     var c = (s && s.context) || {}, t = c.tokens;
-    if (typeof t !== 'number' || !isFinite(t) || t <= 0) return { kind: 'unknown', pct: null, tokens: null, level: '', text: '?', title: '기억 사용량 확인 못 함' };
+    if (typeof t !== 'number' || !isFinite(t) || t <= 0) return { kind: 'unknown', pct: null, tokens: null, level: '', text: '?', title: '컨텍스트 사용량 확인 못 함' };
     var pct = typeof c.pct === 'number' && isFinite(c.pct) ? Math.max(0, Math.min(100, Math.round(c.pct))) : null;
     if (pct == null) return { kind: 'tokens', pct: null, tokens: t, level: '', text: tokenText(t), words: tokenText(t), title: '창 크기를 몰라서 %는 확인 못 함 · ' + tokenText(t) + ' 사용' };
     return { kind: 'pct', pct: pct, tokens: t, level: pct >= 90 ? 'hot' : pct > 80 ? 'warn' : '', text: pct + '%', words: tokenText(t), title: tokenText(t) + ' 사용' };
@@ -590,7 +590,7 @@
         title: now && !s.flowFinished ? now.name : null });
       if (!s.flowFinished) cells.push({ id: 'progress', label: 'AI 진행', tone: '', value: approval ? '끝' : prog.pct + '%',
         title: approval ? 'AI 가 할 일은 끝났고 승인자 확인만 남았어요.' : '순서 ' + prog.total + '단계 중 ' + prog.done + '단계가 끝난 기준이에요(AI 가 직접 알려 준 값이 아니에요).' });
-    } else cells.push({ id: 'step', label: '단계', tone: '', value: '정해진 갈래 없음' });
+    } else cells.push({ id: 'step', label: '단계', tone: '', value: '정해진 플로우 없음' });
     // 시안 G-16: 하네스 검사에 막힌 세션은 단계 칸이 "1 / 3 쓰기 · 막힘" 빨강. 검사를 못 한 건 막힘이 아니라 "확인 못 함" 보라로 따로 말한다.
     var bk = blockOf(s);
     if (bk && steps.length) {
@@ -607,12 +607,12 @@
     var issue = issueOf(s);
     if (issue) cells.push({ id: 'issue', label: '작업 기록', tone: '', value: '이슈 #' + issue });
     var pr = prCell(s);
-    if (pr) cells.push({ id: 'pr', label: '검토 요청', tone: pr.tone, value: pr.value });
+    if (pr) cells.push({ id: 'pr', label: 'PR', tone: pr.tone, value: pr.value });
     return cells;
   }
   // 올림·승인 기다림 화면의 줄. 검사 결과는 합친 한 값(checks)만 있어 문서·비밀값 검사를 따로 나누지 않는다.
   // 일반 문서만 바꾼 PR 은 에이전트가 병합해도 되는 예외(rules/governance.md)가 있다. SRS·Spec(SSOT)·src 는 늘 사람이 병합하므로 작은 수정 갈래(fix)에서만 말한다.
-  var AGENT_MERGE_NOTE = '문서만 바꾼 PR 은 검사가 통과하면 Claude Code 가 바로 병합하기도 해요.';
+  var AGENT_MERGE_NOTE = '문서만 바꾼 PR 은 검사가 통과하면 Claude Code 가 바로 머지하기도 해요.';
   // 검사 두 줄: 앞 검사 status 이름(doc-guard·gitleaks)이 읽히면 그 값, 아니면 합친 값(checks)에서만 말한다.
   // 합친 값이 통과면 둘 다 통과(검사 단계가 하나라도 실패하면 합친 값이 실패다). 어느 쪽이 실패했는지 모르면 확인 못 함으로 둔다.
   var STEP_LINES = {
@@ -630,7 +630,7 @@
     if (!pr || !pr.number) return [];
     var overall = pr.checks || 'none';
     var st = String(pr.state || '').toUpperCase();
-    var team = st === 'MERGED' ? ['ok', '합쳐짐'] : st === 'CLOSED' ? ['fail', '합치지 않고 닫힘'] : ['wait', '승인 기다림 · ' + (TEAM_WAIT[flowId] ? TEAM_WAIT[flowId] + ' · ' : '') + '승인은 GitHub 에서 해요' + (flowId === 'fix' ? ' · ' + AGENT_MERGE_NOTE : '')];
+    var team = st === 'MERGED' ? ['ok', '머지됨'] : st === 'CLOSED' ? ['fail', '머지하지 않고 닫힘'] : ['wait', '승인 기다림 · ' + (TEAM_WAIT[flowId] ? TEAM_WAIT[flowId] + ' · ' : '') + '승인은 GitHub 에서 해요' + (flowId === 'fix' ? ' · ' + AGENT_MERGE_NOTE : '')];
     return [stepLine('doc-guard', pr, overall), stepLine('gitleaks', pr, overall), { id: 'team', name: '팀 승인', state: team[0], text: team[1] }];
   }
   // 승인자를 기다리는 동안 검사가 실패했는지(실패면 AI 에게 고치라고 해야 해서 대화 입력칸을 남긴다)
@@ -653,7 +653,7 @@
   function phaseSide(s) {
     var n = s && s.flowPr && s.flowPr.number;
     if (s && s.phase === 'approval') return '승인 기다림' + (n ? ' · PR #' + n : '');  // 상태 이름은 장면·칩과 같은 명사구
-    if (s && s.phase === 'finished') return prMerged(s) ? '끝남 · PR #' + prMerged(s) + ' 합쳐짐' : '끝남';
+    if (s && s.phase === 'finished') return prMerged(s) ? '끝남 · PR #' + prMerged(s) + ' 머지됨' : '끝남';
     return '';
   }
   // 맨 위 띠(갈래가 끝난 세션을 보고 있을 때): PR #n이 합쳐졌어 — 다음은 <다음 갈래>
@@ -663,13 +663,13 @@
     var n = prMerged(s);
     if (!s || s.phase !== 'finished' || !n) return '';
     var nx = nextFirst(s);
-    return prSubject(n, fix) + ' 합쳐졌어요' + (nx ? '. 다음은 ' + nx.short : '');
+    return prSubject(n, fix) + ' 머지됐어요' + (nx ? '. 다음은 ' + nx.short : '');
   }
   function phaseLine(s, fix) {
     if (s && s.phase === 'approval') return 'GitHub에 올렸어요 · 승인 기다림';
     if (s && s.phase === 'finished') {
       var n = prMerged(s), nx = nextFirst(s);
-      return (n ? prSubject(n, fix) + ' 합쳐졌어요.' : '이 일은 끝났어요.') + (nx ? ' 다음 갈래는 ' + nx.short + (hasBatchim(nx.short) ? '이에요' : '예요') : '');
+      return (n ? prSubject(n, fix) + ' 머지됐어요.' : '이 일은 끝났어요.') + (nx ? ' 다음 플로우는 ' + nx.short + (hasBatchim(nx.short) ? '이에요' : '예요') : '');
     }
     return '';
   }
@@ -700,7 +700,7 @@
   // Spec 이 없다고 확실할 때만 개발을 막는다. 개발 갈래가 아니거나 상태를 모르면 null.
   function devBlock(flowId, v) {
     if (flowId !== 'dev' || !v || v.specReady > 0) return null;
-    if (v.noReqCount > 0) return '요구사항(SRS)에 없는 개발은 시작할 수 없어요. Spec 이 있어도 안 돼요. 먼저 요구사항을 올려서 병합해야 해요.';
+    if (v.noReqCount > 0) return '요구사항(SRS)에 없는 개발은 시작할 수 없어요. Spec 이 있어도 안 돼요. 먼저 요구사항을 올려서 머지해야 해요.';
     return 'Spec 없이 개발은 시작할 수 없어요. PR 검사(spec-ready)에서도 막혀요. 먼저 개발 Spec 을 만들어 승인받아야 해요.';
   }
   // 종류 버튼으로 고른 갈래와 AI 가 고른 갈래가 다르면 AI 쪽({id, reason}), 같거나 어느 한쪽이 없으면 null.

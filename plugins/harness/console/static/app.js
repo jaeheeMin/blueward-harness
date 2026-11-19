@@ -877,7 +877,7 @@
       say = withKids(Button({ variant: 'secondary', legacy: 'nb-say', attrs: { title: it.word + (it.text ? ' · ' + it.text : '') + ' · 눌러서 열기' }, onClick: open }),
         h('i', { class: 'nb-ic', 'aria-hidden': 'true' }, icon(it.icon, 14)), h('b', { class: 'nb-kind', text: it.word }), it.text ? h('span', { class: 'nb-line', text: it.text }) : null,
         h('i', { class: 'nb-go', 'aria-hidden': 'true' }, icon('chev', 14)));
-      later = Button({ variant: 'secondary', size: 'sm', legacy: 'nb-x', text: '나중에 보기', attrs: { 'aria-label': '이 알림 나중에 보기: ' + NB_LATER, title: NB_LATER }, onClick: dismissBubble });
+      later = Button({ variant: 'secondary', size: 'sm', legacy: 'nb-x', text: '닫기', attrs: { 'aria-label': '이 알림 나중에 보기: ' + NB_LATER, title: NB_LATER }, onClick: dismissBubble });
     } else if (it) {
       say = withKids(Button({ variant: 'secondary', legacy: 'nb-say', attrs: { title: it.line }, onClick: open }), h('span', { text: it.line }));
       later = IconButton({ icon: 'close', label: '닫기', size: 32, legacy: 'nb-x', attrs: { 'aria-label': '이 알림 나중에 보기: ' + NB_LATER, title: NB_LATER }, onClick: dismissBubble });
@@ -1197,12 +1197,12 @@
         box.appendChild(h('label', { for: 'pick-custom', class: 'field-label', text: '폴더 경로를 직접 적기' }));
         box.appendChild(Row({ legacy: 'inline-row', children: [
           h('input', { id: 'pick-custom', class: 'input', value: custom, placeholder: '예: C:\\Work\\public-cloud', autocomplete: 'off', onInput: function (e) { custom = e.target.value; }, onKeydown: function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); typed(); } } }),
-          Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', text: customBusy ? '확인 중' : '사용', disabled: customBusy, attrs: { 'data-pick-use': '1' }, onClick: typed })] }));
+          Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', text: customBusy ? '확인 중' : '사용하기', disabled: customBusy, attrs: { 'data-pick-use': '1' }, onClick: typed })] }));
       }
       box.appendChild(h('p', { class: 'note-attn', role: 'alert', text: msg, hidden: !msg }));
       box.appendChild(ButtonGroup({ legacy: 'acts end', children: [
         Button({ variant: 'secondary', legacy: 'pill line', text: '뒤로 가기', attrs: { 'data-pick-back': '1' }, onClick: function () { clearTimeout(timer); introPage = 'welcome'; lsSet('bh-intro-page', null); renderRoute(); } }),
-        Button({ variant: 'primary', legacy: 'pill dark', text: busy ? '기억하는 중' : '이 프로젝트로', disabled: !sel || busy, attrs: { 'data-pick-ok': '1' }, onClick: confirmPick })] }));
+        Button({ variant: 'primary', legacy: 'pill dark', text: busy ? '기억하는 중' : '이 프로젝트로 정하기', disabled: !sel || busy, attrs: { 'data-pick-ok': '1' }, onClick: confirmPick })] }));
       wrap.appendChild(box);
     }
     draw(); load();
@@ -1222,7 +1222,7 @@
     var steps = [['1', '프로젝트 고르기', '고객사 폴더 하나'], ['2', '할 일 말하기', '"요구사항 써 줘"처럼'], ['3', 'AI 질문에 답하기', '버튼으로 고르면 돼요']];
     var acts = blocking
       ? [Button({ variant: 'secondary', legacy: 'pill line', text: '그냥 열기', onClick: function () { introSkip = true; renderRoute(); } }),
-         Button({ variant: 'primary', legacy: 'pill dark', text: d.loading ? '점검하는 중이에요' : '다시 점검', disabled: !!d.loading, onClick: function () { startPolls = 0; loadStart(true); } })]
+         Button({ variant: 'primary', legacy: 'pill dark', text: d.loading ? '점검하는 중이에요' : '다시 확인하기', disabled: !!d.loading, onClick: function () { startPolls = 0; loadStart(true); } })]
       : [Button({ variant: 'primary', legacy: 'pill dark', text: '시작하기', attrs: { 'data-intro-start': '1' }, onClick: done })];
     return h('div', { class: 'intro' }, h('section', { class: 'light intro-box' },
       h('span', { class: 'eb', text: blocking ? '점검 결과' : (d.firstRun ? '처음 열기' : '처음 화면') }),
@@ -1434,7 +1434,7 @@
   // 세션 기억 링(#648): % 를 알면 채워진 링(80% 초과 노랑, 90% 이상 빨강), 토큰 수만 알면 점선 링에 만 단위, 모르면 "?".
   function memRing(s) {
     var m = window.BHLogic.memoryOf(s);
-    if (m.kind === 'pct') return h('span', { class: 'ring pct' + (m.level ? ' ' + m.level : ''), style: '--p:' + m.pct, title: '기억 ' + m.pct + '% · ' + m.title }, h('b', { text: m.pct + '%' }));
+    if (m.kind === 'pct') return h('span', { class: 'ring pct' + (m.level ? ' ' + m.level : ''), style: '--p:' + m.pct, title: '컨텍스트 ' + m.pct + '% · ' + m.title }, h('b', { text: m.pct + '%' }));
     if (m.kind === 'tokens') return h('span', { class: 'ring unk', title: m.title }, h('b', { text: m.tokens >= 10000 ? Math.round(m.tokens / 10000) + '만' : '<1만' }));
     return h('span', { class: 'ring unk', title: m.title }, h('b', { text: '?' }));
   }
@@ -1453,7 +1453,7 @@
     var rows = sortedSessions(), L = window.BHLogic;
     if (isPostTheme() && window.BHPostScene) { patchChildren(sideEl, [postSideList(rows, cur)]); postSideAfter(cur); return; }
     var nav = h('nav', { class: 'nav', 'aria-label': '세션 목록' });
-    nav.appendChild(h('div', { class: 'sh' }, h('span', { class: 'eb', text: '세션 ' + rows.length }), h('span', { class: 'eb', text: '단계 · 기억' }), foldBtn(false)));
+    nav.appendChild(h('div', { class: 'sh' }, h('span', { class: 'eb', text: '세션 ' + rows.length }), h('span', { class: 'eb', text: '단계 · 컨텍스트' }), foldBtn(false)));
     var list = h('div', { class: 'nav-list' });
     if (!rows.length && loadedOnce) list.appendChild(EmptyState({ legacy: 's-empty', text: '아직 세션이 없어요. 새 작업을 시작하면 여기에 생겨요.' }));
     rows.forEach(function (s) {
@@ -1639,7 +1639,7 @@
       api('POST', '/api/whats-new/seen', {}).then(function () { whatsNew = null; whatsNote = ''; drawWhatsNew(); },
         function (e) { whatsNote = '본 버전을 남기지 못했어요 · ' + (e && e.message || ''); drawWhatsNew(); });
     } })];
-    if (cut < items.length) acts.unshift(Button({ variant: 'secondary', legacy: 'pill ghost', text: whatsMore ? '접기' : '더 보기', attrs: { 'data-wn-more': '1', 'aria-expanded': String(whatsMore) }, onClick: function () { whatsMore = !whatsMore; drawWhatsNew(); } }));
+    if (cut < items.length) acts.unshift(Button({ variant: 'secondary', legacy: 'pill ghost', text: whatsMore ? '접기' : '펼치기', attrs: { 'data-wn-more': '1', 'aria-expanded': String(whatsMore) }, onClick: function () { whatsMore = !whatsMore; drawWhatsNew(); } }));
     slot.appendChild(h('section', { class: 'wn', 'data-whats-new': '1' },
       h('span', { class: 'eb accent', text: '이번에 바뀐 것' }),
       h('h2', { text: '하네스 새 소식' }),
@@ -1922,7 +1922,7 @@
       if (typeof window.MutationObserver === 'function') new window.MutationObserver(function () { syncLegend(); }).observe(talk, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
       region('folder'); region('subs');
       // 시안에 없는 옛 칸(도구 버튼 줄 · 권한 모드 · 검토 요청 주소와 바뀐 파일 · 일어난 일 기록 · 기술 정보)은 "자세히" 로 접는다. 기능은 그대로다.
-      var fold = h('details', { class: 'more fold', 'data-fold': '1' }, h('summary', { text: '자세히 (도구 · 권한 · 검토 요청 주소 · 기록 · 기술 정보)' }));
+      var fold = h('details', { class: 'more fold', 'data-fold': '1' }, h('summary', { text: '자세히 (도구 · 권한 · PR 주소 · 기록 · 기술 정보)' }));
       page.appendChild(fold);
       ['tools', 'perm', 'memory', 'files', 'log', 'tech'].forEach(function (k) { region(k, fold); });
       parts.tools = ui.toolsRow(function () { var s = cur(); return { session: s.id ? s : null, cwd: s.cwd }; }); regions.tools.appendChild(parts.tools.el);
@@ -1958,7 +1958,7 @@
       var bodies = [
         sec('만든 산출물', [regions.side, regions.noDocs]),  // 바뀐 파일 목록(regions.files)은 기술 탭에 둔다(같은 파일이 두 번 나오지 않게, #1037)
         sec('PR 검사', [regions.check]),
-        sec('기억과 한도', [regions.memInfo, regions.memory]),
+        sec('컨텍스트와 한도', [regions.memInfo, regions.memory]),
         sec('이 세션에서 일어난 일', [regions.log]),
         sec('기술 정보', [regions.files, regions.tech, regions.perm, regions.tools])
       ];
@@ -1996,7 +1996,7 @@
     function paintInsp(s) {
       if (!post || !regions.check) return;
       var L = window.BHLogic, card = ui.prCard(s);
-      regions.check.replaceChildren.apply(regions.check, [card || UI.EmptyState({ legacy: 'empty', text: '이 세션에 연결된 검토 요청이 없어요.' })]);
+      regions.check.replaceChildren.apply(regions.check, [card || UI.EmptyState({ legacy: 'empty', text: '이 세션에 연결된 PR 이 없어요.' })]);
       var mem = L.memoryOf(s), win = s.context && s.context.window;
       var words = mem.kind === 'unknown' ? '확인 못 함' : mem.words;
       var sub = mem.kind === 'pct' && win ? '컨텍스트 창 ' + (win >= 10000 ? Math.round(win / 10000) + '만' : win) + ' 중' : mem.kind === 'unknown' ? mem.title : '창 크기 확인 못 함';
@@ -2086,9 +2086,9 @@
       c.head = h('p', { class: 'cont-h', text: '콘솔에서 이어 가기' });
       c.state = h('p', { class: 'note-muted', 'data-cont-state': '1', role: 'status' });
       c.resume = Button({ variant: 'primary', legacy: 'pill dark', text: '콘솔에서 이어 가기', attrs: { 'data-cont-resume': '1' }, onClick: function () { continueSession('resume'); } });
-      c.fork = Button({ variant: 'secondary', legacy: 'pill line', text: '갈라서 이어 가기', attrs: { 'data-cont-fork': '1' }, onClick: function () { continueSession('fork'); } });
+      c.fork = Button({ variant: 'secondary', legacy: 'pill line', text: '포크하기', attrs: { 'data-cont-fork': '1' }, onClick: function () { continueSession('fork'); } });
       c.recheck = Button({ variant: 'secondary', legacy: 'pill line', text: '다시 확인하기', attrs: { 'data-cont-recheck': '1' }, onClick: function () { checkLive(); } });
-      c.hint = h('p', { class: 'note-muted', 'data-cont-hint': '1', text: '갈라서 이어 가기: 이 대화를 이어받은 새 세션을 만들어요. 원래 터미널 세션은 그대로 남고, 서로의 새 말은 보이지 않아요.' });
+      c.hint = h('p', { class: 'note-muted', 'data-cont-hint': '1', text: '포크: 이 대화를 이어받은 새 세션을 만들어요. 원래 터미널 세션은 그대로 남고, 서로의 새 말은 보이지 않아요.' });
       c.error = h('p', { class: 'note-attn', 'data-cont-error': '1', role: 'alert' });
       regions.contParts = c;
       regions.cont = h('div', { class: 'contbox', 'data-r': 'cont', hidden: true }, c.head, c.state, c.text, ButtonGroup({ legacy: 'acts', children: [c.recheck, c.fork, c.resume] }), c.hint, c.error);
@@ -2126,7 +2126,7 @@
       var msg = c.loading ? '이 세션의 터미널이 열려 있는지 확인하는 중이에요.'
         : c.state === 'ended' ? '터미널이 닫힌 걸 확인했어요. 여기서 이어 가면 이 세션이 콘솔 세션이 돼요.'
         : c.state === 'alive' ? '이 세션의 터미널이 아직 열려 있어요. 터미널 창을 닫은 뒤 “다시 확인” 을 눌러 주세요. 그대로 이어 가면 대화가 두 갈래로 갈라져요.'
-        : (c.why || '터미널이 열려 있는지 확인하지 못했어요.') + ' 터미널 창을 닫았는지 확인할 수 없으면 “갈라서 이어 가기” 를 써 주세요.';
+        : (c.why || '터미널이 열려 있는지 확인하지 못했어요.') + ' 터미널 창을 닫았는지 확인할 수 없으면 “포크” 를 써 주세요.';
       p.state.textContent = msg;
       p.state.className = c.state === 'ended' ? 'note-muted' : 'note-attn';
       var typed = !!c.text.trim();
@@ -2209,7 +2209,7 @@
         var shown = function (f) { var p = String(f).replace(/\\/g, '/'); return base.length > 1 && p.toLowerCase().indexOf(base) === 0 ? p.slice(base.length) : String(f); };
         card.appendChild(h('ul', { class: 'rewind-files' }, files.slice(0, 12).map(function (f) { return h('li', { text: shown(f) }); }),
           files.length > 12 ? h('li', { class: 'quiet', text: '… 외 ' + (files.length - 12) + '개' }) : null));
-        card.appendChild(h('p', { class: 'quiet', 'data-rewind-limit': '1', text: '파일만 돌아가요. 대화 내용은 그대로 남고, 이미 커밋하거나 푸시한 것은 안 돌아가요. AI 가 명령어(bash)로만 바꾼 파일, 보조 AI(서브에이전트)가 고친 파일, 내가 직접 고친 파일도 못 돌릴 수 있어요.' }));
+        card.appendChild(h('p', { class: 'quiet', 'data-rewind-limit': '1', text: '파일만 돌아가요. 대화 내용은 그대로 남고, 이미 커밋하거나 푸시한 것은 안 돌아가요. AI 가 명령어(bash)로만 바꾼 파일, 서브에이전트가 고친 파일, 내가 직접 고친 파일도 못 돌릴 수 있어요.' }));
         card.appendChild(ButtonGroup({ legacy: 'acts', children: [
           Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', attrs: { 'data-rewind-cancel': '1' }, text: '취소하기', onClick: close }),
           Button({ variant: 'danger', size: 'sm', legacy: 'pill dark sm', attrs: { 'data-rewind-go': '1' }, text: '되돌리기', onClick: function () { rewindDo(c.uuid); } })] }));
@@ -2356,12 +2356,12 @@
     function compactButton(s, cls, from) {
       var squeezing = !!(s.compact && s.compact.state === 'running'), busy = s.status === 'running' || s.status === 'starting' || (s.pendingRequestIds || []).length > 0;
       return Button({ variant: 'secondary', size: 'sm', legacy: cls, disabled: squeezing || busy || compactSending, text: squeezing ? '요약하는 중…' : '요약해서 계속하기',
-        attrs: { 'data-compact': '1', title: squeezing ? '기억을 요약하는 중이에요.' : busy ? '일하는 중에는 요약할 수 없어요. 끝난 뒤에 눌러 주세요.' : '앞 대화를 짧게 줄여서 이 세션을 이어 가요.' },
+        attrs: { 'data-compact': '1', title: squeezing ? '컨텍스트를 요약하는 중이에요.' : busy ? '일하는 중에는 요약할 수 없어요. 끝난 뒤에 눌러 주세요.' : '앞 대화를 짧게 줄여서 이 세션을 이어 가요.' },
         onClick: function () {
           if (squeezing || busy || compactSending) return;
           compactSending = true; paintNotices(cur()); paintMemory(cur());
           var post = isPostTheme(), say = function (t, err) { if (post) { compactNote = t; compactErr = err; compactFrom = from; compactAt = Date.now(); } else { followNote = t; followErr = err; } };
-          api('POST', '/api/sessions/' + encodeURIComponent(id) + '/compact', {}).then(function () { say('기억을 요약하는 중이에요. 조금 걸려요.', false); },
+          api('POST', '/api/sessions/' + encodeURIComponent(id) + '/compact', {}).then(function () { say('컨텍스트를 요약하는 중이에요. 조금 걸려요.', false); },
             function (e) { say(e.message, true); }).then(function () { compactSending = false; paintFollowNote(); refetchSoon(); paintNotices(cur()); paintMemory(cur()); });
         } });
     }
@@ -2381,8 +2381,8 @@
       box.hidden = !s.managed;
       if (!s.managed) return;
       var last = s.compact && s.compact.state === 'failed' ? ' · 지난번 요약은 실패했어요' : s.compact && s.compact.state === 'done' ? ' · 방금 요약했어요' : '';
-      box.replaceChildren(h('section', { class: 'mt-32', 'data-memory-panel': '1' }, h('span', { class: 'label', text: '기억 요약' }),
-        h('p', { class: 'note-muted', text: (mem.kind === 'unknown' ? '기억 사용량은 확인 못 함' : mem.kind === 'pct' ? mem.pct + '% 사용(' + mem.words + ')' : mem.words + ' 사용') + last }),
+      box.replaceChildren(h('section', { class: 'mt-32', 'data-memory-panel': '1' }, h('span', { class: 'label', text: '컨텍스트 요약' }),
+        h('p', { class: 'note-muted', text: (mem.kind === 'unknown' ? '컨텍스트 사용량은 확인 못 함' : mem.kind === 'pct' ? mem.pct + '% 사용(' + mem.words + ')' : mem.words + ' 사용') + last }),
         compactButton(s, 'pill line sm', 'panel'), compactSay(s, 'panel')));
     }
 
@@ -2395,9 +2395,9 @@
         var canHand = s.managed && s.flowId && !s.handedOffTo;
         var squeezing = !!(s.compact && s.compact.state === 'running');
         top.push(h('div', { class: 'banner mem', role: 'status', 'data-memory-banner': '1' },
-          h('b', { class: 'mem-t', text: '이 세션 기억이 거의 찼어요 (' + mem.pct + '%)' }),
-          h('span', { class: 'mem-d', text: squeezing ? '기억을 요약하는 중이에요. 조금 걸려요.' : canHand ? '더 길어지면 앞 내용을 잊고 실수할 수 있어요. 요약해서 이어 가거나 새 세션으로 넘기길 권해요.'
-            : '더 길어지면 앞 내용을 잊고 실수할 수 있어요. ' + (s.managed ? '정해진 갈래가 없어서 여기서는 넘길 수 없어요. 기억을 요약해서 이어 가거나 새 작업으로 시작해 주세요.' : '터미널 세션이라 여기서는 넘길 수 없어요. 터미널에서 /harness:handoff 를 불러 주세요.')
+          h('b', { class: 'mem-t', text: '이 세션 컨텍스트가 거의 찼어요 (' + mem.pct + '%)' }),
+          h('span', { class: 'mem-d', text: squeezing ? '컨텍스트를 요약하는 중이에요. 조금 걸려요.' : canHand ? '더 길어지면 앞 내용을 잊고 실수할 수 있어요. 요약해서 이어 가거나 새 세션으로 넘기길 권해요.'
+            : '더 길어지면 앞 내용을 잊고 실수할 수 있어요. ' + (s.managed ? '정해진 플로우가 없어서 여기서는 넘길 수 없어요. 컨텍스트를 요약해서 이어 가거나 새 작업으로 시작해 주세요.' : '터미널 세션이라 여기서는 넘길 수 없어요. 터미널에서 /harness:handoff 를 불러 주세요.')
               + (s.compact && s.compact.state === 'failed' ? ' (지난번 요약은 실패했어요.)' : '') }),
           ButtonGroup({ legacy: 'acts mem-acts', children: [
             s.managed ? compactButton(s, 'pill line mem-compact', 'banner') : null,
@@ -2429,7 +2429,7 @@
             return h('li', { 'data-mcp-server': m.name },
               h('span', { class: 'mcp-n', text: m.name + ' · ' + m.label }),
               m.error ? h('details', { class: 'mcp-more' }, h('summary', { text: '자세히' }), h('span', { class: 'mono', text: MS(m.error) })) : null,
-              m.canReconnect ? Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm mcp-again', disabled: mcpBusy, text: mcpBusy === m.name ? '연결하는 중…' : '다시 연결', onClick: function () { mcpReconnect(m.name); } }) : null);
+              m.canReconnect ? Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm mcp-again', disabled: mcpBusy, text: mcpBusy === m.name ? '연결하는 중…' : '다시 연결하기', onClick: function () { mcpReconnect(m.name); } }) : null);
           })),
           connFold,
           mcpErr ? h('span', { class: 'mcp-err', role: 'alert', text: mcpErr }) : null));
@@ -2439,7 +2439,7 @@
           link('/s/' + encodeURIComponent(s.handedOffTo), { text: '새 세션 보기' })));
       }
       if (s.forkedFrom) {
-        notices.push(h('div', { class: 'banner info', 'data-forked': '1' }, h('span', { text: '터미널 세션에서 갈라서 이어 가요. 원래 터미널 세션은 그대로 있고, 거기에는 이 세션의 새 대화가 보이지 않아요. ' }),
+        notices.push(h('div', { class: 'banner info', 'data-forked': '1' }, h('span', { text: '터미널 세션에서 포크해요. 원래 터미널 세션은 그대로 있고, 거기에는 이 세션의 새 대화가 보이지 않아요. ' }),
           link('/s/' + encodeURIComponent(s.forkedFrom), { text: '원래 세션 보기' })));
       }
       regions.notices.replaceChildren.apply(regions.notices, notices);
@@ -2469,7 +2469,7 @@
       var body = h('div', { class: 'report-body' + (long && !reportOpen ? ' clip' : ''), tabindex: long ? '0' : null });
       body.appendChild(window.BHMarkdown.render(String(text)));
       box.appendChild(body);
-      if (long) box.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: 'disclose', icon: 'chev', attrs: { 'aria-expanded': String(reportOpen) }, text: reportOpen ? '접기' : '전체 보기', onClick: function () { reportOpen = !reportOpen; paintMsgs(cur()); } }));
+      if (long) box.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: 'disclose', icon: 'chev', attrs: { 'aria-expanded': String(reportOpen) }, text: reportOpen ? '접기' : '펼치기', onClick: function () { reportOpen = !reportOpen; paintMsgs(cur()); } }));
       return box;
     }
 
@@ -2502,7 +2502,7 @@
       var body = h('div', { class: 'report-body' + (long && !open ? ' clip' : ''), tabindex: long ? '0' : null });
       body.appendChild(window.BHMarkdown.render(text));
       box.appendChild(body);
-      if (long) box.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: 'disclose', icon: 'chev', attrs: { 'aria-expanded': String(open) }, text: open ? '접기' : '전체 보기', onClick: function () { chatOpen[key] = !open; paintMsgs(cur()); } }));
+      if (long) box.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: 'disclose', icon: 'chev', attrs: { 'aria-expanded': String(open) }, text: open ? '접기' : '펼치기', onClick: function () { chatOpen[key] = !open; paintMsgs(cur()); } }));
       return box;
     }
     var qc = questionCards(function () { draw(); }, function () { refetchSoon(); });
@@ -2653,7 +2653,7 @@
       if (s.status === 'running') { var td = todoCard(s); if (td) out.push(td); }
       var prc = s.phase === 'finished' ? null : post ? prMemo(s) : ui.prCard(s);  // 합쳐진 뒤에는 PR 카드를 두지 않는다(시안 G-12). Cozy Office 는 대화에 한 줄 메모(J9)
       if (prc) out.push(prc);
-      if (s.phase === 'approval') out.push(h('div', { class: 'ai muted', 'data-approval-note': '1' }, '합쳐지면 여기와 홈에서 알려 줄게요. 그동안 다른 작업을 해도 돼요.'));
+      if (s.phase === 'approval') out.push(h('div', { class: 'ai muted', 'data-approval-note': '1' }, '머지되면 여기와 홈에서 알려 줄게요. 그동안 다른 작업을 해도 돼요.'));
       (s.pendingRequestIds || []).forEach(function (rid) {
         if (drawn[rid]) return;
         var card = inlineQuestion(rid);
@@ -2671,7 +2671,7 @@
         out.push(interruptAsk
           ? UI.Row({ legacy: 'acts', children: [h('span', { class: 'quiet', text: '진행 중인 작업을 멈출까요?' }), ButtonGroup({ legacy: 'acts ui-row-end', children: [
             Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', text: '취소하기', onClick: function () { interruptAsk = false; draw(); } }),
-            Button({ variant: 'danger', size: 'sm', legacy: 'pill dark sm', text: '중단하기', onClick: interrupt })] })] })
+            Button({ variant: 'danger', size: 'sm', legacy: 'pill dark sm', text: '멈추기', onClick: interrupt })] })] })
           : ButtonGroup({ legacy: 'acts', children: [Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', text: '작업 멈추기', onClick: function () { interruptAsk = true; draw(); } })] }));
       }
       chatCache = chatNext;
@@ -2735,7 +2735,7 @@
     function paintFiles(s) {
       var out = [];
       var prs = (s.prLinks || []).map(function (p) { return typeof p === 'string' ? { url: p } : p; }).filter(function (p) { return p && p.url; });
-      if (prs.length) out.push(h('section', { class: 'mt-40' }, h('h2', { class: 'label', text: '검토 요청(PR)' }),
+      if (prs.length) out.push(h('section', { class: 'mt-40' }, h('h2', { class: 'label', text: 'PR' }),
         h('ul', { class: 'plain-list' }, prs.map(function (p) {
           var u = safeHttp(p.url);
           return h('li', null, u ? h('a', { href: u, target: '_blank', rel: 'noopener noreferrer', text: p.title || p.url }) : h('span', { text: p.title || p.url }), p.number ? h('span', { class: 'd', text: '#' + p.number }) : null);
@@ -2755,7 +2755,7 @@
       if (!log.length) sec.appendChild(UI.EmptyState({ legacy: 'note-muted', text: '아직 기록이 없어요.' }));
       else {
         sec.appendChild(h('ul', { class: 'logs' }, shown.map(function (l) { return h('li', null, h('time', { text: clock(l.time) }), h('span', { text: MS(l.text) })); })));
-        if (log.length > shown.length) sec.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: 'disclose', icon: 'chev', text: '이전 기록 ' + (log.length - shown.length) + '개 더 보기', onClick: function () { logAll = true; paintLog(cur()); } }));
+        if (log.length > shown.length) sec.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: 'disclose', icon: 'chev', text: '이전 기록 ' + (log.length - shown.length) + '개 펼치기', onClick: function () { logAll = true; paintLog(cur()); } }));
       }
       regions.log.replaceChildren(sec);
     }
@@ -3098,7 +3098,7 @@
       main.appendChild(msgs);
       (folds || []).forEach(function (f) { main.appendChild(f); });
       var cs = L.currentStep(s), mem = L.memoryOf(s), kv = h('dl', { class: 'tech' });
-      [['브랜치', s.branch], ['단계', cs ? L.shortStepName(cs.name) : ''], ['기억', mem.kind === 'unknown' ? '확인 못 함' : mem.text]].forEach(function (r) {
+      [['브랜치', s.branch], ['단계', cs ? L.shortStepName(cs.name) : ''], ['컨텍스트', mem.kind === 'unknown' ? '확인 못 함' : mem.text]].forEach(function (r) {
         if (r[1]) kv.appendChild(h('div', null, h('dt', { text: r[0] }), h('dd', { text: String(r[1]) })));
       });
       var chat = recentChat();
@@ -3210,7 +3210,7 @@
       } else {
         card.appendChild(EmptyState({ legacy: 'warn-line', attrs: { 'data-plan-empty': '1' }, text: '계획 본문이 없어요. AI가 계획 글을 보내지 않았어요' + (input.planFilePath ? '(계획 파일 위치만 왔어요: ' + MS(String(input.planFilePath)) + ')' : '') + '. 진행하기 전에 [고쳐 달라고 하기] 로 계획을 적어 달라고 할 수 있어요.' }));
       }
-      if (has && long) card.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: 'disclose', icon: 'chev', text: planOpen ? '접기' : '계획 전체 보기', attrs: { 'aria-expanded': String(planOpen) }, onClick: function () { planOpen = !planOpen; draw(); } }));
+      if (has && long) card.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: 'disclose', icon: 'chev', text: planOpen ? '접기' : '계획 펼치기', attrs: { 'aria-expanded': String(planOpen) }, onClick: function () { planOpen = !planOpen; draw(); } }));
       var rows = h('dl', { class: 'rows' }), s = sessionOf() || {};
       [['도구', req.toolName || req.tool_name, true], ['계획 파일', input.planFilePath, true], ['작업 폴더', req.cwd || s.cwd, true]].forEach(function (r) {
         if (r[1] == null || r[1] === '') return;
@@ -3842,7 +3842,7 @@
         h('b', { text: '표준 구조를 만들까요? 한 번만 하면 돼요' }),
         h('span', { class: 'sub', text: '만들고 나면 GitHub에 올려서 팀 승인을 받아요. 그다음부터 문서를 쓸 수 있어요.' }),
         ButtonGroup({ legacy: 'acts', children: [
-          Button({ variant: 'secondary', legacy: 'pill line', attrs: { 'data-intro-later': '1' }, text: '나중에 하기', onClick: function () { introDone(false); } }),
+          Button({ variant: 'secondary', legacy: 'pill line', attrs: { 'data-intro-later': '1' }, text: '닫기', onClick: function () { introDone(false); } }),
           Button({ variant: 'primary', legacy: 'pill acc', attrs: { 'data-intro-make': '1' }, text: '만들기', onClick: function () { introDone(true); } })] })));
       // 시안 G-03: 두 칸(.grid3 > .lt) 안에 줄(이름 | 설명)
       panel.appendChild(h('div', { class: 'grid3' },
@@ -4005,7 +4005,7 @@
       box.appendChild(h('label', { for: 'custom', class: 'field-label', text: '다른 폴더 경로' }));
       box.appendChild(h('div', { class: 'inline-row' },
         withOn(Input({ legacy: 'input', value: custom, placeholder: 'C:\\Work\\project  또는  /Users/me/project', attrs: { id: 'custom', autocomplete: 'off' }, onInput: function (e) { custom = e.target.value; } }), 'keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); validateCustom(); } }),
-        Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', disabled: customBusy, text: customBusy ? '확인 중' : '사용', onClick: validateCustom })));
+        Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', disabled: customBusy, text: customBusy ? '확인 중' : '사용하기', onClick: validateCustom })));
       if (browseBusy) box.appendChild(h('p', { class: 'note-muted', role: 'status', text: '폴더 선택 창을 열었어요. 창이 보이지 않으면 작업 표시줄을 확인해 주세요. 고르면 이 화면에 자동으로 적용돼요.' }));
       box.appendChild(h('p', { class: 'note-attn', role: alertRole(), 'data-alert': '1', text: customMsg, hidden: !customMsg }));
       page.appendChild(box);
@@ -4081,7 +4081,7 @@
       // 참고 파일 점선 칸(작업 폴더 파일 목록을 여는 단추): Post 는 시안 글자, Sauce 는 예전 글자. 둘 다 "작업 폴더에서 고르기" 임을 먼저 말한다.
       var refText = post ? '작업 폴더에서 고르기 (회의록 · 고객 메일 · 기존 양식)' : '작업 폴더에서 고르기: 참고 파일(회의록 · 고객 메일 · 기존 양식)은 여기를 눌러 골라 넣으세요';
       // ui-allow R-BTN-1: 칸 너비를 채우는 점선 칸 모양(시안·Sauce 가 그 모양)이라 Button 규격(늘어나지 않음, R-LAYOUT-4)과 맞지 않는다
-      put('ref', h('button', { type: 'button', class: 'refbox', 'data-ref-pick': '1', 'aria-label': '작업 폴더에서 참고 파일 고르기', title: '작업 폴더의 파일 목록을 열어 참고 파일을 골라요. 내 컴퓨터의 그림·PDF 는 옆의 첨부 단추로 붙여요.',
+      put('ref', h('button', { type: 'button', class: 'refbox', 'data-ref-pick': '1', 'aria-label': '작업 폴더에서 참고 파일 고르기', title: '작업 폴더의 파일 목록을 열어 참고 파일을 골라요. 내 컴퓨터의 그림·PDF 는 옆의 첨부 버튼으로 붙여요.',
         onMousedown: function (e) { e.preventDefault(); },  // 입력칸의 초점을 뺏지 않는다(초점이 빠지면 목록이 닫혀 누른 뒤 @ 만 남는다)
         onClick: function () { briefAssist.toggleFiles(); } }, post ? icon('clip', 16) : null, refText));
       // 그림·PDF 첨부(내 컴퓨터에서): 고르기 단추 + 한 줄 안내. Post 는 단추 줄에, Sauce 는 점선 칸 아래 한 줄에 둔다.
@@ -4223,7 +4223,7 @@
             if (why) { picking = true; customMsg = '고른 작업 폴더를 쓸 수 없어요: ' + why + ' 다른 폴더를 골라 주세요.'; }  // 폴더 탓으로 못 시작했으면 바로 폴더 고르기로
             draw(); if (why) showBlock('#custom');
           } }),
-          Button({ variant: 'primary', legacy: 'pill dark big', attrs: { id: 'start-go', 'aria-disabled': startBlock() ? 'true' : null }, disabled: starting, text: starting ? '시작하는 중' : '이대로 시작', onClick: function () { if (startBlock()) focusChooser(); else start(); } })] })));
+          Button({ variant: 'primary', legacy: 'pill dark big', attrs: { id: 'start-go', 'aria-disabled': startBlock() ? 'true' : null }, disabled: starting, text: starting ? '시작하는 중' : '이대로 시작하기', onClick: function () { if (startBlock()) focusChooser(); else start(); } })] })));
       } else {
         panel.appendChild(h('div', { class: 'started', role: 'status' }, h('span', { text: '작업을 시작했어요.' }), link(startedId ? '/s/' + encodeURIComponent(startedId) : '/', { text: '작업 화면으로 이동' })));
       }

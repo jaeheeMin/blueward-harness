@@ -86,7 +86,7 @@
     var chips = h('div', { class: 'attach-box', 'data-attach-box': '1', hidden: true });
     var input = h('input', { type: 'file', class: 'sr-only', multiple: true, accept: 'image/png,image/jpeg,image/gif,image/webp,application/pdf', tabindex: '-1', 'aria-hidden': 'true',
       onChange: function (e) { add(fileList(e.target)); e.target.value = ''; } });
-    var btn = UI.Button({ variant: 'secondary', size: 'sm', legacy: 'attach-btn', attrs: { 'aria-label': '이미지나 PDF 붙이기', title: '이미지·PDF 붙이기 (붙여 넣기·끌어 놓기도 돼요)' }, text: '첨부', onClick: function () { input.click(); } });
+    var btn = UI.Button({ variant: 'secondary', size: 'sm', legacy: 'attach-btn', attrs: { 'aria-label': '이미지나 PDF 붙이기', title: '이미지·PDF 붙이기 (붙여 넣기·끌어 놓기도 돼요)' }, text: '첨부하기', onClick: function () { input.click(); } });
     var pick = h('span', { class: 'attach-pick' }, btn, input);
 
     function grow() {

@@ -368,7 +368,7 @@ class Manager:
                 return {"ok": False, "busy": True, "error": "지금 일하는 중이에요. 끝난 뒤에 요약해 주세요."}
             s["compact"] = {"state": "running", "at": self.store.clock()}
             s.update(turn_running=True, currentAction=COMPACT_ACTION)
-            self.store.add_log(s, "기억 요약을 요청했어요")
+            self.store.add_log(s, "컨텍스트 요약을 요청했어요")
         if not proc.write(user_message(COMPACT_COMMAND)):
             with self.store.lock:
                 s.pop("compact", None)
@@ -396,14 +396,14 @@ class Manager:
             s["compact"] = {"state": "done", "pre": pre, "post": post, "at": self.store.clock(), "auto": meta.get("trigger") == "auto",
                             "stale": old["tokens"] if old else None}  # stale: 요약 전 대화 기록의 마지막 사용량(이 값이 그대로면 아직 새 답이 없다)
             s["currentAction"] = ""
-            text = "기억을 요약했어요" + (f" · {pre:,} → {post:,} 토큰" if pre is not None and post is not None else "")
+            text = "컨텍스트를 요약했어요" + (f" · {pre:,} → {post:,} 토큰" if pre is not None and post is not None else "")
             self.store.add_log(s, text)
             self.store.add_chat(s, "note", text, tone="ok")
 
     def _compact_failed(self, s: dict, reason: str) -> None:
         s["compact"] = {"state": "failed", "at": self.store.clock(), "reason": reason}
         s["currentAction"] = ""
-        text = "기억을 요약하지 못했어요" + (f" (원문: {reason})" if reason else "")
+        text = "컨텍스트를 요약하지 못했어요" + (f" (원문: {reason})" if reason else "")
         self.store.add_log(s, text)
         self.store.add_chat(s, "note", text, tone="bad")
 
@@ -777,7 +777,7 @@ class Manager:
                         self._compact_failed(s, str(e.get("result") or e.get("subtype") or "")[:200])
                     else:
                         s["compact"] = {"state": "unknown", "at": self.store.clock()}
-                        self.store.add_chat(s, "note", "기억 요약이 끝났다는 신호는 왔는데 결과는 확인 못 했어요", tone="warn")
+                        self.store.add_chat(s, "note", "컨텍스트 요약이 끝났다는 신호는 왔는데 결과는 확인 못 했어요", tone="warn")
                 if isinstance(e.get("result"), str) and e["result"] and not s.get("reportFresh") and not failed:
                     s["report"] = e["result"]  # Stop 훅이 이번 턴에 못 왔을 때를 위한 대비(턴마다 reportFresh 를 비우므로 이후 턴도 반영된다)
                     s["reportFresh"] = True
