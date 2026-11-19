@@ -4012,7 +4012,7 @@ def test_post_new_task_extra_cases_X1():
     # 아주 긴 폴더 이름: 제목·눈썹은 어디서든 줄을 바꾸고, 위쪽 줄은 알림·테마 단추 대신 이름만 줄어든다
     assert ':root[data-theme="post"] .ptitle .eb, :root[data-theme="post"] .ptitle h1 { overflow-wrap: anywhere; }' in css
     assert ':root[data-theme="post"] #app > .top > :not(.ptop-proj):not(.sp):not(.ptop-lim) { flex-shrink: 0; }' in css and ".ptop-proj b { flex: 0 1 auto; min-width: 0;" in css
-    assert ':root[data-theme="post"] #new-title:focus:not(:focus-visible), :root[data-theme="post"] main h1[tabindex="-1"]:focus:not(:focus-visible)' in css
+    assert ':root[data-theme="post"] #new-title:focus, :root[data-theme="post"] main h1[tabindex="-1"]:focus, ' in css  # 코드가 주는 제목 초점은 고리 없음(Tab 으로 닿지 않음)
 
 
 def test_post_new_task_extra_cases_X3():

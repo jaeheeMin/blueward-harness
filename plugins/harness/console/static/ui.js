@@ -395,6 +395,7 @@
         // 다시 그리지 않는 쪽도 맞게 보이게, 여기서 표시·초점을 같이 옮긴다
         btns.forEach(function (x, n) { mark(x, tabs ? 'aria-selected' : 'aria-checked', n === to); x.tabIndex = n === to ? 0 : -1; });
         if (btns[to]) btns[to].focus();
+        if (btns[to] && btns[to].isConnected === false && o.label) refocusNth('[data-ui="segmented"][aria-label="' + attrEsc(o.label) + '"] [data-ui="segment"]', to);  // onChange 가 화면을 다시 그렸으면 새 칸에 초점
       });
       return b;
     });
@@ -415,7 +416,29 @@
     if (o.children != null) add(el, o.children); else if (o.label != null) el.appendChild(h('b', { text: o.label }));
     if (o.disabled) el.disabled = true;
     if (typeof o.onChange === 'function') el.addEventListener('click', o.onChange);
+    // 화살표·Home·End 로 같은 무리(radiogroup) 안 다른 칸을 고른다. 고르면 화면이 다시 그려질 수 있어 같은 자리 새 칸에 초점을 옮긴다
+    el.addEventListener('keydown', function (e) {
+      var g = el.closest && el.closest('[role="radiogroup"]');
+      if (!g) return;
+      var list = Array.prototype.filter.call(g.querySelectorAll('[data-ui="radio"]'), function (x) { return !x.disabled; });
+      var i = list.indexOf(el), n = list.length;
+      if (i < 0 || !n) return;
+      var to = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1
+        : e.key === 'ArrowRight' || e.key === 'ArrowDown' ? (i + 1) % n
+        : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? (i - 1 + n) % n : -1;
+      if (to < 0) return;
+      e.preventDefault();
+      var target = list[to];
+      target.click();
+      if (target.isConnected !== false) target.focus();
+      else if (o.name) refocusNth('[data-ui="radio"][data-name="' + attrEsc(o.name) + '"]', to);
+    });
     return el;
+  }
+  function attrEsc(v) { return String(v).replace(/["\\]/g, '\\$&'); }
+  function refocusNth(sel, idx) {  // 다시 그린 화면에서 같은 무리의 idx 번째 칸에 초점(그리기가 늦으면 한 틱 뒤 한 번 더)
+    function go() { var l = document.querySelectorAll(sel); if (l[idx] && document.activeElement !== l[idx]) { l[idx].focus(); return true; } return !!l[idx]; }
+    if (!go()) setTimeout(go, 0);
   }
   /* Radio({ name, label, desc, checked, onChange, legacy, attrs, children, disabled }): 라디오(role=radio, aria-checked). 묶음은 바깥 role=radiogroup.
      children 을 주면 안쪽 그림(점·글)을 그걸로 바꾼다(테마 고르기 카드처럼). */
