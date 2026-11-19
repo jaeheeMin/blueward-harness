@@ -4406,7 +4406,7 @@ def test_post_regress_sweep_fixes():
     assert "countHref = d.todo.length ? d.todo[0].href : '/'" in rail and "link(countHref, { class: 'rail-count'" in rail
     # 판정 E1 나: 걸러보기 네 칸 같은 폭, 보이는 글 「찾는 사람」, 읽는 이름 그대로, 지금 보는 세션은 실선
     _css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
-    assert "grid-template-columns: repeat(4, minmax(0, 1fr)) 28px" in _css and '.srow[aria-current="page"] { border-color: var(--btn-edge); border-style: solid;' in _css
+    assert "grid-template-columns: repeat(4, minmax(0, 1fr)) var(--s-8)" in _css and '.srow[aria-current="page"] { border-color: var(--btn-edge); border-style: solid;' in _css
     assert "text: (f.short || f.label) + ' ' + cnt[f.id], attrs: { 'data-pf': f.id, 'aria-label': f.label + ' ' + cnt[f.id] }" in (STATIC / "app.js").read_text(encoding="utf-8")
     assert "railShort = '찾는 사람'" in rail and "text: railShort || railName, 'aria-hidden': 'true'" in rail  # 판정 C2: 좁은 칸 보이는 글만 한 줄로, 읽는 이름은 그대로
     assert rail.index("var n = d.todo.length") < rail.index("if (isPostTheme()")  # Sauce 는 요청 수 그대로
