@@ -89,9 +89,9 @@
 
 /* ---------- 입력칸 ---------- */
 :root[data-theme="post"] .ui-field.ui-field { box-sizing: border-box; display: block; width: 100%; height: var(--s-10); margin: 0; padding: 0 var(--s-3);
-  border: var(--line-w) solid var(--c-neutral-line); border-radius: var(--r-md); background: var(--c-field); color: var(--c-text);
+  border: var(--line-w) solid var(--c-line-strong); border-radius: var(--r-md); background: var(--c-field); color: var(--c-text);
   font-family: inherit; font-size: var(--t-body-size); font-weight: var(--t-body-weight); line-height: var(--t-body-lh); }
-:root[data-theme="post"] textarea.ui-field.ui-field { height: auto; min-height: var(--s-16); padding: var(--s-2) var(--s-3); resize: vertical; }
+:root[data-theme="post"] textarea.ui-field.ui-field { height: auto; min-height: calc(var(--s-16) + var(--s-4)); padding: var(--s-2) var(--s-3); resize: vertical; }
 :root[data-theme="post"] .ui-field.ui-field::placeholder { color: var(--c-neutral-fg-muted); opacity: 1; }
 :root[data-theme="post"] .ui-field.ui-field:focus-visible { outline: var(--line-w-2) solid var(--c-focus); outline-offset: 2px; }
 :root[data-theme="post"] .ui-field.ui-field[aria-invalid="true"] { border-color: var(--c-danger-line); }
@@ -178,7 +178,6 @@
 :root[data-theme="post"] [data-ui="segment"]:hover:not(:disabled):not([aria-selected="true"]):not([aria-checked="true"])[data-ui][data-ui][data-ui][data-ui] { background: var(--c-neutral-hover); color: var(--c-text); }
 :root[data-theme="post"] [data-ui="radio"][data-ui][data-ui][data-ui][data-ui] { align-self: flex-start; gap: var(--s-2); padding: var(--s-2) var(--s-3); border: var(--line-w) solid var(--c-neutral-fg); border-radius: var(--r-md); background: var(--c-card); box-shadow: none; color: var(--c-text);
   font-size: var(--t-body-size); line-height: var(--t-body-lh); }
-:root[data-theme="post"] [data-ui="radio"][aria-checked="true"][data-ui][data-ui][data-ui][data-ui] { border-color: var(--c-selected-line); }
 :root[data-theme="post"] [data-ui="row-button"][data-ui][data-ui][data-ui][data-ui] { border-color: var(--c-neutral-fg); }
 :root[data-theme="post"] [data-ui="row-button"][aria-pressed="true"][data-ui][data-ui][data-ui][data-ui] { border-color: var(--c-selected-line); }
 /* 쓸 수 없을 때: 안 고른 것만 회색(고른 것은 고른 채로 보인다) */
