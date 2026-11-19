@@ -101,7 +101,7 @@ const cases = {
     // 지금 단계가 아직 pending 이어도 stepIndex 가 가리키면 지금으로 강조한다
     assert.strictEqual(L.barSteps({ stepIndex: 1, flowSteps: steps('done', 'pending', 'pending') })[1].state, 'now');
     assert.strictEqual(L.barSteps({ stepIndex: 1, flowSteps: steps('done', 'pending', 'pending') }).filter(x => x.state === 'now').length, 1);
-    // 갈래가 끝나면 건너뜀만 빼고 모두 끝
+    // 플로우가 끝나면 건너뜀만 빼고 모두 끝
     const fin = L.barSteps({ flowFinished: true, stepIndex: 3, flowSteps: steps('done', 'skipped', 'done') });
     assert.deepStrictEqual(fin.map(x => x.state), ['done', 'skipped', 'done']);
     assert.deepStrictEqual(L.barSteps({}), []);
@@ -174,16 +174,16 @@ const cases = {
   pr_team_line_mentions_agent_merge_only_in_small_fix_flow() {
     const pr = { number: 6, state: 'OPEN', checks: 'pass' };
     const team = (flow) => L.prLines(pr, flow).find(l => l.id === 'team').text;
-    assert.ok(team('fix').includes('승인은 GitHub 에서 해') && team('fix').includes('문서만 바꾼 PR 은 검사가 통과하면 Claude Code 가 바로 병합하기도 해요.'));
-    assert.ok(!team('srs').includes('바로 병합하기도'));  // SRS·Spec·개발 PR 은 늘 사람이 병합한다
-    assert.ok(!team(undefined).includes('바로 병합하기도'));
-    assert.strictEqual(L.prLines({ number: 6, state: 'MERGED', checks: 'pass' }, 'fix').find(l => l.id === 'team').text, '합쳐짐');
+    assert.ok(team('fix').includes('승인은 GitHub 에서 해') && team('fix').includes('문서만 바꾼 PR 은 검사가 통과하면 Claude Code 가 바로 머지하기도 해요.'));
+    assert.ok(!team('srs').includes('바로 머지하기도'));  // SRS·Spec·개발 PR 은 늘 사람이 병합한다
+    assert.ok(!team(undefined).includes('바로 머지하기도'));
+    assert.strictEqual(L.prLines({ number: 6, state: 'MERGED', checks: 'pass' }, 'fix').find(l => l.id === 'team').text, '머지됨');
   },
   reload_strip_and_result() {
     const live = [{ id: 'a', status: 'idle' }, { id: 'b', status: 'ended' }, { id: 'c', status: 'running' }];
     assert.strictEqual(L.reloadStrip(false, live), null);
     assert.strictEqual(L.reloadStrip(true, [{ id: 'b', status: 'ended' }]), null);
-    assert.deepStrictEqual(L.reloadStrip(true, live), { count: 2, text: '돌고 있는 세션 2개 다시 불러오기 필요' });
+    assert.deepStrictEqual(L.reloadStrip(true, live), { count: 2, text: '돌고 있는 세션 2개 다시 적용 필요' });
     assert.strictEqual(L.reloadResult({ ok: true, harnessVersion: '0.10.140', plugins: [], errorCount: 0 }), 'harness 0.10.140 로 다시 불러왔어요.');
     assert.strictEqual(L.reloadResult({ ok: true, plugins: [{ name: 'harness', version: '0.10.9' }], errorCount: 2 }), 'harness 0.10.9 로 다시 불러왔어요. (오류 2개)');
     assert.ok(L.reloadResult({ queued: true }).includes('끝나면'));
@@ -240,7 +240,7 @@ const cases = {
   },
   pr_cell_prefers_session_pr_links() {
     // #1027 D-1: flowPr 가 없어도 이 세션이 gh pr create 로 만든 PR(prCreated)이 있으면 "PR 아직" 이 아니라 번호를 보인다.
-    // 갈래 세션은 prLinks(출력에 스친 남의 PR 주소)를 쓰지 않는다 — 실사용 시험에서 다른 브랜치의 #32 가 보였다
+    // 플로우 세션은 prLinks(출력에 스친 남의 PR 주소)를 쓰지 않는다 — 실사용 시험에서 다른 브랜치의 #32 가 보였다
     const steps = [{ id: 's', name: 's', state: 'active' }];
     const cell = (extra) => L.sessionStrip(Object.assign({ flowId: 'f', flowSteps: steps }, extra)).slice(-1)[0];
     assert.strictEqual(cell({ prCreated: 'https://github.com/o/r/pull/77' }).value, 'PR #77');
@@ -249,9 +249,9 @@ const cases = {
     assert.strictEqual(cell({}).value, 'PR 아직');
     assert.strictEqual(cell({ flowPr: { number: 5, state: 'OPEN' }, prCreated: 'https://github.com/o/r/pull/77' }).value, 'PR #5 승인 기다림');
     // 열린 PR 의 자동 검사가 실패했으면 초록 「검토 중」 이 아니라 빨강 「검사 실패」(홈 고쳐야 할 내 PR · 목록 칩과 같은 판정). 진행 중 · 통과는 그대로
-    assert.deepStrictEqual(cell({ flowPr: { number: 9, state: 'OPEN', checks: 'fail' } }), { id: 'pr', label: '검토 요청', tone: 'r', value: 'PR #9 검사 실패' });
+    assert.deepStrictEqual(cell({ flowPr: { number: 9, state: 'OPEN', checks: 'fail' } }), { id: 'pr', label: 'PR', tone: 'r', value: 'PR #9 검사 실패' });
     assert.strictEqual(cell({ flowPr: { number: 9, state: 'OPEN', checks: 'pending' } }).value, 'PR #9 승인 기다림');
-    assert.strictEqual(cell({ flowPr: { number: 9, state: 'MERGED', checks: 'fail' } }).value, 'PR #9 합쳐짐');
+    assert.strictEqual(cell({ flowPr: { number: 9, state: 'MERGED', checks: 'fail' } }).value, 'PR #9 머지됨');
   },
   pr_badge_says_waiting_for_approval() {
     // #1027 항목 12: 승인 대기 검사의 실패는 서버가 checks 에서 빼고 awaitApproval 로 알린다 — 고치기가 아니라 승인 기다림
@@ -261,7 +261,7 @@ const cases = {
     assert.strictEqual(L.prNeedsFix({ flowPr: pr }), false);
     assert.strictEqual(L.groupOf({ id: 1, status: 'idle', flowPr: pr }), 'idle');
     // 실사용 시험: 합쳐진 PR 이 표에서 "검사 진행 중" 으로 보였다 — 병합·닫힘이 검사 상태보다 먼저다
-    assert.strictEqual(L.prBadge({ number: 34, state: 'MERGED', checks: 'pending' }).text, '합쳐짐');
+    assert.strictEqual(L.prBadge({ number: 34, state: 'MERGED', checks: 'pending' }).text, '머지됨');
     assert.strictEqual(L.prBadge({ number: 35, state: 'CLOSED', checks: 'fail' }).text, '닫힘');
   },
   fix_pr_counts_as_todo() {
@@ -388,7 +388,7 @@ const cases = {
     // 순서 막대: 지금 단계 하나만 강조
     assert.strictEqual(find(panel.el, e => e.tag === 'li' && e.attrs['aria-current'] === 'step').length, 1);
     assert.strictEqual(find(panel.el, e => e.tag === 'li' && (e.attrs['class'] || '').includes('step')).length, 2);
-    // 끝난 갈래: 다음 갈래 버튼, 준비 중은 비활성
+    // 끝난 플로우: 다음 플로우 버튼, 준비 중은 비활성
     panel.update(sess('skill', { flowFinished: true, nextFlow: { options: [{ flow: 'spec', label: '개발 Spec 만들기' }, { flow: null, disabled: true, label: '권한 양식' }] } }));
     const fin = find(panel.el, e => e.tag === 'button');
     assert.deepStrictEqual(fin.map(b => b.textContent), ['새 세션에서 개발 Spec 시작하기', '넘길 내용 고치기', '여기서 계속하기', '권한 양식준비 중']);
@@ -397,11 +397,11 @@ const cases = {
     find(panel.el, e => e.attrs['data-next-stay'])[0].click();  // [여기서 계속] 은 이 세션에서 이어 가기(되돌리는 단추가 남는다)
     assert.ok(panel.el.textContent.includes('이 세션에서 계속 이어 가는 중이에요') && find(panel.el, e => e.attrs['data-next-again']).length === 1);
     // 시안 G-09: 올릴 차례는 질문 한 줄 + 단추 둘, 건너뛰기는 같은 줄의 글자 단추. [아직] 은 카드를 접는다
-    panel.update(Object.assign(sess('skill'), { flowSteps: [{ id: 'd', name: '올리고 검토 요청하기', kind: 'skill', skill: 'deliver', state: 'pending' }] }));
-    assert.deepStrictEqual(buttons(), ['올리고 검토 요청하기', '아직 올리지 않기', '이 단계 건너뛰기']);
-    assert.ok(panel.el.textContent.includes('GitHub에 올려서 검토 요청(PR)을 만들까요?') && panel.el.textContent.includes('답 기다림'));
+    panel.update(Object.assign(sess('skill'), { flowSteps: [{ id: 'd', name: '올리고 PR 만들기', kind: 'skill', skill: 'deliver', state: 'pending' }] }));
+    assert.deepStrictEqual(buttons(), ['올리고 PR 만들기', '아직 올리지 않기', '이 단계 건너뛰기']);
+    assert.ok(panel.el.textContent.includes('GitHub에 올려서 PR 을 만들까요?') && panel.el.textContent.includes('답 기다림'));
     find(panel.el, e => e.attrs['data-ask-later'])[0].click();
-    assert.deepStrictEqual(buttons(), ['올리고 검토 요청하기', '이 단계 건너뛰기']);
+    assert.deepStrictEqual(buttons(), ['올리고 PR 만들기', '이 단계 건너뛰기']);
     // 질문이 떠 있으면 같은 일의 할 일 카드를 두지 않고, 승인을 기다리는 동안에도 두지 않는다(시안 G-10·13)
     panel.update(sess('skill', { pendingRequestIds: ['q1'] })); assert.deepStrictEqual(buttons(), []);
     panel.update(sess('wait', { phase: 'approval' })); assert.deepStrictEqual(buttons(), []);
@@ -419,7 +419,7 @@ const cases = {
     assert.deepStrictEqual(find(panel.el, e => e.attrs['data-flow']).map(e => e.attrs['data-flow']), ['srs']);
     assert.ok(panel.el.textContent.includes('어떤 일이에요?'));
     panel.destroy();
-    // 갈래 데이터를 못 쓰면(503) 준비 안 됨으로 알린다
+    // 플로우 데이터를 못 쓰면(503) 준비 안 됨으로 알린다
     const err = Object.assign(new Error('x'), { status: 503 });
     const { kit: kit2 } = makeKit({ 'GET /api/flows': err });
     const p2 = loadUI(kit2).flowPanel();
@@ -431,23 +431,23 @@ const cases = {
     const cls = (c) => (c.value || '');
     const s = { branch: 'feat/636-x', flowId: 'srs', stepIndex: 1, flowSteps: steps('done', 'active', 'pending'), flowPr: { number: 6, state: 'OPEN', checks: 'pass' } };
     const cells = L.sessionStrip(s);
-    // 요구사항·개발 번호는 데이터(다음 갈래의 REQ 번호)가 없으면 만들지 않는다
+    // 요구사항·개발 번호는 데이터(다음 플로우의 REQ 번호)가 없으면 만들지 않는다
     assert.deepStrictEqual(cells.map(c => c.id), ['step', 'progress', 'issue', 'pr']);  // 기억 칸은 없다(링·배너가 보인다)
     assert.strictEqual(cls(cells[0]), '2 / 3 단계1');
     assert.strictEqual(cls(cells[1]), '33%'); assert.ok(cells[1].title.includes('3단계 중 1단계'));  // 근거를 같이 보인다
     assert.strictEqual(cls(cells[2]), '이슈 #636'); assert.strictEqual(cls(cells[3]), 'PR #6 승인 기다림');
-    assert.deepStrictEqual(cells.map(c => c.label), ['단계', 'AI 진행', '작업 기록', '검토 요청']);
+    assert.deepStrictEqual(cells.map(c => c.label), ['단계', 'AI 진행', '작업 기록', 'PR']);
     // 승인을 기다리는 동안: 단계 "승인 기다림", AI 진행은 "끝"
     const ap = L.sessionStrip(Object.assign({}, s, { phase: 'approval', stepIndex: 2, flowSteps: steps('done', 'done', 'active') }));
     assert.deepStrictEqual([ap[0].value, ap[1].value], ['3 / 3 승인 기다림', '끝']);
     assert.deepStrictEqual(L.progressOf(s), { done: 1, total: 3, pct: 33 });
-    // 갈래가 없으면 단계 칸만 "정해진 갈래 없음", 진행 %·PR 칸은 만들지 않는다
-    assert.deepStrictEqual(L.sessionStrip({ id: 'x' }).map(c => [c.id, c.value]), [['step', '정해진 갈래 없음']]);
-    // 끝난 갈래: 다음 갈래 옵션의 REQ 번호에서만 요구사항·개발 번호를 읽는다
+    // 플로우가 없으면 단계 칸만 "정해진 플로우 없음", 진행 %·PR 칸은 만들지 않는다
+    assert.deepStrictEqual(L.sessionStrip({ id: 'x' }).map(c => [c.id, c.value]), [['step', '정해진 플로우 없음']]);
+    // 끝난 플로우: 다음 플로우 옵션의 REQ 번호에서만 요구사항·개발 번호를 읽는다
     const fin = L.sessionStrip({ flowId: 'srs', flowFinished: true, flowSteps: steps('done', 'done'), flowPr: { number: 6, state: 'MERGED' },
       nextFlow: { options: [{ flow: 'spec', label: 'Spec', ids: ['REQ-001', 'REQ-002', 'REQ-003', 'bad'] }, { ids: ['REQ-001'] }] } });
     const by = Object.fromEntries(fin.map(c => [c.id, c.value]));
-    assert.deepStrictEqual(by, { step: '2 / 2 끝', req: 'REQ-001, REQ-002 외 1개 확정', dev: 'DEV-001, DEV-002 외 1개', pr: 'PR #6 합쳐짐' });  // 갈래가 끝나면 AI 진행 칸은 없다
+    assert.deepStrictEqual(by, { step: '2 / 2 끝', req: 'REQ-001, REQ-002 외 1개 확정', dev: 'DEV-001, DEV-002 외 1개', pr: 'PR #6 머지됨' });  // 플로우가 끝나면 AI 진행 칸은 없다
     // PR 이 아직 없으면 "PR 아직", 읽지 못했으면 "확인 못 함"
     assert.strictEqual(L.sessionStrip({ flowId: 'f', flowSteps: steps('active') }).slice(-1)[0].value, 'PR 아직');
     assert.strictEqual(L.sessionStrip({ flowId: 'f', flowSteps: steps('active'), flowUnknown: ['gh'] }).slice(-1)[0].value, '확인 못 함');
@@ -464,13 +464,13 @@ const cases = {
     assert.ok(L.prLines({ number: 6, state: 'OPEN', checks: 'pending' }, 'srs')[2].text.startsWith('승인 기다림 · 요구사항 문서라 승인자 확인이 필요해요'));
     // 승인 기다림·끝났어요의 글(시안 G-10·12)
     const done = { phase: 'finished', flowPr: { number: 6, state: 'MERGED' }, nextFlow: { options: [{ flow: 'spec', name: '개발 Spec', label: '개발 Spec 만들기', ids: ['REQ-001'] }] } };
-    assert.strictEqual(L.finishedBand(done), 'PR #6이 합쳐졌어요. 다음은 개발 Spec');
-    assert.strictEqual(L.phaseLine(done), 'PR #6이 합쳐졌어요. 다음 갈래는 개발 Spec이에요');
-    assert.strictEqual(L.phaseSide(done), '끝남 · PR #6 합쳐짐');
+    assert.strictEqual(L.finishedBand(done), 'PR #6이 머지됐어요. 다음은 개발 Spec');
+    assert.strictEqual(L.phaseLine(done), 'PR #6이 머지됐어요. 다음 플로우는 개발 Spec이에요');
+    assert.strictEqual(L.phaseSide(done), '끝남 · PR #6 머지됨');
     assert.strictEqual(L.phaseSide({ phase: 'approval', flowPr: { number: 7, state: 'OPEN' } }), '승인 기다림 · PR #7');
     assert.strictEqual(L.phaseLine({ phase: 'approval' }), 'GitHub에 올렸어요 · 승인 기다림');
     assert.strictEqual(L.finishedBand({ phase: 'approval' }), ''); assert.strictEqual(L.finishedBand({ phase: 'finished', flowPr: null }), '');
-    assert.strictEqual(L.phaseLine({ phase: 'finished', flowPr: { number: 3, state: 'MERGED' }, nextFlow: { options: [{ flow: 'config', name: '설정', label: '설정하기' }] } }), 'PR #3이 합쳐졌어요. 다음 갈래는 설정이에요');
+    assert.strictEqual(L.phaseLine({ phase: 'finished', flowPr: { number: 3, state: 'MERGED' }, nextFlow: { options: [{ flow: 'config', name: '설정', label: '설정하기' }] } }), 'PR #3이 머지됐어요. 다음 플로우는 설정이에요');
     assert.strictEqual(L.checksFailed({ flowPr: { checks: 'fail' } }), true); assert.strictEqual(L.checksFailed({ flowPr: { checks: 'pass' } }), false);
   },
   memory_of_pct_tokens_unknown_and_levels() {
@@ -487,10 +487,10 @@ const cases = {
     assert.ok(!L.sessionStrip({ context: { tokens: 920000, window: 1000000, pct: 92 } }).some(c => c.id === 'memory'));
   },
   async dom_flow_cells_use_easy_words_and_review_adds_next_flow() {
-    // 순서 칸은 스킬 명령이 아니라 단계의 plain·easy(데이터)로 쓰고, 확인 화면은 첫 칸 강조 + brief + 다음 갈래 칸을 더한다(G-05·06)
+    // 순서 칸은 스킬 명령이 아니라 단계의 plain·easy(데이터)로 쓰고, 확인 화면은 첫 칸 강조 + brief + 다음 플로우 칸을 더한다(G-05·06)
     const steps = [
       { id: 'srs', name: 'SRS 쓰기', short: '쓰기', plain: '요구사항 쓰기', easy: 'AI가 몇 가지 물어봐요', kind: 'skill', skill: 'srs' },
-      { id: 'deliver', name: '올리고 검토 요청하기', short: '올리기', plain: 'GitHub에 올리기', easy: '올리기 전에 물어봐요', brief: '올리기 전에 물어봐요', kind: 'skill', skill: 'deliver' },
+      { id: 'deliver', name: '올리고 PR 만들기', short: '올리기', plain: 'GitHub에 올리기', easy: '올리기 전에 물어봐요', brief: '올리기 전에 물어봐요', kind: 'skill', skill: 'deliver' },
       { id: 'merge', name: '승인받고 합쳐지기 기다리기', short: '승인·합치기', kind: 'wait' }];
     const flows = { flows: [{ id: 'srs', name: '요구사항', steps, next: { srsColumn: { branches: { '개발': { flow: 'spec', label: '개발 Spec 만들기' }, '미정': { flow: null, label: 'x' } } } } },
                             { id: 'spec', name: '개발 Spec', steps: [] }], tools: [] };
@@ -507,11 +507,11 @@ const cases = {
     await tick(); await tick();
     assert.deepStrictEqual(cells(ch.el), ['1 요구사항 쓰기이번 세션', '2 GitHub에 올리기올리기 전에 물어봐요', '3 승인·합치기밖에서 일이 끝나길 기다려요', '4 개발 Spec다음 세션']);
     assert.ok(find(ch.el, e => (e.attrs['class'] || '').split(' ').includes('now')).length === 1);
-    // 갈래 설명은 AI 말 한 줄(line)로 합쳐지고, 따로 "어떤 일이에요?" 제목이나 "이 일은" 줄은 없다
-    assert.ok(ch.line.textContent.includes('이 일은 요구사항 갈래예요.') && ch.line.textContent.includes('요구사항을 더하는 일'));
+    // 플로우 설명은 AI 말 한 줄(line)로 합쳐지고, 따로 "어떤 일이에요?" 제목이나 "이 일은" 줄은 없다
+    assert.ok(ch.line.textContent.includes('이 일은 요구사항 플로우예요.') && ch.line.textContent.includes('요구사항을 더하는 일'));
     assert.ok(!ch.el.textContent.includes('어떤 일이에요?') && !ch.el.textContent.includes('이 일은'));
-    // 다른 갈래로 바꾸기는 아래 단추 줄(tail)에, 고르는 칸은 grid 에
-    assert.ok(ch.tail.textContent.includes('다른 갈래로 바꾸기'));
+    // 다른 플로우로 바꾸기는 아래 단추 줄(tail)에, 고르는 칸은 grid 에
+    assert.ok(ch.tail.textContent.includes('다른 플로우로 바꾸기'));
     ch.destroy();
   },
   async dom_pr_card_flow_preview_and_compact_panel() {
@@ -521,7 +521,7 @@ const cases = {
     const card = ui.prCard({ flowPr: { number: 6, state: 'OPEN', url: 'https://github.com/o/r/pull/6', title: 'docs: SRS', checks: 'pending' } });
     assert.ok(card.textContent.includes('PR #6 · docs: SRS') && card.textContent.includes('GitHub에서 보기'));
     assert.deepStrictEqual(find(card, e => e.attrs['data-line']).map(e => e.attrs['data-line'] + ':' + e.attrs['class'].split(' ')[1]), ['doc:wait', 'secret:wait', 'team:wait']);
-    // 이렇게 진행돼: 갈래 id 가 있으면 그 순서 칸, 없으면 안내 글
+    // 이렇게 진행돼: 플로우 id 가 있으면 그 순서 칸, 없으면 안내 글
     const pv = ui.flowPreview();
     pv.update({ cwd: '/w', flowId: 'srs' }); await tick(); await tick();
     const fs = find(pv.el, e => (e.attrs['class'] || '').split(' ').includes('fs'));
@@ -529,7 +529,7 @@ const cases = {
     pv.update({ cwd: '/w', flowId: '', note: '순서는 나중에 알려 줘' });
     assert.ok(pv.el.textContent === '순서는 나중에 알려 줘' && !find(pv.el, e => e.attrs['data-flow-cells']).length);
     pv.destroy();
-    // 세션 화면용 compact 칸: 갈래 이름·순서 막대는 제목 아래 알약이 맡고, 버튼은 그대로다
+    // 세션 화면용 compact 칸: 플로우 이름·순서 막대는 제목 아래 알약이 맡고, 버튼은 그대로다
     const panel = ui.flowPanel({ compact: true });
     panel.update({ id: 's1', cwd: '/w', flowId: 'srs', flowName: '요구사항', stepIndex: 0, status: 'idle', canSend: true,
       flowSteps: [{ id: 'a', name: '지금', kind: 'skill', skill: 'srs', state: 'active' }, { id: 'b', name: '다음', kind: 'skill', skill: 'deliver', state: 'pending' }] });
@@ -554,7 +554,7 @@ const cases = {
     assert.ok(text.includes('proj-a') && text.includes('proj-b'));
     assert.ok(find(root, e => e.tag === 'span' && (e.attrs.title || '').includes('서브에이전트 1개 실행 중')).length === 1 && !text.includes('서브에이전트 1개 실행 중'));  // 상태 칸은 칩 하나, 둘째 줄은 title
     assert.ok(text.includes('PR #4 · 검사 통과') && text.includes('이슈 #636'));
-    // 시안 G-11: 검토 요청(PR) 칸 안에서는 큰 카드 없이 줄 하나("내가 승인할 PR #n …"). 머리와 문장이 붙어 나오지 않는다
+    // 시안 G-11: PR 칸 안에서는 큰 카드 없이 줄 하나("내가 승인할 PR #n …"). 머리와 문장이 붙어 나오지 않는다
     assert.ok(text.includes('내가 승인할 PR #') && !text.includes('내가 승인할 PR 1건') && !text.includes('건지금'));
     // 숫자 타일(시안 G-11): 답을 기다리는 일 / 일하는 중이에요 / 이번 주 산출물, 승인 기다리는 PR 은 데이터를 받은 뒤에만 보인다
     const tiles = find(root, e => (e.attrs['class'] || '').split(' ').includes('tile2'));
@@ -572,7 +572,7 @@ const cases = {
     assert.ok(row.textContent.includes('답을 기다려요'));
     assert.strictEqual(find(row, e => e.tag === 'li' && e.attrs['aria-current'] === 'step').length, 1);
     const unk = find(row, e => (e.attrs['class'] || '').includes('unk'))[0];
-    assert.ok(unk.textContent === '?' && unk.attrs.title === '기억 사용량 확인 못 함');
+    assert.ok(unk.textContent === '?' && unk.attrs.title === '컨텍스트 사용량 확인 못 함');
     assert.ok(!/\d+%/.test(root.textContent));
     // 승인자가 아니면 카드도 타일도 없다
     const { kit: k2 } = makeKit({ 'GET /api/approvals': { state: 'no' } }, sessions);
@@ -697,11 +697,11 @@ const cases = {
     assert.strictEqual(L.shortStepName('SRS 쓰기'), 'SRS 쓰기');
     assert.strictEqual(L.shortStepName('(괄호만)'), '(괄호만)');  // 다 지워지면 원래 이름
     // step.short(workflow.json)가 있으면 그것, 없으면 괄호만 뗀 이름
-    assert.strictEqual(L.stepShort({ name: '올리고 검토 요청하기', short: '올리기' }), '올리기');
+    assert.strictEqual(L.stepShort({ name: '올리고 PR 만들기', short: '올리기' }), '올리기');
     assert.strictEqual(L.stepShort({ name: '표준 건 작업 시작하기(설명)' }), '표준 건 작업 시작하기');
-    const shortStep = { flowId: 'srs', flowSteps: [{ name: 'SRS 쓰기', short: '쓰기', state: 'done' }, { name: '올리고 검토 요청하기', short: '올리기', state: 'now' }, { name: '승인받고 합쳐지기 기다리기', short: '승인·합치기', state: 'todo' }], stepIndex: 1 };
+    const shortStep = { flowId: 'srs', flowSteps: [{ name: 'SRS 쓰기', short: '쓰기', state: 'done' }, { name: '올리고 PR 만들기', short: '올리기', state: 'now' }, { name: '승인받고 합쳐지기 기다리기', short: '승인·합치기', state: 'todo' }], stepIndex: 1 };
     const shortCell = L.sessionStrip(shortStep, undefined).find(c => c.id === 'step');
-    if (shortCell && shortCell.value !== '확인 못 함') { assert.strictEqual(shortCell.value, '2 / 3 올리기'); assert.strictEqual(shortCell.title, '올리고 검토 요청하기'); }
+    if (shortCell && shortCell.value !== '확인 못 함') { assert.strictEqual(shortCell.value, '2 / 3 올리기'); assert.strictEqual(shortCell.title, '올리고 PR 만들기'); }
     const longStep = { flowId: 'standard', flowSteps: [{ name: '표준 건 작업 시작하기(그 [DEV-xxx] 로, 작업 기록과 작업 공간을 자동으로 만들어요)', state: 'now' }, { name: '올리기', state: 'todo' }], stepIndex: 0 };
     const stepCell = L.sessionStrip(longStep, undefined).find(c => c.id === 'step');
     if (stepCell && stepCell.value !== '확인 못 함') { assert.ok(!stepCell.value.includes('(')); assert.ok(stepCell.title.includes('자동으로 만들어요)')); }
@@ -713,15 +713,15 @@ const cases = {
     assert.strictEqual(L.kindHint('config', onlyStd), null);
     assert.strictEqual(L.kindHint('standard', L.devReadyView({ state: 'yes', specReady: 0, setup: 1, needSpec: [], needSpecCount: 0 })), null);
     assert.strictEqual(L.kindHint('standard', null), null);
-    // 새 작업 종류 버튼: '설정하기' 바로 뒤에 표준 종류, standard 갈래로 시작
+    // 새 작업 종류 버튼: '설정하기' 바로 뒤에 표준 종류, standard 플로우로 시작
     const app = require('fs').readFileSync(path.join(dir, 'app.js'), 'utf8');
     assert.ok(/\['설정하기'[^\n]*'config'[^\n]*\],\s*\n\s*\['표준 기능으로 처리', 'SAP 표준 앱으로 끝나는 건', 'standard',/.test(app));
-    // SRS 상태 칸: 설정·표준 갈래에서만, 받은 값(없으면 칸을 비움). 못 읽으면 확인 못 함
+    // SRS 상태 칸: 설정·표준 플로우에서만, 받은 값(없으면 칸을 비움). 못 읽으면 확인 못 함
     const mk = (flowId, extra) => Object.assign({ flowId, flowSteps: [], title: 'REQ-002(판매) 표준 처리' }, extra);
     const ids = (s, srs) => L.sessionStrip(s, srs).map(c => c.id);
     const srs = { state: 'yes', items: { 'REQ-002': { status: 'In Process', next: '표준' }, 'REQ-003': { status: 'Done', next: '표준' } } };
     assert.ok(!ids(mk('standard'), undefined).includes('srs-status'));          // 아직 못 받음
-    assert.ok(!ids(mk('dev'), srs).includes('srs-status'));                     // 개발 갈래엔 없다
+    assert.ok(!ids(mk('dev'), srs).includes('srs-status'));                     // 개발 플로우엔 없다
     const cell = L.sessionStrip(mk('standard'), srs).find(c => c.id === 'srs-status');
     assert.deepStrictEqual([cell.label, cell.value], ['SRS 상태', '진행 중']); assert.ok(cell.title.includes('In Process'));
     assert.strictEqual(L.sessionStrip(mk('config', { title: 'DEV-003 설정' }), srs).find(c => c.id === 'srs-status').value, '끝');
@@ -752,7 +752,7 @@ const cases = {
       onPick: id => picks.push(id), onKeep: () => keeps.push(1) };
     const ch = ui.flowChooser();
     ch.update(base); await tick(); await tick();
-    // AI 와 다르면 갈래 카드 대신 묻는 카드: AI 이유와 두 버튼. 두 후보 고르기 칩은 없다.
+    // AI 와 다르면 플로우 카드 대신 묻는 카드: AI 이유와 두 버튼. 두 후보 고르기 칩은 없다.
     assert.ok(ch.el.textContent.includes('AI 는 개발 Spec 부터 하자고 해요: Spec 이 없어서 먼저 해야 해'));
     assert.strictEqual(find(ch.el, e => e.attrs['data-flow']).length, 0);
     assert.strictEqual(find(ch.el, e => e.attrs['data-ask-block']).length, 0);
@@ -771,11 +771,11 @@ const cases = {
     ch.update(Object.assign({}, base, { kindFlowId: '', kindName: '' })); await tick(); await tick();
     assert.strictEqual(find(ch.el, e => e.attrs['data-ask']).length, 0);
     assert.deepStrictEqual(find(ch.el, e => e.attrs['data-flow'] && e.tag === 'button' && (e.attrs['class'] || '').includes('btn')).slice(0, 2).map(e => e.attrs['data-flow']), ['spec', 'dev']);
-    // AI 도 같은 갈래면 묻지 않고, Spec 이 없다고 확실하면 시작을 막는 글만 보인다
+    // AI 도 같은 플로우면 묻지 않고, Spec 이 없다고 확실하면 시작을 막는 글만 보인다
     ch.update(Object.assign({}, base, { found: { id: 'dev', confident: true, reason: '' }, selected: 'dev', userPicked: true })); await tick(); await tick();
     assert.strictEqual(find(ch.el, e => e.attrs['data-ask']).length, 0);
     assert.strictEqual(find(ch.el, e => e.attrs['data-ask-block']).length, 1);
-    // 이미 사용자가 갈래를 고른 뒤에는 다시 묻지 않는다
+    // 이미 사용자가 플로우를 고른 뒤에는 다시 묻지 않는다
     ch.update(Object.assign({}, base, { userPicked: true, selected: 'spec' })); await tick(); await tick();
     assert.strictEqual(find(ch.el, e => e.attrs['data-ask']).length, 0);
   },
@@ -840,13 +840,13 @@ const cases = {
     assert.strictEqual(L.docChip({ changed: false, upload: { state: 'local' } }, {}, false).tone, 'warn');
     assert.strictEqual(L.docChip({ changed: false, upload: { state: 'committed' } }, {}, false).tone, 'warn');
     assert.strictEqual(L.docChip({ changed: false }, { flowPr: open }, false).text, '승인 기다림');
-    assert.strictEqual(L.docChip({ changed: false }, { flowPr: merged }, false).text, '합쳐짐');
+    assert.strictEqual(L.docChip({ changed: false }, { flowPr: merged }, false).text, '머지됨');
     assert.deepStrictEqual([L.docChip({ changed: false }, {}, false).text, L.docChip({ changed: false }, {}, false).tone], ['확인 못 함', 'unk']);
     assert.strictEqual(L.docChip({ changed: false }, { flowPr: merged }, true).text, '확인 못 함');  // git 을 못 읽었으면 PR 상태가 있어도 단정하지 않는다
     // 서버가 파일마다 판정한 upload 가 있으면 PR 상태 짐작 대신 그것을 쓴다(#652)
     const up = (state, extra) => L.docChip({ changed: false, upload: Object.assign({ state }, extra) }, { flowPr: merged }, false);
     assert.deepStrictEqual([up('local').text, up('committed').text, up('merged').text, up('review', { prs: [{ number: 5 }, { number: 8 }] }).text, up('unknown').text],
-      ['안 올림', '안 올림', '합쳐짐', '승인 기다림', '확인 못 함']);
+      ['안 올림', '안 올림', '머지됨', '승인 기다림', '확인 못 함']);
     assert.ok(up('review', { prs: [{ number: 5 }, { number: 8 }] }).title.includes('#5, #8') && !up('merged').title.includes('세션'));
     assert.ok(up('committed').title.includes('열린 PR 이 없어') && up('local').title.includes('커밋 안 됨'));
     assert.strictEqual(up('unknown', { reason: 'gh 실패' }).title, 'gh 실패');
@@ -981,7 +981,7 @@ const cases = {
     assert.ok(sentTo().length === 1 && sentTo()[0][2].text.includes('out/BW_Backlog_v0.1.xlsx') && sentTo()[0][2].text.includes('비어 있는 칸') && sentTo()[0][2].text.includes('출처는 구매팀'));
     // '문서 목록 보기' → 목록에는 양식 파일(xlsx·pptx·docx)만. md·기록 폴더 파일·pdf 는 없다(#1067)
     btn('문서 목록 보기').click(); for (let i = 0; i < 4; i++) await tick();
-    for (const need of ['내가 만든 문서', '고객 양식', 'BW_Backlog', 'v0.1 · xlsx', '매뉴얼', '승인 기다림', '안 올림', '이전 버전 1개', '안 올림 = 내 PC에만 · 승인 기다림 = 검토 요청 중 · 합쳐짐 = 팀 공용본']) assert.ok(root.textContent.includes(need), need);
+    for (const need of ['내가 만든 문서', '고객 양식', 'BW_Backlog', 'v0.1 · xlsx', '매뉴얼', '승인 기다림', '안 올림', '이전 버전 1개', '안 올림 = 내 PC에만 · 승인 기다림 = PR 검토 중 · 머지됨 = 팀 공용본']) assert.ok(root.textContent.includes(need), need);
     for (const no of ['요구사항 · 설계', '기록', 'SRS', 'log.md', 'note.pdf', '고객 양식으로 뽑았어요', '확인 못 함 = 알 수 없음']) assert.ok(!root.textContent.includes(no), no);
     assert.deepStrictEqual(find(root, e => (e.attrs['class'] || '').includes('drow') && !(e.attrs['class'] || '').includes('sub')).map(e => e.attrs['data-path']).sort(), ['out/BW_Backlog_v0.1.xlsx', 'out/매뉴얼_v0.1.pptx']);
     assert.ok(!btn('xlsx로 뽑기') && !btn('열기'));
@@ -1085,7 +1085,7 @@ const cases = {
     assert.strictEqual(N.pickBubble(items, { 'req:a': true }).id, 'blk:s:blocked:1');  // 닫은 건 건너뛴다
     assert.strictEqual(N.pickBubble(items, { 'req:a': true, 'blk:s:blocked:1': true, 'api:s:1': true }), null);
     assert.strictEqual(N.pickBubble([], {}), null);
-    // 알림 종류 → 역할 색 · 이름표 · 아이콘(말풍선·팝업·배지가 같이 쓴다). 답을 기다림 = 알림, 승인·계획 = 경고, 막힘·검사 실패·API 오류 = 오류, 확인 못 함 = 보라, 합쳐짐 = 성공, 새 판 = 새 소식
+    // 알림 종류 → 역할 색 · 이름표 · 아이콘(말풍선·팝업·배지가 같이 쓴다). 답을 기다림 = 알림, 승인·계획 = 경고, 막힘·검사 실패·API 오류 = 오류, 확인 못 함 = 보라, 머지됨 = 성공, 새 판 = 새 소식
     const tones = k => N.kindMeta(k).tone;
     assert.deepStrictEqual(['question', 'elicit', 'req', 'turn'].map(tones), ['ask', 'ask', 'ask', 'ask']);
     assert.deepStrictEqual(['perm', 'plan'].map(tones), ['warn', 'warn']);
@@ -1496,7 +1496,7 @@ def test_office_bundle_supports_pip():
 def test_post_home_field_memo_layout():
     # Post 오늘 화면 장면 칸(#1056, 시안 C): 사무실 장면이 틀 안에 폭 전체로 보이고 그 위에 답을 기다리는 일 메모가 뜬다. 나머지(덱·숫자 칸·표·범례·팀 줄·띠·배지)는 그대로
     home = (STATIC / "post-home.js").read_text(encoding="utf-8")
-    for needle in ("po-memo", "po-stagew", "paintMemo()", "text: '다음'", "세션으로", "cardAct(it, false)", "cardAct(it, true)"):
+    for needle in ("po-memo", "po-stagew", "paintMemo()", "text: '다음 일 보기'", "세션으로", "cardAct(it, false)", "cardAct(it, true)"):
         assert needle in home
     # 메모 자리: 번들의 onFocus 좌표를 받고, 볼 사람이 바뀌면 scene.focus(세션 id | null — 장면이 스스로 고름). 옛 번들(focus 없음)도 동작
     assert "onFocus: onFocus" in home and "typeof sc.focus === 'function'" in home and "sc.focus(want)" in home
@@ -1505,13 +1505,13 @@ def test_post_home_field_memo_layout():
     for keep in ("paintDeck()", "po-sum", "po-teams"):
         assert keep in home
     # 내 세션(#1065): Post 는 두 단 목록, 위쪽 띠·strip 은 없다. Sauce 표는 그대로
-    for need in ("sessionsPanel(list)", "po-mine", "po-kyul", "po-stc", "PS.avatar(s.id, st, { size: 'sm', name: name })", "L.barSteps(s)", "L.stepShort(", "'정해진 갈래 없음'", "text: '내 세션' }"):
+    for need in ("sessionsPanel(list)", "po-mine", "po-kyul", "po-stc", "PS.avatar(s.id, st, { size: 'sm', name: name })", "L.barSteps(s)", "L.stepShort(", "'정해진 플로우 없음'", "text: '내 세션' }"):
         assert need in home
     assert "appendChild(HK.homeTable(" not in home and "po-strip" not in home and "표로 보기" not in home
     # 칩 글은 상태 이름 한 벌(PS.LABEL = 번들 LABEL)을 쓴다 — 칩만 따로 두던 ST_TEXT(「내 차례」·「끝남」 …)는 없앴다
     assert "var ST_TEXT" not in home and "ST_TEXT[" not in home and "text: PS.LABEL[state] || ''" in home
     flow_ui = (STATIC / "flow-ui.js").read_text(encoding="utf-8")
-    assert "function homeTable(list)" in flow_ui and "['작업', '단계', '번호', '기억', '상태']" in flow_ui  # Sauce 홈 표
+    assert "function homeTable(list)" in flow_ui and "['작업', '단계', '번호', '컨텍스트', '상태']" in flow_ui  # Sauce 홈 표
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     assert "function attachScene(host, extra)" in app and "Object.assign({ list: sceneList" in app and "onFocus: function (f)" in app
     assert "scene: function () { return postScene; }" in app
@@ -1531,7 +1531,7 @@ def test_post_home_field_memo_layout():
 
 
 def test_post_home_memo_follows_scene_bundle():
-    # 메모가 사람 옆에 안 붙던 원인(#1065): 갈래 없는 세션은 리셉션 한 자리뿐이라 메모 세션이 안 그려졌다. 번들이 focus(id) 한 세션을 먼저 앉히고 다시 그린다
+    # 메모가 사람 옆에 안 붙던 원인(#1065): 플로우 없는 세션은 리셉션 한 자리뿐이라 메모 세션이 안 그려졌다. 번들이 focus(id) 한 세션을 먼저 앉히고 다시 그린다
     bundle = (STATIC / "post" / "office" / "office-post.js").read_text(encoding="utf-8")
     for bad in ("innerHTML", "eval(", "new Function", "import("):
         assert bad not in bundle
@@ -1577,8 +1577,8 @@ out.states = [
 const st = (flowId, name, extra) => mk(Object.assign({ flowId, flowSteps: [{ id: 'x', name }], stepIndex: 0 }, extra));
 out.stations = [
   mk({}), st('srs', 'SRS 쓰기'), st('srs-export', '백로그 엑셀 뽑기'), st('spec', 'Spec 쓰기'), st('dev', '구현'), st('fix', '고치기'), st('config', '설정'), st('standard', '표준'),
-  st('srs', '올리고 검토 요청하기', { flowPr: { number: 3, state: 'OPEN' } }), st('dev', '합쳐지기 기다리기', { flowPr: { number: 3, state: 'OPEN' } }),
-  st('srs', '올리고 검토 요청하기'), st('spec', 'Spec 쓰기', { flowPr: { number: 3, state: 'MERGED' } }), st('dev', '구현', { flowFinished: true }), mk({ phase: 'approval' }), st('mystery', 'x')
+  st('srs', '올리고 PR 만들기', { flowPr: { number: 3, state: 'OPEN' } }), st('dev', '합쳐지기 기다리기', { flowPr: { number: 3, state: 'OPEN' } }),
+  st('srs', '올리고 PR 만들기'), st('spec', 'Spec 쓰기', { flowPr: { number: 3, state: 'MERGED' } }), st('dev', '구현', { flowFinished: true }), mk({ phase: 'approval' }), st('mystery', 'x')
 ].map(s => P.stationOf(s, L));
 out.poses = P.STATES.map(P.poseOf).join(',');
 out.tones = P.STATES.map(P.toneOf).join(',');
@@ -1600,7 +1600,7 @@ def test_post_logic_person_state_station():
     assert out["states"] == ["turn", "run", "blocked", "unk", "wait", "done", "done", "idle", "turn", "turn", "done", "done"]
     # 끝난 세션은 PR 이 열려 있어도 끝났어요이다 — 승인 기다림(일하는 중이에요 칸)에 넣지 않는다(#1059)
     assert out["states"][10] == "done" and out["states"][4] == "wait"
-    # 6.1: 합쳐짐 4 · 검토 3 · 개발 2 · 설계 1 · 쓰기 0 · 갈래 없음 2
+    # 6.1: 머지됨 4 · 검토 3 · 개발 2 · 설계 1 · 쓰기 0 · 플로우 없음 2
     assert out["stations"] == [2, 0, 0, 1, 2, 2, 2, 2, 3, 3, 0, 4, 4, 3, 2]
     assert out["poses"] == "ask,stuck,stuck,walk,wait,done,walk" and out["tones"] == "turn,blocked,,,,done,"  # 세션·요청 화면 규칙은 아래 test_post_session_logic_filters_info_and_seals
 
@@ -1641,16 +1641,16 @@ def test_post_session_logic_filters_info_and_seals():
     assert out["counts"] == {"all": 8, "turn": 4, "run": 2, "done": 1}
     assert out["match"] == ["11111111", "11100001", "00011000", "00000010"]
     assert out["status"] == ["막힘 · 고친 뒤 이어서", "확인 못 함 · 검사 결과 없음", "답 기다림 · 승인하기", "", ""]
-    # 안내판 첫 줄은 앉은 곳: 팀 자리(0~2)는 세션의 팀 이름 + 단계(설정 갈래도 단계 번호 2 라 개발팀이 아니라 자기 팀, 단계 이름은 설정 — 9회차 ②), 리뷰 룸·완료는 팀과 무관, 팀이 없으면 "팀 없음"
-    assert out["hereSeat"] == ["요구분석팀 · 검토", "리뷰 룸 · 검토", "카페 · 개발", "카페 · 합쳐짐", "리셉션", "설계팀 · 개발 Spec", "카페"]  # PR 열린 채 답을 기다리는 사람은 팀 자리(판정 D1)
-    assert out["here"] == ["요구분석팀 · 요구사항", "설계팀 · 개발 Spec", "기능컨설팅팀 · 설정", "팀 없음", "팀 없음", "리뷰 룸 · 검토", "완료 · 합쳐짐", "완료 · 합쳐짐", "요구분석팀 · 요구사항"]
+    # 안내판 첫 줄은 앉은 곳: 팀 자리(0~2)는 세션의 팀 이름 + 단계(설정 플로우도 단계 번호 2 라 개발팀이 아니라 자기 팀, 단계 이름은 설정 — 9회차 ②), 리뷰 룸·완료는 팀과 무관, 팀이 없으면 "팀 없음"
+    assert out["hereSeat"] == ["요구분석팀 · 검토", "리뷰 룸 · 검토", "카페 · 개발", "카페 · 머지됨", "리셉션", "설계팀 · 개발 Spec", "카페"]  # PR 열린 채 답을 기다리는 사람은 팀 자리(판정 D1)
+    assert out["here"] == ["요구분석팀 · 요구사항", "설계팀 · 개발 Spec", "기능컨설팅팀 · 설정", "팀 없음", "팀 없음", "리뷰 룸 · 검토", "완료 · 머지됨", "완료 · 머지됨", "요구분석팀 · 요구사항"]
     assert out["teams"] == ["요구분석팀", "유지보수팀", "", ""]
     # 안내판 둘째 줄의 상태 글(hereLine·HERE)은 화면에서 쓰지 않아 없앴다 — 상태는 LABEL 한 벌만 쓴다
     assert out["noHere"] == ["undefined", "undefined"]
     # 정보 줄은 늘 다섯 칸(없으면 –) 뒤에 숫자 띠의 나머지 칸(AI 진행 따위)
-    assert out["info"][:5] == [["단계", "SRS 쓰기", "g"], ["요구사항", "REQ-007", ""], ["개발 번호", "–", ""], ["작업 기록", "–", ""], ["검토 요청", "PR #301", "w"]]
+    assert out["info"][:5] == [["단계", "SRS 쓰기", "g"], ["요구사항", "REQ-007", ""], ["개발 번호", "–", ""], ["작업 기록", "–", ""], ["PR", "PR #301", "w"]]
     assert out["info"][5] == ["AI 진행", "40%", ""] and len(out["info"]) == 6
-    assert out["infoEmpty"] == "–|–|–|–|–" and out["insp"] == "산출물,검사,기억,기록,기술"
+    assert out["infoEmpty"] == "–|–|–|–|–" and out["insp"] == "산출물,검사,컨텍스트,기록,기술"
     # 도장: 승인 주 버튼 보냄 · 질문 답 접수 · 거절·아니오·닫기 반송
     assert out["seal"] == ["보냄:ok", "보냄:ok", "반송:no", "접수:ok", "접수:ok", "반송:no", "반송:no", "접수:ok"]
     assert out["sub"] == "11.07 · 리뷰 룸"
@@ -1659,7 +1659,7 @@ def test_post_session_logic_filters_info_and_seals():
     # 어느 요청이든 그 세션 사람이 손을 든다(옛 장면의 「리뷰 룸 검토 담당」 은 새 장면에 없다). 승인·계획·질문 모두 그 세션이 앉은 팀 자리(팀을 모르면 「세션이」)
     assert out["clerk"] == ["세션이 손을 들고 승인을 기다려요. 누르면 승인 도장이 찍혀요"] * 2 + [
         "요구분석팀 자리에서 손을 들고 답을 기다려요", "표준화팀 자리에서 손을 들고 답을 기다려요", "세션이 손을 들고 답을 기다려요", "개발팀 자리에서 손을 들고 답을 기다려요", "개발팀 자리에서 손을 들고 답을 기다려요"]
-    # 차분 목록의 앉은 곳은 장면 번들(seating.ts placeOf)이 세운 곳 그대로: 승인 기다림 리뷰 룸, 끝·쉬는 중 카페, 그 밖 팀 자리(팀 없으면 리셉션) — 갈래 V 결함 V2
+    # 차분 목록의 앉은 곳은 장면 번들(seating.ts placeOf)이 세운 곳 그대로: 승인 기다림 리뷰 룸, 끝·쉬는 중 카페, 그 밖 팀 자리(팀 없으면 리셉션) — 플로우 V 결함 V2
     assert out["seat"] == ["요구분석팀", "개발팀", "리셉션", "유지보수팀", "리뷰 룸", "카페", "카페", "리셉션", "기능컨설팅팀", "표준화팀", "리셉션"]  # 단계 번호를 받지 않는다 — PR 이 열린(검토 3) 사람도 손 들면 팀 자리
     # 우체국 말(창구·편지·손님)은 Cozy Office 화면 글에 없다
     for name in ("post-logic.js", "post-session.js", "post-home.js", "post-pipeline.js", "theme-post.js", "theme-post.css", "app.js", "app.css", "index.html", "post/manifest.js"):
@@ -1788,7 +1788,7 @@ def test_app_frame_ann_only_with_todo_and_menu_paths():
     assert "memRing(s)" in side
     ring = app[app.index("function memRing"):app.index("function renderSide")]
     assert "text: '?'" in ring and "ring unk" in ring
-    assert "기억 사용량 확인 못 함" in (STATIC / "flow-logic.js").read_text(encoding="utf-8")
+    assert "컨텍스트 사용량 확인 못 함" in (STATIC / "flow-logic.js").read_text(encoding="utf-8")
     assert "아직 세션이 없어요. 새 작업을 시작하면 여기에 생겨요." in side and "+ 새 세션" in side
     assert "logo-sauce.png" in head and (STATIC / "logo-sauce.png").is_file() and not (STATIC / "blueward-logo.png").exists()
 
@@ -1834,7 +1834,7 @@ def test_new_ui_copy_says_claude_code_not_claude():
 
 SMOKE = Path(__file__).with_name("console_ui_smoke.js")  # 가짜 DOM 에서 app.js 를 그대로 돌리는 도우미
 _STEPS = [{"id": "a", "name": "SRS 쓰기", "kind": "skill", "skill": "srs", "state": "done"},
-          {"id": "b", "name": "올리고 검토 요청하기", "kind": "skill", "skill": "deliver", "state": "active"},
+          {"id": "b", "name": "올리고 PR 만들기", "kind": "skill", "skill": "deliver", "state": "active"},
           {"id": "c", "name": "승인받고 합쳐지기 기다리기", "kind": "wait", "state": "pending"}]
 _PR = {"number": 6, "state": "OPEN", "url": "https://github.com/o/r/pull/6", "title": "docs: SRS", "checks": "pass"}
 
@@ -1875,17 +1875,17 @@ def test_work_screen_session_matches_design(tmp_path):
     got = _smoke(tmp_path, "s/s1", [_session("s1", status="running", managed=True, currentAction="Edit docs/SRS.md", pendingRequestIds=["q1"])], [q])
     text, dump = got["text"], got["dump"]
     assert text.startswith("요구사항 만들기·바꾸기 · 답 기다림구매오더 조회 앱 요구사항")
-    # 시안: 순서 알약·층 그림은 "올릴 차례"(G-09)·"갈래 끝났어요"(G-12)에만. 확인을 기다리는 화면(G-17)엔 없다
+    # 시안: 순서 알약·층 그림은 "올릴 차례"(G-09)·"플로우 끝났어요"(G-12)에만. 확인을 기다리는 화면(G-17)엔 없다
     assert "<ol.stepbar.big>" not in dump and "<div.strip>" in dump
     turn = _smoke(tmp_path, "s/s1", [_session("s1", status="idle", managed=True, turnSkill="deliver")])
     assert "<ol.stepbar.big>" in turn["dump"]
-    for cell in ("단계2 / 3 올리고 검토 요청하기", "AI 진행33%", "작업 기록이슈 #4", "검토 요청PR #6 승인 기다림"):
+    for cell in ("단계2 / 3 올리고 PR 만들기", "AI 진행33%", "작업 기록이슈 #4", "PRPR #6 승인 기다림"):
         assert cell in text, cell
     assert "요구사항REQ" not in text and "개발 번호" not in text  # 데이터가 없는 칸은 지어내지 않는다
     assert "<section.light.talk>" in dump and "<aside.sess-side.run>" in dump and "<div.comp>" in dump
     for need in ("다 썼어요", "이 일의 순서", "문서 검사", "양식에 맞음", "비밀값 검사", "팀 승인", "답 기다림", "승인하기", "작업 멈추기", "만든 산출물", "docs/SRS.md"):
         assert need in text, need
-    assert "기억" not in text.split("검토 요청PR")[0].split("단계")[-1]  # 숫자 띠에 기억 칸은 없다
+    assert "기억" not in text.split("PRPR")[0].split("단계")[-1]  # 숫자 띠에 기억 칸은 없다
 
 
 def _chat_items(n):
@@ -1934,7 +1934,7 @@ def test_chat_screen_falls_back_to_report_for_sessions_without_chat(tmp_path):
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
 def test_in_progress_session_step_bar_ends_with_upcoming_next_flow(tmp_path):
-    """#858 시안 G-09: 올릴 차례(진행 중)인 세션의 순서 알약 끝에 서버가 미리 계산한 다음 갈래(upcomingFlow). 모르거나 없으면 알약을 만들지 않는다."""
+    """#858 시안 G-09: 올릴 차례(진행 중)인 세션의 순서 알약 끝에 서버가 미리 계산한 다음 플로우(upcomingFlow). 모르거나 없으면 알약을 만들지 않는다."""
     up = {"options": [{"flow": "spec", "name": "개발 Spec", "label": "개발 Spec 만들기", "value": "개발", "count": 2, "ids": ["REQ-001", "REQ-002"]}], "hint": ""}
     base = dict(turnSkill="deliver", status="idle")
     got = _smoke(tmp_path, "s/s1", [_session("s1", upcomingFlow=up, **base)])
@@ -1951,14 +1951,14 @@ def test_work_screen_finished_session_shows_handoff_card(tmp_path):
     steps = [dict(s, state="done") for s in _STEPS]
     got = _smoke(tmp_path, "s/s2", [_session("s2", flowFinished=True, phase="finished", group="idle", stepIndex=2, flowSteps=steps, flowPr=dict(_PR, state="MERGED"), nextFlow=nxt)])
     text = got["text"]
-    for need in ("→ 다음: 개발 Spec", "요구사항 만들기·바꾸기 · 끝남", "PR #6이 합쳐졌어요. 다음 갈래는 개발 Spec이에요", "다음 일", "개발 Spec 만들기 · 새 세션에서 시작하길 권해요", "새 세션에 넘길 것",
+    for need in ("→ 다음: 개발 Spec", "요구사항 만들기·바꾸기 · 끝남", "PR #6이 머지됐어요. 다음 플로우는 개발 Spec이에요", "다음 일", "개발 Spec 만들기 · 새 세션에서 시작하길 권해요", "새 세션에 넘길 것",
                  "REQ-001 → DEV-001 번호로 개발 Spec", "새 세션에서 개발 Spec 시작하기", "넘길 내용 고치기", "여기서 계속하기", "새 세션은 최신 내용 받기와 플러그인 버전 확인을 스스로 해", "권한 양식준비 중",
-                 "요구사항REQ-001 확정", "개발 번호DEV-001", "단계3 / 3 끝", "PR #6 합쳐짐"):
+                 "요구사항REQ-001 확정", "개발 번호DEV-001", "단계3 / 3 끝", "PR #6 머지됨"):
         assert need in text, need
     assert "<div.nextflow.handoff>" in got["dump"] and "<ol.stepbar.big>" in got["dump"]
     assert "AI 진행" not in text and "<div.q.prcard>" not in got["dump"] and "<aside.sess-side>" in got["dump"]  # 끝났어요: AI 진행 칸·PR 카드 없음, 산출물 칸은 숨김(hidden)
-    assert "답을 기다리는 일" not in got["ann"] and "PR #6이 합쳐졌어요. 다음은 개발 Spec" in got["ann"]
-    assert "끝남 · PR #6 합쳐짐" in got["side"]
+    assert "답을 기다리는 일" not in got["ann"] and "PR #6이 머지됐어요. 다음은 개발 Spec" in got["ann"]
+    assert "끝남 · PR #6 머지됨" in got["side"]
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
@@ -2134,10 +2134,10 @@ def test_plan_card_shows_plan_markdown_with_two_buttons_and_reason(tmp_path):
         odd = _smoke(tmp_path, "r/pl1", sess, [dict(plan, toolInput=odd_input)])
         assert "계획 본문이 없어" in odd["text"] and "<p.warn-line>" in odd["dump"] and "이 계획대로 진행" in odd["text"] and "이번만 허락" not in odd["text"]
     assert "계획 본문이 없어" not in got["text"]
-    # 긴 계획은 접어 두고 [계획 전체 보기] 로 연다
+    # 긴 계획은 접어 두고 [계획 펼치기] 로 연다
     longp = dict(plan, toolInput={"plan": "\n".join(f"- 할 일 {i}" for i in range(60))})
     folded = _smoke(tmp_path, "r/pl1", sess, [longp])
-    assert "<div.report-body.clip>" in folded["dump"] and "계획 전체 보기" in folded["text"]
+    assert "<div.report-body.clip>" in folded["dump"] and "계획 펼치기" in folded["text"]
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
@@ -2370,7 +2370,7 @@ def test_new_task_first_pick_of_unready_folder_shows_prepare_screen_and_make_sta
     got = _smoke(tmp_path, "new", [], extra=dict(_folder_rows(), **shown), actions=pick)
     text = got["text"]
     for need in ("프로젝트 준비", "needs 준비하기", "이 폴더엔 아직 하네스 구조가 없어요", "먼저 할 일", "표준 구조를 만들까요? 한 번만 하면 돼요",
-                 "만들고 나면 GitHub에 올려서 팀 승인을 받아요. 그다음부터 문서를 쓸 수 있어요.", "만들기", "나중에", "만들어지는 것",
+                 "만들고 나면 GitHub에 올려서 팀 승인을 받아요. 그다음부터 문서를 쓸 수 있어요.", "만들기", "닫기", "만들어지는 것",
                  "templates/", "고객 양식 넣는 곳", "rules/", "문서 검사 기준", "docs/ssot/", "요구사항정의서 자리", "audit/", "변경 기록",
                  "만든 뒤 할 일", "고객 양식 파일을 templates/에 넣기", "GitHub에 올려 승인받기", "첫 작업 시작"):
         assert need in text, need
@@ -2395,7 +2395,7 @@ def test_new_task_prepare_screen_for_non_admin_says_ask_admin_without_make_butto
         extra = dict(_folder_rows(), **{"GET /api/folders/intro": dict(base, canSetup=can), "POST /api/folders/intro/seen": {"seen": True}})
         got = _smoke(tmp_path, "new", [], extra=extra, actions=pick)
         assert "이 폴더는 아직 하네스 준비가 안 됐어요. 관리자에게 준비해 달라고 말해 주세요." + tail in got["text"], can
-        for gone in ("만들기", "표준 구조를 만들까", "만들어지는 것", "만든 뒤 할 일", "나중에"):
+        for gone in ("만들기", "표준 구조를 만들까", "만들어지는 것", "만든 뒤 할 일", "닫기"):
             assert gone not in got["text"], (can, gone)
         assert "[data-intro-make]" not in got["dump"] and "확인" in got["text"]
         # [확인] -> 원래 새 작업 화면으로 돌아가고 작업을 시작하지 않는다
@@ -2452,7 +2452,7 @@ def test_new_task_unsure_classification_blocks_start_until_user_picks_and_uses_s
     got = _smoke(tmp_path, "new?id=A1", [], extra=extra)
     assert "어느 쪽에 더 가까운지 위에서 먼저 골라 주세요." in got["text"]
     assert "이름X" in got["text"] and "이름Y" in got["text"] and "xx" not in got["text"] and "yy" not in got["text"]  # id 대신 서버가 준 이름
-    assert got["ariaDisabled"] == ["이대로 시작"] and "이대로 시작" not in got["disabledButtons"]  # disabled 가 아니라 aria-disabled
+    assert got["ariaDisabled"] == ["이대로 시작하기"] and "이대로 시작하기" not in got["disabledButtons"]  # disabled 가 아니라 aria-disabled
     # 막힌 단추를 누르면 시작하지 않고 고르는 카드로 화면을 옮기고 그 안 첫 단추에 초점을 둔다
     pressed = _smoke(tmp_path, "new?id=A1", [], extra=extra, actions=[{"click": ".pill.dark.big"}])
     assert not [x for x in pressed["posts"] if "/start" in x[1]] and pressed["scrolled"] == [["flowchoose", '{"block":"center"}']] and pressed["active"] == ["button", "xx"]
@@ -2711,7 +2711,7 @@ def test_whats_new_card_text_and_ok_button_posts_seen(tmp_path):
     for need in ("하네스 새 소식", "첫 줄이야", "둘째 줄이야", "확인"):
         assert need in got["text"], need
     assert "0.10.186" not in got["text"] and "0.10.185" not in got["text"]  # 판 번호는 글로 보이지 않는다(#794)
-    assert "더 보기" not in got["text"]
+    assert "펼치기" not in got["text"]
     done = _smoke(tmp_path, "", [_session("s1")], extra=extra, actions=[{"click": "[data-wn-ok]"}])
     assert ["POST", "/api/whats-new/seen", "{}"] in [list(p) for p in done["posts"]]
     assert "이번에 바뀐 것" not in done["text"] and "첫 줄이야" not in done["text"]  # 누르면 카드가 닫힌다
@@ -2724,32 +2724,32 @@ def test_whats_new_card_hidden_when_empty_or_first_run_and_folds_long_lists(tmp_
     assert "첫 줄이야" not in first["text"] and "GET /api/whats-new" not in first["calls"]  # 첫 실행 화면이 뜨는 동안엔 묻지도 않는다
     long = dict(_start(), **_wn(("0.10.186", [f"가{i}줄" for i in range(5)]), ("0.10.185", [f"나{i}줄" for i in range(5)])))
     got = _smoke(tmp_path, "", [_session("s1")], extra=long)
-    assert "가0줄" in got["text"] and "나0줄" not in got["text"] and "더 보기" in got["text"]
+    assert "가0줄" in got["text"] and "나0줄" not in got["text"] and "펼치기" in got["text"]
     more = _smoke(tmp_path, "", [_session("s1")], extra=long, actions=[{"click": "[data-wn-more]"}])
-    assert "나0줄" in more["text"] and "더 보기" not in more["text"]
+    assert "나0줄" in more["text"] and "펼치기" not in more["text"]
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
 def test_memory_banner_ring_and_unknown_cases(tmp_path):
     hot = {"tokens": 920000, "window": 1000000, "pct": 92}
     got = _smoke(tmp_path, "s/s1", [_session("s1", context=hot)])
-    assert "이 세션 기억이 거의 찼어요 (92%)" in got["text"] and "새 세션으로 넘기기" in got["text"] and "계속하기" in got["text"]
+    assert "이 세션 컨텍스트가 거의 찼어요 (92%)" in got["text"] and "새 세션으로 넘기기" in got["text"] and "계속하기" in got["text"]
     assert "<span.ring.pct.hot>" in got["sideDump"] and "기억92%" not in got["text"]  # 링(사이드바)은 빨강, 숫자 띠에 기억 칸은 없다
     # 80% 초과 90% 미만은 노랑 링, 배너는 없다
     got = _smoke(tmp_path, "s/s1", [_session("s1", context={"tokens": 850000, "window": 1000000, "pct": 85})])
-    assert "<span.ring.pct.warn>" in got["sideDump"] and "기억이 거의 찼어요" not in got["text"]
+    assert "<span.ring.pct.warn>" in got["sideDump"] and "컨텍스트가 거의 찼어요" not in got["text"]
     # 64% 는 기본 링
     got = _smoke(tmp_path, "s/s1", [_session("s1", context={"tokens": 640000, "window": 1000000, "pct": 64})])
-    assert "<span.ring.pct>" in got["sideDump"] and "기억이 거의 찼어요" not in got["text"]
+    assert "<span.ring.pct>" in got["sideDump"] and "컨텍스트가 거의 찼어요" not in got["text"]
     # 창 크기를 모르면 % 없이 토큰 수만, 배너 없음
     got = _smoke(tmp_path, "s/s1", [_session("s1", context={"tokens": 241482, "window": None, "pct": None})])
-    assert "기억이 거의 찼어요" not in got["text"] and "<span.ring.unk>" in got["sideDump"]
+    assert "컨텍스트가 거의 찼어요" not in got["text"] and "<span.ring.unk>" in got["sideDump"]
     # 읽지 못했으면 지금처럼 ? 와 확인 못 함
     got = _smoke(tmp_path, "s/s1", [_session("s1")])
-    assert "<span.ring.unk>" in got["sideDump"] and "기억이 거의 찼어요" not in got["text"]
+    assert "<span.ring.unk>" in got["sideDump"] and "컨텍스트가 거의 찼어요" not in got["text"]
     # 터미널 세션은 넘기기 버튼 없이 안내만
     got = _smoke(tmp_path, "s/s1", [_session("s1", managed=False, context=hot)])
-    assert "기억이 거의 찼어요" in got["text"] and "새 세션으로 넘기기" not in got["text"] and "/harness:handoff" in got["text"]
+    assert "컨텍스트가 거의 찼어요" in got["text"] and "새 세션으로 넘기기" not in got["text"] and "/harness:handoff" in got["text"]
     # 홈 표의 기억 열
     got = _smoke(tmp_path, "", [_session("s1", context=hot)])
     assert "92%" in got["text"]
@@ -2763,23 +2763,23 @@ def test_memory_banner_compact_button_states_and_chat_note(tmp_path):
     idle = _smoke(tmp_path, "s/s1", [_session("s1", context=hot)], extra={url: {"ok": True}}, actions=[{"click": ".mem-compact"}])
     assert "요약해서 계속하기" in idle["text"] and "새 세션으로 넘기기" in idle["text"]
     assert [p[1] for p in idle["posts"] if p[1].endswith("/compact")] == ["/api/sessions/s1/compact"]
-    assert "기억 요약92% 사용(92만 토큰)" in idle["text"]  # 자세히 안의 기억 칸
+    assert "컨텍스트 요약92% 사용(92만 토큰)" in idle["text"]  # 자세히 안의 기억 칸
     panel = _smoke(tmp_path, "s/s1", [_session("s1", context=hot)], extra={url: {"ok": True}}, actions=[{"click": "[data-compact]", "index": 1}])  # 0 은 배너, 1 은 자세히 안의 기억 칸
     assert any(p[1].endswith("/compact") for p in panel["posts"])
     working = _smoke(tmp_path, "s/s1", [_session("s1", status="running", context=hot)], extra={url: {"ok": True}}, actions=[{"click": ".mem-compact"}])
     assert not any(p[1].endswith("/compact") for p in working["posts"])  # 일하는 중이에요에는 보내지 않는다
     squeezing = _smoke(tmp_path, "s/s1", [_session("s1", status="running", currentAction="Compact", compact={"state": "running"}, context=hot)],
                        extra={url: {"ok": True}}, actions=[{"click": ".mem-compact"}])
-    assert "기억을 요약하는 중이에요" in squeezing["text"] and "요약하는 중…" in squeezing["text"]
+    assert "컨텍스트를 요약하는 중이에요" in squeezing["text"] and "요약하는 중…" in squeezing["text"]
     assert not any(p[1].endswith("/compact") for p in squeezing["posts"])
     failed = _smoke(tmp_path, "s/s1", [_session("s1", context=hot, compact={"state": "failed", "reason": "x"})])
     assert "지난번 요약은 실패했어" in failed["text"]
     term = _smoke(tmp_path, "s/s1", [_session("s1", managed=False, context=hot)])
     assert "요약해서 계속하기" not in term["text"] and "/harness:handoff" in term["text"]
-    chat = [{"t": 1, "role": "me", "text": "요약해 줘"}, {"t": 2, "role": "note", "text": "기억을 요약했어요 · 35,779 → 8,449 토큰", "tone": "ok"},
-            {"t": 3, "role": "note", "text": "기억을 요약하지 못했어요", "tone": "bad"}]
+    chat = [{"t": 1, "role": "me", "text": "요약해 줘"}, {"t": 2, "role": "note", "text": "컨텍스트를 요약했어요 · 35,779 → 8,449 토큰", "tone": "ok"},
+            {"t": 3, "role": "note", "text": "컨텍스트를 요약하지 못했어요", "tone": "bad"}]
     noted = _smoke(tmp_path, "s/s1", [_session("s1", chat=chat)])
-    assert "기억을 요약했어요 · 35,779 → 8,449 토큰" in noted["text"] and "<div.reqnote.chat-note>" in noted["dump"] and "기억을 요약하지 못했어요" in noted["text"]
+    assert "컨텍스트를 요약했어요 · 35,779 → 8,449 토큰" in noted["text"] and "<div.reqnote.chat-note>" in noted["dump"] and "컨텍스트를 요약하지 못했어요" in noted["text"]
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
@@ -2798,11 +2798,11 @@ def test_first_run_start_survives_reload_and_memory_banner_stays_closed(tmp_path
     # 기억 90% 배너: 계속하기 -> 새로고침해도 닫힘, 다른 세션은 그대로 뜬다
     hot = {"tokens": 920000, "window": 1000000, "pct": 92}
     first = _smoke(tmp_path, "s/s1", [_session("s1", context=hot)], actions=[{"click": ".mem-stay"}])
-    assert "기억이 거의 찼어요" not in first["text"] and first["ls"].get("bh-mem-ok:s1") == "1"
+    assert "컨텍스트가 거의 찼어요" not in first["text"] and first["ls"].get("bh-mem-ok:s1") == "1"
     again = _smoke(tmp_path, "s/s1", [_session("s1", context=hot)], ls=first["ls"])
-    assert "기억이 거의 찼어요" not in again["text"]
+    assert "컨텍스트가 거의 찼어요" not in again["text"]
     other = _smoke(tmp_path, "s/s2", [_session("s2", context=hot)], ls=first["ls"])
-    assert "기억이 거의 찼어요" in other["text"]
+    assert "컨텍스트가 거의 찼어요" in other["text"]
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
@@ -2876,7 +2876,7 @@ def test_blocked_session_shows_apart_from_my_turn_in_home_side_and_banner(tmp_pa
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
 def test_open_block_card_comes_before_flow_picker_and_has_next_steps(tmp_path):
-    """#791: 막힘이 열려 있으면 갈래 선택·다음 단계보다 "고친 뒤 이어서" 안내가 먼저, 직접 보기 뒤 다음 할 일과 되돌리기, 원문·고치는 법 중복 없음."""
+    """#791: 막힘이 열려 있으면 플로우 선택·다음 단계보다 "고친 뒤 이어서" 안내가 먼저, 직접 보기 뒤 다음 할 일과 되돌리기, 원문·고치는 법 중복 없음."""
     chat = [{"t": 1, "role": "me", "text": "문서 써 줘"}, _BLOCK]
     got = _smoke(tmp_path, "s/s1", [_session("s1", chat=chat, flowId=None, flowName=None, flowSteps=[], stepIndex=0)])
     assert "막힌 걸 고친 뒤 이어서 해요" in got["text"] and "어떤 일이에요?" not in got["text"] and "그래도 먼저 일 고르기" in got["text"]
@@ -2909,7 +2909,7 @@ def test_session_meets_trouble_records_g23(tmp_path):
     extra = {"GET /api/trouble/similar": sim, "POST /api/trouble/ai-draft": {"id": "d-abc", "hidden": 0}}
     got = _smoke(tmp_path, "s/s1", [_session("s1", status="idle", chat=chat)], extra=extra)
     assert "비슷한 기록 2건: #790 deliver 가 git 명령 검사에 막힘(해결됨) · #655 맨손 git push 가 거절됨(아직 안 풀림)" in got["text"]
-    assert "기록해 둘까요?" in got["text"] and "방금 푼 문제를 팀 기록으로 남길까요?" in got["text"] and "기록하기" in got["text"] and "기록하지 않기" in got["text"]
+    assert "기록해 둘까요?" in got["text"] and "방금 푼 문제를 팀 기록으로 남길까요?" in got["text"] and "기록하기" in got["text"] and "기록 건너뛰기" in got["text"]
     assert not [p for p in got["posts"] if "ai-draft" in p[1]]  # 보기만 해서는 초안을 만들지 않는다(자동 실행 없음)
     assert any("cwd=" in c and "similar" in c for c in got["calls"])
     pressed = _smoke(tmp_path, "s/s1", [_session("s1", status="idle", chat=chat)], extra=extra, actions=[{"click": "[data-trouble-write]"}])
@@ -3100,22 +3100,22 @@ _TERM = {"managed": False, "canSend": False, "cannotSendReason": _IDLE_TERMINAL}
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
 def test_idle_terminal_resume_panel_follows_the_liveness_check(tmp_path):
-    """#867: 터미널이 닫힌 걸 서버가 확인했을 때만 [콘솔에서 이어 가기]. 열려 있거나 모르면 이유와 갈라서 이어 가기만."""
+    """#867: 터미널이 닫힌 걸 서버가 확인했을 때만 [콘솔에서 이어 가기]. 열려 있거나 모르면 이유와 포크만."""
     def live(state, why):
         return {"GET /api/sessions/s1/liveness": {"state": state, "why": why}}
 
     ended = _smoke(tmp_path, "s/s1", [_session("s1", **_TERM)], extra=live("ended", "닫힘"))
-    assert "터미널이 닫힌 걸 확인했어" in ended["text"] and "갈라서 이어 가기" in ended["text"]
+    assert "터미널이 닫힌 걸 확인했어" in ended["text"] and "포크" in ended["text"]
     # 밝은 칸 위의 [다시 확인] 은 어두운 바탕용 ghost 가 아니라 line(그러면 글자가 묻힌다)
     assert "<button.pill.line>" in ended["dump"] and "<button.pill.ghost>" not in ended["dump"].split("<div.contbox>", 1)[-1].split("</div.contbox>", 1)[0]
     alive =_smoke(tmp_path, "s/s1", [_session("s1", **_TERM)], extra=live("alive", "열림"))
     assert "아직 열려 있어" in alive["text"] and "두 갈래로 갈라져" in alive["text"] and "터미널이 닫힌 걸 확인했어" not in alive["text"]
     unknown = _smoke(tmp_path, "s/s1", [_session("s1", **_TERM)], extra=live("unknown", "세션 목록을 못 읽어."))
-    assert "세션 목록을 못 읽어." in unknown["text"] and "“갈라서 이어 가기” 를 써 주세요" in unknown["text"]
+    assert "세션 목록을 못 읽어." in unknown["text"] and "“포크” 를 써 주세요" in unknown["text"]
     managed = _smoke(tmp_path, "s/s1", [_session("s1")])
     assert not [c for c in managed["calls"] if c.endswith("/liveness")] and "터미널이 닫힌 걸 확인했어" not in managed["text"]  # 콘솔 세션엔 확인도 없다(칸은 숨김)
     forked = _smoke(tmp_path, "s/s2", [_session("s2", forkedFrom="s1")])
-    assert "터미널 세션에서 갈라서 이어 가요" in forked["text"] and "원래 세션 보기" in forked["text"]
+    assert "터미널 세션에서 포크해요" in forked["text"] and "원래 세션 보기" in forked["text"]
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
@@ -3555,7 +3555,7 @@ def test_post_notice_bubble_is_a_button_colored_by_kind():
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     host = app[app.index("function noticeHost()"):app.index("function limitEl()")]
     assert "class: 'nb-ic'" in host and "class: 'nb-kind', text: it.word" in host and "class: 'nb-line', text: it.text" in host and "icon('chev', 14)" in host
-    assert "class: 'nb-x'" in host and "text: '나중에 보기'" in host and "onClick: dismissBubble" in host and "이 알림 닫기" not in app
+    assert "class: 'nb-x'" in host and "text: '닫기'" in host and "onClick: dismissBubble" in host and "이 알림 닫기" not in app
     assert "var NB_LATER = '말풍선에서만 접어요. 알림 목록(≡)에는 남아 있어요';" in app  # ✕ 가 하던 일(지우기·읽음이 아니라 이 탭에서 말풍선만 접기)을 이름표로
     assert "'data-color-role': it ? it.tone : null" in host and "'data-color-role': top.tone" in host  # 말풍선과 알림 단추 배지가 같은 역할 색
     assert "return ['attn', '오류로 멈춤', 'err'];" in app and "'data-color-role': eb[2] || (stt === 'turn' ? turnTone(s) || null : null)" in app  # API 오류로 멈춘 세션의 머리 줄 = 오류 빨강
@@ -3569,10 +3569,10 @@ def test_notice_bubble_line_and_post_button_parts(tmp_path):
     assert got["bubble"] == "승인 요청 · 권한 일 · Bash 사용을 허용할까요?"  # 한 건이면 「외 N건」 이 없다
     # Cozy Office 로 바꾸면 같은 알림이 버튼 모양으로 다시 그려진다: 이름표 · 내용 · (+N) · 「나중에」 가 따로 있다(Post 분기를 실제로 돌린다)
     post = _smoke(tmp_path, "", [s], [p], actions=[{"theme": "post"}])
-    assert post["bubble"] == "승인 요청권한 일 · Bash 사용을 허용할까요?나중에 보기", post["bubble"]
+    assert post["bubble"] == "승인 요청권한 일 · Bash 사용을 허용할까요?닫기", post["bubble"]
     s2, q = _q_session()
     two = _smoke(tmp_path, "", [s, s2], [p, q], actions=[{"theme": "post"}])
-    assert two["bubble"].endswith("나중에 보기") and "+1" not in two["bubble"] and "외 1건" not in two["bubble"], two["bubble"]  # 알림이 몇 건인지는 옆 알림 단추 숫자 한 곳에만(말풍선의 +N 은 뺐다)
+    assert two["bubble"].endswith("닫기") and "+1" not in two["bubble"] and "외 1건" not in two["bubble"], two["bubble"]  # 알림이 몇 건인지는 옆 알림 단추 숫자 한 곳에만(말풍선의 +N 은 뺐다)
     later = _smoke(tmp_path, "", [s], [p], actions=[{"theme": "post"}, {"click": ".nb-x"}])
     assert later["bubble"] == "" and later["dot"] == 1 and any(k.startswith("req:") for k in json.loads(later["ss"].get("bh-nb-dismissed", "[]")))  # 「나중에」 = 말풍선만 접고 알림 단추의 배지는 남는다
     blocked = _session("s3", title="막힌 일", status="idle", lastBlock={"t": 2, "kind": "cannot_check", "open": True})
@@ -3732,7 +3732,7 @@ def test_1042_claude_ai_connectors_fold_into_one_line_project_mcp_stays_loud(tmp
     assert "claude.ai Gmail — 로그인이 필요해" not in mixed["text"]  # 큰 목록에 커넥터가 따로 오르지 않는다
 
 
-# ---- Post 테마 검증 갈래 C(2026-11-18): 상태·숫자 정합 ----
+# ---- Post 테마 검증 플로우 C(2026-11-18): 상태·숫자 정합 ----
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
 def test_post_verify_c_docs_gone_folder_is_not_failure_and_not_asked_again(tmp_path):
@@ -3831,8 +3831,8 @@ def test_post_pipeline_attaches_sessions_and_places_lanes():
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout)
     assert out["nums"] == [13, 19]  # 브랜치의 dev013 도 번호, device12·일곱 자리는 아니다
-    # 칸: 1 요구사항(미정·아무것도 없음) · 2 Spec(Spec PR·Spec 세션) · 3 개발(Spec 있음·설정) · 4 검토(작업 PR) · 5 합쳐짐
-    # 세션: 이름(a)·브랜치(b)·세션 PR 번호(c)·갈래 사유(d) 로 붙는다. 넘긴 세션(f)은 붙이지 않는다. 한 건에 여럿이면 막힘이 앞선다(d > e)
+    # 칸: 1 요구사항(미정·아무것도 없음) · 2 Spec(Spec PR·Spec 세션) · 3 개발(Spec 있음·설정) · 4 검토(작업 PR) · 5 머지됨
+    # 세션: 이름(a)·브랜치(b)·세션 PR 번호(c)·플로우 사유(d) 로 붙는다. 넘긴 세션(f)은 붙이지 않는다. 한 건에 여럿이면 막힘이 앞선다(d > e)
     # 칸 안: 막힘 > 답을 기다리는 일 > 번호순
     assert out["lanes"] == [["5:idle"], ["2:idle", "7:run@a"], ["9:blocked@d", "8:turn@b", "1:idle", "4:idle"], ["3:wait@c"], ["6:idle"]]
     assert out["lane"] == [4, 1, 0]  # 완료가 먼저, 다음 단계 미정이면 Spec 세션이 있어도 요구사항 칸
@@ -3894,15 +3894,15 @@ def test_post_verify_B2_memo_count_teams_and_session_fixes():
     home = (STATIC / "post-home.js").read_text(encoding="utf-8")
     # 메모 머리는 덱 카드와 같은 종류 이름이다. 몇 번째인지(1/N)는 장면 버튼 한 곳에만 있다(요약 정리 — 전에는 「답을 기다리는 일 1/4」 와 버튼 「1/6」 이 나란히 달랐다)
     assert "function memoKind(it)" in home and "n: mine.length" in home and "memoCount" not in home and "var head = [memoKind(it), team, w];" in home
-    assert "'다음 ' + (i + 1) + '/' + items.length" not in home and "text: '다음', onClick: function () { step(1, true); }" in home
+    assert "'다음 ' + (i + 1) + '/' + items.length" not in home and "text: '다음 일 보기', onClick: function () { step(1, true); }" in home
     # 메모의 "다음" 은 포커스를 덱 카드로 옮기지 않는다(화면이 덱까지 튀어 메모가 밀려 나간다). J·K 는 그대로 덱 카드로
     assert "function pickTop(id, stay)" in home and "if (stay) return;" in home
-    # 팀 칸: 갈래가 없거나 팀이 없는 세션은 "팀 없음" 으로 세어 합이 장면 인원(= 머리 "N개")과 같다
+    # 팀 칸: 플로우가 없거나 팀이 없는 세션은 "팀 없음" 으로 세어 합이 장면 인원(= 머리 "N개")과 같다
     assert "'팀 없음'" in home and "!teamOf(s.flow)" in home and "sceneSub.textContent = kit.sceneList().length + '개';" in home
     # 닫힌·합쳐진 PR 칩은 남은 검사 결과 색이 아니라 상태로
     assert "prSt === 'CLOSED' ? 'none'" in home and "prSt === 'MERGED' ? 'pass'" in home
-    # 차분 목록은 앞 12개 + 더 보기
-    assert "CALM_MAX = 12" in home and "'나머지 ' + (all.length - shown.length) + '개 더 보기'" in home
+    # 차분 목록은 앞 12개 + 펼치기
+    assert "CALM_MAX = 12" in home and "'나머지 ' + (all.length - shown.length) + '개 펼치기'" in home
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     assert "m >= 1440 ? Math.floor(m / 1440) + '일째'" in app  # Post 홈 덱·메모의 오래 기다린 요청은 "N일째"
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
@@ -3992,7 +3992,7 @@ def test_post_x2_data_screens_source_and_css():
     assert "data-docs-more" in ui and "isPost() ? sessionList().filter(" in ui
     # 산출물 탭(Post)은 홈 「최근 산출물」 이 읽는 이번 주 세션도 모은다 — 세션이 12개를 넘으면 홈은 파일이 있는데 탭은 「없어요」 였다(데이터를 채운 점검 S1)
     assert "if (isPost()) L.weekPool(all, Date.now() / 1000, WEEK_POOL).forEach(function (s) { if (top.indexOf(s) < 0) top.push(s); });" in ui
-    # 세션 화면 번호 칸(S2): 콘솔 갈래 세션의 폴더도 요구사항 판을 묻는다
+    # 세션 화면 번호 칸(S2): 콘솔 플로우 세션의 폴더도 요구사항 판을 묻는다
     assert "if (!cwd || !m || reqs.busy[cwd]) return;" in app and "if (!cwd || !m || s.flowId || reqs.busy[cwd]) return;" not in app
     assert "'최근에 움직인 세션 ' + pool().length + '개의 문서만 모았어요. 더 오래된 세션 ' + rest + '개의 문서는 여기에 안 나와요.'" in ui
     assert ":root[data-theme=\"post\"] .ext { display: inline-grid; place-items: center; flex: none; width: 44px;" in css and ".ext-docx { background: #2B579A;" in css
@@ -4133,7 +4133,7 @@ const L = require(path.join(process.argv[1], 'flow-logic.js'));
 const P = require(path.join(process.argv[1], 'post-logic.js'));
 const dev = [{ id: 'start', name: '개발 건 고르고 작업 시작하기(작업 기록과 작업 공간을 자동으로 만들어요)', short: '시작', kind: 'skill', skill: 'start' },
   { id: 'implement', name: '구현(SAP 080 에서 개발·활성화)', short: '구현', kind: 'work' },
-  { id: 'deliver', name: '올리고 검토 요청하기', short: '올리기', kind: 'skill', skill: 'deliver' },
+  { id: 'deliver', name: '올리고 PR 만들기', short: '올리기', kind: 'skill', skill: 'deliver' },
   { id: 'merge', name: '합쳐지기 기다리기', short: '합치기', kind: 'wait' }];
 const spec = [{ id: 'spec', name: 'Spec 쓰기', short: '쓰기', kind: 'skill', skill: 'spec' }].concat(dev.slice(2));
 const s = (steps, i, turn, extra) => Object.assign({ id: 'x', flowId: 'f', flowSteps: steps, stepIndex: i, turnSkill: turn }, extra || {});
@@ -4147,7 +4147,7 @@ process.stdout.write(JSON.stringify({
 
 
 def test_post_turn_text_follows_flow_step():
-    # 2026-11-18 6회차: 갈래 세션의 머리 제목·사이드 줄·홈 덱이 git 으로 짐작한 차례(turnSkill)를 따라
+    # 2026-11-18 6회차: 플로우 세션의 머리 제목·사이드 줄·홈 덱이 git 으로 짐작한 차례(turnSkill)를 따라
     # spec 첫 단계(main)에 "이제 작업 시작 차례야", 구현 중(변경 있음)에 "AI가 올릴 준비를 마치고…"·"답을 기다려요 · 제출하기", 덱에 "제출하기 끝났어요" 이 나왔다.
     r = subprocess.run([NODE, "-e", _POST_TURN_NODE, str(STATIC)], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr
@@ -4155,7 +4155,7 @@ def test_post_turn_text_follows_flow_step():
     assert got["specFirst"] == ["이제 Spec 쓰기 차례예요.", "쓰기"]
     assert got["implement"] == ["이제 구현 차례예요.", "구현"]
     assert got["deliver"] == [None, None]  # 올릴 변경이 있는 올리기 단계는 원래 글(G-09 "AI가 올릴 준비를 마치고…")
-    assert got["deliverNoChange"] == ["이제 올리고 검토 요청하기 차례예요.", None]
+    assert got["deliverNoChange"] == ["이제 올리고 PR 만들기 차례예요.", None]
     assert got["wait"] == ["지금은 합쳐지기 기다리기 단계예요.", "합치기"]
     assert got["finished"] == [None, None] and got["noFlow"] == [None, None]
     app = (STATIC / "app.js").read_text(encoding="utf-8")
@@ -4163,7 +4163,7 @@ def test_post_turn_text_follows_flow_step():
     # Sauce 는 그대로: Post 일 때만 부른다
     assert "var flowLine = isPostTheme() && window.BHPostLogic ? window.BHPostLogic.turnLine(s, window.BHLogic) : null;" in app
     assert app.index("var flowLine = isPostTheme()") < app.index("if (s.turnSkill === 'deliver' && s.flowId) return 'AI가 올릴 준비를 마치고 답을 기다려요';")
-    # 확인 대기·승인 기다림(phase)·일하는 중이에요은 갈래 글보다 먼저 걸러진다
+    # 확인 대기·승인 기다림(phase)·일하는 중이에요은 플로우 글보다 먼저 걸러진다
     head = app.split("function headlineFor(s) {", 1)[1].split("\n    }\n", 1)[0]
     assert head.index("if (pend) return") < head.index("if (s.phase) return window.BHLogic.phaseLine(s, isPostTheme());") < head.index("var flowLine = isPostTheme()")
     assert head.index("if (s.status === 'running')") < head.index("var flowLine = isPostTheme()")
@@ -4201,19 +4201,19 @@ def test_post_shared_flow_text_fixes():
     assert r.returncode == 0, r.stderr
     got = json.loads(r.stdout)
     # 1. PR 번호 뒤 조사: Post 만 읽는 소리대로(#502가, #501이, #10이). Sauce 는 전과 같은 '이'
-    assert got["sauce502"].startswith("PR #502이 합쳐졌어요.") and got["bandSauce"].startswith("PR #502이 합쳐졌어요")
-    assert got["post502"].startswith("PR #502가 합쳐졌어요.") and got["post501"].startswith("PR #501이 합쳐졌어요.")
-    assert got["bandPost"].startswith("PR #502가 합쳐졌어요") and got["bandPost10"].startswith("PR #10이 합쳐졌어요")
+    assert got["sauce502"].startswith("PR #502이 머지됐어요.") and got["bandSauce"].startswith("PR #502이 머지됐어요")
+    assert got["post502"].startswith("PR #502가 머지됐어요.") and got["post501"].startswith("PR #501이 머지됐어요.")
+    assert got["bandPost"].startswith("PR #502가 머지됐어요") and got["bandPost10"].startswith("PR #10이 머지됐어요")
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     flow = (STATIC / "flow-ui.js").read_text(encoding="utf-8")
     assert app.count("window.BHLogic.finishedBand(cs, isPostTheme())") == 2 and "window.BHLogic.phaseLine(s, isPostTheme())" in app
     # 2. MCP 다시 연결 실패: 서버 글(「MCP 를 다시 연결하지 못했어: …」) 앞에 같은 말을 또 붙이지 않는다(Post 만)
     assert "mcpErr = (isPostTheme() && /다시 연결하지 못했어/.test(e.message) ? '' : '다시 연결하지 못했어요: ') + e.message; }).then(function () { mcpBusy = ''; paintNotices(cur()); });  // Post:" in app  # 주석이 .then 을 삼키지 않게(리뷰가 잡음)
-    # 3. 합쳐지지 않고 닫힌 PR 카드는 검사 실패가 아니라 닫힘을 말한다(Post 만)
+    # 3. 머지되지 않고 닫힌 PR 카드는 검사 실패가 아니라 닫힘을 말한다(Post 만)
     assert "var closed = postTheme() && String(pr.state || '').toUpperCase() === 'CLOSED';" in flow
-    assert "closed ? h('span', { class: 'sub', text: '이 검토 요청(PR)은 합쳐지지 않고 닫혔어요. GitHub 에서 다시 열거나 새로 올려야 넘어가요.' })" in flow
+    assert "closed ? h('span', { class: 'sub', text: '이 PR은 머지되지 않고 닫혔어요. GitHub 에서 다시 열거나 새로 올려야 넘어가요.' })" in flow
     assert ": failed ? h('span', { class: 'sub', text: '자동 검사가 잘못을 찾았어요. 고쳐서 다시 올려야 넘어가요.' })" in flow
-    # 4. 이미 다음 세션으로 넘긴 세션의 끝난 갈래 카드는 넘기기 단추 대신 새 세션 보기(Post 만)
+    # 4. 이미 다음 세션으로 넘긴 세션의 끝난 플로우 카드는 넘기기 단추 대신 새 세션 보기(Post 만)
     assert "if (nx.options.length && s.handedOffTo && postTheme()) {" in flow
     assert "'data-next-handed': '1', text: '새 세션 보기'" in flow
     assert flow.index("if (nx.options.length && s.handedOffTo && postTheme()) {") < flow.index("'data-next-start': '1'")
@@ -4354,7 +4354,7 @@ def test_post_regress_sweep_fixes():
     zr = z(block, '#app > .prail {')
     assert z(acss, ".nb-bubble {") < zr and z(css, ':root[data-theme="post"] .po-seal {') < zr
     assert zr < z(acss, ".modal-back {") and zr < z(acss, ".nb-back {") and zr < z(block, ':root[data-theme="post"] .conn {')
-    # 3. 작업 폴더가 없어진 세션의 갈래 고르기 칸이 「일 목록: 고른 작업 폴더가 아니야.」(서버 403) — Post 는 폴더가 없어졌다고 말한다
+    # 3. 작업 폴더가 없어진 세션의 플로우 고르기 칸이 「일 목록: 고른 작업 폴더가 아니야.」(서버 403) — Post 는 폴더가 없어졌다고 말한다
     pick = ui.split("function drawPicker(s) {", 1)[1].split("\n      }\n", 1)[0]
     assert "postTheme() && s.cwd && r.error && r.error.status === 403" in pick
     assert "'일 목록: 이 세션의 작업 폴더가 없어져서(지운 폴더 등) 일을 고를 수 없어요.'" in pick and ": failText(r.error, '일 목록') }));" in pick
@@ -4468,7 +4468,7 @@ def test_cozy_portraits_are_the_scene_person():
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout)
     pic = "SVG:s-1:xMidYMax slice"  # 칸 비율이 그림과 조금 달라도 빈 띠 없이 아래를 맞춘다
-    # 카드 머리(34×40) = 머리·어깨, 세션 머리(88×104) = 허리까지, 목록 줄(30×36) = 머리·어깨. 바탕색 갈래는 상태(내 답 · 막힘 · 끝)
+    # 카드 머리(34×40) = 머리·어깨, 세션 머리(88×104) = 허리까지, 목록 줄(30×36) = 머리·어깨. 바탕색 플로우는 상태(내 답 · 막힘 · 끝)
     assert out["card"] == {"cls": "po-av po-av-pic po-av-turn", "kid": [pic], "text": "", "hidden": "true"}
     assert out["head"]["cls"] == "po-av po-av-pic po-av-done lg" and out["head"]["kid"] == [pic]
     assert out["row"]["cls"] == "po-av po-av-pic po-av-blocked sm" and out["row"]["kid"] == [pic] and out["row"]["text"] == ""  # 글자 아바타가 아니다
@@ -4547,7 +4547,7 @@ def test_cozy_diorama_bundle_wired_to_memo():
     # 장면이 작은 창에서 다른 사람을 고른 채 돌아오면(콘솔은 못 들었다) 다시 그린 뒤에도 어긋난 것을 보고 장면을 따른다 — 메모가 숨은 채 남지 않게
     rec = home[home.index("function reconcile()"):home.index("/* 메모 머리의 첫 글")]
     assert "chased !== foc.id || adopted === foc.id" in rec and "if (!over && memoId && !inScene) return;" in rec and "setPick(foc.id); paintDeck(); paintMemo();" in rec
-    assert home.count("reconcile();") == 2  # 덱 메모·사람 메모(또는 메모 없음) 두 갈래 끝
+    assert home.count("reconcile();") == 2  # 덱 메모·사람 메모(또는 메모 없음) 두 플로우 끝
     assert "if (memo.hidden || memo.style.visibility === 'hidden') return;" in home  # 숨은 메모는 읽기 프로그램에 알리지 않는다
     # 메모 자리: 머리 반지름 r 의 1.62배 옆(시안), 자리가 없으면 왼쪽, 아래 버튼 줄은 비운다. 그 사람이 틀 밖이면 자리만 숨긴다
     place = home[home.index("function placeMemo()"):home.index("function pipWin()")]
@@ -4601,13 +4601,13 @@ def test_cozy_defects_round3_source():
     home = (STATIC / "post-home.js").read_text(encoding="utf-8")
     att = (STATIC / "attach.js").read_text(encoding="utf-8")
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
-    # D1 끝난 세션엔 갈래 고르기를 안 띄운다 · D4 흐린 도구의 까닭이 눈에 보인다 · D5 단계 단추를 누르면 입력칸 아래 앞 안내를 치운다
+    # D1 끝난 세션엔 플로우 고르기를 안 띄운다 · D4 흐린 도구의 까닭이 눈에 보인다 · D5 단계 단추를 누르면 입력칸 아래 앞 안내를 치운다
     assert "else if (s.status === 'ended' && s.canSend === false) el.appendChild(h('p', { class: 'note-muted', 'data-flow-ended': '1'" in ui
     assert "data-tools-why" in ui and "' 까닭은 입력칸 아래에 있어요.'" in ui
     assert "opts.onAct()" in ui and "onAct: function () { if (/전달했어|이어서 할게/.test(followNote)) { followNote = ''; paintFollowNote(); } }" in app
     # D2 묻는 이유의 백틱 · D6 PR 배지 조사 · D7 한도 묶음 title · D9 처음 화면 문구 · D10 한도 켠 직후 문구
     assert "function NOTICK(t)" in app and "NOTICK(req.note).trim()" in app
-    assert "prSubject(pr.number, true) + ' 합쳐졌어요.'" in logic and "' 이 합쳐졌어요.'" not in logic
+    assert "prSubject(pr.number, true) + ' 머지됐어요.'" in logic and "' 이 머지됐어요.'" not in logic
     assert "attrs.title = lv.chips.map(chipTitle).join('\\n\\n');" in app
     assert "'쓴 폴더가 아직 없어요. '" in app and "d.receivedAt ? '켰어요. 세션이 응답을 받을 때마다 헤더 한도가" in app
     # D8 좁은 화면 연결 끊김 띠는 메뉴줄 아래
@@ -4624,17 +4624,17 @@ def test_cozy_defects_round3_source():
     assert "'data-sumkey': 'old|' + d.key" in ui and "'data-sumkey': 'off|' + sid(session)" in ui
     # D18 메모가 바뀌면 읽기 프로그램에 알린다(지난 시간은 빼고 판단)
     assert "'data-memo-live': '1'" in home and "function announceMemo()" in home
-    assert home.count("announceMemo();") == 4  # 사람 메모 경로 + 덱 메모 경로 + 메모가 자리를 잡아 보이게 될 때(placeMemo 의 장면 아래·떠 있는 두 갈래)
+    assert home.count("announceMemo();") == 4  # 사람 메모 경로 + 덱 메모 경로 + 메모가 자리를 잡아 보이게 될 때(placeMemo 의 장면 아래·떠 있는 두 플로우)
 
 
 _POST_TEAM_NODE = r"""
 const path = require('path'), fs = require('fs');
 const P = require(path.join(process.argv[1], 'post-logic.js'));
 const out = {
-  fixed: P.teamFlowOf({ flowId: 'dev', currentSkill: 'srs', usedSkills: ['srs'] }),          // 갈래가 있으면 그대로
+  fixed: P.teamFlowOf({ flowId: 'dev', currentSkill: 'srs', usedSkills: ['srs'] }),          // 플로우가 있으면 그대로
   srs: P.teamFlowOf({ flowId: null, currentSkill: 'srs', usedSkills: ['srs'] }),
   spec: P.teamFlowOf({ currentSkill: 'spec', usedSkills: ['spec'] }),
-  usedLater: P.teamFlowOf({ currentSkill: 'deliver', usedSkills: ['srs', 'deliver'] }),       // 지금은 도구 스킬이어도 앞서 쓴 갈래 스킬
+  usedLater: P.teamFlowOf({ currentSkill: 'deliver', usedSkills: ['srs', 'deliver'] }),       // 지금은 도구 스킬이어도 앞서 쓴 플로우 스킬
   latest: P.teamFlowOf({ currentSkill: 'deliver', usedSkills: ['srs', 'spec', 'deliver'] }),    // 둘 다 썼으면 나중 것
   current: P.teamFlowOf({ currentSkill: 'srs', usedSkills: ['spec', 'srs'] }),
   tool: P.teamFlowOf({ currentSkill: 'deliver', usedSkills: ['start', 'deliver', 'open'] }),
@@ -4647,7 +4647,7 @@ console.log(JSON.stringify(out));
 
 
 def test_cozy_teams_terminal_session_sits_in_team_by_used_flow_skill():
-    # 2026-11-18 Cozy Office 4회차(J15 사용자 판정): 터미널 세션도 쓴 갈래 스킬로 맞는 팀에 앉힌다. 갈래(flowId)가 있으면 그대로.
+    # 2026-11-18 Cozy Office 4회차(J15 사용자 판정): 터미널 세션도 쓴 플로우 스킬로 맞는 팀에 앉힌다. 플로우(flowId)가 있으면 그대로.
     r = subprocess.run([NODE, "-e", _POST_TEAM_NODE, str(STATIC)], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout)
@@ -4655,7 +4655,7 @@ def test_cozy_teams_terminal_session_sits_in_team_by_used_flow_skill():
     assert out["usedLater"] == "srs" and out["latest"] == "spec" and out["current"] == "srs"
     assert out["stSrs"] == 0 and out["stSpec"] == 1 and out["stNone"] == 2
     assert out["tool"] == "" and out["none"] == "" and out["nul"] == ""  # start·deliver 같은 도구·공용 스킬은 팀을 정하지 않는다
-    # 스킬 → 팀 표는 workflow.json 에서 읽은 것만: 그 스킬을 단계로 가진 갈래가 모두 같은 팀일 때만 들어 있다(start 는 개발·설정·표준·유지보수가 같이 써서 빠진다)
+    # 스킬 → 팀 표는 workflow.json 에서 읽은 것만: 그 스킬을 단계로 가진 플로우가 모두 같은 팀일 때만 들어 있다(start 는 개발·설정·표준·유지보수가 같이 써서 빠진다)
     wf = json.loads((STATIC.parents[1] / "workflow.json").read_text(encoding="utf-8"))
     logic = (STATIC / "post-logic.js").read_text(encoding="utf-8")
     teams = {fid: t for t, ids in re.findall(r"\['([^']+)', \[([^\]]*)\]\]", logic[logic.index("var TEAMS"):logic.index("function teamOf")])
@@ -4700,7 +4700,7 @@ const out = {
   unsure: q('feat/50-x'), noItem: q('feat/90-x'), noIssue: q('feat/12-x'), prefixOnly: q('fix/x-y'), main: q('main'),
   issuesUnknown: q('feat/40-x', {}, Object.assign({}, D, { issues: { state: 'unknown', byIssue: {} } })), notProject: q('feat/40-x', {}, { state: 'no' }), noData: q('feat/40-x', {}, null),
 };
-// 콘솔 갈래 > 요구사항 근거(useReqs 로 받은 폴더 판) > 쓴 갈래 스킬(9회차 ④)
+// 콘솔 플로우 > 요구사항 근거(useReqs 로 받은 폴더 판) > 쓴 플로우 스킬(9회차 ④)
 P.useReqs(cwd => cwd === '/p' ? D : null);
 out.viaTeam = P.teamFlowOf({ cwd: '/p', branch: 'feat/30-cfg', usedSkills: ['start'] });
 out.skillFirst = P.teamFlowOf({ cwd: '/p', branch: 'feat/30-cfg', usedSkills: ['spec', 'start'] });
@@ -4716,7 +4716,7 @@ console.log(JSON.stringify(out));
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
 def test_cozy_teams_terminal_session_sits_in_team_by_requirement_of_branch_issue():
-    # 2026-11-18 Cozy Office 7회차(J15 나머지): 갈래 스킬을 안 쓴 터미널 세션은 브랜치 이슈의 DEV 번호 → SRS 다음 단계·Spec·바꾼 파일로 개발·설정·표준(·설계) 팀.
+    # 2026-11-18 Cozy Office 7회차(J15 나머지): 플로우 스킬을 안 쓴 터미널 세션은 브랜치 이슈의 DEV 번호 → SRS 다음 단계·Spec·바꾼 파일로 개발·설정·표준(·설계) 팀.
     r = subprocess.run([NODE, "-e", _POST_REQ_TEAM_NODE, str(STATIC)], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout)
@@ -4727,7 +4727,7 @@ def test_cozy_teams_terminal_session_sits_in_team_by_requirement_of_branch_issue
     # Spec·요구사항이 main 에 없는 본체 이슈와 아직 아무것도 안 바꾼 하위 작업은 spec 스킬이 이어 쓰는지·문서 일인지 못 가른다(리뷰 반영)
     for k in ("subNoSpec", "ledgerOnly", "mainNoSpec", "unsure", "noItem", "noIssue", "prefixOnly", "main", "issuesUnknown", "notProject", "noData", "otherCwd", "off"):
         assert out[k] == "", k  # 근거가 없거나 못 읽으면 팀 없음(브랜치 접두어로 짐작하지 않는다)
-    # 9회차 ④: 근거가 쓴 갈래 스킬보다 먼저(spec 을 쓴 뒤 start 로 설정 건을 시작하면 설정 건의 팀)
+    # 9회차 ④: 근거가 쓴 플로우 스킬보다 먼저(spec 을 쓴 뒤 start 로 설정 건을 시작하면 설정 건의 팀)
     assert out["viaTeam"] == "config" and out["skillFirst"] == "config" and out["flowFirst"] == "fix"
     assert out["station"] == 2 and out["title"].startswith("표준화팀")
     # 배선: Cozy Office 에서만 폴더 요구사항 판을 받아 post-logic 에 알린다(Sauce 는 묻지 않는다). smoke 는 post-*.js 를 안 실어 BHPostLogic 을 확인하고 부른다
@@ -4840,24 +4840,24 @@ const D = { state: 'yes', items: [it(2, { spec: true }), it(3, { kind: '설정',
 P.useReqs(cwd => cwd === '/p' ? D : null);
 const S = (branch, o) => Object.assign({ cwd: '/p', branch: branch, changedFiles: [] }, o || {});
 const out = {
-  // ④ 순서: 콘솔 갈래 > 이슈·요구사항 근거 > 쓴 갈래 스킬
+  // ④ 순서: 콘솔 플로우 > 이슈·요구사항 근거 > 쓴 플로우 스킬
   flowFirst: P.teamFlowOf(S('chore/30-x', { flowId: 'fix', currentSkill: 'srs' })),
   reqOverSkill: P.teamFlowOf(S('chore/31-x', { currentSkill: 'srs', usedSkills: ['srs'] })),
   skillWhenNoBasis: P.teamFlowOf(S('docs/13-srs', { usedSkills: ['srs', 'deliver'] })),
-  // C: 갈래 스킬 뒤에 start 를 쓰면(새 일) 앞 갈래 스킬은 팀을 정하지 않는다. 지금 쓰는 갈래 스킬은 늘 정한다
+  // C: 플로우 스킬 뒤에 start 를 쓰면(새 일) 앞 플로우 스킬은 팀을 정하지 않는다. 지금 쓰는 플로우 스킬은 늘 정한다
   cStart: P.teamFlowOf(S('fix/12-x', { usedSkills: ['srs', 'start'] })), cStartDeliver: P.teamFlowOf(S('fix/12-x', { usedSkills: ['srs', 'start', 'deliver'] })),
   cAgain: P.teamFlowOf(S('fix/12-x', { usedSkills: ['start', 'srs'] })), cNow: P.teamFlowOf(S('fix/12-x', { currentSkill: 'spec', usedSkills: ['spec', 'start'] })),
-  // B: 다른 플러그인 스킬 이름(foo:spec)은 서버가 그대로 남기니 갈래 스킬이 아니다
+  // B: 다른 플러그인 스킬 이름(foo:spec)은 서버가 그대로 남기니 플로우 스킬이 아니다
   foreign: P.teamFlowOf(S('docs/13-x', { usedSkills: ['foo:spec'] })),
   // ③ 커밋 뒤 푸시 전: changedFiles 가 비어도 branchTouch 로
   commitCode: P.teamFlowOf(S('feat/44-x', { branchTouch: { code: true, specs: [] } })), commitSpec: P.teamFlowOf(S('docs/70-x', { branchTouch: { code: false, specs: [7] } })),
   commitOtherSpec: P.teamFlowOf(S('docs/70-x', { branchTouch: { code: false, specs: [8] } })), commitNone: P.teamFlowOf(S('feat/44-x', { branchTouch: null })),
   // ① 근거와 번호
   basisCfg: P.teamBasisOf(S('chore/30-x')), basisNoTeam: P.teamBasisOf(S('feat/50-x')), basisNoItem: P.teamBasisOf(S('feat/90-x')), basisSkill: P.teamBasisOf(S('docs/13-x', { usedSkills: ['srs'] })),
-  cellsCfg: P.infoRow(P.teamCells([{ id: 'step', label: '단계', value: '정해진 갈래 없음' }, { id: 'issue', label: '작업 기록', value: '이슈 #30' }], S('chore/30-x'), 2), ''),
-  cellsSkill: P.infoRow(P.teamCells([{ id: 'step', label: '단계', value: '정해진 갈래 없음' }], S('docs/13-x', { usedSkills: ['srs'] }), 0), ''),
-  cellsNone: P.infoRow(P.teamCells([{ id: 'step', label: '단계', value: '정해진 갈래 없음' }], S('feat/50-x'), 2), ''),
-  cellsHas: P.teamCells([{ id: 'step', label: '단계', value: '정해진 갈래 없음' }, { id: 'req', label: '요구사항', value: 'REQ-009' }], S('chore/30-x'), 2).filter(c => c.id === 'req').map(c => c.value),
+  cellsCfg: P.infoRow(P.teamCells([{ id: 'step', label: '단계', value: '정해진 플로우 없음' }, { id: 'issue', label: '작업 기록', value: '이슈 #30' }], S('chore/30-x'), 2), ''),
+  cellsSkill: P.infoRow(P.teamCells([{ id: 'step', label: '단계', value: '정해진 플로우 없음' }], S('docs/13-x', { usedSkills: ['srs'] }), 0), ''),
+  cellsNone: P.infoRow(P.teamCells([{ id: 'step', label: '단계', value: '정해진 플로우 없음' }], S('feat/50-x'), 2), ''),
+  cellsHas: P.teamCells([{ id: 'step', label: '단계', value: '정해진 플로우 없음' }, { id: 'req', label: '요구사항', value: 'REQ-009' }], S('chore/30-x'), 2).filter(c => c.id === 'req').map(c => c.value),
   cellsFlow: P.teamCells([{ id: 'step', label: '단계', value: '2 / 4 구현' }], S('chore/30-x', { flowId: 'dev' }), 2),
   cellsFlowHas: P.teamCells([{ id: 'step', label: '단계', value: '2 / 4 구현' }, { id: 'req', label: '요구사항', value: 'REQ-009' }], S('chore/30-x', { flowId: 'dev' }), 2).filter(c => c.id === 'req').map(c => c.value),
   cellsFlowNone: P.teamCells([{ id: 'step', label: '단계', value: '2 / 4 구현' }], S('feat/88-x', { flowId: 'dev' }), 2),
@@ -4893,12 +4893,12 @@ def test_cozy_teams3_order_basis_stage_desk_and_lane():
     skill = {c["id"]: c for c in out["cellsSkill"]}
     assert skill["step"]["value"] == "요구사항" and "/harness:srs" in skill["step"]["title"] and skill["dev"]["value"] == "–"
     none = {c["id"]: c for c in out["cellsNone"]}
-    assert none["step"]["value"] == "정해진 갈래 없음" and none["dev"]["value"] == "DEV-005"
-    assert out["cellsHas"] == ["REQ-009"]  # 이미 있는 칸(다음 갈래 번호)은 덮지도 겹치지도 않는다
-    # 콘솔 갈래 세션: 단계 칸은 그대로, 번호 칸은 브랜치 이슈가 가리키는 요구사항으로 채운다(데이터를 채운 점검 S2 — 전에는 「–」)
+    assert none["step"]["value"] == "정해진 플로우 없음" and none["dev"]["value"] == "DEV-005"
+    assert out["cellsHas"] == ["REQ-009"]  # 이미 있는 칸(다음 플로우 번호)은 덮지도 겹치지도 않는다
+    # 콘솔 플로우 세션: 단계 칸은 그대로, 번호 칸은 브랜치 이슈가 가리키는 요구사항으로 채운다(데이터를 채운 점검 S2 — 전에는 「–」)
     assert out["cellsFlow"] == [{"id": "step", "label": "단계", "value": "2 / 4 구현"}, {"id": "req", "label": "요구사항", "tone": "", "value": "REQ-003"},
                                 {"id": "dev", "label": "개발 번호", "tone": "", "value": "DEV-003"}]
-    assert out["cellsFlowHas"] == ["REQ-009"] and out["cellsFlowNone"] == [{"id": "step", "label": "단계", "value": "2 / 4 구현"}]  # 갈래가 준 번호는 그대로 · 근거 없으면 안 지어낸다
+    assert out["cellsFlowHas"] == ["REQ-009"] and out["cellsFlowNone"] == [{"id": "step", "label": "단계", "value": "2 / 4 구현"}]  # 플로우가 준 번호는 그대로 · 근거 없으면 안 지어낸다
     assert out["here"] == ["기능컨설팅팀 · 설정", "표준화팀 · 표준", "유지보수팀 · 수정", "개발팀 · 개발", "설계팀 · 개발 Spec", "리뷰 룸 · 검토", "팀 없음"]
     assert out["desk"] == [True, True, True, True, False, False, False]
     assert out["laneSkill"] == 1 and out["laneOld"] == 0 and out["laneBasis"] == [7]

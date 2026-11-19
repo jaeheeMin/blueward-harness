@@ -150,7 +150,7 @@
       // 칩 색·기호는 검사 결과(checks)로 정하지만 합쳐진·닫힌 PR 은 남은 검사 결과가 아니라 상태로(닫힌 PR 이 빨간 ✕ "닫힘" 으로 보이지 않게)
       var prSt = pr && String(s.flowPr.state || '').toUpperCase(), prCls = prSt === 'MERGED' ? 'pass' : prSt === 'CLOSED' ? 'none' : pr && pr.checks;
       if (pr) parts.push(h('span', { class: 'prchip ' + prCls, text: 'PR #' + pr.number + ' · ' + pr.text }));
-      if (m.kind !== 'unknown') parts.push(h('span', { class: 'mono' + (m.level ? ' ' + m.level : ''), title: m.title, text: '기억 ' + m.text }));
+      if (m.kind !== 'unknown') parts.push(h('span', { class: 'mono' + (m.level ? ' ' + m.level : ''), title: m.title, text: '컨텍스트 ' + m.text }));
       return parts.length ? h('div', { class: 't3' }, parts) : null;
     }
 
@@ -173,7 +173,7 @@
       var all = list.map(function (s) { var steps = s.flowId ? L.barSteps(s) : []; if (steps.length > maxN) maxN = steps.length; return { s: s, steps: steps }; });
       rows = all.map(function (x) {
         var s = x.s, st = PS.stateOf(s, L), name = s.title || HK.folderName(s) || '이름 없는 세션';
-        var sub = teamOf(PL.teamFlowOf(s)) || (s.flowId ? (s.flowName || s.flowId) : '정해진 갈래 없음');
+        var sub = teamOf(PL.teamFlowOf(s)) || (s.flowId ? (s.flowName || s.flowId) : '정해진 플로우 없음');
         return h('li', { 'data-session': s.id }, kit.link('/s/' + encodeURIComponent(s.id), { class: 'po-ssa' },
           PS.avatar(s.id, st, { size: 'sm', name: name }),  // 사무실 장면의 그 사람(작은 칸은 안 움직인다). 번들이 없으면 제목 첫 글자
           h('div', { class: 'po-rt' }, h('div', { class: 't1', text: name, title: name }), h('div', { class: 't2' }, sub, kit.projectTag ? kit.projectTag(s) : null), metaLine(s)),  // 같은 저장소의 다른 폴더·저장소 확인 못 함 표(#1070)
@@ -418,7 +418,7 @@
         var sessionHref = '/s/' + encodeURIComponent(s.id), same = a.href === sessionHref;  // 가는 곳이 세션이면 "세션으로" 를 따로 두지 않는다
         memo.className = 'po-memo po-memo-' + it.kind; memo.setAttribute('data-color-role', toneOf(it));
         memo.appendChild(h('div', { class: 'po-memo-h' }, stMark(it.kind, toneOf(it)), h('span', { class: 'po-memo-kind', text: head.filter(Boolean).join(' · ') }),
-          items.length > 1 ? h('button', { type: 'button', class: 'po-link po-memo-next', 'aria-label': '다음 일 보기', text: '다음', onClick: function () { step(1, true); } }) : null, closeBtn()));
+          items.length > 1 ? h('button', { type: 'button', class: 'po-link po-memo-next', 'aria-label': '다음 일 보기', text: '다음 일 보기', onClick: function () { step(1, true); } }) : null, closeBtn()));
         memo.appendChild(h('p', { class: 'po-memo-q', text: a.q, title: a.q }));  // 떠 있는 메모는 세 줄·한 줄에서 자른다(theme-post.css) — 전체 글은 title 과 아래 덱 카드에
         memo.appendChild(h('p', { class: 'po-memo-s', text: name, title: name }));
         memo.appendChild(h('div', { class: 'po-memo-acts' }, kit.link(a.href, { class: 'pill acc', text: a.verb }), same ? null : kit.link(sessionHref, { class: 'po-link', text: '세션으로' })));
@@ -458,7 +458,7 @@
         memo.className = 'po-memo po-memo-' + st; memo.removeAttribute('data-color-role');
         memo.setAttribute('aria-label', '세션 메모');
         memo.appendChild(h('div', { class: 'po-memo-h' }, stMark(st), h('span', { class: 'po-memo-kind', text: [PS.LABEL[st], teamOf(PL.teamFlowOf(s)), w].filter(Boolean).join(' · ') }),
-          items.length ? h('button', { type: 'button', class: 'po-link po-memo-next', 'aria-label': '나를 찾는 사람 메모로 돌아가기', text: '나를 찾는 사람', onClick: function () { pickTop(topId, true); } }) : null, closeBtn()));
+          items.length ? h('button', { type: 'button', class: 'po-link po-memo-next', 'aria-label': '나를 찾는 사람 메모로 돌아가기', text: '나를 찾는 사람 보기', onClick: function () { pickTop(topId, true); } }) : null, closeBtn()));
         memo.appendChild(h('p', { class: 'po-memo-q', text: PERSON_LINE[st] || PS.LABEL[st] || '' }));
         memo.appendChild(h('p', { class: 'po-memo-s', text: name, title: name }));
         memo.appendChild(h('div', { class: 'po-memo-acts' }, kit.link('/s/' + encodeURIComponent(s.id), { class: 'pill acc', text: '가서 확인하기' })));
@@ -521,7 +521,7 @@
             kit.link('/s/' + encodeURIComponent(s.id), { class: 'po-ml-a' }, PS.avatar(s.id, s.state, { size: 'sm', name: name }),
               h('span', null, h('b', { text: name }), h('small', null, stMark(s.state, s.state === 'turn' ? s.tone : ''), PS.LABEL[s.state] + ' · ' + PL.seatName(s.state, s.flow))))));
         });
-        if (all.length > shown.length) calmList.appendChild(h('li', { class: 'po-ml-more' }, h('button', { type: 'button', class: 'pill line sm', text: '나머지 ' + (all.length - shown.length) + '개 더 보기', onClick: function () { calmAll = true; paintCalm(); var a = calmList.querySelectorAll('a')[CALM_MAX]; if (a) a.focus(); } })));  // 단추가 사라지니 포커스는 새로 보인 첫 줄로
+        if (all.length > shown.length) calmList.appendChild(h('li', { class: 'po-ml-more' }, h('button', { type: 'button', class: 'pill line sm', text: '나머지 ' + (all.length - shown.length) + '개 펼치기', onClick: function () { calmAll = true; paintCalm(); var a = calmList.querySelectorAll('a')[CALM_MAX]; if (a) a.focus(); } })));  // 버튼가 사라지니 포커스는 새로 보인 첫 줄로
         if (!calmList.firstChild) calmList.appendChild(h('li', { class: 'quiet', text: '지금 일하는 세션이 없어요.' }));
       }
 

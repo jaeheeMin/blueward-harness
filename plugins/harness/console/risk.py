@@ -497,7 +497,7 @@ def _git_sub(args: list[str], ctx=None):
         if len(pos) > 2 or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*" if k == 0 else r"[A-Za-z0-9][A-Za-z0-9._/-]*", a)
                                or ".." in a for k, a in enumerate(pos)):
             return UNKNOWN, "git pull 은 원격 이름과 브랜치 이름만 판정해요"
-        return SAFE, "원격의 새 커밋을 내 브랜치 뒤에 이어 붙이기만 해요(합치기·rebase 없이)"
+        return SAFE, "원격의 새 커밋을 내 브랜치 뒤에 이어 붙이기만 해요(머지·rebase 없이)"
     if sub == "push":
         return IRREVERSIBLE, "GitHub에 코드를 올리려 해요"
     if sub == "fetch":  # 원격 변경을 받아 원격 추적 브랜치만 바꾼다. 작업 사본·내 브랜치는 그대로(#953)
@@ -633,7 +633,7 @@ def _read_command(cmd: str, args: list[str], ctx: dict):
     if spec.get("needs_path") and not pos:
         return UNKNOWN, f"{cmd} 에 파일 경로가 없으면 폴더를 통째로 읽어요"
     if isinstance(spec.get("max_positional"), int) and len(pos) > spec["max_positional"]:
-        return UNKNOWN, f"{cmd} 의 마지막 낱말은 파일을 쓸 수 있어요"
+        return UNKNOWN, f"{cmd} 의 마지막 키워드는 파일을 쓸 수 있어요"
     if spec.get("paths"):
         for a in pos:
             why = _path_why(a, ctx)
@@ -877,7 +877,7 @@ def _command(words: list[str], ctx: dict):
         var = ctx.get("engine_var")
         if var and ctx.get("engine_seen") and list(words) == ["[", "-n", "$" + var, "]"]:
             return SAFE, "엔진 버전이 정해졌는지만 확인해요"
-        return UNKNOWN, "[ 는 엔진 판 확인(`[ -n \"$변수\" ]`)만 판정해요"
+        return UNKNOWN, "[ 는 엔진 버전 확인(`[ -n \"$변수\" ]`)만 판정해요"
     if cmd == "git":
         return _git(args, ctx)
     if cmd == "gh":

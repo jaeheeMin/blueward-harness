@@ -407,7 +407,7 @@ class App:
             names = {f.parent.name for f in (self.plugin_root / "skills").glob("*/SKILL.md")}
             problems = flows.validate(data, names)  # 근거 문장은 이 콘솔이 들어 있는 플러그인의 파일에서 찾는다
             if problems:
-                data, error = None, "갈래 데이터가 맞지 않아요: " + "; ".join(problems[:5])
+                data, error = None, "플로우 데이터가 맞지 않아요: " + "; ".join(problems[:5])
         if error:
             print(error, file=sys.stderr)
         return data, error
@@ -418,7 +418,7 @@ class App:
 
     def require_flows(self) -> dict:
         if self.flow_data is None:
-            raise HttpError(503, self.flow_error or "갈래 데이터를 쓸 수 없어요.")
+            raise HttpError(503, self.flow_error or "플로우 데이터를 쓸 수 없어요.")
         return self.flow_data
 
     def runnable_skills(self) -> set[str]:
@@ -571,13 +571,13 @@ class App:
         data = self.require_flows()
         flow = flows.flow_def(data, fid)
         if flow is None:
-            raise HttpError(400, "없는 갈래예요.")
+            raise HttpError(400, "없는 플로우예요.")
         if flow.get("requires") and self.cond_fn(s["cwd"])(flow["requires"]) is False:
-            raise HttpError(409, f"이 폴더에서는 쓸 수 없는 갈래예요: {data['conditions'][flow['requires']].get('label', flow['requires'])}")
+            raise HttpError(409, f"이 폴더에서는 쓸 수 없는 플로우예요: {data['conditions'][flow['requires']].get('label', flow['requires'])}")
         cond = self.cond_snapshot(s["cwd"], flow=flow)  # git·gh 는 잠금 밖에서 읽는다
         with self.store.lock:
             s["flowState"] = flows.new_state(flow, reason, self.clock(), cond)
-            self.store.add_log(s, f"갈래를 정했어요: {flow['name']}")
+            self.store.add_log(s, f"플로우를 정했어요: {flow['name']}")
         self.store.touch(s)
         self.refresh_git(s["id"])
 
@@ -589,8 +589,8 @@ class App:
         if allowed is None or skill in allowed:
             return
         cur = flows.current(s.get("flowState"))
-        where = f"지금은 '{cur['name']}' 단계예요." if cur else "이 갈래는 이미 끝났어요."
-        raise HttpError(409, f"갈래 순서에 맞지 않는 스킬이에요. {where} 단계를 건너뛰려면 이유를 적어 건너뛰기를 해 주세요.")
+        where = f"지금은 '{cur['name']}' 단계예요." if cur else "이 플로우는 이미 끝났어요."
+        raise HttpError(409, f"플로우 순서에 맞지 않는 스킬이에요. {where} 단계를 건너뛰려면 이유를 적어 건너뛰기를 해 주세요.")
 
     def known_root(self, raw) -> str:
         cwd = platform_compat.clean_user_path(raw) if isinstance(raw, str) else ""
@@ -609,7 +609,7 @@ class App:
                if not (flows.flow_def(data, fid).get("requires") and cond(flows.flow_def(data, fid)["requires"]) is False)}
         tools = ", ".join(f"/{self.plugin_name}:{t['skill']}" for t in data.get("tools", []) if t.get("kind") == "skill" and not t.get("hidden"))
         out[analysis.NO_FLOW] = {"name": analysis.NO_FLOW_NAME,
-                                 "description": f"갈래(순서) 없이 도구 스킬만 쓰는 일. 도구: {tools}. 개발·문서 작업이 아니면 이쪽이다."}
+                                 "description": f"플로우(순서) 없이 도구 스킬만 쓰는 일. 도구: {tools}. 개발·문서 작업이 아니면 이쪽이다."}
         return out
 
     def tool_skill_of(self, text: str) -> str:
@@ -831,11 +831,11 @@ class App:
         if not cwd:
             raise HttpError(409, "세션이 열린 폴더를 몰라서 이어 갈 수 없어요.")
         if mode == "resume" and live["state"] != session_alive.ENDED:
-            raise HttpError(409, live["why"] + " 터미널 창을 닫은 뒤 다시 확인하거나, 갈라서 이어 가기를 골라 주세요.")
+            raise HttpError(409, live["why"] + " 터미널 창을 닫은 뒤 다시 확인하거나, 포크를 골라 주세요.")
         if mode == "resume":
             new = self.manager.launch(cwd, text.strip(), resume=sid)
         else:
-            new = self.manager.launch(cwd, text.strip(), fork_of=sid, title=(title + " (갈라서 이어 감)")[:80])
+            new = self.manager.launch(cwd, text.strip(), fork_of=sid, title=(title + " (포크함)")[:80])
         if new is None:
             raise HttpError(502, "claude 세션을 띄우지 못했어요. " + platform_compat.CLAUDE_MISSING)
         end = time.monotonic() + NEW_SESSION_ID_WAIT
@@ -917,7 +917,7 @@ class App:
             raise HttpError(409, "콘솔이 띄운 세션만 여기서 요약할 수 있어요. 터미널에서 /compact 를 입력해 주세요.")
         result = self.manager.compact(s["id"])
         if not result["ok"]:
-            raise HttpError(409 if result.get("busy") else 502, "기억을 요약하지 못했어요: " + str(result.get("error", "")))
+            raise HttpError(409 if result.get("busy") else 502, "컨텍스트를 요약하지 못했어요: " + str(result.get("error", "")))
         return 202, {"ok": True}
 
     def a_rewind(self, g, q, b):
@@ -1426,7 +1426,7 @@ class App:
         if b["flowId"] is None:
             with self.store.lock:
                 s["flowState"] = None
-                self.store.add_log(s, "갈래를 풀었어요")
+                self.store.add_log(s, "플로우를 풀었어요")
             self.store.touch(s)
             return 200, self.model_of(s)
         if not isinstance(b["flowId"], str):
@@ -1438,7 +1438,7 @@ class App:
     def flow_session(self, g) -> dict:
         s = self.get_session(g[0])
         if not s.get("flowState"):
-            raise HttpError(409, "갈래가 지정되지 않은 세션이에요.")
+            raise HttpError(409, "플로우가 지정되지 않은 세션이에요.")
         return s
 
     def a_flow_skip(self, g, q, b):
@@ -1521,7 +1521,7 @@ class App:
         try:
             s = self.store.get(sid)
             if s is None or not self.wait_until(lambda: not self.busy(s), RELOAD_QUEUE_WAIT):
-                self.manager._warn(sid, "플러그인 다시 불러오기: 턴이 끝나지 않아 실행하지 못했어요.")
+                self.manager._warn(sid, "플러그인 다시 적용하기: 턴이 끝나지 않아 실행하지 못했어요.")
                 return
             got = self.manager.reload_plugins(sid)  # 성공하면 Manager 가 로그와 점검 표시를 남긴다
             if not got["ok"]:
@@ -1760,7 +1760,7 @@ class App:
         data = self.require_flows()
         flow = flows.flow_def(data, fid)
         if flow is None:
-            raise HttpError(400, "없는 갈래예요.")
+            raise HttpError(400, "없는 플로우예요.")
         raw_ids = b.get("ids")
         if raw_ids is not None and (not isinstance(raw_ids, list) or any(not isinstance(i, str) or not REQ_ID.fullmatch(i) for i in raw_ids)):
             raise HttpError(400, "ids 는 REQ-xxx 번호 목록이어야 해요.")
@@ -1772,10 +1772,10 @@ class App:
         if not s["cwd"] or not os.path.isdir(s["cwd"]):
             raise HttpError(409, "세션의 작업 폴더가 없어요.")
         if flow.get("requires") and self.cond_fn(s["cwd"])(flow["requires"]) is False:
-            raise HttpError(409, f"이 폴더에서는 쓸 수 없는 갈래예요: {data['conditions'][flow['requires']].get('label', flow['requires'])}")
+            raise HttpError(409, f"이 폴더에서는 쓸 수 없는 플로우예요: {data['conditions'][flow['requires']].get('label', flow['requires'])}")
         with self.lock:
             if any(j["fromSession"] == s["id"] and j["status"] in JOB_ACTIVE for j in self.jobs.values()):
-                raise HttpError(409, "이 세션은 이미 다음 갈래로 넘기는 중이에요.")
+                raise HttpError(409, "이 세션은 이미 다음 플로우로 넘기는 중이에요.")
             for j in self.jobs.values():  # 확인을 기다리다 잊힌 이전 요청은 새 요청이 대신한다
                 if j["fromSession"] == s["id"] and j["status"] == "confirm":
                     j.update(status="canceled", prompt="")
@@ -1799,7 +1799,7 @@ class App:
         s = self.store.get(sid)
         if s is not None:
             with self.store.lock:
-                self.store.add_log(s, "다음 갈래로 넘기지 못했어요: " + why)
+                self.store.add_log(s, "다음 플로우로 넘기지 못했어요: " + why)
             self.store.touch(s)
 
     def run_next(self, job: dict, sid: str, flow: dict) -> None:
@@ -1858,7 +1858,7 @@ class App:
             job["status"] = "starting"  # 두 번 눌러도 새 세션이 둘 뜨지 않게 이 잠금 안에서 바꾼다
             flow = flows.flow_def(self.flow_data or {}, job["flowId"])
         if flow is None:
-            self.next_failed(job, job["fromSession"], "갈래 데이터가 바뀌어 새 세션을 띄우지 못했어요.")
+            self.next_failed(job, job["fromSession"], "플로우 데이터가 바뀌어 새 세션을 띄우지 못했어요.")
             raise HttpError(409, job["error"])
         threading.Thread(target=self.start_next, args=(job, flow, prompt), daemon=True).start()
         return 202, {"jobId": job["id"]}
@@ -1874,7 +1874,7 @@ class App:
         s = self.store.get(job["fromSession"])
         if s is not None:
             with self.store.lock:
-                self.store.add_log(s, "다음 갈래로 넘기기를 취소했어요")
+                self.store.add_log(s, "다음 플로우로 넘기기를 취소했어요")
             self.store.touch(s)
         return 200, dict(job)
 
@@ -1912,7 +1912,7 @@ class App:
             reason = f"{flow['reasonPrefix']} {', '.join(devs)}" if flow.get("reasonPrefix") and devs else "이전 세션에서 이어서 시작"
             self.assign_flow(self.get_session(real), flow["id"], reason)
         except HttpError as e:
-            job["warning"] = " ".join(x for x in (job.get("warning"), "새 세션은 떴지만 갈래를 지정하지 못했어요: " + e.message) if x)
+            job["warning"] = " ".join(x for x in (job.get("warning"), "새 세션은 떴지만 플로우를 지정하지 못했어요: " + e.message) if x)
         self.mark_handed_off(s, real)
         with self.lock:
             job.update(status="started", sessionId=real)
@@ -2028,7 +2028,7 @@ class App:
             if fid == analysis.NO_FLOW:
                 return None, ""
             if not isinstance(fid, str) or flows.flow_def(self.require_flows(), fid) is None:
-                raise HttpError(400, "없는 갈래예요.")
+                raise HttpError(400, "없는 플로우예요.")
             return fid, str(b.get("flowReason") or (found.get("reason") if found.get("id") == fid else "") or "사용자가 고름")[:flows.MAX_REASON]
         if self.tool_skill_of(job["text"]):
             return None, ""
@@ -2065,7 +2065,7 @@ class App:
             raise HttpError(400, "extraAnswers 가 JSON 이 아니에요.")
         flow_id = q.get("flow", [""])[0] or None
         if flow_id and flow_id != analysis.NO_FLOW and (self.flow_data is None or flows.flow_def(self.flow_data, flow_id) is None):
-            raise HttpError(400, "없는 갈래예요.")
+            raise HttpError(400, "없는 플로우예요.")
         return 200, {"message": self.preview_text(job, q.get("picked", []), extra, q.get("note", [""])[0], flow_id)}
 
     def a_start(self, g, q, b):

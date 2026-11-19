@@ -97,7 +97,7 @@
         waitFor(function () { return api('GET', '/api/trouble' + qs(query)).then(function (d) { query.refresh = ''; return d; }); }, draw, state);
       }
       function search() { filter.q = input.value.trim(); reload(false); }
-      var input = h('input', { class: 'comp-in', id: 'tb-q', placeholder: '오류 문구나 낱말로 찾기', value: filter.q });
+      var input = h('input', { class: 'comp-in', id: 'tb-q', placeholder: '오류 문구나 키워드로 찾기', value: filter.q });
       input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); search(); } });
 
       // 찾기칸에 한글을 조합하는 동안 목록을 다시 그리면(읽는 중 폴링) 입력칸이 떼어졌다 붙어 조합이 끊긴다. 조합이 끝날 때까지 미루고, 끝나면 마지막 것만 그린다.
@@ -276,7 +276,7 @@
         if (!d.prNumber) prCard.appendChild(h('span', { class: 'tb-lm', text: '이 기록에는 PR 이 없어요' }));
         else if (pr && pr.state === 'ok') {
           prCard.appendChild(h('b', { class: 'tb-b6', text: '#' + pr.number + ' ' + pr.title }));
-          prCard.appendChild(h('div', { class: 'tb-row' }, h('span', { text: '상태' }), h('span', { class: pr.label === '합쳐짐' ? 'tag ok' : 'tag', text: pr.label })));
+          prCard.appendChild(h('div', { class: 'tb-row' }, h('span', { text: '상태' }), h('span', { class: pr.label === '머지됨' ? 'tag ok' : 'tag', text: pr.label })));
           var cx = h('span', { text: pr.checks === 'pass' ? '모두 통과' : pr.checks === 'pending' ? '검사 중' : pr.checks === 'none' ? '없음' : (pr.failed || 1) + '개 실패' });
           if (pr.checks === 'fail') cx.className = 'tb-bad-t';
           prCard.appendChild(h('div', { class: 'tb-row' }, h('span', { text: '검사' }), cx));
@@ -586,10 +586,10 @@
         light.appendChild(slot('err'));
         slots.why = h('span', { class: 'tb-note125', role: 'status' });
         light.appendChild(h('div', { class: 'tb-actions' }, submitBtn, slots.why,
-          h('button', { type: 'button', class: 'pill line', text: '나중에 쓰기', onClick: function () {
+          h('button', { type: 'button', class: 'pill line', text: '임시 저장하기', onClick: function () {
             if (hits.some(function (x) { return !x.unknown; })) { err = { kind: 'save', text: '비밀번호·키처럼 보이는 글이 있어 저장하지 않았어요. 그 줄을 지우고 저장해 주세요.' }; drawErr(); return; }
             var ok = store(DRAFT_KEY, JSON.stringify(f));
-            if (ok) go('/troubles'); else { err = { kind: 'save', text: '이 브라우저에서는 저장할 수 없어서 나중에 쓰기를 못 했어요.' }; drawErr(); }
+            if (ok) go('/troubles'); else { err = { kind: 'save', text: '이 브라우저에서는 저장할 수 없어서 임시 저장을 못 했어요.' }; drawErr(); }
           } }),
           h('button', { type: 'button', class: 'pill line tb-quiet', text: '취소하기', onClick: function () { go('/troubles'); } })));
         slots.note = h('span', { class: 'tb-note125' });
@@ -652,7 +652,7 @@
         h('div', { class: 'acts' },
           h('button', { type: 'button', class: 'pill acc', 'data-trouble-write': '1', disabled: st.busy, text: st.busy ? '초안 쓰는 중…' : '기록하기', onClick: write }),
           st.err ? link('/troubles/new', { class: 'pill line', 'data-trouble-blank': '1', text: '빈 칸으로 쓰기' }) : null,
-          h('button', { type: 'button', class: 'pill line', 'data-trouble-skip': '1', disabled: st.busy, text: '기록하지 않기', onClick: function () { skip(); redraw(); } })));
+          h('button', { type: 'button', class: 'pill line', 'data-trouble-skip': '1', disabled: st.busy, text: '기록 건너뛰기', onClick: function () { skip(); redraw(); } })));
     }
 
     return { listView: listView, itemView: itemView, newView: newView, similarRow: similarRow, suggestCard: suggestCard };

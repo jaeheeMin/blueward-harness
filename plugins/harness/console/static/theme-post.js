@@ -8,7 +8,7 @@
   var VW = 1600, VH = 240, PLAQ = 50;
   var STEP = [
     { name: '요구사항', hint: '무엇을 만들지 쓰기' }, { name: '개발 Spec', hint: '어떻게 만들지 설계' },
-    { name: '개발', hint: 'AI가 만드는 중' }, { name: '검토', hint: '팀 승인 받기' }, { name: '합쳐짐', hint: '끝, 반영됨' }
+    { name: '개발', hint: 'AI가 만드는 중' }, { name: '검토', hint: '팀 승인 받기' }, { name: '머지됨', hint: '끝, 반영됨' }
   ];
   var MAX_PEOPLE = 14;
   var PL = window.BHPostLogic;  // 사람 고정 배정·상태·단계 규칙(post-logic.js). 장면과 모든 화면의 아바타가 같은 함수를 쓴다
@@ -148,7 +148,7 @@
     function describe(list) {
       var shown = list.length, cut = shown > MAX_PEOPLE ? '(그림에는 ' + MAX_PEOPLE + '개만 그렸어요)' : '';
       var turn = list.filter(function (s) { return s.state === 'turn'; }).length;
-      wrap.setAttribute('aria-label', '세션 장면. 세션 ' + shown + '개가 다섯 단계(요구사항 · 개발 Spec · 개발 · 검토 · 합쳐짐) 중 어디에 있는지 보여 줘요' + cut + (turn ? ' · 답 기다림 세션 ' + turn + '개' : '') + '. 같은 내용이 왼쪽 세션 목록에 있어요.');
+      wrap.setAttribute('aria-label', '세션 장면. 세션 ' + shown + '개가 다섯 단계(요구사항 · 개발 Spec · 개발 · 검토 · 머지됨) 중 어디에 있는지 보여 줘요' + cut + (turn ? ' · 답 기다림 세션 ' + turn + '개' : '') + '. 같은 내용이 왼쪽 세션 목록에 있어요.');
     }
 
     function fit() {

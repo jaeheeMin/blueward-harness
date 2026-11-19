@@ -27,7 +27,7 @@ RESULTS = {
     "main_ahead": ("fail", "로컬 main 이 원격보다 앞서 있어서 맞추지 않았어요"),
     "gone": ("unknown", "원격 브랜치가 지워진 작업이라 받지 않았어요"),
     "dirty": ("unknown", "커밋 안 된 변경이 있어서 받지 않았어요"),
-    "in_progress": ("unknown", "리베이스·병합이 진행 중이라 받지 않았어요"),
+    "in_progress": ("unknown", "리베이스·머지가 진행 중이라 받지 않았어요"),
     "no_remote": ("unknown", "원격 저장소가 없어서 확인 못 했어요"),
     "no_main": ("unknown", "비교할 원격 main 이 없어서 확인 못 했어요"),
     "not_repo": ("unknown", "git 저장소가 아니라서 확인 못 했어요"),

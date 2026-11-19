@@ -351,7 +351,7 @@ def pr_info(app, slug: str, root: str, number: int) -> dict:
     data = _json(out) if rc == 0 else None
     if isinstance(data, dict):
         state, checks = str(data.get("state") or "").upper(), gitstate.summarize_checks(data.get("statusCheckRollup"))
-        label = ("합쳐짐" if state == "MERGED" else "닫힘" if state == "CLOSED" else "검사 실패" if checks == "fail"
+        label = ("머지됨" if state == "MERGED" else "닫힘" if state == "CLOSED" else "검사 실패" if checks == "fail"
                  else "검사 중" if checks == "pending" else "열려 있음")
         failed = sum(1 for c in data.get("statusCheckRollup") or [] if isinstance(c, dict)
                      and str(c.get("conclusion") or c.get("state") or "").upper() in gitstate.FAILED_CONCLUSIONS)
@@ -460,7 +460,7 @@ def invalidate(app, slug: str) -> None:
         app.last.pop(key_of("list", slug), None)
 
 
-UNSURE = "올렸는지 확인 못 함. gh 가 제때 답하지 않았어요. 목록을 새로고침해서 확인해 주세요."
+UNSURE = "올렸는지 확인 못 함. gh 가 제때 답하지 않았어요. 목록을 다시 확인해 주세요."
 
 
 def gh_write(app, args: list[str], root: str, what: str, slug: str = "", create: bool = False) -> str:

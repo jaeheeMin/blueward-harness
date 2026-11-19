@@ -490,7 +490,7 @@
 :root[data-theme="post"] .po-si[aria-current="page"] { background: var(--paper); }
 /* 기억 %·토큰 수를 알 때만 링을 보인다(#1066). 모르면 점선 "?" 원이 거의 모든 줄에 붙어 소음이라 감춘다. 문구는 flow-logic.js memoryOf 의 unknown title 과 같아야 한다.
    자리는 남긴다 — 빼면 그 줄만 제목이 왼쪽으로 당겨져 목록의 제목 줄이 들쭉날쭉해진다 */
-:root[data-theme="post"] .po-si .ring.unk[title="기억 사용량 확인 못 함"] { visibility: hidden; }
+:root[data-theme="post"] .po-si .ring.unk[title="컨텍스트 사용량 확인 못 함"] { visibility: hidden; }
 :root[data-theme="post"] .po-si .ring { width: 36px; height: 36px; }
 :root[data-theme="post"] .po-si .ring b { width: 28px; height: 28px; background: var(--bg); font-size: 9.5px; }
 :root[data-theme="post"] .po-si[aria-current="page"] .ring b { background: var(--paper); }

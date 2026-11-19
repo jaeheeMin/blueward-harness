@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  var LANES = ['요구사항(SRS)', '개발 Spec', '개발', '검토(PR)', '합쳐짐'];
+  var LANES = ['요구사항(SRS)', '개발 Spec', '개발', '검토(PR)', '머지됨'];
   var LABEL = { turn: '답 기다림', blocked: '막힘', unk: '확인 못 함', run: '일하는 중', wait: '승인 기다림', done: '끝남', idle: '쉬는 중' };  // post-logic.js LABEL·장면 번들과 같은 상태 이름(node 시험이 이 파일만 읽어 따로 둔다)
   /* 한 요구사항에 세션이 여럿이면 이 순서로 앞선 세션을 카드에 단다(같으면 최근 것) */
   var PICK = ['blocked', 'turn', 'unk', 'run', 'wait', 'idle', 'done'];
@@ -125,7 +125,7 @@
     function ring(s) {
       var m = L.memoryOf(s);
       if (m.kind !== 'pct') return null;  // 모르는 기억은 그리지 않는다(카드는 세션 상태가 주인공이다)
-      return h('span', { class: 'ring pct po-pl-ring' + (m.level ? ' ' + m.level : ''), style: '--p:' + m.pct, role: 'img', 'aria-label': '기억 ' + m.pct + '%', title: m.title }, h('b'));
+      return h('span', { class: 'ring pct po-pl-ring' + (m.level ? ' ' + m.level : ''), style: '--p:' + m.pct, role: 'img', 'aria-label': '컨텍스트 ' + m.pct + '%', title: m.title }, h('b'));
     }
     function card(c) {
       var it = c.item, s = c.session, st = c.state;
@@ -209,7 +209,7 @@
       var want = folders(), res = st.results ? st.results.filter(function (r) { return want.indexOf(r.cwd) >= 0; }) : null;
       if (res && !res.length && st.results.length && want.length) res = null;
       page.push(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '파이프라인' }), h('h1', { text: '요구사항 진행 상황' }),
-        h('p', { class: 'line po-pl-lead', text: 'SRS → 개발 Spec → 개발 → 검토 → 합쳐짐. 하네스는 이 순서를 지키게 해요.' })));
+        h('p', { class: 'line po-pl-lead', text: 'SRS → 개발 Spec → 개발 → 검토 → 머지됨. 하네스는 이 순서를 지키게 해요.' })));
       if (!res) {
         page.push(kit.loadingBox('요구사항을 읽는 중이에요.'));
       } else {

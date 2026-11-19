@@ -28,14 +28,14 @@ SCREEN_CONFIG: dict[str, dict] = {
     "G-09": {"expect": [
         NAV_4,
         {"sel": ".stepbar.big .now", "text": "올리기", "why": "시안 G-09 지금 단계 알약은 짧은 이름 '올리기'"},
-        {"sel": ".nextstep .acts *, .ask .acts *, .nextstep button, .ask button", "text": "올리고 검토 요청", "why": "시안 G-09 할 일 카드 단추 글자"},
+        {"sel": ".nextstep .acts *, .ask .acts *, .nextstep button, .ask button", "text": "올리고 PR 만들기", "why": "시안 G-09 할 일 카드 단추 글자"},
     ]},
     # 시안 G-10 에는 순서 알약이 없다. 단계는 숫자 띠·사이드바·안내 문장으로 보인다.
     "G-10": {"expect": [
         NAV_4,
         {"sel": ".strip", "text": "3 / 3 승인 기다림", "why": "숫자 띠 단계 칸"},
         {"sel": ".side .srow", "text": "승인 기다림 · PR #", "why": "사이드바 줄 상태"},
-        {"sel": ".light", "text": "합쳐지면 여기와 홈에서 알려 줄게", "why": "시안 G-10 안내 문장"},
+        {"sel": ".light", "text": "머지되면 여기와 홈에서 알려 줄게", "why": "시안 G-10 안내 문장"},
     ]},
     "G-12": {"expect": [NAV_4, {"sel": ".nextflow", "text": "다음 일", "why": "병합 뒤 다음 갈래 카드"}]},
     "G-13": {"expect": [NAV_4, {"sel": ".startchecks", "text": "시작 점검 · 자동", "why": "시안 G-13 시작 점검 머리글"}]},
@@ -93,7 +93,7 @@ SCREEN_CONFIG.update({
         {"sel": ".bad button", "text": "지우지 마", "why": "거절 단추"},
         {"sel": ".bad summary", "text": "자세히", "why": "명령 원문 접힘"}]},
     "G-18": {"expect": [NAV_4,
-        {"sel": ".banner.mem .mem-t", "text": "이 세션 기억이 거의 찼어 (92%)", "why": "기억 배너 제목"},
+        {"sel": ".banner.mem .mem-t", "text": "이 세션 컨텍스트가 거의 찼어 (92%)", "why": "기억 배너 제목"},
         {"sel": ".banner.mem button", "text": "새 세션으로 넘기기", "why": "배너 단추"},
         {"sel": ".banner.mem button", "text": "계속하기", "why": "배너 단추"}]},
     "G-19": {"expect": [NAV_4,

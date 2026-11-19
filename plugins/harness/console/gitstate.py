@@ -240,7 +240,7 @@ def upload_states(run: Runner, cwd: str, files: list[tuple[str, bool]], open_prs
         fail("git 을 실행하지 못했어요.")
         return out
     if rc != 0:  # 비교할 main 을 못 읽었다 = 올렸는지 알 수 없다. "안 올림" 으로 단정하지 않는다
-        fail(f"origin/{base} 를 읽지 못해 main 에 합쳐졌는지 알 수 없어요.")
+        fail(f"origin/{base} 를 읽지 못해 main 에 머지됐는지 알 수 없어요.")
         return out
     main_blobs = _tree_blobs(run, cwd, f"origin/{base}", rest)
     if main_blobs is None:
