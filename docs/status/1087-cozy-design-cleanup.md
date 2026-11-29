@@ -806,3 +806,11 @@ studio 디자인 3 규칙표 4절 컨텍스트 링(R16~R19), 인계 「구현할
 - R-TYPE-3 의 색 판정은 힌트색(`--c-text-muted`)만 본다. `--sec`(`--c-text-2`) 14px 글은 `tone=other` 로 판정 밖이다
 - 길잡이의 「뽑」 나머지(「백로그 뽑아 줘」 같은 스킬 입력 말, 번호표 뽑기)
 - 사무실 장면 번들 `post/office/office-post.js`, Sauce 테마, 로고, plugin.json version(0.10.335)
+
+## main 반영 16회차 (2026-11-29)
+
+- 시작 상태: origin/main 에 1~14회차가 squash 커밋 1cce6c1 로 이미 있었다(트리가 로컬 be5ab7c 와 차이 0). 그 위에 b49f23c(#1088). v0.10.335 · stable 태그가 b49f23c 에 붙어 있었다
+- 회사 Mac 세션(blueward-harness-1129-08)이 15회차 커밋을 main 위로 옮기고 판을 0.10.336 으로 손으로 올린 커밋(b016cd5)을 만들어 관문 넷(정적 위반 0, render 148 passed, mockup 29 passed, 전체 6506 passed · 22 skipped · 2 xfailed)과 `/verify` 를 통과시켰다. 그러나 이 Mac 의 GitHub 계정 둘은 쓰기 권한이 없어 푸시가 403 으로 막혔다
+- 그사이 #1089(판은 PR 이 아니라 병합 뒤 Actions 가 올린다)가 main 에 들어가 release-tag 가 봇 커밋 ad5b888 로 0.10.336 을 매겼다. 그래서 b016cd5 는 버리고 15회차 본체만 다른 Mac 쪽 세션이 패치로 받아 올렸다
+- main: 877d413(15회차 본체) · 827eb53(15회차 새 소식을 version 없는 조각 `whats_new.d/2026-11-29-1087-round15.json` 으로) → release-tag run(headSha 827eb53) success → 봇 커밋 123cab1 v0.10.337, v0.10.337 · stable 태그가 123cab1 에 있음
+- 길잡이 레일 판 표기를 「harness 0.10.337」 로 고치고 게시본을 다시 올렸다(이 커밋은 문서만이라 판을 올리지 않는다)
