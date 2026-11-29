@@ -21,6 +21,7 @@ RULES: dict[str, str] = {
     "R-SPACE-1": "계산된 여백이 4px 의 배수가 아님",
     "R-TYPE-1": "글자 크기·굵기·줄높이 조합이 정해진 일곱 스타일 밖",
     "R-TYPE-2": "화면 제목(h1)이 하나가 아니거나 제목 단계를 건너뜀, b·p 로 제목 흉내",
+    "R-TYPE-3": "글 역할(제목 · 항목 이름 · 본문 · 힌트 · 라벨)과 글자 스타일 · 색이 역할 표와 다름, 문장 속 일부만 굵은 글",
     "R-SHAPE-1": "모서리가 토큰(6/10/14/pill) 밖, 그림자가 세 가지를 넘음",
     "R-LAYOUT-2": "테두리·그림자 표면이 세 겹을 넘음",
     "R-LAYOUT-3": "같은 컴포넌트 class 의 모서리·여백·그림자가 둘 이상",
@@ -918,6 +919,44 @@ def r_type_2(m) -> list[V]:
     return out
 
 
+# R-TYPE-3 역할 표: 측정이 고른 역할 → 허용 스타일(크기, 굵기, 줄높이)
+TYPE_ROLES = {
+    "화면제목(h1)": [(22, 700, 1.3)],
+    "제목(h2)": [(16, 600, 1.4), (16, 700, 1.4)],
+    "라벨": [(12, 600, 1.3)],
+    "보조": [(12, 400, 1.5), (12, 600, 1.3)],
+    "본문": [(14, 400, 1.6), (14, 600, 1.4)],
+}
+TYPE_NUM = [(22, 700, 1.3), (16, 700, 1.4)]  # 숫자 칸의 숫자만 큰 글자를 쓴다
+TYPE_SKIP = {"단추", "배지", "칩·배지", "코드", "내비·헤더", "입력"}  # 버튼 · 칩 · 배지 · 코드 · 헤더 · 입력칸 글은 각자 규칙(R-BTN-1 · R-CHIP-1 · R-BADGE-1 · R-FORM-1)이 정한다
+
+
+def _style_in(t, styles) -> bool:
+    ratio = _lh_ratio(t["lh"], t["fs"])
+    return any(t["fs"] == s and int(t["fw"] or 400) == w and ratio is not None and abs(ratio - l) <= 0.03 for s, w, l in styles)
+
+
+def r_type_3(m) -> list[V]:
+    out = []
+    for t in (m.get("visual") or {}).get("type") or []:
+        if not t.get("fs"):
+            continue
+        role, fw, desc = t["role"], int(t["fw"] or 400), f"{t['fs']:g}/{t['fw']}"
+        ex = f"'{t['sample'][:14]}'"
+        if t.get("inl") and role not in TYPE_SKIP and not t.get("num"):
+            out.append(V("R-TYPE-3", t["sel"], f"문장 속 {desc}", f"문장 일부만 굵게 쓰지 않는다 {ex}"))
+            continue
+        if role in TYPE_SKIP:
+            continue
+        styles = TYPE_ROLES.get(role) or ([(14, 600, 1.4)] if role.startswith("제목(") else None)
+        if styles and not _style_in(t, styles) and not (role == "본문" and t.get("num") and _style_in(t, TYPE_NUM)):
+            out.append(V("R-TYPE-3", t["sel"], f"{role} {desc}/{t['lh']}", f"역할 표의 {role} 스타일이 아님 {ex}"))
+            continue
+        if t.get("tone") == "muted" and t["fs"] > 12 and not t.get("empty"):
+            out.append(V("R-TYPE-3", t["sel"], f"힌트색 {desc}", f"힌트색(--c-text-muted)은 힌트 12/400 · 라벨 12/600 에만 {ex}"))
+    return out
+
+
 def r_shape_1(m) -> list[V]:
     out = []
     for r in (m.get("extra") or {}).get("radii") or []:
@@ -1313,7 +1352,7 @@ def x_ring_1_left(ms) -> list[Hit]:
 # 규칙 ID -> (함수, 범위). 같은 규칙이 one 과 all 둘 다 가질 수 있다(R-BTN-4).
 ONE: dict[str, list[Callable]] = defaultdict(list)
 ALL: dict[str, list[Callable]] = defaultdict(list)
-for _fn in (r_token_1, r_space_1, r_type_1, r_type_2, r_shape_1, r_layout_2, r_layout_4, r_layout_5, r_layout_6, r_layout_7, r_btn_1, r_btn_2, r_btn_3, r_btn_4, r_btn_5, r_btn_6,
+for _fn in (r_token_1, r_space_1, r_type_1, r_type_2, r_type_3, r_shape_1, r_layout_2, r_layout_4, r_layout_5, r_layout_6, r_layout_7, r_btn_1, r_btn_2, r_btn_3, r_btn_4, r_btn_5, r_btn_6,
             r_chip_1, r_badge_1, r_state_1, r_state_2, r_form_1, r_a11y_1, r_dialog_1, r_dialog_2, r_sauce_1,
             r_steps_1, r_ring_1, r_warn_1):
     ONE["R-" + _fn.__name__[2:].upper().replace("_", "-", 1).replace("_", "-")].append(_fn)

@@ -862,7 +862,7 @@
       var kind = x.rid ? (!r ? 'req' : isPlan(r) ? 'plan' : kindOf(r) === 'elicitation' ? 'elicit' : kindOf(r) === 'question' ? 'question' : 'perm') : x.fix ? 'fix' : 'turn';
       var title = x.rid ? x.title : x.fix ? '“' + x.sname + '” PR 의 검사가 실패했어요' : '“' + x.sname + '” 세션이 답을 기다려요';
       ask(x.t, { id: x.rid ? 'req:' + x.rid : (x.fix ? 'fix:' : 'turn:') + x.sid, kind: kind, rid: x.rid || '', sid: x.sid, href: x.href, sname: x.sname, title: title,
-        text: x.rid ? (kind === 'req' ? x.sname : x.sname + ' · ' + x.title) : x.fix ? x.sname + ' · 고쳐서 다시 올려 주세요' : x.sname });
+        text: x.rid ? (kind === 'req' ? x.sname : x.sname + ' · ' + x.title) : x.fix ? x.sname + ' · 고쳐서 다시 푸시해 주세요' : x.sname });
     });
     var bl = d.blocked || [];
     bl.filter(function (b) { return b.kind === 'blocked'; }).concat(bl.filter(function (b) { return b.kind !== 'blocked'; })).forEach(function (b) {
@@ -992,7 +992,7 @@
       nb.flash = done; nb.flashFor = it.id; nb.own = it.id; nb.picked = {};
     }, function (e) {
       nb.errFor = it.id;
-      if (e.status === 404 || e.status === 409 || e.status === 410) { nb.err = '이미 처리됐거나 닫힌 요청이에요. 목록을 새로 읽을게요.'; refreshRequest(it.rid); }
+      if (e.status === 404 || e.status === 409 || e.status === 410) { nb.err = '이미 처리됐거나 닫힌 요청이에요. 목록을 다시 확인할게요.'; refreshRequest(it.rid); }
       else nb.err = '전달하지 못했어요: ' + e.message;  // 실패하면 닫지 않고 오류를 보인다
     }).then(function () { nb.busy = false; renderSide(); });
   }
@@ -1516,7 +1516,7 @@
     });
     nav.appendChild(list);
     var foot = h('div', { class: 'nav-foot' });
-    foot.appendChild(link(newHref(), { class: 'snew', text: '+ 새 세션' }));
+    foot.appendChild(link(newHref(), { class: 'snew', text: '+ 새 작업' }));
     nav.appendChild(foot);
     patchChildren(sideEl, [nav]);
   }
@@ -1563,7 +1563,7 @@
     });
     if (rows.length === (guest ? 1 : 0) && loadedOnce) list.appendChild(EmptyState({ legacy: 's-empty', text: guest ? '보는 프로젝트에는 아직 세션이 없어요.' : '아직 세션이 없어요. 새 작업을 시작하면 여기에 생겨요.' }));
     else if (rows.length > (guest ? 1 : 0) && !shown) list.appendChild(EmptyState({ legacy: 's-empty', text: '이 걸러보기에 맞는 세션이 없어요.' }));
-    return h('nav', { class: 'nav po-slist', 'aria-label': '세션 목록' }, h('a', { class: 'po-skip', href: '#main', 'data-skip': '1', text: '세션 목록 건너뛰기' }), tabs, list, h('div', { class: 'nav-foot' }, link(newHref(), { class: 'snew', text: '+ 새 세션' })));
+    return h('nav', { class: 'nav po-slist', 'aria-label': '세션 목록' }, h('a', { class: 'po-skip', href: '#main', 'data-skip': '1', text: '세션 목록 건너뛰기' }), tabs, list, h('div', { class: 'nav-foot' }, link(newHref(), { class: 'snew', text: '+ 새 작업' })));
   }
   /* Post 세션 목록을 그린 뒤: 접기 단추 포커스 되돌리기, 그리고 화면(주소)이 바뀌었을 때만 지금 세션 줄이 목록 창 안에 보이게 한다
      (세션이 수십 개면 지금 줄이 목록 아래에 묻혀 어디인지 안 보였다. 사용자가 목록을 굴린 뒤에는 건드리지 않는다). */
@@ -1624,7 +1624,7 @@
           isPostTheme() && window.BHPostScene ? window.BHPostScene.avatar(s.id, window.BHPostLogic.stateOf(s, window.BHLogic), { size: 'sm', name: sessionTitle(s) }) : h('span', { class: 'ring unk' }, h('b', { text: '?' })));  // Post: 접힌 칸에도 그 세션의 사람
       }),
       h('span', { class: 'rail-sp' }),
-      link(newHref(), { class: 'rail-add', 'aria-label': '새 세션', title: '새 세션' }, icon('plus', 14)));
+      link(newHref(), { class: 'rail-add', 'aria-label': '새 작업', title: '새 작업' }, icon('plus', 14)));
   }
   document.addEventListener('keydown', function (e) {
     if (e.key !== '[' || e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1989,7 +1989,7 @@
       var PL = window.BHPostLogic;
       regions.here = h('div', { class: 'po-here-slot' });
       regions.check = h('div', { 'data-r': 'check' }); regions.memInfo = h('div', { 'data-r': 'meminfo' });
-      regions.noDocs = UI.EmptyState({ legacy: 'empty', text: '아직 양식으로 뽑은 산출물이 없어요.' }); regions.noDocs.hidden = true;
+      regions.noDocs = UI.EmptyState({ legacy: 'empty', text: '아직 고객 양식으로 내보낸 산출물이 없어요.' }); regions.noDocs.hidden = true;
       talk.className = 'light talk po-stream';
       var header = h('header', { class: 'po-sh' }, h('div', { class: 'po-sh-main' }, titleCol, regions.strip), regions.here);
       talk.insertBefore(regions.notices, talk.firstChild);

@@ -610,6 +610,7 @@ function visual() {
     row.n = 1; map[key] = row; arr.push(row); return row;
   }
   var mT = {}, mS = {}, mC = {}, mR = {}, mK = {};
+  var rootCs = getComputedStyle(root), textTone = { text: fmtc(parse(rootCs.getPropertyValue('--c-text').trim()) || [0, 0, 0, 0]), muted: fmtc(parse(rootCs.getPropertyValue('--c-text-muted').trim()) || [0, 0, 0, 0]) };
   var all = Array.prototype.slice.call(document.body.querySelectorAll('*')).filter(function (e) { return !/^(SCRIPT|STYLE|SVG|PATH|G|DEFS|LINE|CIRCLE|RECT|POLYLINE|POLYGON|USE|TEMPLATE|NOSCRIPT|BR|OPTION)$/i.test(e.tagName); });
   var visSet = new Map();
   all.forEach(function (e) { visSet.set(e, vis(e)); });
@@ -631,11 +632,12 @@ function visual() {
     var role;
     if (tag === 'h1') role = '화면제목(h1)';
     else if (/^h[2-6]$/.test(tag)) role = '제목(' + tag + ')';
-    else if (isBtn(e) || e.closest('button,[role=button]')) role = '단추';
+    else if (e.getAttribute('role') === 'heading') role = '제목(h' + (e.getAttribute('aria-level') || '2') + ')';  // Sauce 모양을 지키려고 span 에 제목 역할만 단 곳(R-TYPE-3)
+    else if (isBtn(e) || e.closest('button,[role=button],summary')) role = '단추';
     else if (e.closest('[data-ui=badge]')) role = '배지';
     else if (chip) role = '칩·배지';
     else if (mono || /^(code|pre|kbd|samp)$/.test(tag) || e.closest('code,pre')) role = '코드';
-    else if (e.closest('.topnav, header.top nav, .top')) role = '내비·헤더';
+    else if (e.closest('.topnav, header.top nav, .top, nav, .prail')) role = '내비·헤더';
     else if (tag === 'label' || tag === 'th' || tag === 'dt' || tag === 'legend' || /(^| )(eb|label|lbl|kicker|cap|field-label)( |$)/.test(cls)) role = '라벨';
     else if (isField) role = '입력';
     else if (fs <= 12.5 || /(^| )(sub|hint|muted|meta|note|desc|small|dim|lead2)( |$)/.test(cls)) role = '보조';
@@ -643,7 +645,11 @@ function visual() {
     var col = parse((e instanceof SVGElement) ? s.fill : s.color), bd = backdrop(e, true);
     var cstyle = [fs + 'px', fw, lh, ff, ls].join('|');
     var selr = sel(e);
-    if (!e.closest('[data-ui=illust]')) agg(out.type, mT, selr + '#' + cstyle, { sel: selr, role: role, fs: fs, fw: fw, lh: lh, ff: ff, ls: ls, half: fs % 1 !== 0 ? 'y' : 'n', sample: txt.slice(0, 24) });
+    // R-TYPE-3 글 역할: 글자색이 본문색 · 힌트색 중 무엇인지, 문장 속 일부를 굵게 한 글인지, 빈 상태 · 숫자만인 글인지
+    var tone = fmtc(col) === textTone.muted ? 'muted' : fmtc(col) === textTone.text ? 'text' : 'other';
+    var pe = e.parentElement, inl = parseInt(fw, 10) >= 600 && !!pe && pe.tagName !== 'BUTTON' && !!ownText(pe) && /^inline/.test(s.display);
+    if (!e.closest('[data-ui=illust]')) agg(out.type, mT, selr + '#' + cstyle + '#' + tone + (inl ? '#inl' : ''), { sel: selr, role: role, fs: fs, fw: fw, lh: lh, ff: ff, ls: ls, half: fs % 1 !== 0 ? 'y' : 'n', sample: txt.slice(0, 24),
+      tag: tag, tone: tone, inl: inl, empty: !!e.closest('[data-ui=empty-state],[data-ui=loading]'), num: /^[\d.,%+\-–·\s]+$/.test(txt) });
     // 색(글자)
     var eff = col.slice(); eff[3] = col[3] * bd.op;
     var fg = over(eff, bd.c);
@@ -1016,7 +1022,7 @@ function extra() {
     var s = cs(e), t = ownText(e);
     if (!t || t.length > 40 || s.display === 'inline' || e.children.length > 0 && !/^(P|B|DIV|SPAN|STRONG)$/.test(e.tagName)) return;
     var fs = parseFloat(s.fontSize), fw = parseInt(s.fontWeight, 10);
-    if (((fs === 22 || fs === 16) && fw >= 700) && /^(b|strong|p|div|span)$/i.test(e.tagName)) out.mimic.push({ sel: sel(e), text: t.slice(0, 24), fs: fs, fw: fw });
+    if (((fs === 22 || fs === 16) && fw >= 600) && /^(b|strong|p|div|span)$/i.test(e.tagName)) out.mimic.push({ sel: sel(e), text: t.slice(0, 24), fs: fs, fw: fw });
   });
   // 폼 입력칸
   function accName(e) {

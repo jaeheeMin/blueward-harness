@@ -1776,6 +1776,38 @@ def test_btn_1_one_row_does_not_mix_boxed_and_text_buttons():
     assert vs and vs[0].rule == "R-BTN-1"
 
 
+def _ty(role="본문", fs=14, fw="400", lh="22.4px", tone="text", tag="span", **kw):
+    r = {"sel": f"div.card>{tag}", "role": role, "fs": fs, "fw": fw, "lh": lh, "sample": "글", "tag": tag, "tone": tone, "inl": False, "empty": False, "num": False, "n": 1}
+    r.update(kw)
+    return r
+
+
+def test_type_3_text_roles_follow_the_role_table():
+    ok = [_ty(), _ty(fw="600", lh="19.6px"), _ty("보조", 12, "400", "18px", "muted"), _ty("라벨", 12, "600", "15.6px", "muted", tag="dt"),
+          _ty("제목(h2)", 16, "600", "22.4px", tag="h2"), _ty("제목(h3)", 14, "600", "19.6px", tag="h3"), _ty("화면제목(h1)", 22, "700", "28.6px", tag="h1"),
+          _ty(fs=22, fw="700", lh="28.6px", num=True, sample="3"), _ty(tone="muted", empty=True), _ty("단추", 13, "600", "20.8px", tag="button"),
+          _ty(fw="600", lh="19.6px", tag="b"),  # 목록 줄의 항목 이름(문장 속 조각이 아님)
+          _ty("보조", 12, "600", "15.6px", inl=True, num=True, sample="1")]  # 단계 번호처럼 숫자만인 앞머리
+    assert rules.r_type_3(_m(visual={"type": ok})) == []
+    bad = [_ty(fs=16, fw="700", lh="22.4px", tag="a"),  # 홈 「고쳐야 할 내 PR」 항목이 제목 크기
+           _ty("라벨", 16, "600", "22.4px"),  # span.eb 카드 제목(제목 태그가 아님)
+           _ty("라벨", 14, "400", "22.4px"),  # 머리글이 본문 크기
+           _ty("라벨", 12, "400", "18px", tag="dt"),
+           _ty("제목(h2)", 14, "600", "19.6px", tag="h2"), _ty("제목(h3)", 16, "700", "22.4px", tag="h3"),
+           _ty("보조", 14, "400", "22.4px", "muted"),  # 힌트가 본문 크기
+           _ty(tone="muted"),  # 옅은 본문(PR 칸 제목)
+           _ty(fw="600", lh="19.6px", tag="b", inl=True),  # 팀 기록 「아직 안 풀린 문제 3건」 의 굵은 「3건」
+           _ty(fs=22, fw="700", lh="28.6px", sample="0개")]  # 숫자뿐이 아닌 큰 글
+    for b in bad:
+        vs = rules.r_type_3(_m(visual={"type": [b]}))
+        assert [v.rule for v in vs] == ["R-TYPE-3"], b
+
+
+def test_type_3_still_judges_style_on_rows_without_color_fields():
+    old = {"sel": "p", "role": "본문", "fs": 16, "fw": "700", "lh": "22.4px", "sample": "옛 원자료", "n": 1}  # 색 · 태그 필드가 없는 옛 원자료도 스타일은 판정한다
+    assert [v.rule for v in rules.r_type_3(_m(visual={"type": [old]}))] == ["R-TYPE-3"]
+
+
 def test_ring_1_left_session_list_has_rings():
     def ms(ll, screen="X-post-insp-ctx", width=1440):
         return [("post-light", width, screen, _m(visual={"leftList": ll}))]

@@ -195,8 +195,8 @@ const cases = {
     assert.strictEqual(L.reloadStrip(false, live), null);
     assert.strictEqual(L.reloadStrip(true, [{ id: 'b', status: 'ended' }]), null);
     assert.deepStrictEqual(L.reloadStrip(true, live), { count: 2, text: '돌고 있는 세션 2개 다시 적용 필요' });
-    assert.strictEqual(L.reloadResult({ ok: true, harnessVersion: '0.10.140', plugins: [], errorCount: 0 }), 'harness 0.10.140 로 다시 불러왔어요.');
-    assert.strictEqual(L.reloadResult({ ok: true, plugins: [{ name: 'harness', version: '0.10.9' }], errorCount: 2 }), 'harness 0.10.9 로 다시 불러왔어요. (오류 2개)');
+    assert.strictEqual(L.reloadResult({ ok: true, harnessVersion: '0.10.140', plugins: [], errorCount: 0 }), 'harness 0.10.140 로 다시 적용했어요.');
+    assert.strictEqual(L.reloadResult({ ok: true, plugins: [{ name: 'harness', version: '0.10.9' }], errorCount: 2 }), 'harness 0.10.9 로 다시 적용했어요. (오류 2개)');
     assert.ok(L.reloadResult({ queued: true }).includes('끝나면'));
   },
   summary_counts() {
@@ -409,8 +409,8 @@ const cases = {
     assert.ok(panel.el.textContent.includes('이 세션에서 계속 이어 가는 중이에요') && find(panel.el, e => e.attrs['data-next-again']).length === 1);
     // 시안 G-09: 올릴 차례는 질문 한 줄 + 단추 둘, 건너뛰기는 같은 줄의 글자 단추. [아직] 은 카드를 접는다
     panel.update(Object.assign(sess('skill'), { flowSteps: [{ id: 'd', name: '푸시하고 PR 만들기', kind: 'skill', skill: 'deliver', state: 'pending' }] }));
-    assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '아직 올리지 않기', '푸시하고 PR 만들기']);
-    assert.ok(panel.el.textContent.includes('GitHub에 올려서 PR 을 만들까요?') && panel.el.textContent.includes('답 기다림'));
+    assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '푸시 미루기', '푸시하고 PR 만들기']);
+    assert.ok(panel.el.textContent.includes('GitHub에 푸시하고 PR 을 만들까요?') && panel.el.textContent.includes('답 기다림'));
     find(panel.el, e => e.attrs['data-ask-later'])[0].click();
     assert.deepStrictEqual(buttons(), ['이 단계 건너뛰기', '푸시하고 PR 만들기']);
     // 질문이 떠 있으면 같은 일의 할 일 카드를 두지 않고, 승인을 기다리는 동안에도 두지 않는다(시안 G-10·13)
@@ -846,7 +846,7 @@ const cases = {
     assert.deepStrictEqual(['docs/SRS.md', 'audit/log.md', 'out/CTS_v0.2.xlsx', 'img/a.png', 'x/매뉴얼.pptx', 'a.pdf'].map(g), ['spec', 'record', 'form', 'etc', 'form', 'form']);
     // 올림 칩의 근거는 커밋 여부와 이 세션의 PR 상태뿐이다. 근거가 없으면 확인 못 함이다.
     const merged = { number: 6, state: 'MERGED' }, open = { number: 6, state: 'OPEN' };
-    assert.strictEqual(L.docChip({ changed: true }, { flowPr: merged }, false).text, '안 올림');
+    assert.strictEqual(L.docChip({ changed: true }, { flowPr: merged }, false).text, '푸시 안 함');
     assert.strictEqual(L.docChip({ changed: true }, { flowPr: merged }, false).tone, 'warn');  // 시안 G-11·G-14: 안 올림은 노랑
     assert.strictEqual(L.docChip({ changed: false, upload: { state: 'local' } }, {}, false).tone, 'warn');
     assert.strictEqual(L.docChip({ changed: false, upload: { state: 'committed' } }, {}, false).tone, 'warn');
@@ -857,11 +857,11 @@ const cases = {
     // 서버가 파일마다 판정한 upload 가 있으면 PR 상태 짐작 대신 그것을 쓴다(#652)
     const up = (state, extra) => L.docChip({ changed: false, upload: Object.assign({ state }, extra) }, { flowPr: merged }, false);
     assert.deepStrictEqual([up('local').text, up('committed').text, up('merged').text, up('review', { prs: [{ number: 5 }, { number: 8 }] }).text, up('unknown').text],
-      ['안 올림', '안 올림', '머지됨', '승인 기다림', '확인 못 함']);
+      ['푸시 안 함', '푸시 안 함', '머지됨', '승인 기다림', '확인 못 함']);
     assert.ok(up('review', { prs: [{ number: 5 }, { number: 8 }] }).title.includes('#5, #8') && !up('merged').title.includes('세션'));
     assert.ok(up('committed').title.includes('열린 PR 이 없어') && up('local').title.includes('커밋 안 됨'));
     assert.strictEqual(up('unknown', { reason: 'gh 실패' }).title, 'gh 실패');
-    assert.strictEqual(L.docChip({ changed: false, upload: { state: 'committed' } }, {}, true).text, '안 올림');  // 서버 판정이 있으면 세션 쪽 짐작은 쓰지 않는다
+    assert.strictEqual(L.docChip({ changed: false, upload: { state: 'committed' } }, {}, true).text, '푸시 안 함');  // 서버 판정이 있으면 세션 쪽 짐작은 쓰지 않는다
     // 같은 폴더(경로 표기만 다른)의 같은 파일은 한 번만, 먼저 준 세션 쪽
     const a = { id: 'a', cwd: 'C:/w/p' }, b = { id: 'b', cwd: 'c:\\w\\p\\' };
     const out = L.mergeDocs([{ session: a, files: [{ path: 'docs/SRS.md', mtime: 5, changed: true }] }, { session: b, files: [{ path: 'docs/srs.md', mtime: 9 }, { path: 'x.xlsx', mtime: 1 }] }]);
@@ -913,7 +913,7 @@ const cases = {
     // md 만 있는 세션: 목록에 md 가 없고 안내만, 미리보기 요청도 없다
     const a = await run([{ path: 'docs/status/1037-x.md', kind: 'md', size: 9, mtime: 5, changed: true }, { path: 'notes.txt', kind: 'txt', size: 1, mtime: 4 }]);
     assert.deepStrictEqual(a.rows, []);
-    assert.ok(a.panel.el.textContent.includes('아직 양식으로 뽑은 산출물이 없어'));
+    assert.ok(a.panel.el.textContent.includes('아직 고객 양식으로 내보낸 산출물이 없어'));
     assert.ok(!a.panel.el.textContent.includes('1037-x.md') && !a.calls.some(c => /preview/.test(c[1])));
     assert.strictEqual(a.panel.has(), false);  // Sauce 는 이 칸을 두지 않고, Post 는 산출물 탭에 같은 안내(noDocs)를 보인다
     // 양식 파일이 있는 세션: 그 파일만 보이고 가장 최근 양식 파일이 미리보기로 열린다(md 가 더 최근이어도)
@@ -921,7 +921,7 @@ const cases = {
       { path: 'out/old.pptx', kind: 'pptx', size: 5, mtime: 10 }, { path: 'out/note.pdf', kind: 'pdf', size: 5, mtime: 60 }]);
     assert.deepStrictEqual(b.rows, ['out/BW_Backlog List_v0.1.xlsx', 'out/old.pptx']);
     assert.ok(b.calls.some(c => c[0] === 'GET' && c[1].startsWith('/api/sessions/s1/files/preview') && decodeURIComponent(c[1]).includes('BW_Backlog List_v0.1.xlsx')));
-    assert.ok(!b.panel.el.textContent.includes('1037-x.md') && !b.panel.el.textContent.includes('아직 양식으로'));
+    assert.ok(!b.panel.el.textContent.includes('1037-x.md') && !b.panel.el.textContent.includes('아직 고객 양식으로'));
     assert.strictEqual(b.panel.has(), true);
     // Windows 경로 표기(\)여도 확장자·폴더 판정이 같다
     assert.ok(L.isFormOutput({ path: 'out\\BW_Backlog List_v0.1.xlsx' }) && L.isFormOutput({ path: 'C:\\w\\p\\a.DOCX' }) && !L.isFormOutput({ path: 'docs\\status\\a.md' }) && !L.isFormOutput({ path: 'audit\\a.xlsx' }));
@@ -940,7 +940,7 @@ const cases = {
     }
     const a = await run([{ path: 'docs/SRS_v0.1.md', kind: 'md', size: 9, mtime: now - 5 }, { path: 'out/a.pdf', kind: 'pdf', size: 1, mtime: now - 4 }]);
     assert.deepStrictEqual(a.rows, []); assert.strictEqual(a.week, 0);
-    assert.ok(a.text.includes('아직 양식으로 뽑은 산출물이 없어요.') && !a.text.includes('SRS_v0.1'));
+    assert.ok(a.text.includes('아직 고객 양식으로 내보낸 산출물이 없어요.') && !a.text.includes('SRS_v0.1'));
     const b = await run([{ path: 'docs/SRS_v0.1.md', kind: 'md', size: 9, mtime: now - 1 }, { path: 'out/BW_Backlog_v0.1.xlsx', kind: 'xlsx', size: 9, mtime: now - 3 }, { path: 'out/m.pptx', kind: 'pptx', size: 9, mtime: now - 2 }]);
     assert.deepStrictEqual(b.rows, ['out/m.pptx', 'out/BW_Backlog_v0.1.xlsx']); assert.strictEqual(b.week, 2);
     process.exit(0);
@@ -952,7 +952,7 @@ const cases = {
     window.BHMarkdown = { render: t => h('div', { text: t }) };
     const root = h('div');
     const view = loadUI(kit).docsPage(root); for (let i = 0; i < 5; i++) await tick();
-    assert.ok(root.textContent.includes('아직 양식으로 뽑은 산출물이 없어요.'));
+    assert.ok(root.textContent.includes('아직 고객 양식으로 내보낸 산출물이 없어요.'));
     assert.ok(!root.textContent.includes('SRS_v0.1') && !root.textContent.includes('notes.txt') && find(root, e => (e.attrs['class'] || '').includes('drow')).length === 0);
     assert.ok(!calls.some(c => /preview/.test(c[1])));
     view.destroy();
@@ -975,7 +975,7 @@ const cases = {
     const btn = txt => find(root, e => e.tag === 'button' && e.textContent === txt)[0];
     const sentTo = () => calls.filter(c => c[0] === 'POST' && c[1] === '/api/sessions/s1/messages');
     // 가장 최근 산출물이 고객 양식 xlsx 이면 목록 없이 결과 화면(시안 G-15): 제목 · 원본 → 양식 · 칸 수 · 넓은 미리보기 · 빈 칸 안내
-    for (const need of ['산출물 · 고객 양식', '고객 양식으로 뽑았어요', '요구사항정의서 v0.1 → 고객사 Backlog 양식(xlsx)', 'BW_Backlog_v0.1.xlsx', '18000B', '양식 칸 6개 중 5개 채움',
+    for (const need of ['산출물 · 고객 양식', '고객 양식으로 내보냈어요', '요구사항정의서 v0.1 → 고객사 Backlog 양식(xlsx)', 'BW_Backlog_v0.1.xlsx', '18000B', '양식 칸 6개 중 5개 채움',
       '미리보기 · Backlog 시트', '비어 있는 칸 1개', 'Source 칸이 비어 있어', '폴더에서 보기', '내려받기', '문서 목록 보기']) assert.ok(root.textContent.includes(need), need);
     assert.ok(!root.textContent.includes('내가 만든 문서') && find(root, e => (e.attrs['class'] || '').includes('dlist')).length === 0);
     assert.strictEqual(find(root, e => (e.attrs['class'] || '') === 'sheet-tabs').length, 0);  // 시트가 하나면 시트 탭은 없다
@@ -992,8 +992,8 @@ const cases = {
     assert.ok(sentTo().length === 1 && sentTo()[0][2].text.includes('out/BW_Backlog_v0.1.xlsx') && sentTo()[0][2].text.includes('비어 있는 칸') && sentTo()[0][2].text.includes('출처는 구매팀'));
     // '문서 목록 보기' → 목록에는 양식 파일(xlsx·pptx·docx)만. md·기록 폴더 파일·pdf 는 없다(#1067)
     btn('문서 목록 보기').click(); for (let i = 0; i < 4; i++) await tick();
-    for (const need of ['내가 만든 문서', '고객 양식', 'BW_Backlog', 'v0.1 · xlsx', '매뉴얼', '승인 기다림', '안 올림', '이전 버전 1개', '안 올림 = 내 PC에만 · 승인 기다림 = PR 검토 중 · 머지됨 = 팀 공용본']) assert.ok(root.textContent.includes(need), need);
-    for (const no of ['요구사항 · 설계', '기록', 'SRS', 'log.md', 'note.pdf', '고객 양식으로 뽑았어요', '확인 못 함 = 알 수 없음']) assert.ok(!root.textContent.includes(no), no);
+    for (const need of ['내가 만든 문서', '고객 양식', 'BW_Backlog', 'v0.1 · xlsx', '매뉴얼', '승인 기다림', '푸시 안 함', '이전 버전 1개', '푸시 안 함 = 내 PC에만 · 승인 기다림 = PR 이 열려 있음 · 머지됨 = 팀 공용본']) assert.ok(root.textContent.includes(need), need);
+    for (const no of ['요구사항 · 설계', '기록', 'SRS', 'log.md', 'note.pdf', '고객 양식으로 내보냈어요', '확인 못 함 = 알 수 없음']) assert.ok(!root.textContent.includes(no), no);
     assert.deepStrictEqual(find(root, e => (e.attrs['class'] || '').includes('drow') && !(e.attrs['class'] || '').includes('sub')).map(e => e.attrs['data-path']).sort(), ['out/BW_Backlog_v0.1.xlsx', 'out/매뉴얼_v0.1.pptx']);
     assert.ok(!btn('xlsx로 뽑기') && !btn('열기'));
     // 목록에서 xlsx 를 고르면 고객 양식 결과 카드(뽑기 버튼 없음), 목록은 그대로
@@ -1592,7 +1592,7 @@ out.states = [
 ].map(s => P.stateOf(s, L));
 const st = (flowId, name, extra) => mk(Object.assign({ flowId, flowSteps: [{ id: 'x', name }], stepIndex: 0 }, extra));
 out.stations = [
-  mk({}), st('srs', 'SRS 쓰기'), st('srs-export', '백로그 엑셀 뽑기'), st('spec', 'Spec 쓰기'), st('dev', '구현'), st('fix', '고치기'), st('config', '설정'), st('standard', '표준'),
+  mk({}), st('srs', 'SRS 쓰기'), st('srs-export', '백로그 엑셀 내보내기'), st('spec', 'Spec 쓰기'), st('dev', '구현'), st('fix', '고치기'), st('config', '설정'), st('standard', '표준'),
   st('srs', '푸시하고 PR 만들기', { flowPr: { number: 3, state: 'OPEN' } }), st('dev', '머지 기다리기', { flowPr: { number: 3, state: 'OPEN' } }),
   st('srs', '푸시하고 PR 만들기'), st('spec', 'Spec 쓰기', { flowPr: { number: 3, state: 'MERGED' } }), st('dev', '구현', { flowFinished: true }), mk({ phase: 'approval' }), st('mystery', 'x')
 ].map(s => P.stationOf(s, L));
@@ -1714,9 +1714,9 @@ def test_post_outputs_tab_lists_each_file_once():
     assert "sec('기술 정보', [regions.files, regions.tech, regions.perm, regions.tools])" in app
     assert "regions.files" not in re.search(r"sec\('만든 산출물'[^\n]*", app).group(0).split("//")[0]
     ui = (STATIC / "flow-ui.js").read_text(encoding="utf-8")
-    assert ".filter(L.isFormOutput)" in ui and "아직 양식으로 뽑은 산출물이 없어" in ui
+    assert ".filter(L.isFormOutput)" in ui and "아직 고객 양식으로 내보낸 산출물이 없어" in ui
     # #1067: 산출물 탭(/docs, docsPage)도 같은 함수로 거르고 빈 안내가 같다
-    assert "files: kit.listOf(d, 'files').filter(L.isFormOutput)" in ui and "'아직 양식으로 뽑은 산출물이 없어요.'" in ui
+    assert "files: kit.listOf(d, 'files').filter(L.isFormOutput)" in ui and "'아직 고객 양식으로 내보낸 산출물이 없어요.'" in ui
     css = sauce_css("app.css")
     assert re.search(r"\.sess-side \.docs-pane \.preview \{[^}]*font-size: 13px", css)
 
@@ -1805,7 +1805,7 @@ def test_app_frame_ann_only_with_todo_and_menu_paths():
     ring = app[app.index("function memRing"):app.index("function renderSide")]
     assert "text: '?'" in ring and "ring unk" in ring
     assert "컨텍스트 사용량 확인 못 함" in (STATIC / "flow-logic.js").read_text(encoding="utf-8")
-    assert "아직 세션이 없어요. 새 작업을 시작하면 여기에 생겨요." in side and "+ 새 세션" in side
+    assert "아직 세션이 없어요. 새 작업을 시작하면 여기에 생겨요." in side and "+ 새 작업" in side
     assert "logo-sauce.png" in head and (STATIC / "logo-sauce.png").is_file() and not (STATIC / "blueward-logo.png").exists()
 
 
@@ -2506,7 +2506,7 @@ def test_new_task_prepare_screen_not_shown_when_seen_ready_or_unknown(tmp_path):
 @pytest.mark.skipif(not NODE, reason="node 없음")
 def test_docs_screen_groups_files_and_has_menu(tmp_path):
     got = _smoke(tmp_path, "docs", [_session("s1")])
-    for need in ("내가 만든 문서", "아직 양식으로 뽑은 산출물이 없어요."):  # #1067: 기본 시험 세션의 파일은 SRS.md 하나뿐이라 양식 파일이 없다
+    for need in ("내가 만든 문서", "아직 고객 양식으로 내보낸 산출물이 없어요."):  # #1067: 기본 시험 세션의 파일은 SRS.md 하나뿐이라 양식 파일이 없다
         assert need in got["text"], need
     assert "SRS.md" not in got["text"] and "요구사항 · 설계" not in got["text"]
     assert "산출물" in got["head"] and "GET /api/sessions/s1/files?cache=1" in got["calls"]  # 새 서버 API 없이 세션별 문서 목록을 모은다(서버 기억을 쓰는 ?cache=1, #793)
@@ -3811,7 +3811,7 @@ def test_post_verify_c_docs_gone_folder_is_not_failure_and_not_asked_again(tmp_p
     got = _smoke(tmp_path, "docs", [_session("s1"), _session("s2", cwd="C:/w/gone")], extra=extra)
     assert "1개 세션은 작업 폴더가 없어져서(지운 폴더 등) 문서를 읽지 못했어요." in got["text"]
     assert "세션의 문서를 읽지 못했어요" not in got["text"] and "git 상태를 읽지 못해서" not in got["text"]  # 서버 오류·git 못 읽음과 섞지 않는다
-    assert "아직 양식으로 뽑은 산출물이 없어요." in got["text"]
+    assert "아직 고객 양식으로 내보낸 산출물이 없어요." in got["text"]
     flow = (STATIC / "flow-ui.js").read_text(encoding="utf-8")
     assert "GONE_RECHECK_MS" in flow and "goneDirs[key] = Date.now()" in flow  # 같은 세션·폴더는 잠깐 다시 묻지 않는다
 
@@ -5079,7 +5079,7 @@ def test_cozy_summary_one_place():
         assert gone not in home, gone
     assert ".po-lede" not in css and ".po-legend" not in css and ".nb-more" not in css
     # 숫자 카드 줄에만 있던 정보는 자리를 옮겼다: 이번 주 산출물 → 최근 산출물 칸, 팀 기록 → 아래 칸들 옆
-    assert "HK.recentCard(recentBody, showWeek);" in home and "recentBody.appendChild" in home and "'이번 주에 ' + n + '개 뽑았어요'" in home and "h('div', { class: 'po-tiles po-tb' }, stats.tbTile)" in home  # 「보기」 단추가 다시 그리는 칸 밖에 남는다
+    assert "HK.recentCard(recentBody, showWeek);" in home and "recentBody.appendChild" in home and "'이번 주에 고객 양식으로 ' + n + '개 내보냈어요'" in home and "h('div', { class: 'po-tiles po-tb' }, stats.tbTile)" in home  # 「보기」 단추가 다시 그리는 칸 밖에 남는다
     assert "fixBox, recent, prSlot, tbSlot, slots.whatsSlot" in home
     assert "'끝난 세션 ' + ended + '개도 같이 보여요'" in home  # 내 세션 목록이 장면 머리 수보다 긴 까닭만 말한다
     # 왼쪽 메뉴 「오늘」 은 숫자 없는 점(오늘 화면에서는 없음), 뜻은 aria-label·title 글로. 알림 수는 알림 단추 한 곳, 말풍선에 +N 없음

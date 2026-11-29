@@ -544,7 +544,7 @@ class Manager:
                 fallback = self._reload_by_message(proc, real)
                 if not fallback["ok"]:
                     error = f"control_request: {got['error']}; {RELOAD_COMMAND}: {fallback['error']}"
-                    self._warn(real, "플러그인을 다시 불러오지 못했어요: " + error)
+                    self._warn(real, "플러그인을 다시 적용하지 못했어요: " + error)
                     return {"ok": False, "error": error}
                 result = fallback
         self._record_reload(real, result)
@@ -631,7 +631,7 @@ class Manager:
             if result["plugins"]:
                 s["pluginVersions"] = [dict(p) for p in result["plugins"]]
             mark_check(s, "reload", CHECK_DONE)
-            self.store.add_log(s, f"플러그인을 다시 불러왔어요({result['method']}): {len(result['plugins'])}개, 오류 {result['errorCount']}개")
+            self.store.add_log(s, f"플러그인을 다시 적용했어요({result['method']}): {len(result['plugins'])}개, 오류 {result['errorCount']}개")
         self.store.touch(s)
 
     def resume(self, sid: str, text: str, attachments: list[dict] | None = None) -> bool:

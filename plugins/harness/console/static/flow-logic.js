@@ -11,7 +11,7 @@
     { id: 'handoff', name: '새 세션으로 이어 가기', kind: 'skill', skill: 'handoff' },
     { id: 'wrapup', name: '남은 일 적어 두기', kind: 'skill', skill: 'wrapup' },
     { id: 'prs', name: '내 PR 보기', kind: 'skill', skill: 'prs' },
-    { id: 'reload', name: '하네스 다시 불러오기', kind: 'console' },
+    { id: 'reload', name: '하네스 다시 적용하기', kind: 'console' },
     { id: 'approvals', name: '내가 승인할 PR', kind: 'skill', skill: 'approvals', requires: 'approver' }
   ];
   var NO_FLOW_ID = 'none';  // 갈래 없이 도구만 쓰는 일(서버 analysis.NO_FLOW 와 같다)
@@ -152,8 +152,8 @@
   /* ---- 시안 G-09: 단계별 질문 한 줄 ---- */
   // 올릴 차례(deliver)는 "질문 + 한 줄 설명 + 단추 둘(푸시하고 PR 만들기 / 아직 올리지 않기)". 다른 스킬 단계는 단계 이름과 설명을 그대로 쓴다.
   var ASK_TEXT = {
-    deliver: { q: 'GitHub에 올려서 PR 을 만들까요?', sub: '팀 승인자가 확인해야 머지돼요.', yes: '푸시하고 PR 만들기',
-      later: '아직 올리지 않을게요', laterSub: '준비되면 아래 버튼을 눌러 주세요.' }
+    deliver: { q: 'GitHub에 푸시하고 PR 을 만들까요?', sub: '팀 승인자가 확인해야 머지돼요.', yes: '푸시하고 PR 만들기',
+      later: '아직 푸시하지 않을게요', laterSub: '준비되면 아래 버튼을 눌러 주세요.' }
   };
 
   /* ---- 건너뛰기 이유 ---- */
@@ -274,7 +274,7 @@
   }
   // 준비됨인데 templates/ 에 고객 양식 원본이 없을 때의 안내. 서버가 없다고 확인한 경우(formsMissing === 'yes')에만 말한다. 못 읽었으면 null.
   var FORMS_MISSING_SHORT = '고객 양식 아직 없음';
-  var FORMS_MISSING_TEXT = '고객 양식이 아직 없어요 · templates/ 에 고객사 양식 파일을 넣어야 문서를 양식대로 뽑을 수 있어요. 양식 없이 md 로만 쓰는 프로젝트면 신경 쓰지 않아도 돼요.';
+  var FORMS_MISSING_TEXT = '고객 양식이 아직 없어요 · templates/ 에 고객사 양식 파일을 넣어야 문서를 양식대로 내보낼 수 있어요. 양식 없이 md 로만 쓰는 프로젝트면 신경 쓰지 않아도 돼요.';
   function formsNotice(flowsData) {
     var c = flowsData && flowsData.conditions && flowsData.conditions['project-ready'];
     return c && c.state === 'yes' && flowsData.formsMissing === 'yes' ? { text: FORMS_MISSING_TEXT, short: FORMS_MISSING_SHORT } : null;
@@ -285,10 +285,10 @@
     return updatePressed && n > 0 ? { count: n, text: '돌고 있는 세션 ' + n + '개 다시 적용 필요' } : null;
   }
   function reloadResult(d) {
-    if (d && d.queued) return '지금 하는 일이 끝나면 다시 불러올게요.';
+    if (d && d.queued) return '지금 하는 일이 끝나면 다시 적용할게요.';
     var plugin = arr(d && d.plugins).filter(function (p) { return p && p.name === 'harness'; })[0];
     var ver = (d && d.harnessVersion) || (plugin && plugin.version) || '';
-    var text = ver ? 'harness ' + ver + ' 로 다시 불러왔어요.' : '다시 불러왔어요.';
+    var text = ver ? 'harness ' + ver + ' 로 다시 적용했어요.' : '다시 적용했어요.';
     if (d && d.errorCount) text += ' (오류 ' + d.errorCount + '개)';
     return text;
   }
@@ -389,19 +389,19 @@
   function uploadChip(u) {
     var st = u && u.state;
     // '안 올림' 은 노랑(warn) — 시안 G-11·G-14 처럼 손봐야 할 상태로 보인다
-    if (st === 'local') return { text: '안 올림', tone: 'warn', title: '아직 커밋 안 됨 · 내 PC에만 있어요.' };
-    if (st === 'committed') return { text: '안 올림', tone: 'warn', title: '커밋은 됐지만 열린 PR 이 없어요 · 아직 팀에 안 올림' };
+    if (st === 'local') return { text: '푸시 안 함', tone: 'warn', title: '아직 커밋 안 됨 · 내 PC에만 있어요.' };
+    if (st === 'committed') return { text: '푸시 안 함', tone: 'warn', title: '커밋은 됐지만 열린 PR 이 없어요 · 아직 푸시 안 함' };
     if (st === 'merged') return { text: '머지됨', tone: 'ok', title: 'main 에 같은 내용이 있어요.' };
     if (st === 'review') {
       var nums = arr(u.prs).map(function (p) { return '#' + p.number; }).join(', ');
-      return { text: '승인 기다림', tone: 'ok', title: 'PR ' + nums + ' 에 들어 있어요 · PR 검토 중' };
+      return { text: '승인 기다림', tone: 'ok', title: 'PR ' + nums + ' 에 들어 있어요 · 승인 기다림' };
     }
-    return { text: '확인 못 함', tone: 'unk', title: u && u.reason ? String(u.reason) : '올렸는지 알 수 없어요.' };
+    return { text: '확인 못 함', tone: 'unk', title: u && u.reason ? String(u.reason) : '푸시했는지 알 수 없어요.' };
   }
   function docChip(f, s, unknown) {
     if (f && f.upload && typeof f.upload === 'object') return uploadChip(f.upload);
-    if (unknown) return { text: '확인 못 함', tone: 'unk', title: 'git 상태를 읽지 못해 올렸는지 알 수 없어요.' };
-    if (f && f.changed) return { text: '안 올림', tone: 'warn', title: '아직 커밋 안 됨 · 내 PC에만 있어요.' };
+    if (unknown) return { text: '확인 못 함', tone: 'unk', title: 'git 상태를 읽지 못해 푸시했는지 알 수 없어요.' };
+    if (f && f.changed) return { text: '푸시 안 함', tone: 'warn', title: '아직 커밋 안 됨 · 내 PC에만 있어요.' };
     var pr = s && s.flowPr, st = pr && pr.number ? String(pr.state || '').toUpperCase() : '';
     if (st === 'MERGED') return { text: '머지됨', tone: 'ok', title: '이 세션의 ' + prSubject(pr.number, true) + ' 머지됐어요.' };
     if (st === 'OPEN') return { text: '승인 기다림', tone: 'ok', title: '이 세션의 ' + prSubject(pr.number, true) + ' 승인을 기다려요.' };

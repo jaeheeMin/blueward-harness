@@ -295,6 +295,8 @@ def test_copy2_synonyms_in_any_text():
     assert hit(JS, js_h("text: '더 보기'"), "R-COPY-2")
     assert not hit(JS, js_h("text: '자세히 보기'"), "R-COPY-2")
     assert not hit(JS, js_h("text: '나중에 다시 알려 줄게요.'"), "R-COPY-2")  # '나중에' 는 버튼 글에서만 막는다
+    assert hit(JS, js_h("text: '이번 주에 1개 뽑았어요'"), "R-COPY-2")  # 고객 양식 파일로 만들기는 「내보내기」
+    assert not hit(JS, js_h("text: '이번 주에 고객 양식으로 1개 내보냈어요'"), "R-COPY-2")
 
 
 def test_copy3_terms():
@@ -329,6 +331,13 @@ def test_copy3_workflow_json_screen_fields():
         assert hit(WF, wf_json({"id": "s", key: text}), "R-COPY-3"), key
     assert hit(WF, '{"evidence": {"pr_merged": "그 검토 요청이 합쳐졌다"}}', "R-COPY-3")
     assert not hit(WF, wf_json({"id": "s", "name": "승인받고 머지 기다리기", "short": "승인·머지"}), "R-COPY-3")
+
+
+def test_copy2_workflow_json_screen_fields():
+    assert hit(WF, wf_json({"id": "s", "name": "백로그 엑셀 뽑기", "short": "뽑기"}), "R-COPY-2")
+    assert hit(WF, '{"tools": [{"id": "reload", "name": "하네스 다시 불러오기"}]}', "R-COPY-2")
+    assert not hit(WF, wf_json({"id": "s", "name": "백로그 엑셀 내보내기", "short": "내보내기"}), "R-COPY-2")
+    assert not hit(WF, wf_json({"id": "s", "name": "내보내기", "basis": [{"file": "x.md", "quote": "백로그를 뽑는다"}]}), "R-COPY-2")
 
 
 def test_copy3_workflow_json_skips_quote_basis_doc():

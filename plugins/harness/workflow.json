@@ -182,11 +182,11 @@
     },
     {
       "id": "srs-export",
-      "name": "고객에게 줄 백로그 뽑기",
+      "name": "고객에게 줄 백로그 내보내기",
       "description": "고객에게 줄 SRS 버전을 정해요. 내용은 고치지 않고, SRS 버전을 0.1 올리고 그 버전 Backlog 엑셀과 산출 기록만 올려요. 스킬이 시작할 때 스스로 GitHub 이슈(작업 기록)와 docs 브랜치(작업 공간)를 만들어요.",
       "basis": [{"file": "skills/srs/SKILL.md", "quote": "고객에게 주는 판을 하나 정하는"}],
       "steps": [
-        {"id": "srs", "name": "백로그 엑셀 뽑기", "short": "뽑기", "plain": "백로그 뽑기", "easy": "AI가 버전을 올리고 엑셀을 만들어요", "kind": "skill", "skill": "srs", "done": ["skill_done", "has_changes"],
+        {"id": "srs", "name": "백로그 엑셀 내보내기", "short": "내보내기", "plain": "백로그 내보내기", "easy": "AI가 버전을 올리고 엑셀을 만들어요", "kind": "skill", "skill": "srs", "done": ["skill_done", "has_changes"],
          "hint": "srs 스킬의 산출 모드가 SRS 버전 줄(main + 0.1)과 그 버전 Backlog 엑셀, 산출 기록을 만들어요. 내용은 고치지 않아요.",
          "basis": [{"file": "skills/srs/SKILL.md", "quote": "SRS.md 문서 머리의 `버전:` 줄 **한 줄만** 새 판으로 고친다."}]},
         {"id": "deliver", "name": "푸시하고 PR 만들기", "short": "푸시하기", "plain": "GitHub에 푸시하기", "easy": "푸시하기 전에 나에게 물어요", "brief": "푸시하기 전에 물어봐요", "kind": "skill", "skill": "deliver", "done": ["pr_exists"],
@@ -212,7 +212,7 @@
      "basis": [{"file": "skills/wrapup/SKILL.md", "quote": "세션에서 끝내지 못한 작업을 GitHub 이슈로 등록한다."}]},
     {"id": "prs", "name": "내 PR 보기", "kind": "skill", "skill": "prs",
      "basis": [{"file": "skills/prs/SKILL.md", "quote": "내 열린 PR 의 상태와 병합 순서를 GitHub 에서 계산해 보여 주고"}]},
-    {"id": "reload", "name": "하네스 다시 불러오기", "kind": "console", "sessionKinds": ["managed"],
+    {"id": "reload", "name": "하네스 다시 적용하기", "kind": "console", "sessionKinds": ["managed"],
      "note": "콘솔이 띄운 세션 전용. POST /api/sessions/:id/reload, POST /api/reload-all 이 한다.",
      "basis": [{"file": "rules/governance.md", "quote": "플러그인 갱신과 `/reload-plugins`"}]},
     {"id": "approvals", "name": "내가 승인할 PR", "kind": "skill", "skill": "approvals", "requires": "approver",

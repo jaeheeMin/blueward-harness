@@ -1152,6 +1152,7 @@ COPY_BANS_ALL = [
     (re.compile(r'그만두기'), '"그만두기" 대신 "취소하기"'),
     (re.compile(r'(?<![가-힣])더 보기'), '"더 보기" 대신 "자세히 보기"'),
     (re.compile(r'전체 보기'), '"전체 보기" 대신 "자세히 보기"'),
+    (re.compile(r'뽑'), '"뽑다"(고객 양식 파일로 만들기 뜻) 대신 "내보내기"'),
 ]
 COPY_BANS_BUTTON = [
     (re.compile(r'나중에'), '"나중에" 대신 "닫기"'),
@@ -1238,12 +1239,12 @@ def copy_checks(rel, rows, is_py=False, in_component=None, in_heading=None):
 
 
 WORKFLOW_JSON = 'plugins/harness/workflow.json'
-# workflow.json 에서 화면에 안 그리는 키(문서 설명, 근거 인용). 나머지 문자열은 화면에 나가므로 용어(R-COPY-3)를 본다.
+# workflow.json 에서 화면에 안 그리는 키(문서 설명, 근거 인용). 나머지 문자열은 화면에 나가므로 쓸 말 · 용어(R-COPY-2 · R-COPY-3)를 본다.
 WORKFLOW_NON_SCREEN = {'doc', 'basis', 'quote', 'file', 'id', 'skill', 'helperSkill', 'kind', 'done', 'onlyIf', 'flow', 'version'}
 
 
 def workflow_term_checks(rel, src, not_checked):
-    """workflow.json 의 화면 문구에서 용어 규칙(R-COPY-3)만 본다. 읽지 못하면 검사 불능으로 남긴다."""
+    """workflow.json 의 화면 문구에서 쓸 말(R-COPY-2) · 용어(R-COPY-3) · R-COPY-5 를 본다. 읽지 못하면 검사 불능으로 남긴다."""
     try:
         data = json.loads(src)
     except ValueError as e:
@@ -1263,7 +1264,7 @@ def workflow_term_checks(rel, src, not_checked):
             idx = src.find(json.dumps(o, ensure_ascii=False)[1:-1])
             rows.append((rel, src.count('\n', 0, idx) + 1 if idx >= 0 else 1, 0, 'key:text', o))
     walk(data)
-    return [v for v in copy_checks(rel, rows, is_py=False) if v.rule in ('R-COPY-3', 'R-COPY-5')]
+    return [v for v in copy_checks(rel, rows, is_py=False) if v.rule in ('R-COPY-2', 'R-COPY-3', 'R-COPY-5')]
 
 
 def top_positions(expr, targets):

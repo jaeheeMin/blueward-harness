@@ -6282,7 +6282,7 @@ def test_reload_uses_control_request_and_records_versions(mconsole):
     model = c.call("GET", f"/api/sessions/{sid}")[1]
     assert plugin_versions(c, sid) == {"harness": "1.2.3", "other": "0.4"}
     assert {x["id"]: x["state"] for x in model["startChecks"]}["reload"] == "done"
-    assert any("플러그인을 다시 불러왔어요(control)" in x["text"] for x in model["log"])
+    assert any("플러그인을 다시 적용했어요(control)" in x["text"] for x in model["log"])
     assert model["report"] == "echo: 시작"  # 제어 요청은 모델을 부르지 않아 대화에 남지 않는다
 
 
@@ -6338,7 +6338,7 @@ def test_reload_waits_for_the_running_turn_then_runs(mconsole, monkeypatch, tmp_
     gate.write_text("go", encoding="utf-8")
     wait_for(lambda: plugin_versions(c, sid).get("harness") == "1.2.3")
     logs = [x["text"] for x in c.app.store.get(sid)["log"]]
-    assert sum("플러그인을 다시 불러왔어요(control)" in t for t in logs) == 1
+    assert sum("플러그인을 다시 적용했어요(control)" in t for t in logs) == 1
     assert not c.app.reload_queue
 
 

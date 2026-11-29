@@ -165,7 +165,7 @@
       var d = g.data, hid = 'po-pl-h-' + g.key.replace(/[^A-Za-z0-9]/g, '').slice(-24), body = [];
       var sub = d.state === 'yes' ? (g.name ? g.name + ' · ' : '') + summary(d) : g.name;
       if (d.state === 'yes') {
-        if (d.loading) body.push(note('최신 상태를 다시 읽는 중이에요.'));
+        if (d.loading) body.push(note('최신 상태를 다시 확인하는 중이에요.'));
         if (d.prs && d.prs.state === 'unknown') body.push(note('열린 PR 을 읽지 못해 검토 칸이 비어 있을 수 있어요. ' + (d.prs.reason || ''), 'unk'));
         if (!arr(d.items).length) body.push(note('origin/main 에 올라간 요구사항이 아직 없어요.'));
         else body.push(lanesEl(g, narrow));

@@ -73,7 +73,7 @@
     if (rl && rlLive && rl.status !== 'allowed') {
       var name = LIMIT_NAME[rl.type] || '', p = pct(rl.utilization), when = clockText(rl.resetsAt, now);
       var warn = rl.status === 'allowed_warning';
-      return { kind: warn ? 'limit_warn' : 'limit_unknown', tone: 'warn', sideTone: '', tag: warn ? '곧 한도' : '한도 상태 모름', title: warn ? '사용 한도가 가까워졌어요' : '사용 한도 상태를 알 수 없어요',
+      return { kind: warn ? 'limit_warn' : 'limit_unknown', tone: 'warn', sideTone: '', tag: warn ? '곧 한도' : '한도 확인 못 함', title: warn ? '사용 한도가 가까워졌어요' : '사용 한도 상태를 알 수 없어요',
         body: warn ? (name ? name + ' ' : '') + (p ? '사용량이 ' + p + ' 까지 찼어요.' : '사용량이 높아요.') + (when ? ' ' + when + ' 에 풀려요.' : '') + ' 한도에 닿으면 일이 멈춰요.'
           : 'Claude Code 가 알려 준 상태(' + rl.status + ')를 몰라서 한도 여부는 확인하지 못했어요.',
         raw: '', side: '' };

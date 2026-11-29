@@ -1519,7 +1519,7 @@ class App:
             return 202, {"queued": True}
         got = self.manager.reload_plugins(sid)
         if not got["ok"]:
-            raise HttpError(502, "플러그인을 다시 불러오지 못했어요: " + got["error"])
+            raise HttpError(502, "플러그인을 다시 적용하지 못했어요: " + got["error"])
         return 200, self.reload_body(got)
 
     def queued_reload(self, sid: str) -> None:
@@ -1530,7 +1530,7 @@ class App:
                 return
             got = self.manager.reload_plugins(sid)  # 성공하면 Manager 가 로그와 점검 표시를 남긴다
             if not got["ok"]:
-                self.manager._warn(sid, "플러그인을 다시 불러오지 못했어요: " + got["error"])
+                self.manager._warn(sid, "플러그인을 다시 적용하지 못했어요: " + got["error"])
         finally:
             with self.lock:
                 self.reload_queue.discard(sid)
@@ -1538,7 +1538,7 @@ class App:
     def console_session(self, sid: str) -> dict:
         s = self.get_session(sid)
         if not s["managed"]:
-            raise HttpError(409, "콘솔이 띄운 세션만 플러그인을 다시 불러올 수 있어요. 터미널 세션은 터미널에서 /reload-plugins 를 실행해 주세요.")
+            raise HttpError(409, "콘솔이 띄운 세션만 플러그인을 다시 적용할 수 있어요. 터미널 세션은 터미널에서 /reload-plugins 를 실행해 주세요.")
         if not self.manager.alive(s["id"]):
             raise HttpError(409, "끝난 세션이에요. 이어서 띄우면 최신 플러그인으로 시작해요.")
         return s

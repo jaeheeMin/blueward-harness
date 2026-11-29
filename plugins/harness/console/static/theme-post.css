@@ -324,7 +324,7 @@
 :root[data-theme="post"] .po-rest { display: grid; gap: var(--s-5); }
 :root[data-theme="post"] .po-rest > * { min-width: 0; }
 :root[data-theme="post"] .po-hello { display: grid; gap: var(--s-1); }
-:root[data-theme="post"] .po-date { margin: 0; font-size: var(--t-body-size); color: var(--muted); line-height: var(--t-body-lh); }
+:root[data-theme="post"] .po-date { margin: 0; font-size: var(--t-caption-size); color: var(--muted); line-height: var(--t-caption-lh); }
 :root[data-theme="post"] .po-hello h1 { margin: 0; font-size: var(--t-title-size); line-height: var(--t-title-lh); font-weight: var(--t-title-weight); letter-spacing: -.03em; }
 :root[data-theme="post"] .po-panel { gap: var(--s-4); padding: var(--s-5) var(--s-6); border-radius: var(--rc); background: var(--paper); min-width: 0; }
 :root[data-theme="post"] .po-panel[hidden] { display: none; }
@@ -350,10 +350,10 @@
 :root[data-theme="post"] .po-teams span { font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); color: var(--muted); line-height: var(--t-caption-lh); }
 :root[data-theme="post"] .po-teams li.has span { color: var(--text); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); }
 /* 장면 아래 정리 줄(post-home.js paintSum): 상태 기호 + 이름 + 수. 범례를 겸하고, 상태별 수를 말하는 한 곳이다. 0 인 상태는 흐리게(범례로는 남는다) */
-:root[data-theme="post"] .po-sum { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); margin: 0; padding: 0; list-style: none; font-size: var(--t-body-size); color: var(--lmuted); line-height: var(--t-body-lh); }
+:root[data-theme="post"] .po-sum { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); margin: 0; padding: 0; list-style: none; font-size: var(--t-caption-size); color: var(--lmuted); line-height: var(--t-caption-lh); }
 :root[data-theme="post"] .po-sum li { display: inline-flex; align-items: center; gap: var(--s-2); }
 :root[data-theme="post"] .po-sum li.has { color: var(--text); }
-:root[data-theme="post"] .po-sum b { font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); font-variant-numeric: tabular-nums; line-height: var(--t-subheading-lh); }
+:root[data-theme="post"] .po-sum b { font-size: var(--t-label-size); font-weight: var(--t-label-weight); font-variant-numeric: tabular-nums; line-height: var(--t-label-lh); }
 :root[data-theme="post"] .po-sum li.has b { font-weight: var(--t-subheading-weight); }
 :root[data-theme="post"] .po-sum .po-st-idle::after { content: ""; width: 7px; height: 7px; border-radius: var(--r-pill); box-sizing: border-box; border: var(--line-w-2) solid var(--muted); }
 :root[data-theme="post"] .po-week { font-size: var(--t-caption-size); color: var(--lmuted); line-height: var(--t-caption-lh); }
@@ -407,7 +407,7 @@
 :root[data-theme="post"] .po-memo-x:hover { background: var(--surface); color: var(--text); }
 :root[data-theme="post"] .po-memo-x:focus-visible { outline: var(--line-w-2) solid var(--c-focus, var(--focus)); outline-offset: 2px; }
 :root[data-theme="post"] .po-memo-q { margin: var(--s-2) 0 var(--s-1); font-size: var(--t-subheading-size); line-height: var(--t-subheading-lh); font-weight: var(--t-subheading-weight); overflow-wrap: anywhere; }
-:root[data-theme="post"] .po-memo-s { margin: 0; color: var(--muted); font-size: var(--t-body-size); overflow-wrap: anywhere; line-height: var(--t-body-lh); }
+:root[data-theme="post"] .po-memo-s { margin: 0; color: var(--muted); font-size: var(--t-caption-size); overflow-wrap: anywhere; line-height: var(--t-caption-lh); }
 /* 장면 위에 뜬 메모는 높이를 묶는다(긴 질문·긴 제목이 아래 버튼 줄을 덮거나 틀 밖으로 잘리지 않게): 질문 세 줄, 제목 한 줄. 꼬리가 상자 밖에 있어 상자를 스크롤 칸으로 만들 수는 없다. 전체 글은 title 과 아래 덱 카드에 있다 */
 :root[data-theme="post"] .po-stagew:not(.is-under) .po-memo-q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 :root[data-theme="post"] .po-stagew:not(.is-under) .po-memo-s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -446,7 +446,7 @@
 :root[data-theme="post"] .po-ssa:hover { background: var(--soft); color: inherit; }
 :root[data-theme="post"] .po-rt { flex: 1; min-width: 0; }
 :root[data-theme="post"] .po-rt .t1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); }
-:root[data-theme="post"] .po-rt .t2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--t-body-size); line-height: var(--t-body-lh); }
+:root[data-theme="post"] .po-rt .t2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--t-caption-size); line-height: var(--t-caption-lh); }
 :root[data-theme="post"] .po-rt .t3 { display: flex; flex-wrap: nowrap; height: 16px; overflow: hidden; gap: var(--s-1) var(--s-2); align-items: center; margin-top: var(--s-1); color: var(--muted); font-size: var(--t-caption-size); line-height: var(--t-caption-lh); }
 :root[data-theme="post"] .po-rt .t3 > * { flex: none; }
 :root[data-theme="post"] .po-rt .t3 .po-prt { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -524,6 +524,11 @@
 :root[data-theme="post"] .po-foot .fixpr .ft > * { margin-top: 0; margin-bottom: 0; }
 :root[data-theme="post"] .po-foot .fixpr .ft > br { display: none; }  /* 제목과 PR 줄 사이 br 이 세로 배치에서 빈 줄 하나를 더 만든다 */
 :root[data-theme="post"] .po-foot .fixpr .eb { font-size: var(--t-heading-size); font-weight: var(--t-subheading-weight); line-height: var(--t-heading-lh); color: var(--text); }
+/* R-TYPE-3 홈 아래 칸 글 역할: PR 제목은 항목 이름(14/600), 상태 · 개수는 본문(14/400) */
+:root[data-theme="post"] .po-foot .fixpr .ft > b, :root[data-theme="post"] .po-foot .fixpr .ft > b a,
+:root[data-theme="post"] .po-prslot .srow2 > .lm, :root[data-theme="post"] .po-prslot .approvals a.lm { font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); color: var(--lightink); }
+:root[data-theme="post"] .po-tb .tline b { font-weight: var(--t-body-weight); line-height: var(--t-body-lh); }
+:root[data-theme="post"] .ask-q b, :root[data-theme="post"] .flow-ai b { font-weight: var(--t-body-weight); line-height: var(--t-body-lh); }  /* 문장 속 일부만 굵게 쓰지 않는다(R-TYPE-3) */
 :root[data-theme="post"] .po-foot .fixpr > .pill,
 :root[data-theme="post"] .po-foot > .po-mini > .pill,
 :root[data-theme="post"] .po-foot .tile2 > .acts { margin-top: auto; align-self: flex-start; justify-content: flex-start; }
@@ -612,7 +617,7 @@
 :root[data-theme="post"] .po-sh .titlecol { min-width: 0; }
 :root[data-theme="post"] .po-sh [data-r="stages"]:not(:empty) { margin-top: var(--s-3); }
 :root[data-theme="post"] .po-sh [data-r="stages"]:empty, :root[data-theme="post"] .po-sh [data-r="strip"]:empty { display: none; }
-:root[data-theme="post"] .po-eb { display: flex; align-items: center; gap: var(--s-2); font-family: var(--font); font-size: var(--t-body-size); letter-spacing: 0; text-transform: none; color: var(--muted); line-height: var(--t-body-lh); }
+:root[data-theme="post"] .po-eb { display: flex; align-items: center; gap: var(--s-2); font-family: var(--font); font-size: var(--t-label-size); font-weight: var(--t-label-weight); letter-spacing: 0; text-transform: none; color: var(--muted); line-height: var(--t-label-lh); }
 /* 머리 줄 상태 글: 상태 기호와 같은 역할 색(전에는 무엇이든 호박색이었다) */
 :root[data-theme="post"] .eb.po-eb.attn, :root[data-theme="post"] .light .eb.po-eb.attn, :root[data-theme="post"] .eb.po-eb[data-state="turn"] { color: var(--ask); }
 :root[data-theme="post"] .eb.po-eb[data-color-role="warn"], :root[data-theme="post"] .light .eb.po-eb[data-color-role="warn"] { color: var(--warn); }
@@ -624,7 +629,7 @@
 :root[data-theme="post"] .eb.po-eb[data-state][data-color-role="warn"] { color: var(--warn); }
 :root[data-theme="post"] .po-eb .po-st { width: 18px; height: 18px; }
 :root[data-theme="post"] .po-sh .ptitle h1 { font-size: var(--t-title-size); line-height: var(--t-title-lh); }
-:root[data-theme="post"] .po-sh .ptitle .line { margin-top: var(--s-1); font-size: var(--t-body-size); color: var(--sec); line-height: var(--t-body-lh); }
+:root[data-theme="post"] .po-sh .ptitle .line { margin-top: var(--s-1); font-size: var(--t-caption-size); color: var(--sec); line-height: var(--t-caption-lh); }
 
 /* 순서 알약: 끝 ✓ · 지금 · 막힘 ✕ · 확인 못 함 ? · 다음. 상태와 상관없이 여백 8 · 12, 높이 36 한 벌(R-LAYOUT-3) */
 :root[data-theme="post"] .po-sh .stepbar.big { gap: var(--s-2); }
@@ -640,7 +645,7 @@
 /* 정보 줄 */
 :root[data-theme="post"] .po-info { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--s-3) var(--s-4); margin: 0; }  /* 서류 칸처럼 열을 맞춘다(전에는 flex 줄바꿈이라 칸 길이에 따라 들쭉날쭉 접혔다) */
 :root[data-theme="post"] .po-info > div { display: grid; gap: var(--s-1); min-width: 0; }
-:root[data-theme="post"] .po-info dt { font-size: var(--t-caption-size); color: var(--muted); line-height: var(--t-caption-lh); }
+:root[data-theme="post"] .po-info dt { font-size: var(--t-label-size); font-weight: var(--t-label-weight); color: var(--muted); line-height: var(--t-label-lh); }
 :root[data-theme="post"] .po-info dd { margin: 0; font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); word-break: keep-all; overflow-wrap: anywhere; line-height: var(--t-subheading-lh); }
 :root[data-theme="post"] .po-info dd.g { color: var(--st-done); }
 :root[data-theme="post"] .po-info dd.w { color: var(--attn); }
@@ -665,7 +670,7 @@
 :root[data-theme="post"] .po-ipanel > * { min-width: 0; max-width: 100%; }
 :root[data-theme="post"] .po-ipanel .docs-wrap, :root[data-theme="post"] .po-ipanel .docs-pane, :root[data-theme="post"] .po-ipanel .docs-list { min-width: 0; max-width: 100%; }
 :root[data-theme="post"] .po-ipanel[hidden] { display: none; }
-:root[data-theme="post"] h2.po-ih, :root[data-theme="post"] .light h2.po-ih { margin: 0; font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); color: var(--lmuted); line-height: var(--t-subheading-lh); }
+:root[data-theme="post"] h2.po-ih, :root[data-theme="post"] .light h2.po-ih { margin: 0; font-size: var(--t-heading-size); font-weight: var(--t-subheading-weight); color: var(--lightink); line-height: var(--t-heading-lh); }
 :root[data-theme="post"] .po-ipanel .docs > h2.eb { display: none; }  /* 탭 제목(.po-ih)이 이미 "만든 산출물" — 한 번만 */
 :root[data-theme="post"] .po-ipanel .empty,:root[data-theme="post"] .po-rside .empty { margin: 0; font-size: var(--t-body-size); color: var(--lmuted); line-height: var(--t-body-lh); }
 :root[data-theme="post"] .po-ipanel .sess-side { max-width: none; flex: none; }
@@ -715,7 +720,7 @@
 :root[data-theme="post"] .po-rmain { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }  /* 열 너비를 정하지 않으면 한 줄로 자르는 긴 세션 제목(.sess-title)만큼 칸이 늘어 390px 에서 넘쳤다(#1087) */
 :root[data-theme="post"] .po-rmain > .ptitle { gap: var(--s-1); }
 :root[data-theme="post"] .po-rmain .ptitle h1 { font-size: var(--t-title-size); line-height: var(--t-title-lh); }
-:root[data-theme="post"] .po-rmain .ptitle .line { font-size: var(--t-body-size); color: var(--sec); line-height: var(--t-body-lh); }
+:root[data-theme="post"] .po-rmain .ptitle .line { font-size: var(--t-caption-size); color: var(--sec); line-height: var(--t-caption-lh); }
 :root[data-theme="post"] .po-clerk { display: flex; align-items: center; gap: var(--s-3); margin: var(--s-1) 0 calc(-1 * var(--s-2)); }
 :root[data-theme="post"] .po-clerk span { position: relative; flex: none; width: 56px; height: 64px; overflow: hidden; border-radius: var(--r-lg) var(--r-lg) var(--r-md) var(--r-md); background: var(--av-bg); border-bottom: 3px solid var(--av-edge); }
 :root[data-theme="post"] .po-clerk img { position: absolute; left: 50%; top: calc(-1 * calc(var(--s-8) + var(--s-1))); width: 104px; height: auto; max-width: none; transform: translateX(-50%); }  /* 머리부터 허리까지 크게(그림 80×112 의 사람은 아래 2/3 에 서 있어 72px 로 그리면 칸 아래쪽에 작게 잘려 보였다) */
@@ -739,9 +744,9 @@
 :root[data-theme="post"] .po-rmain > details.more > summary { min-height: 44px; font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); color: var(--sec); cursor: pointer; line-height: var(--t-subheading-lh); }
 :root[data-theme="post"] .po-rmain > details.more[open] { padding-bottom: var(--s-4); }
 :root[data-theme="post"] .po-rside { position: sticky; top: 0; gap: var(--s-3); padding: var(--s-5); border-radius: var(--rc); background: var(--paper); }
-:root[data-theme="post"] .po-rside h2.po-rh { margin: 0; font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); color: var(--lmuted); line-height: var(--t-subheading-lh); }
+:root[data-theme="post"] .po-rside h2.po-rh { margin: 0; font-size: var(--t-heading-size); font-weight: var(--t-subheading-weight); color: var(--lightink); line-height: var(--t-heading-lh); }
 :root[data-theme="post"] .po-rside dl.tech { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3) var(--s-4); margin: 0; }
-:root[data-theme="post"] .po-rside dl.tech dt { font-size: var(--t-caption-size); color: var(--lmuted); line-height: var(--t-caption-lh); }
+:root[data-theme="post"] .po-rside dl.tech dt { font-size: var(--t-label-size); font-weight: var(--t-label-weight); color: var(--lmuted); line-height: var(--t-label-lh); }
 :root[data-theme="post"] .po-rside dl.tech dd { margin: 0; font-size: var(--t-body-size); overflow-wrap: anywhere; line-height: var(--t-body-lh); }
 :root[data-theme="post"] .po-rside .msgs { font-size: var(--t-body-size); line-height: var(--t-body-lh); }
 :root[data-theme="post"] .po-rside .me { max-width: none; align-self: stretch; background: var(--me-bg); }
@@ -784,7 +789,7 @@
    Post 부품 규칙: 종이색 판(1.5px 베이지 테두리) · 빨간 주 버튼(흰 글자) · 상태 = 색 + 기호 · 남색 글자 · Pretendard 800 제목 · 22px 상한.
    ====================================================================== */
 :root[data-theme="post"] { --mono: var(--font); --code: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-:root[data-theme="post"] .eb { font-family: var(--font); font-size: var(--t-body-size); line-height: var(--t-body-lh); letter-spacing: 0; text-transform: none; }
+:root[data-theme="post"] .eb { font-family: var(--font); font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); letter-spacing: 0; text-transform: none; }  /* 제목 위 머리글은 라벨(R-TYPE-3) */
 :root[data-theme="post"] pre, :root[data-theme="post"] code, :root[data-theme="post"] kbd, :root[data-theme="post"] samp, :root[data-theme="post"] pre.box, :root[data-theme="post"] .md pre code, :root[data-theme="post"] .md code,
 :root[data-theme="post"] .rewind-files, :root[data-theme="post"] .tb-sym, :root[data-theme="post"] .mono.tb-sym, :root[data-theme="post"] .q.apierr .mono, :root[data-theme="post"] .folder-pick .input { font-family: var(--code); }
 :root[data-theme="post"] .ptitle h1, :root[data-theme="post"] .state h1, :root[data-theme="post"] .intro-box h1 { font-size: var(--t-title-size); line-height: var(--t-title-lh); font-weight: var(--t-title-weight); letter-spacing: -.03em; }
@@ -1047,7 +1052,8 @@
 :root[data-theme="post"] .po-new { max-width: var(--w-wide); margin: 0 auto; display: grid; gap: var(--s-5); }
 :root[data-theme="post"] .po-new > * { min-width: 0; margin-top: 0; }
 :root[data-theme="post"] .po-new .ptitle, :root[data-theme="post"] .newp.po-new .ptitle { display: grid; gap: var(--s-1); }
-:root[data-theme="post"] .po-new .ptitle > .eb, :root[data-theme="post"] .po-new .ptitle > .line { display: block; line-height: var(--t-body-lh); }
+:root[data-theme="post"] .po-new .ptitle > .eb { display: block; line-height: var(--t-label-lh); }
+:root[data-theme="post"] .po-new .ptitle > .line { font-size: var(--t-caption-size); display: block; line-height: var(--t-caption-lh); }
 :root[data-theme="post"] .po-new .ptitle > .eb { color: var(--muted); }
 :root[data-theme="post"] .po-new .ptitle > .eb.accent { color: var(--accent); }
 :root[data-theme="post"] .po-nwrap { display: grid; gap: var(--s-5); min-width: 0; }
@@ -1075,7 +1081,7 @@
 :root[data-theme="post"] .po-nleft .kinds-more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); font-size: var(--t-body-size); color: var(--muted); line-height: var(--t-body-lh); }
 :root[data-theme="post"] .po-nleft .kinds-more .lm { color: var(--muted); }
 :root[data-theme="post"] .po-flow { align-self: start; gap: var(--s-4); padding: var(--s-5); border-radius: var(--rc); background: var(--paper); }
-:root[data-theme="post"] .light h2.po-fh { margin: 0; font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); color: var(--lmuted); line-height: var(--t-subheading-lh); }
+:root[data-theme="post"] .light h2.po-fh { margin: 0; font-size: var(--t-heading-size); font-weight: var(--t-subheading-weight); color: var(--lightink); line-height: var(--t-heading-lh); }
 :root[data-theme="post"] .po-flow .flow { display: grid; gap: 0; }
 :root[data-theme="post"] .po-flow .fs { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: var(--s-3); align-items: center; padding: var(--s-2) 0; border: 0; border-radius: 0; background: transparent; font-size: var(--t-body-size); line-height: var(--t-body-lh); }
 :root[data-theme="post"] .po-flow .fs:not(:last-child)::after { content: ""; position: absolute; left: var(--s-3); top: var(--s-8); bottom: calc(-1 * var(--s-2)); width: 1px; background: var(--bd); }
@@ -1171,7 +1177,7 @@
 
 /* ---------- 팀 기록: 숫자 칸 넷 · 찾기 줄 · 기록 한 줄 한 판 ---------- */
 :root[data-theme="post"] .tb-page { max-width: var(--w-wide); margin: 0 auto; }
-:root[data-theme="post"] .tb-page .ptitle .eb { line-height: var(--t-body-lh); }
+:root[data-theme="post"] .tb-page .ptitle .eb { line-height: var(--t-label-lh); }
 :root[data-theme="post"] .tb-page > .light.tb-light, :root[data-theme="post"] .tb-page .light.tb-light { padding: 0; border: 0; background: transparent; box-shadow: none; gap: var(--s-3); }
 :root[data-theme="post"] .tb-bar .comp { background: var(--field); }
 :root[data-theme="post"] .tb-page .rec, :root[data-theme="post"] .tb-page .rec:first-of-type { grid-template-columns: 92px minmax(0, 1fr) auto; padding: var(--s-4) var(--s-5); border: var(--line-w) solid var(--bd); border-radius: var(--rc); background: var(--paper); box-shadow: var(--sh-card); }
@@ -1192,12 +1198,13 @@
 
 /* ---------- 설정: 왼쪽 이름 · 오른쪽 내용, 한 장의 종이 판 ---------- */
 :root[data-theme="post"] .page.home .ptitle { display: grid; gap: var(--s-1); }
-:root[data-theme="post"] .page.home .ptitle > .eb, :root[data-theme="post"] .page.home .ptitle > .line { display: block; line-height: var(--t-body-lh); }
+:root[data-theme="post"] .page.home .ptitle > .eb { display: block; line-height: var(--t-label-lh); }
+:root[data-theme="post"] .page.home .ptitle > .line { font-size: var(--t-caption-size); display: block; line-height: var(--t-caption-lh); }
 :root[data-theme="post"] .setbox { gap: 0; padding: var(--s-2) var(--s-6); border-radius: var(--rc); }
 :root[data-theme="post"] .set { grid-template-columns: 260px minmax(0, 1fr); gap: var(--s-5); padding: var(--s-4) 0; border-top: var(--line-w) solid var(--bd2); }
 :root[data-theme="post"] .set:first-child { border-top: 0; }
 :root[data-theme="post"] .page.home:has(> .setbox) { max-width: var(--w-narrow); margin: 0 auto; }
-:root[data-theme="post"] .set > .eb { padding-top: var(--s-1); font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); color: var(--text); line-height: var(--t-subheading-lh); }
+:root[data-theme="post"] .set > .eb { padding-top: var(--s-1); font-size: var(--t-label-size); font-weight: var(--t-label-weight); color: var(--text); line-height: var(--t-label-lh); }
 :root[data-theme="post"] .set .sc > .seg, :root[data-theme="post"] .seg { display: inline-flex; gap: var(--s-1); padding: var(--s-1); border: var(--line-w) solid var(--bd); border-radius: var(--r-md); background: var(--paper); }
 :root[data-theme="post"] .seg button { display: inline-flex; align-items: center; height: 32px; padding: 0 var(--s-3); border-radius: var(--r-md); color: var(--muted); font-size: var(--t-caption-size); line-height: var(--t-caption-lh); }
 :root[data-theme="post"] .seg button:hover { color: var(--text); }
@@ -2144,7 +2151,7 @@
 /* 글자 스타일 일곱 개 안으로(R-TYPE-1): 파일 이름 b = subheading, 끊김 띠 글 = subheading, 확인 못 함 글 = subheading, 기록 제목 = heading, 설정 선택지 이름 = body */
 :root[data-theme="post"] .pn > b { font-size: var(--t-subheading-size); line-height: var(--t-subheading-lh); font-weight: var(--t-subheading-weight); }
 :root[data-theme="post"] .conn > span { font-size: var(--t-subheading-size); line-height: var(--t-subheading-lh); font-weight: var(--t-subheading-weight); }
-:root[data-theme="post"] .tb-unk-t { font-size: var(--t-subheading-size); line-height: var(--t-subheading-lh); font-weight: var(--t-subheading-weight); }
+:root[data-theme="post"] .tb-unk-t { font-size: var(--t-body-size); line-height: var(--t-body-lh); font-weight: var(--t-body-weight); }  /* 줄 안 상태 글은 본문(문장 속 굵은 조각 금지, R-TYPE-3) */
 :root[data-theme="post"] h2.tb-ph { font-size: var(--t-heading-size); line-height: var(--t-heading-lh); font-weight: var(--t-heading-weight); }
 :root[data-theme="post"] .radio b { font-size: var(--t-body-size); line-height: var(--t-body-lh); }
 :root[data-theme="post"] .radio[aria-checked="true"] b { line-height: var(--t-subheading-lh); }

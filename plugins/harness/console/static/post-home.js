@@ -200,7 +200,7 @@
       recent.appendChild(recentBody);
       recent.appendChild(kit.link('/docs', { class: 'pill line sm', text: '보기' }));
       /* 이번 주에 뽑은 산출물 수: 숫자 칸 줄에 따로 있던 것을 최근 산출물 칸 머리 바로 아래로 옮겼다(recentCard 가 머리를 그린 직후 부른다). 0 개와 확인 못 함은 그 칸의 문장이 이미 말한다 */
-      function showWeek(n) { if (n > 0) recentBody.appendChild(h('span', { class: 'po-week', 'data-week': String(n), text: '이번 주에 ' + n + '개 뽑았어요' })); }
+      function showWeek(n) { if (n > 0) recentBody.appendChild(h('span', { class: 'po-week', 'data-week': String(n), text: '이번 주에 고객 양식으로 ' + n + '개 내보냈어요' })); }
       var projects = h('div', { class: 'projects' });
       var fixBox = h('div', { class: 'fixbox' });
       var stats = HK.homeStats();

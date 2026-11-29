@@ -94,7 +94,7 @@
     }
     function docsMiss(s, e) { return e && e.gone ? { session: s, files: [], gone: true } : { session: s, files: [], unknown: true, failed: e }; }
     function goneNote(n) { return n + '개 세션은 작업 폴더가 없어져서(지운 폴더 등) 문서를 읽지 못했어요. 그 세션의 문서는 목록에 없어요.'; }
-    function folderName(s) { return kit.baseName(s.cwd) || '폴더 모름'; }
+    function folderName(s) { return kit.baseName(s.cwd) || '폴더 확인 못 함'; }
 
     /* 대화상자: 확인·취소. body 는 노드 목록, validate 는 오류 글을 돌려준다. 키보드 약속은 UI.Dialog 가 맡는다(R-DIALOG-1). */
     var openModal = null;
@@ -208,10 +208,10 @@
           UI.Button({ variant: 'secondary', size: 'sm', legacy: 'btn sm ui-row-end', text: '모두 다시 적용하기', onClick: reloadAll })] }));
       }
       function reloadAll() {
-        say('모두 다시 불러오는 중이에요.');
+        say('모두 다시 적용하는 중이에요.');
         api('POST', '/api/reload-all', {}).then(function (d) {
           updatePressed = false; notifyStrip();
-          say(d && d.queued ? '지금 하는 일이 끝나면 다시 불러올게요.' : '돌고 있는 세션을 다시 불러왔어요.');
+          say(d && d.queued ? '지금 하는 일이 끝나면 다시 적용할게요.' : '돌고 있는 세션에 다시 적용했어요.');
         }, function (e) { say(failText(e, '모두 다시 적용하기')); });
       }
       function paint() {
@@ -407,7 +407,7 @@
           box.appendChild(h('p', { class: 'sub', text: (a.cannotSend ? '' : a.disabledReason) || (later ? ask.laterSub : ask.sub) }));  // 일하는 중이면 그 이유. 터미널이라 못 보내는 이유는 입력칸 아래에 한 번만(#818)
           box.appendChild(ButtonGroup({ legacy: 'acts', children: [
             Button({ variant: 'secondary', legacy: 'pill line', disabled: st.busy, text: '이 단계 건너뛰기', attrs: { 'data-step-skip': '1' }, onClick: function () { askSkip(a.step); } }),
-            later ? null : Button({ variant: 'secondary', legacy: 'pill line', text: '아직 올리지 않기', attrs: { 'data-ask-later': '1' }, onClick: function () { st.later[s.id] = true; draw(); } }),
+            later ? null : Button({ variant: 'secondary', legacy: 'pill line', text: '푸시 미루기', attrs: { 'data-ask-later': '1' }, onClick: function () { st.later[s.id] = true; draw(); } }),
             Button({ variant: 'primary', legacy: 'pill acc', disabled: st.busy || a.disabled, text: ask.yes, attrs: { title: a.disabledReason || null },
               onClick: function () { act(runSkill(last, a.skill), HARNESS_PREFIX + a.skill + ' 실행을 요청했어요.'); } })] }));
           el.appendChild(box);
@@ -755,7 +755,7 @@
             }
           });
         });
-        box.appendChild(h('span', { class: 'dnote', text: '안 올림 = 내 PC에만 · 승인 기다림 = PR 검토 중 · 머지됨 = 팀 공용본' + (unsure ? ' · 확인 못 함 = 알 수 없음' : '') }));
+        box.appendChild(h('span', { class: 'dnote', text: '푸시 안 함 = 내 PC에만 · 승인 기다림 = PR 이 열려 있음 · 머지됨 = 팀 공용본' + (unsure ? ' · 확인 못 함 = 알 수 없음' : '') }));
         return box;
       }
 
@@ -792,9 +792,9 @@
         if (cells && cells.known && cells.empty) {
           var names = cells.blankNames.slice(0, 3).join(', ') + (cells.blankNames.length > 3 ? ' 외 ' + (cells.blankNames.length - 3) + '곳' : '');
           out.push(UI.Notice({ role: 'warning', legacy: 'banner', children: [h('b', { text: '비어 있는 칸 ' + cells.empty + '개' }),
-            h('span', { class: 'bt', text: names + ' 칸이 비어 있어요. 알게 되면 알려 주세요. 다시 뽑을게요.' })] }));
+            h('span', { class: 'bt', text: names + ' 칸이 비어 있어요. 알게 되면 알려 주세요. 다시 내보낼게요.' })] }));
         }
-        out.push(composer(entry, can, '"' + f.path + '" 의 비어 있는 칸을 채워서 다시 뽑아 줘: ', '예: 출처는 구매팀 김OO, 10/28 회의야'));
+        out.push(composer(entry, can, '"' + f.path + '" 의 비어 있는 칸을 채워서 다시 내보내 줘: ', '예: 출처는 구매팀 김OO, 10/28 회의야'));
         if (!can) out.push(h('p', { class: 'note-muted', text: entry.session.cannotSendReason || '이 세션에는 지금 말을 보낼 수 없어요.' }));
         if (st.say) out.push(h('p', { class: noteCls(st.say), role: 'status', text: st.say }));
         return out;
@@ -823,7 +823,7 @@
         if (st.note) box.appendChild(h('p', { class: noteCls(st.note), role: 'status', text: st.note }));
         var pane = h('div', { class: 'docs-pane' });
         pane.appendChild(h('div', { class: 'ptool' }, h('span', { text: lb.base + (ver ? ' · v' + ver : '') }),
-          c ? chipOf(c.tone, c.text === '안 올림' ? '아직 안 올림' : c.text, c.title, 'chip2 ' + c.tone) : null,
+          c ? chipOf(c.tone, c.text === '푸시 안 함' ? '아직 푸시 안 함' : c.text, c.title, 'chip2 ' + c.tone) : null,
           h('span', { class: 'sp' }), h('span', { class: 'pt-m', text: '세션 ' + (s.title || kit.baseName(s.cwd) || '이름 없는 세션') }),));
         if (st.previewError) pane.appendChild(h('p', { class: 'note-muted', role: 'status', text: failText(st.previewError, '미리보기') }));
         else if (!st.preview) pane.appendChild(UI.Loading({ legacy: 'note-muted', text: '불러오는 중이에요.' }));
@@ -909,13 +909,13 @@
         var rest = isPost() ? sessionList().filter(function (s) { return !s.handedOffTo; }).length - pool().length : 0;
         if (rest > 0) notes.push(h('p', { class: 'note-muted', role: 'status', 'data-docs-more': String(rest), text: '최근에 움직인 세션 ' + pool().length + '개의 문서만 모았어요. 더 오래된 세션 ' + rest + '개의 문서는 여기에 안 나와요.' }));
         st.parts.forEach(function (p) { if (p.note && !p.unknown) notes.push(h('p', { class: 'note-muted', role: 'status', text: p.note })); });  // 칩은 그대로 두고 안내만 한 줄 더한다
-        if (!all.length) { page.appendChild(title('산출물', '내가 만든 문서')); page.appendChild(h('section', { class: 'light dsec' }, notes, UI.EmptyState({ legacy: 'note-muted', text: rest > 0 ? '모은 세션에는 양식으로 뽑은 산출물이 없어요.' : '아직 양식으로 뽑은 산출물이 없어요.' }), attachBoxes())); return; }
+        if (!all.length) { page.appendChild(title('산출물', '내가 만든 문서')); page.appendChild(h('section', { class: 'light dsec' }, notes, UI.EmptyState({ legacy: 'note-muted', text: rest > 0 ? '모은 세션에는 고객 양식으로 내보낸 산출물이 없어요.' : '아직 고객 양식으로 내보낸 산출물이 없어요.' }), attachBoxes())); return; }
         // 시안 G-15: 방금 고객 양식 xlsx 를 뽑았으면(가장 최근 산출물이 그 파일) 목록 없이 결과 화면을 먼저 보인다. '문서 목록 보기' 로 나가면 시안 G-14 목록 화면.
         var fresh = st.view === 'list' ? null : L.latestFormXlsx(all);
         if (fresh && (!st.sel || st.sel === fresh.key || st.inResult)) {
           st.inResult = true;
           if (st.sel !== fresh.key) setTimeout(function () { if (alive && st.sel !== fresh.key) pick(fresh); }, 0);
-          page.appendChild(h('div', { class: 'ptitle-row' }, title('산출물 · 고객 양식', '고객 양식으로 뽑았어요', L.formSubtitle(fresh.file.path)),
+          page.appendChild(h('div', { class: 'ptitle-row' }, title('산출물 · 고객 양식', '고객 양식으로 내보냈어요', L.formSubtitle(fresh.file.path)),
             UI.Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', text: '문서 목록 보기', onClick: function () { st.view = 'list'; st.inResult = false; st.sel = null; st.picked = null; st.auto = false; draw(); } })));
           page.appendChild(h('section', { class: 'light dres' }, notes, resultBody(fresh, fresh.session.canSend !== false)));
           return;
@@ -1004,7 +1004,7 @@
         if (st.unknown != null) listBox.appendChild(h('p', { class: 'note-attn', role: 'status', text: '바뀐 문서를 확인하지 못했어요.' + (st.unknown ? ' (' + st.unknown + ')' : '') + ' 아래 목록에 빠진 문서가 있을 수 있어요.' }));
         if (st.note) listBox.appendChild(h('p', { class: 'note-muted', role: 'status', text: st.note }));
         if (st.truncated) listBox.appendChild(h('p', { class: 'note-attn', role: 'status', text: '문서가 너무 많아 목록이 잘렸어요. 더 있을 수 있어요.' }));
-        if (!st.files.length) { listBox.appendChild(UI.EmptyState({ legacy: 'note-muted', text: st.unknown != null ? '확인된 산출물이 없어요.' : '아직 양식으로 뽑은 산출물이 없어요.' })); return; }
+        if (!st.files.length) { listBox.appendChild(UI.EmptyState({ legacy: 'note-muted', text: st.unknown != null ? '확인된 산출물이 없어요.' : '아직 고객 양식으로 내보낸 산출물이 없어요.' })); return; }
         // 시안 G-08(일하는 중): 오른쪽은 문서 미리보기 한 장 — 다른 문서 목록은 눌렀을 때만 펼친다(고를 수 있게 남겨 둔다).
         // G-09(일을 마치고 내 차례): 미리보기 아래에 문서 줄 목록을 보인다.
         if (st.selected && !st.showList && last && last.status === 'running') {
@@ -1237,14 +1237,14 @@
               function (e) { msg.textContent = failText(e, '보내기'); }).then(function () { msg.hidden = false; btn.disabled = false; });
           } });
           box.appendChild(h('div', { class: 'fixpr', 'data-fix-pr': String(it.number) },
-            h('div', { class: 'ft' }, h('span', { class: 'eb', text: '고쳐야 할 내 PR' + (i === 0 ? ' ' + fails.length + '건' : '') }), h('br'),
+            h('div', { class: 'ft' }, h('span', { class: 'eb', role: 'heading', 'aria-level': '2', text: '고쳐야 할 내 PR' + (i === 0 ? ' ' + fails.length + '건' : '') }), h('br'),
               h('b', null, url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text: label }) : label)),
             msg, btn));
         });
         if (fails.length > shown.length) box.appendChild(h('span', { class: 'quiet', text: '고쳐야 할 PR 이 ' + (fails.length - shown.length) + '건 더 있어요.' }));
         if (d.unknown.length) {
           box.appendChild(h('div', { class: 'fixpr unk', 'data-fix-pr': 'unknown' },
-            h('div', { class: 'ft' }, h('span', { class: 'eb', text: '고쳐야 할 내 PR' }), h('br'),
+            h('div', { class: 'ft' }, h('span', { class: 'eb', role: 'heading', 'aria-level': '2', text: '고쳐야 할 내 PR' }), h('br'),
               h('b', { text: '? 확인 못 함 · ' + d.unknown.join(' / ') }))));
         }
       }
@@ -1336,7 +1336,7 @@
         if (onWeek) onWeek(none ? null : L.weekDocCount(allDocs, Date.now() / 1000));
         var docs = allDocs.slice(0, RECENT_ROWS);
         if (none) { box.appendChild(UI.Notice({ role: 'unknown', legacy: 'note-attn', inline: true, text: '확인 못 함 · 문서 목록을 읽지 못했어요.' })); return; }
-        if (!docs.length) box.appendChild(UI.EmptyState({ legacy: 'quiet', text: '아직 양식으로 뽑은 산출물이 없어요.' }));
+        if (!docs.length) box.appendChild(UI.EmptyState({ legacy: 'quiet', text: '아직 고객 양식으로 내보낸 산출물이 없어요.' }));
         docs.forEach(function (d) {
           box.appendChild(h('div', { class: 'srow2', 'data-doc': d.file.path }, h('span', { class: 'lm', title: d.session.title || null, text: kit.baseName(d.file.path) }),
             chipOf(d.chip.tone, d.chip.text, d.chip.title, 'chip2 ' + d.chip.tone)));
@@ -1434,7 +1434,7 @@
       // 시안 G-24 다섯째 칸 "팀 기록 · 아직 안 풀린 문제 n건 [보기]". 값은 기록 API(/api/trouble)의 열린 이슈 수다.
       // 일부 저장소만 읽었으면 title 에 적고, 하나도 못 읽었으면 0 이 아니라 "확인 못 함".
       var tbLine = h('span', { class: 'tline', role: 'status' }, UI.Loading({ inline: true, text: '불러오는 중이에요' }));
-      var tbTile = h('div', { class: 'tile2', 'data-trouble-tile': '1' }, h('span', { class: 'eb', text: '팀 기록' }), tbLine,
+      var tbTile = h('div', { class: 'tile2', 'data-trouble-tile': '1' }, h('span', { class: 'eb', role: 'heading', 'aria-level': '2', text: '팀 기록' }), tbLine,
         h('div', { class: 'acts' }, kit.linkButton('/troubles', { variant: 'secondary', size: 'sm', legacy: 'pill line sm', text: '보기' })));
       function showTrouble(d, err) {
         var okP = d ? (d.projects || []).filter(function (p) { return p.ok; }) : [], badP = d ? (d.projects || []).filter(function (p) { return !p.ok; }) : [];
@@ -1516,7 +1516,7 @@
     }
     function homePrBox(list, approvals) {
         var own = list.filter(function (s) { return s.flowPr && s.flowPr.number; }).slice(0, 4);
-        return h('div', { class: 'lt', 'data-pr-box': '1' }, h('span', { class: 'eb', text: 'PR' }),
+        return h('div', { class: 'lt', 'data-pr-box': '1' }, h('span', { class: 'eb', role: 'heading', 'aria-level': '2', text: 'PR' }),
           own.length ? own.map(function (s) {
             var pr = L.prBadge(s.flowPr);
             return h('div', { class: 'srow2' }, h('span', { class: 'lm', text: 'PR #' + pr.number + (pr.title ? ' ' + pr.title : '') }), h('span', { text: pr.text }));
