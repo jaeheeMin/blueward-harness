@@ -1,0 +1,38 @@
+system: BASAK
+
+servers:
+  adt-dev-080:
+    client: "080"
+    role: development
+    writes_allowed: true
+    data_access: ask
+
+  adt-prd-100:
+    client: "100"
+    role: production
+    writes_allowed: false
+    data_access: deny
+
+write_tools:
+  - setObjectSource
+  - createObject
+  - deleteObject
+  - activateObjects
+  - activateByName
+  - renameExecute
+  - extractMethodExecute
+  - createTransport
+  - transportRelease
+  - transportDelete
+  - publishServiceBinding
+  - unPublishServiceBinding
+  - deployUi5App
+  - undeployUi5App
+  - publishBusinessCatalog
+  - runClass
+  - gitPullRepo
+  - pushRepo
+
+data_tools:
+  - tableContents
+  - runQuery

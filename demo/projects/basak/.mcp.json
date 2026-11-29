@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "adt-dev-080": {
+      "command": "uv",
+      "args": ["run", "__DEMO_TOOLS__/fake_adt_mcp.py"]
+    },
+    "adt-prd-100": {
+      "command": "uv",
+      "args": ["run", "__DEMO_TOOLS__/fake_adt_mcp.py"]
+    }
+  }
+}
