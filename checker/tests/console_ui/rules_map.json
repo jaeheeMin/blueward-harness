@@ -1,0 +1,23 @@
+{
+  "source": "design-skills/out/2026-11-28-web-console-polish/rules.md 「검사 기준」",
+  "check_criteria": [
+    {"rules": ["E1"], "test": "test_E1_every_part_has_kind"},
+    {"rules": ["R3"], "test": "test_R3_no_hard_shadow"},
+    {"rules": ["R4"], "test": "test_R4_soft_shadow_only_float"},
+    {"rules": ["R1", "R2"], "test": "test_R1_R2_border"},
+    {"rules": ["R6", "R9a"], "test": "test_R6_R9a_button_height_radius"},
+    {"rules": ["R8"], "test": "test_R8_header_icon_pair"},
+    {"rules": ["R9"], "test": "test_R9_badge_inside"},
+    {"rules": ["R10", "R11", "R12"], "test": "test_R10_R12_card_row"},
+    {"rules": ["R14", "R15", "R16", "R17"], "test": "test_R14_no_native_select"},
+    {"rules": ["R18"], "test": "test_R18_no_ring"},
+    {"rules": ["v3-text"], "test": "test_v3_text_label_notice_no_box"},
+    {"rules": ["R5"], "test": "test_R5_secondary_hover_active"},
+    {"rules": ["R9a"], "test": "test_R9a_tabs_32"},
+    {"rules": ["R9a"], "test": "test_R9a_tab_border_radius"},
+    {"rules": ["v3-cardlink"], "test": "test_v3_cardlink_hover_navy"},
+    {"rules": ["v3-select", "R9a"], "test": "test_v3_select_button_border_radius"},
+    {"rules": ["v3-select"], "test": "test_v3_select_settings_border_radius"},
+    {"rules": ["v3-select", "R7"], "test": "test_F_R7_selected_option_navy"}
+  ]
+}

@@ -27,8 +27,8 @@ SCREEN_CONFIG: dict[str, dict] = {
     "G-06": {"expect": [NAV_4]},
     "G-09": {"expect": [
         NAV_4,
-        {"sel": ".stepbar.big .now", "text": "올리기", "why": "시안 G-09 지금 단계 알약은 짧은 이름 '올리기'"},
-        {"sel": ".nextstep .acts *, .ask .acts *, .nextstep button, .ask button", "text": "올리고 PR 만들기", "why": "시안 G-09 할 일 카드 단추 글자"},
+        {"sel": ".stepbar.big .now", "text": "푸시하기", "why": "G-09 지금 단계 알약은 짧은 이름 '푸시하기'"},
+        {"sel": ".nextstep .acts *, .ask .acts *, .nextstep button, .ask button", "text": "푸시하고 PR 만들기", "why": "G-09 할 일 카드 단추 글자"},
     ]},
     # 시안 G-10 에는 순서 알약이 없다. 단계는 숫자 띠·사이드바·안내 문장으로 보인다.
     "G-10": {"expect": [
@@ -51,17 +51,17 @@ NAV_5 = {"sel": "header.top .topnav a", "text": "기록", "exact": True, "why": 
 # 질문·일하는 중·홈·산출물·막힘·확인·기억·설정(G-07·08·11·14·16~19). 상태 만들기는 fake_console/screens.py.
 SCREEN_CONFIG.update({
     "G-07": {"expect": [NAV_4,
-        {"sel": ".main h1", "text": "구매오더 조회 앱 요구사항", "why": "시안 G-07 제목"},
+        {"sel": ".main h1", "text": "구매오더를 조회하는 앱의 요구사항을 SRS 에 한 줄", "why": "G-07 세션 제목"},
         {"sel": ".q", "text": "이 앱은 얼마나 급해?", "why": "질문 1"},
         {"sel": ".q", "text": "반드시 필요", "why": "질문 1 선택지"},
         {"sel": ".q", "text": "누가 언제 요청했어?", "why": "질문 2"},
         {"sel": ".q button, .acts button", "text": "답 보내기", "why": "답 보내기 단추"}]},
     "G-08": {"expect": [NAV_4,
-        {"sel": ".main h1", "text": "구매오더 조회 앱 요구사항", "why": "시안 G-08 제목"},
+        {"sel": ".main h1", "text": "구매오더를 조회하는 앱의 요구사항을 SRS 에 한 줄", "why": "G-08 세션 제목"},
         {"sel": ".live", "text": "중", "why": "일하는 중 표시(글은 AI 가 하는 일에 따라 다르다)"},
         {"sel": ".q .eb", "text": "이 일의 순서", "why": "순서 체크리스트 카드"},
         {"sel": ".main button", "text": "작업 멈추기", "why": "일하는 중에만 있는 [작업 멈추기]"},
-        {"sel": "aside.sess-side", "text": "SRS.md", "why": "오른쪽 칸에 쓰는 중인 문서"}]},
+        {"sel": "aside.sess-side", "text": "만든 산출물", "why": "오른쪽 칸의 산출물 구역"}]},
     # 시안 G-11 노란 '네 차례' 카드(.ask)는 콘솔 홈에서 .call 이다.
     # 홈 숫자 칸(2026-11-15 사용자 결정, #993): G-11 은 기록 기능 전 시안이라 네 칸이고, 나중 시안 G-24 는 '팀 기록' 을 더한 다섯 칸이다.
     # 메뉴 다섯 칸과 같이 나중 시안을 정답으로 본다 - 칸(tile) 기대값은 G-24 에서 가져오고, 그 아래 '내 세션' 판(light)은
@@ -72,28 +72,27 @@ SCREEN_CONFIG.update({
                                                       "light": {"below": {"screen": "G-24", "element": "tile"}}}, "expect": [NAV_4,
         {"sel": "main.main", "text": "아직 안 풀린 문제", "why": "다섯째 칸 '팀 기록'(시안 G-24)"},
         {"sel": ".main h1", "text": "오늘 내 일", "why": "시안 G-11 제목"},
-        {"sel": "main.main", "text": "내 차례", "why": "내 차례 칸"},
-        {"sel": ".ann", "text": "내 차례 1건", "why": "맨 위 띠"},
+        {"sel": "main.main", "text": "답을 기다리는 일", "why": "답을 기다리는 일 칸"},
+        {"sel": ".ann", "text": "답 기다림 1건", "why": "맨 위 띠"},
         {"sel": ".side .srow", "text": "구매오더 매뉴얼", "why": "왼쪽 세션 목록"}]},
     # 시안 .paper(고른 문서 미리보기 판)는 콘솔 산출물 화면에서 .docs-pane 이다.
+    # 규칙표 14(2026-11-28): 시안 목록(요구사항정의서 · xlsx 단추)은 지금 Sauce 콘솔 /docs 화면에 없다. 기준을 콘솔로 바꿔 그 두 글자 확인은 뺐다.
     "G-14": {"elements": {"paper": {"console": ".docs-pane"}}, "expect": [NAV_4,
-        {"sel": ".main h1", "text": "내가 만든 문서", "why": "시안 G-14 제목"},
-        {"sel": "main.main", "text": "요구사항정의서", "why": "문서 목록의 SRS"},
-        {"sel": "main.main button, main.main a", "text": "xlsx", "why": "xlsx로 뽑기 단추"}]},
+        {"sel": ".main h1", "text": "내가 만든 문서", "why": "G-14 제목"}]},
     "G-16": {"scroll_top": True, "expect": [NAV_4,
         {"sel": ".bad.blocked", "text": "✕ 막힘", "why": "막힘 카드"},
-        {"sel": ".bad.blocked button", "text": "그렇게 고쳐 줘", "why": "막힘 카드 단추"},
-        {"sel": ".bad.blocked button", "text": "내가 직접 볼게", "why": "막힘 카드 단추"},
+        {"sel": ".bad.blocked button", "text": "그렇게 고치기", "why": "막힘 카드 단추"},
+        {"sel": ".bad.blocked button", "text": "직접 보기", "why": "막힘 카드 단추"},
         {"sel": ".bad.unsure", "text": "? 확인 못 함", "why": "확인 못 함 카드"},
-        {"sel": ".ann", "text": "막힌 일 1건 · 확인 못 한 검사 1건", "why": "맨 위 초록 띠 한 줄(시안 G-16)"},
+        {"sel": ".ann", "text": "막힌 일 1건 · 확인 못 함 1건", "why": "맨 위 초록 띠 한 줄(G-16)"},
         {"sel": "main.main", "text": "표시 약속", "why": "막힘·확인 못 함 아래 표시 약속 칸"}]},
     "G-17": {"expect": [NAV_4,
-        {"sel": ".bad", "text": "확인 필요 · 되돌릴 수 없어", "why": "되돌릴 수 없는 일 꼬리표"},
-        {"sel": ".bad button", "text": "이번만 지워", "why": "지우기 허락 단추"},
-        {"sel": ".bad button", "text": "지우지 마", "why": "거절 단추"},
+        {"sel": ".bad", "text": "확인 필요 · 되돌릴 수 없음", "why": "되돌릴 수 없는 일 꼬리표"},
+        {"sel": ".bad button", "text": "이번만 지우기", "why": "지우기 허락 단추"},
+        {"sel": ".bad button", "text": "지우지 않기", "why": "거절 단추"},
         {"sel": ".bad summary", "text": "자세히", "why": "명령 원문 접힘"}]},
     "G-18": {"expect": [NAV_4,
-        {"sel": ".banner.mem .mem-t", "text": "이 세션 컨텍스트가 거의 찼어 (92%)", "why": "기억 배너 제목"},
+        {"sel": ".banner.mem .mem-t", "text": "이 세션 컨텍스트가 거의 찼어요 (92%)", "why": "기억 배너 제목"},
         {"sel": ".banner.mem button", "text": "새 세션으로 넘기기", "why": "배너 단추"},
         {"sel": ".banner.mem button", "text": "계속하기", "why": "배너 단추"}]},
     "G-19": {"expect": [NAV_4,
@@ -130,20 +129,20 @@ SCREEN_CONFIG["G-22"] = {
     # 시안 .paper 는 콘솔에서 .tb-paper(GitHub 에 올라갈 모양 미리보기)다.
     "elements": {"paper": {"console": ".tb-paper"}},
     "expect": [NAV_5,
-    {"sel": ".main h1", "text": "어떤 문제였어?", "why": "시안 G-22 제목"},
+    {"sel": ".main h1", "text": "어떤 문제였어요?", "why": "G-22 제목"},
     {"sel": ".ask", "text": "AI 초안", "why": "AI 초안 줄"},
     {"sel": ".light", "text": "비밀번호·키처럼 보이는 글이 있어", "why": "비밀 줄 빨간 표시"},
     {"sel": ".light button", "text": "GitHub 에 올리기", "why": "올리기 단추(비밀 줄이 있으면 잠김)"},
-    {"sel": ".light", "text": "이미 비슷한 기록이 있어", "why": "비슷한 기록 구역"}]}
+    {"sel": ".light", "text": "이미 있는 비슷한 기록", "why": "비슷한 기록 구역"}]}
 
 # 세션·홈에서 기록을 만나는 곳(G-23·24). 세션 목록 등 나머지는 G-20 과 같은 상태(판매오더 조회 앱·PR #812 검사 실패).
 SCREEN_CONFIG["G-23"] = {"scroll_top": True, "expect": [NAV_5,
-    {"sel": ".main h1", "text": "판매오더 조회 앱", "why": "세션 제목"},
+    {"sel": ".main h1", "text": "구매오더를 조회하는 앱의 요구사항을 SRS 에 한 줄", "why": "세션 제목"},
     {"sel": ".bad.blocked", "text": "✕ 막힘", "why": "막힘 카드"},
     {"sel": "[data-similar-line]", "text": "비슷한 기록 2건", "why": "막힘 카드 아래 비슷한 기록 줄"},
-    {"sel": ".ask", "text": "기록해 둘까?", "why": "풀린 뒤 기록 제안 카드"},
+    {"sel": ".ask", "text": "기록해 둘까요?", "why": "풀린 뒤 기록 제안 카드"},
     {"sel": ".ask button", "text": "기록하기", "why": "제안 카드 [기록하기]"},
-    {"sel": ".ask button", "text": "괜찮아", "why": "제안 카드 [괜찮아]"}]}
+    {"sel": ".ask button", "text": "기록 건너뛰기", "why": "제안 카드 [기록 건너뛰기]"}]}
 SCREEN_CONFIG["G-24"] = {"ready": "[data-fix-pr]", "expect": [NAV_5,
     {"sel": ".main h1", "text": "오늘 내 일", "why": "홈 제목"},
     {"sel": "main.main", "text": "고쳐야 할 내 PR 1건", "why": "고쳐야 할 내 PR 줄"},
@@ -156,7 +155,7 @@ SCREEN_CONFIG["G-01"] = {"first_run": True, "ready": ".crow.ok", "expect": [
     {"sel": ".intro-box", "text": "GitHub 연결", "why": "점검 줄"},
     {"sel": ".intro-box button", "text": "시작하기", "why": "시작하기 단추"}]}
 SCREEN_CONFIG["G-02"] = {"first_run": True, "clicks": ["[data-intro-start]", "[data-pick-folder]"], "ready": "[data-pick-folder]", "expect": [
-    {"sel": ".intro-box h1", "text": "어느 고객사 프로젝트에서 일할까?", "why": "시안 G-02 제목"},
+    {"sel": ".intro-box h1", "text": "어느 고객사 프로젝트에서 일할까요?", "why": "G-02 제목"},
     {"sel": "[data-pick-folder]", "text": "harness-console-sandbox", "why": "최근 폴더(준비 필요)"},
     {"sel": "[data-pick-folder]", "text": "public-cloud", "why": "최근 폴더(준비됨)"},
     {"sel": ".proj.add", "text": "다른 폴더 찾아보기", "why": "점선 줄"},

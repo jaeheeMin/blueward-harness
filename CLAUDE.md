@@ -53,16 +53,22 @@
    근거 스킬·규칙 문장(`basis`)을 달고, 웹 콘솔은 이 파일을 읽어 그리기만 한다. 스킬·규칙의 절차 문장을 바꾸면 이 파일의
    `quote` 도 맞추고, 새 스킬은 순서나 도구로 넣는다(PR 검사가 확인한다).
 
-## 가장 중요한 세 가지
+## 이 저장소에는 harness 플러그인을 적용하지 않는다
 
-1. **main 에 직접 커밋하지 않는다.** `/harness:start` 로 이슈와 브랜치부터 만든다.
-2. **푸시는 `/harness:deliver` 로 한다.** 맨손 `git push` 는 훅이 거부한다.
-3. **조사와 실행은 `sonnet` 서브에이전트에 맡긴다.** 메인 세션은 무엇을 할지
-   정하고 결과를 판정한다.
+이 저장소는 플러그인을 **만드는** 곳이라, 플러그인이 Project Repository 에 거는 규칙·훅·스킬을
+여기서 따르지 않는다. 브랜치·이슈·PR 절차, `/harness:start`·`/harness:deliver`, 커밋·푸시를 막는 훅
+모두 이 저장소에는 없다(`.claude/settings.json` 의 `enabledPlugins` 와 `.githooks/` 를 두지 않는다).
 
-## 규칙 색인
+플러그인을 시험할 때만 새 Claude Code 세션을 띄우며 작업 트리의 플러그인을 명시해 싣는다.
+훅이 엔진을 plugin.json version 태그로 받으므로, 아직 태그가 없는 판은 엔진도 작업 트리로 지정한다.
 
-정본은 `plugins/harness/rules/` 이고, 이 문서와 어긋나면 그쪽을 따른다.
+```bash
+DOC_GUARD_ENGINE="$PWD" claude --plugin-dir "$PWD/plugins/harness"
+```
+
+## 플러그인이 담은 규칙 (Project Repository 용)
+
+정본은 `plugins/harness/rules/` 다. 고칠 때 찾아가는 색인이고, 이 저장소의 작업 규칙이 아니다.
 
 | 문서 | 내용 |
 |---|---|
@@ -72,9 +78,7 @@
 | `delegation.md` | 메인 세션과 서브에이전트 역할, 모델 고정, 자기 승인 금지 |
 | `governance.md` | 리뷰·병합, 스킬을 거쳐야 하는 작업, 훅이 막았을 때 대응 |
 
-## 스킬
-
-`harness` 플러그인이 제공한다(`.claude/settings.json` 의 `enabledPlugins`).
+## 플러그인이 담은 스킬 (Project Repository 용)
 
 | 스킬 | 언제 |
 |---|---|

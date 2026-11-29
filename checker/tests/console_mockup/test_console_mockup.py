@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import warnings
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,8 @@ from checker.tests.console_mockup.measure_lib import WIDTHS
 
 HERE = Path(__file__).resolve().parent
 BASELINE = json.loads((HERE / "baseline.json").read_text(encoding="utf-8"))
+KNOWN = json.loads((HERE / "known_diffs.json").read_text(encoding="utf-8"))["screens"]
+KNOWN_LINES = frozenset(line for lines in KNOWN.values() for line in lines)
 
 
 def _m(x=0, y=0, w=100, h=50, fs=14, pad=(0, 0, 0, 0), rad=(0, 0, 0, 0)):
@@ -82,16 +85,20 @@ def test_radius_and_padding_lists_compare_worst_corner():
 
 @pytest.mark.parametrize("width", WIDTHS)
 def test_g09_difference_on_main_before_762_763_is_caught(width):
-    """#762·#763 을 고치기 전 main 에서 잰 G-09 값(fixtures)으로: 오른쪽 칸 폭, 대화 판 폭, 할 일 카드 높이를 잡아낸다."""
+    """#762·#763 을 고치기 전 main 에서 잰 G-09 값(fixtures)으로 지금 콘솔 기준선과 다른 곳을 잡아낸다.
+
+    오른쪽 칸(right)·미리보기 판(paper)은 그 뒤 시험 콘솔 G-09 화면에서 사라져 지금은 견줄 기준이 없다.
+    """
     got = json.loads((HERE / "fixtures" / "g09_before_762_763.json").read_text(encoding="utf-8"))[str(width)]
-    diffs = compare.screen_diffs(BASELINE["screens"]["G-09"]["widths"][str(width)], got)
+    base = BASELINE["screens"]["G-09"]["widths"][str(width)]
+    diffs = compare.screen_diffs(base, got)
     found = {(d["element"], d["prop"]) for d in diffs}
-    assert {("right", "w"), ("light", "w"), ("ask", "h"), ("paper", "w")} <= found
-    right = next(d for d in diffs if (d["element"], d["prop"]) == ("right", "w"))
-    assert round(right["expected"]) == 300 and round(right["actual"]) == 320
+    assert {("light", "w"), ("ask", "h")} <= found
+    light = next(d for d in diffs if (d["element"], d["prop"]) == ("light", "w"))
+    assert light["expected"] == base["light"]["w"] and round(light["actual"]) == round(got["light"]["w"])
     ask = next(d for d in diffs if (d["element"], d["prop"]) == ("ask", "h"))
-    assert round(ask["expected"]) == 158 and 230 <= ask["actual"] <= 231
-    assert "G-09" in compare.fmt("G-09", width, right) and "right" in compare.fmt("G-09", width, right)
+    assert round(ask["expected"]) == round(base["ask"]["h"]) and 230 <= ask["actual"] <= 231
+    assert "G-09" in compare.fmt("G-09", width, light) and "light" in compare.fmt("G-09", width, light)
 
 
 def test_color_must_match_exactly_unless_skipped():
@@ -131,8 +138,9 @@ def test_background_must_cover_window_height():
 
 def test_baseline_has_real_logo_and_colors():
     g = BASELINE["screens"]["G-09"]["widths"]["1440"]
-    assert g["logo"]["nat"] == 860 and g["logo"]["w"] > 100  # 시안의 진짜 로고(860x141)가 떠서 잰 값
-    assert g["page"]["bg"] == "rgb(19, 35, 34)" and g["pillNow"]["bg"] == "rgb(61, 220, 145)"
+    assert g["logo"]["nat"] == 860 and g["logo"]["w"] > 100  # 콘솔도 시안과 같은 로고 png(860x141)를 쓴다
+    # 규칙표 14 로 기준선을 콘솔 값으로 바꿨다. 콘솔 페이지 배경(--bg #131a19)은 시안(#132322)과 다르고, 그 차이는 예전 기준선에서도 알려진 차이였다.
+    assert g["page"]["bg"] == "rgb(19, 26, 25)" and g["pillNow"]["bg"] == "rgb(61, 220, 145)"
 
 
 def test_unmeasured_console_value_is_reported_not_skipped():
@@ -243,12 +251,104 @@ def test_extract_baseline_without_browser_exits_2(monkeypatch, tmp_path, capsys)
     assert "검사 불능" in capsys.readouterr().out
 
 
-# ---- 선택 실행: 진짜 브라우저로 콘솔을 띄워 대조(콘솔이 시안과 다르면 실패)
-@pytest.mark.skipif(os.environ.get("CONSOLE_MOCKUP_CHECK") != "1", reason="선택 실행: CONSOLE_MOCKUP_CHECK=1 로 켠다(화면 코드를 고친 PR 이 직접 돌린다)")
-@pytest.mark.skipif(find_browser() is None, reason="헤드리스 브라우저(Chrome·Edge·Chromium)를 못 찾음 - CONSOLE_CHECK_BROWSER 로 알려 준다")
-def test_console_matches_mockups(capsys):
+def test_extract_from_console_records_console_source_and_widths_without_a_mock_dir(monkeypatch, tmp_path):
+    """--from-console 경로: 시안 폴더 없이 콘솔 측정값을 받아 _meta.source·widths·note·from 과 화면 source 를 남긴다(브라우저를 띄우지 않는다)."""
+    from checker.tests.console_mockup import check_console, extract_baseline
+
+    fake = {"G-04": {1440: {"_layout": {"clientW": 1440}}, 1280: {"_layout": {"clientW": 1280}}}}
+    monkeypatch.setattr(check_console, "measure_all", lambda screens=None: fake)
+    monkeypatch.setattr(extract_baseline, "BASELINE", tmp_path / "baseline.json")
+    data = extract_baseline.extract_from_console(["G-04"])
+    meta = data["_meta"]
+    assert meta["source"] == "console-sauce" and meta["widths"] == [1440, 1280]
+    assert meta["note"] and meta["from"]
+    assert data["screens"]["G-04"]["source"] == "console-sauce"
+    assert sorted(data["screens"]["G-04"]["widths"]) == ["1280", "1440"]
+    assert (tmp_path / "baseline.json").exists()
+
+
+# ---- 알려진 차이(known_diffs.json)와 새 차이를 가르는 판정
+def _measured_lines(results: dict) -> list[str]:
+    return [line for s in sorted(results) for line in results[s]["fails"]]
+
+
+def _unmeasured_screens(results: dict) -> dict:
+    return {s: results[s]["unmeasured"] for s in sorted(results) if results[s]["unmeasured"]}
+
+
+def judge_new_diffs(measured_lines: list[str], known_lines=KNOWN_LINES) -> list[str]:
+    """알려진 차이 목록에 없는 지적 줄만 돌려준다. 하나라도 있으면 퇴행이다."""
+    return [line for line in measured_lines if line not in known_lines]
+
+
+def judge_gone_diffs(measured_lines: list[str], known_lines=KNOWN_LINES) -> list[str]:
+    """알려진 줄 가운데 이번 측정에서 사라진 줄(고쳐진 줄)을 돌려준다. 실패로 보지는 않는다."""
+    measured = set(measured_lines)
+    return [line for line in sorted(known_lines) if line not in measured]
+
+
+def _format_new(new_lines: list[str]) -> str:
+    by_screen: dict[str, list[str]] = {}
+    for line in new_lines:
+        by_screen.setdefault(line.split(" ", 1)[0], []).append(line)
+    return "\n".join(f"  {s}: {len(v)}건\n" + "\n".join("    " + line for line in v) for s, v in sorted(by_screen.items()))
+
+
+def strict_problems(results: dict, notice: str | None = None) -> tuple[list[str], list[str]]:
+    """엄격 시험의 판정: (막아야 할 사유 목록, 사라진 알려진 줄 목록). 사유가 비어야 통과다."""
+    lines = _measured_lines(results)
+    unmeasured = _unmeasured_screens(results)
+    problems = []
+    if notice:
+        problems.append(notice)
+    if unmeasured:
+        problems.append("검사 불능 화면 {}개:\n{}".format(len(unmeasured), "\n".join(f"  {s}: {len(v)}건" for s, v in unmeasured.items())))
+    new = judge_new_diffs(lines)
+    if new:
+        problems.append(f"알려진 차이 목록에 없는 새 차이 {len(new)}줄:\n{_format_new(new)}")
+    return problems, judge_gone_diffs(lines)
+
+
+def test_strict_judge_fails_on_one_new_line_and_passes_on_known_only():
+    known_only = {"G-01": {"fails": sorted(KNOWN_LINES), "unmeasured": []}}
+    problems, gone = strict_problems(known_only)
+    assert problems == [] and gone == []
+    new_line = "G-01 1440px h1.w (너비): 시안 100 / 실제 120, 차 +20 (허용 ±2)"
+    with_new = {"G-01": {"fails": sorted(KNOWN_LINES) + [new_line], "unmeasured": []}}
+    problems, gone = strict_problems(with_new)
+    assert len(problems) == 1 and new_line in problems[0] and gone == []
+
+
+def test_strict_judge_fails_on_unmeasured_screen_and_reports_disappeared():
+    problems, gone = strict_problems({"G-01": {"fails": [], "unmeasured": ["G-01 1440px h1.y: 측정 못 함"]}})
+    assert len(problems) == 1 and "검사 불능" in problems[0]
+    problems, gone = strict_problems({"G-01": {"fails": [], "unmeasured": []}})
+    assert problems == [] and gone == sorted(KNOWN_LINES)
+
+
+def test_known_diffs_file_shape():
+    assert KNOWN == {}  # 규칙표 14 로 기준선을 콘솔 값으로 다시 떠 차이가 0줄이다(2026-11-28)
+
+
+# ---- 선택 실행: 진짜 브라우저로 콘솔을 띄워 대조(측정은 모듈 픽스처로 한 번만 돈다)
+@pytest.fixture(scope="module")
+def measured():
     from checker.tests.console_mockup import check_console
 
-    code = check_console.run(None)
-    out = capsys.readouterr().out
-    assert code == 0, out
+    return check_console.check_all()
+
+
+@pytest.mark.skipif(os.environ.get("CONSOLE_MOCKUP_CHECK") != "1", reason="선택 실행: CONSOLE_MOCKUP_CHECK=1 로 켠다(화면 코드를 고친 PR 이 직접 돌린다)")
+@pytest.mark.skipif(find_browser() is None, reason="헤드리스 브라우저(Chrome·Edge·Chromium)를 못 찾음 - CONSOLE_CHECK_BROWSER 로 알려 준다")
+def test_console_mockup_no_new_diffs(measured):
+    """알려진 차이는 실패로 남기되, 새로 생긴 차이와 검사 불능 화면은 가리지 않는다."""
+    problems, gone = strict_problems(measured["results"], measured["notice"])
+    if gone:
+        warnings.warn(f"알려진 차이 {len(gone)}줄이 사라졌다(고쳐졌다). known_diffs.json 에서 줄여도 된다:\n" + "\n".join(gone), stacklevel=1)
+    assert not problems, "\n".join(problems)
+
+
+@pytest.mark.skipif(os.environ.get("CONSOLE_MOCKUP_CHECK") != "1", reason="선택 실행: CONSOLE_MOCKUP_CHECK=1 로 켠다(화면 코드를 고친 PR 이 직접 돌린다)")
+@pytest.mark.skipif(find_browser() is None, reason="헤드리스 브라우저(Chrome·Edge·Chromium)를 못 찾음 - CONSOLE_CHECK_BROWSER 로 알려 준다")
+def test_console_matches_mockups(measured):
+    assert measured["exit"] == 0, measured["notice"] or f"시안과 다른 곳 {len(_measured_lines(measured['results']))}줄"

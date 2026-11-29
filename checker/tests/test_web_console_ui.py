@@ -1451,7 +1451,8 @@ def test_theme_js_saves_post_fx_and_mode():
 
 def test_post_fx_and_dark_rules_are_post_only():
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
-    assert css.count(':root[data-theme="post"][data-mode="dark"] {') == 1  # 어두운 값은 이 한 블록
+    # 어두운 값(토큰)은 줄 맨 앞의 이 한 블록. 뒤쪽 정리 블록의 겹친 선택자(…dark"]:root[…dark"] {)는 우선순위를 올리려는 덮어쓰기라 세지 않는다
+    assert css.count('\n:root[data-theme="post"][data-mode="dark"] {') == 1
     assert ':root[data-theme="post"][data-fx="0"]' in css  # 차분(움직임 0)
     scene = (STATIC / "theme-post.js").read_text(encoding="utf-8")
     assert "window-b.svg" in scene and "calm()" in scene and "bh-pref" in scene  # 화려 = 창문 구름, 차분 = 장면 없음, 설정이 바뀌면 다시
@@ -1522,7 +1523,9 @@ def test_post_home_field_memo_layout():
         assert need in home
     assert "appendChild(HK.homeTable(" not in home and "po-strip" not in home and "표로 보기" not in home
     # 칩 글은 상태 이름 한 벌(PS.LABEL = 번들 LABEL)을 쓴다 — 칩만 따로 두던 ST_TEXT(「내 차례」·「끝남」 …)는 없앴다
-    assert "var ST_TEXT" not in home and "ST_TEXT[" not in home and "text: PS.LABEL[state] || ''" in home
+    assert "var ST_TEXT" not in home and "ST_TEXT[" not in home and "text: text || PS.LABEL[state] || ''" in home
+    # 상태 칸(studio 디자인 3 R14)은 범례 · 세션 목록과 같은 상태 배지(PS.badge) + 상태 이름
+    assert "PS.badge(state, tone || null), h('span', { text: text || PS.LABEL[state] || '' })" in home
     flow_ui = (STATIC / "flow-ui.js").read_text(encoding="utf-8")
     assert "function homeTable(list)" in flow_ui and "['작업', '단계', '번호', '컨텍스트', '상태']" in flow_ui  # Sauce 홈 표
     app = (STATIC / "app.js").read_text(encoding="utf-8")
@@ -2535,7 +2538,7 @@ def test_settings_ask_range_has_three_steps_tied_to_server_and_default_permissio
     # 시안 G-19: 설정엔 "AI가 묻는 범위" 하나만. 권한 모드(계획만·auto 포함)는 새 작업 고급 설정에서 고른다
     assert "기본 권한" not in text and "data-perm-opt" not in dump
     new = _smoke(tmp_path, "new", [], extra=perms)
-    assert "권한 모드" in new["text"] and "<select.ui-field.input>" in new["dump"]  # 새 작업 고급 설정의 권한 모드 고르기(선택지는 /api/models 의 permissionOptions)
+    assert "권한 모드" in new["text"] and new["dump"].count("<select.ui-field.input>") == 3 and "ptop-combo" not in new["dump"]  # 새 작업 고급 설정의 모델 · 에포트 · 권한 모드(선택지는 /api/models). smoke 는 Sauce 라 셋 다 기본 select(R-SAUCE-1). Post 의 직접 그린 칸은 부품 종류 검사(test_console_ui_render.py 상시 절)가 잰다
     assert "GET /api/settings/ask" in got["calls"]
     assert text.count("꼭 필요할 때만") == 1
     # 단계를 누르면 서버에 저장한다
@@ -2574,7 +2577,8 @@ def test_session_screen_checks_card_blocked_card_and_fold(tmp_path):
     assert "<div.q.prcard.blocked>" in dump and "✕ 막힘" in text and "<div.q.prcard.unsure>" not in dump  # (아래 표시 약속 범례에도 같은 글이 있어 카드 모양으로 가린다)
     # 시안에 없는 옛 칸은 모두 "자세히" 안으로 접힌다(기능은 그대로)
     fold = dump.index("<details.more.fold>")
-    for block in ("<section.toolsrow>", "<select.input>", "<section.mt-64>", "<details.tech>"):  # 도구 줄 · 권한 모드 · 기록 · 기술 정보
+    assert "ptop-combo" not in dump  # Sauce 세션 화면의 권한 모드는 main 의 기본 select(R-SAUCE-1)
+    for block in ("<section.toolsrow>", "<select.input>", "<section.mt-64>", "<details.tech>"):  # 도구 줄 · 권한 모드 · 기록 · 기술 정보(smoke 는 Sauce 라 권한 모드는 기본 select)
         assert dump.count(block) == 1 and dump.index(block) > fold, block
     for need in ("자세히 (도구", "권한 모드", "이 세션에서 일어난 일", "기술 정보 보기"):
         assert need in text, need
@@ -3556,12 +3560,12 @@ def test_post_colors_are_assigned_by_role():
     assert light_raw["--accent"] == "var(--pri)" and light_raw["--btn"] == "var(--pri)" and light_raw["--accent-fill"] == "var(--pri)" and light_raw["--pri"] == "var(--c-primary-fill)" and light["--pri"] == "#24304A"
     assert light_raw["--attn"] == "var(--warn)" and light_raw["--danger"] == "var(--err-fill)" and light_raw["--st-now"] == "var(--pri)"
     assert "--accent" not in _post_vars(css.split(':root[data-theme="post"][data-mode="dark"] {', 1)[1].split("\n}", 1)[0])  # 어두운 모드는 역할 값만 바꾼다
-    # 판정 D4 가: 덱 맨 위 카드는 메모와 같은 남색 실선 + 단단한 그림자, 점선은 확인하지 못했어요에만
-    assert '.po-dc.is-top { padding: var(--s-4) var(--s-5); border: var(--line-w-2) solid var(--btn-edge);' in css and "box-shadow: var(--sh-btn); }" in css
+    # 판정 D4 → R3(v5): 덱 맨 위 카드는 메모와 같은 남색 1.5px 실선 하나, 단단한 그림자는 앱 전체 0개
+    assert '.po-dc.is-top { padding: var(--s-4) var(--s-5); border: var(--line-w-2) solid var(--btn-edge); border-radius: var(--r-lg); background: var(--btn-face); box-shadow: var(--sh-btn); }' in css and "box-shadow: 0 3px 0 var(--btn-drop)" not in css
+    assert '--sh-btn: none;' in (STATIC / "tokens.css").read_text(encoding="utf-8")
     assert '.po-dc-unk.is-top { border-color: var(--unk-line); }' in css and "dashed var(--ask-line)" not in css and "outline: 6px solid var(--paper)" not in css
-    # 사용자 2026-11-19: 확인 못 함 카드 · 알림 말풍선도 실선
-    assert '.po-dc-unk { border-color: var(--st-unk); }' in css and 'nb-bubble[data-color-role="unk"] { --bub-bg: var(--unk-bg); --bub-ink: var(--unk); --bub-hover: var(--unk-bg); border-color' in css
-    assert "#C73E31" not in css and light["--brand"] == "#24304A" and dark["--brand"] == "#F3EEE3"  # 로고는 남색 · 어둡게 크림(--c-text 토큰)(판정 D5) — 빨강은 오류에만
+    # 로고는 남색(어둡게 크림) — 빨강은 오류에만(2026-11-28 사용자 결정)
+    assert "#C73E31" not in css and light["--brand"] == "#24304A" and dark["--brand"] == "#F3EEE3"
     assert _ratio(light["--brand"], light["--paper"]) >= 3 and _ratio(dark["--brand"], dark["--paper"]) >= 3  # 그림 대비 3:1
     # 글자 4.5:1 — 역할 글자색은 바탕·종이·옅은 바탕 위에서, 채움 위 글자는 채움 위에서(밝게·어둡게 둘 다)
     for name, v in (("light", light), ("dark", dark)):
@@ -3574,15 +3578,16 @@ def test_post_colors_are_assigned_by_role():
         for role in ("ask", "err", "ok"):
             assert ratio(v.get(f"--on-{role}", "#FFFFFF"), f"--{role}-fill") >= 4.5, (name, role)
         assert ratio("--on-warn", "--warn-fill") >= 4.5 and ratio("--on-pri", "--pri") >= 4.5, name
-    # 버튼 말씨: 남색 선 + 아래 단단한 그림자, 승인(초록)·위험(빨강)은 역할 속성으로만
-    assert "border: var(--line-w-2) solid var(--btn-edge); background: var(--btn-face); color: var(--text); box-shadow: var(--sh-btn);" in css
-    assert '.pill[data-color-role="ok"] { border-color: var(--ok-fill); background: var(--ok-fill);' in css and '.pill[data-color-role="err"] { border-color: var(--err-fill); background: var(--err-fill);' in css
+    # 버튼 말씨: 1.5px 선 하나(그림자 없음, R5). 승인(초록)·위험(빨강)은 역할 속성으로만
+    assert "border: 1.5px solid var(--bd); background: var(--btn-face); color: var(--text);" in css and "box-shadow: 0 2px 0 var(--btn-drop)" not in css
+    assert ':root[data-theme="post"]:root[data-theme="post"] .pill[data-color-role="ok"] { border-color: var(--ok-fill); background: var(--ok-fill);' in css
+    assert ':root[data-theme="post"]:root[data-theme="post"] .pill[data-color-role="err"] {' in css and 'border-color: var(--err-fill); background: var(--err-fill);' in css
     assert ':root[data-theme="post"] :focus-visible { outline: var(--line-w-2) solid var(--c-focus, var(--focus)); outline-offset: 2px; }' in css
     # 답을 기다리는 표시는 알림(파랑), 그 안에서 승인·계획은 경고, PR 검사 실패는 오류
     assert ".po-st-turn { background: var(--ask-fill); color: var(--on-ask); }" in css and '.po-st-turn[data-color-role="warn"] { background: var(--warn-fill);' in css and '.po-st-turn[data-color-role="err"] { background: var(--err-fill);' in css
     assert ".po-stc-err { color: var(--err); }" in css and "background: var(--ask-fill)" in css.split(".prail-badge {", 1)[1].split("}", 1)[0]
-    # 도장·결재란: 승인/성공 = 초록(전에는 강조색 빨강)
-    assert "border: 4px double var(--ok-line); color: var(--ok);" in css and "border: var(--line-w) solid var(--ok-fill);" in css
+    # 도장: 승인/성공 = 초록(전에는 강조색 빨강). 결재란 끝난 칸은 도장 대신 끝남 아이콘(초록 채움, studio 디자인 3 R13)
+    assert "border: 4px double var(--ok-line); color: var(--ok);" in css and ".sti-done { fill: var(--ok-fill); }" in css and ".po-kyul .done em::after" not in css
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     assert "'data-color-role': N.allowRole(r)" in app and "'data-color-role': verbs[0] === '이번만 지우기' ? 'err' : 'ok'" in app and "'data-color-role': 'ok' }, disabled: busy, text: '이 계획대로 진행하기'" in app
     assert "function turnTone(s)" in app and "turnTone: turnTone" in app
@@ -3612,7 +3617,8 @@ def test_post_notice_bubble_is_a_button_colored_by_kind():
         assert f'.rail-ring.turn[data-color-role="{tone}"]::after {{ background: var(--{tone}-fill); }}' in css
         assert f'.po-ml-turn[data-color-role="{tone}"] small {{ color: var(--{tone}); }}' in css
         assert f'.eb.po-eb[data-state][data-color-role="{tone}"] {{ color: var(--{tone}); }}' in css
-    assert '.nb-dot[data-color-role="info"] { --bub-dot: var(--ask-fill);' in css and ".ptop-vdot" in css and '.nb-eb[data-color-role="info"] { --nb-tone: var(--ask);' in css  # 새 판 = 새 소식(파랑)으로 한 가지
+    assert ".nb-dot { top: var(--s-1); right: var(--s-1);" in css and "background: var(--text); color: var(--on-pri);" in css  # 숫자 원은 종류와 묶지 않은 한 색(R9). 4px 는 --s-1
+    assert ".ptop-vdot" in css and '.nb-eb[data-color-role="info"] { --nb-tone: var(--ask);' in css  # 새 판 = 새 소식(파랑)으로 한 가지
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     host = app[app.index("function noticeHost()"):app.index("function limitEl()")]
     assert "class: 'nb-ic'" in host and "class: 'nb-kind', text: it.word" in host and "class: 'nb-line', text: it.text" in host and "icon('chev', 14)" in host
@@ -3945,12 +3951,16 @@ def test_post_home_B_session_chips_whats_new_and_pr_poll_and_letter_avatar():
     js = (STATIC / "theme-post.js").read_text(encoding="utf-8")
     assert "if (size === 'sm') return letterAvatar(opts.name);" in js and "po-av-letter" in js
     assert "Intl.Segmenter" in js and "letterOf: letterOf" in js and "po-ava" not in home  # 국기·가족 이모지·제로폭 시작 제목도 한 글자. 홈 「내 세션」 도 같은 avatar() 를 쓴다(따로 만든 글자 칸 .po-ava 는 없앴다)
-    assert "title: 'PR #' + s.flowPr.number + ' 의 자동 검사가 실패했어요'" in home
+    assert "stChip('turn', 'err', '고쳐야 함', 'PR #' + s.flowPr.number + ' 의 자동 검사가 실패했어요')" in home
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
     logic = (STATIC / "flow-logic.js").read_text(encoding="utf-8")
     assert ".po-rest > .wn-slot:empty { display: none; }" in css and ".po-stc-err { width: 150px;" in css.replace(".po-mine .po-stc-err", ".po-stc-err")  # 빈 새 소식 칸 간격·오류 칩 줄바꿈
-    m = re.search(r'\.po-si \.ring\.unk\[title="([^"]+)"\] \{ visibility: hidden; \}', css)  # 2회차: 자리는 남긴다(제목 줄 정렬)
-    assert m and f"title: '{m.group(1)}'" in logic  # CSS 가 가리키는 문구가 memoryOf 의 unknown title 과 같아야 한다
+    # 기억은 16px 링 + 숫자(R16~R18, R-RING-1). 토큰 수만 알면 「기억 3만」 글자, 모르면 아무것도 그리지 않는다(점선 ? 링 없음)
+    assert ".po-ctx-ring { display: block; flex: none; width: 16px; height: 16px; }" in css and ".po-ctx.hot .po-ctx-ar { stroke: var(--c-danger-line); }" in css and ".po-si .ring" not in css
+    app = (STATIC / "app.js").read_text(encoding="utf-8")
+    mem = app[app.index("function memRing"):app.index("var sideMode")]
+    assert "window.BHPostScene.ctx(m)" in mem and "function memoryOf" in logic
+    assert "function ctx(m)" in js and "'po-ctx-ring'" in js and "'기억 ' + m.pct + '%'" in js and "Math.round(m.tokens / 10000) + '만'" in js
 
 
 def test_post_verify_B2_memo_count_teams_and_session_fixes():
@@ -3984,9 +3994,8 @@ def test_post_verify_B2_memo_count_teams_and_session_fixes():
     assert "sp.style.animationDelay = -gone + 'ms'" in sess
     assert "function notMine()" in app and "'여기서 답하지 않은 질문'" in app and "if (away) line = resultOf().title;" in app
     assert ':root[data-theme="post"] .qopt { border-radius: var(--r-lg); }' in css
-    # 새 작업: 막힌 까닭이 있는 칸으로 화면을 옮기고(좁은 폭에서 오류가 화면 밖), 고급 설정이 닫혀 있으면 연다. select 화살표는 반복·자리까지 함께
+    # 새 작업: 막힌 까닭이 있는 칸으로 화면을 옮기고(좁은 폭에서 오류가 화면 밖), 고급 설정이 닫혀 있으면 연다
     assert "function showBlock(sel)" in app and "if (isPostTheme()) advOpen = true; draw(); showBlock('#model-custom');" in app and "showBlock('[data-folder-toggle]')" in app
-    assert ':root[data-theme="post"] select.input, :root[data-theme="post"] .light select.input { background-repeat: no-repeat;' in css
     assert "background-color: var(--field); color: var(--text); border-radius: var(--r-md); }" in css and ".folder-pick .folder-opt .pn small.mono { display: -webkit-box;" in css and "title: isPostTheme() ? f.path : null" in app
     assert "attrs['aria-label'] = '계정 사용 한도: ' + lv.chips.map" in app and "(상태줄의 쓴 비율로 판단)" in app  # 칩 풀이·묶음 이름도 같은 판정
     assert "var a = calmList.querySelectorAll('a')[CALM_MAX]; if (a) a.focus();" in home  # 더 보기를 누르면 새로 보인 첫 줄로 포커스
@@ -4118,7 +4127,7 @@ def test_post_project_scope_only_in_post_and_feeds_every_count():
     assert "var arr = scopedSessions();" in app  # 사이드 목록·장면(sceneList)·레일
     assert "sessions: { values: scopedSessions }, requests: requests," in app and "sessions: scopedSessions, turnTone: turnTone, loaded:" in app  # 홈·산출물, 파이프라인
     assert "if (loadedOnce) notifyInProject(prev, m);" in app and "if (inProject(m)) notifyChange(prev, m);" in app  # 판정 전 폴더 알림은 판정 뒤에(J11)
-    assert "if (isPostTheme() && startCwd) setProject({ path: startCwd });" in app and "class: 'ptop-pick'" in app
+    assert "if (isPostTheme() && startCwd) setProject({ path: startCwd });" in app and "comboBox({ id: 'project'" in app  # 고르기 칸은 ui.js 의 ComboBox(직접 그린 칸, native select 는 값의 원천)
     assert "kit.projectTag ? kit.projectTag(s) : null" in (STATIC / "post-home.js").read_text(encoding="utf-8")
     assert ':root[data-theme="post"] .po-ptag {' in (STATIC / "theme-post.css").read_text(encoding="utf-8")
 
@@ -4183,7 +4192,7 @@ def test_post_sweep_design_fixes_css():
     assert ':root[data-theme="post"] .comp { position: relative; }' in css and ':root[data-theme="post"] .comp .assist-wrap { position: static; }' in css
     # 설정 계정 한도 확인의 「바꾸기」는 주 단추, 홈 검토 요청 칸의 PR 링크는 밑줄
     assert "legacy: 'pill', attrs: { 'data-limits-confirm-yes': '1' }" in app
-    yes = re.search(r"([^{}]*\.pill\[data-limits-confirm-yes\] \{)\s*border-color: var\(--pri\); background: var\(--pri\); color: var\(--on-pri\);", css)
+    yes = re.search(r"([^{}]*\.pill\[data-limits-confirm-yes\],[^{}]*\{)\s*border-color: var\(--pri\); background: var\(--pri\); color: var\(--on-pri\);", css)
     assert yes and ".pill.dark" in yes.group(1)  # 주 단추(.pill.dark)와 같은 규칙에 묶여 있다(역할 색: 주 = 남색)
     assert ':root[data-theme="post"] .po-prslot a.lm, :root[data-theme="post"] .approvals a.lm { color: var(--lightink); text-decoration: underline; text-underline-offset: 3px; }' in css
     # 홈 새 소식은 아래 칸 한 줄을 다 쓰고 300px 단으로 흐른다(좁은 칸 하나에 700px 넘게 서지 않게)
@@ -4238,17 +4247,19 @@ def test_post_turn_text_follows_flow_step():
 
 
 def test_post_mcp_error_readable_on_yellow_banner_in_dark():
-    # 6회차 실화면: 어두운 모드에서 노란 MCP 띠 안 실패 문구가 밝은 --attn(#F2B24C)이라 바탕과 같은 색이었다. Post 전용 CSS 라 원문 확인
+    # 6회차 실화면: 어두운 모드에서 노란 MCP 띠 안 실패 문구가 바탕과 같은 색이었다. studio 디자인 3 R8 · R10 부터 띠는 진한 노랑 채움이 아니라
+    # 옅은 노랑 바탕 + 보통 글자이고, 띠 안 실패 문구는 다른 경고 글자와 같은 --c-warning-fg 하나다(띠 전용 글자색 없음). Post 전용 CSS 라 원문 확인
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
-    assert re.search(r':root\[data-theme="post"\] \.banner, :root\[data-theme="post"\] \.tag,[^{}]*\{ background: var\(--warn-fill\); color: var\(--on-warn\); \}', css)  # 띠는 두 모드 모두 밝은 노랑 + 남색 글자(경고) — 한 규칙 안에서
-    assert "--warn-fill" not in css.split('[data-mode="dark"] {', 1)[1].split("}", 1)[0]  # 어두운 모드도 같은 노랑 채움
-    m = re.search(r':root\[data-theme="post"\] \.banner \.mcp-err \{ color: var\((--c-[\w-]+)\); \}', css)
-    tokens = (STATIC / "tokens.css").read_text(encoding="utf-8").split('[data-mode="dark"]', 1)[0]  # 밝은 모드 값
-    fill = re.search(r"--c-warning-fill: (#[0-9A-Fa-f]{6});", tokens).group(1)
-    ink = m and re.search(re.escape(m.group(1)) + r": (#[0-9A-Fa-f]{6});", tokens).group(1)
-    assert m and _ratio(ink, fill) >= 4.5, (m and m.group(1), fill)  # 노랑 위 글자 4.5:1(전 값 #9A5400 은 4.1 이었다). 역할 토큰은 두 모드 다 같은 값이어야 한다
-    assert re.search(re.escape(m.group(1)) + r": " + re.escape(ink) + r";", (STATIC / "tokens.css").read_text(encoding="utf-8").split('[data-mode="dark"]', 1)[1])
-    assert css.index(':root[data-theme="post"] .banner .mcp-err {') > css.index(':root[data-theme="post"] .mcp-err { color: var(--attn); }')
+    assert ':root[data-theme="post"] .banner { border-radius: var(--r-md); background: var(--warn-bg); color: var(--text); }' in css
+    assert not re.search(r'\.banner,[^{}]*\{ background: var\(--warn-fill\)', css) and ".banner .mcp-err" not in css
+    assert ':root[data-theme="post"] .mcp-err { color: var(--attn); }' in css and "--attn: var(--warn);" in css and "--warn: var(--c-warning-fg);" in css
+    assert ':root[data-theme="post"] .folder-notice { border: var(--line-w) solid var(--warn-line); background: var(--warn-bg); color: var(--text); }' in css
+    tokens = (STATIC / "tokens.css").read_text(encoding="utf-8")
+    for block in tokens.split('[data-mode="dark"]', 1):
+        val = lambda k: re.search(re.escape(k) + r": (#[0-9A-Fa-f]{6});", block).group(1)
+        soft = val("--c-warning-soft")
+        assert _ratio(val("--c-warning-fg"), soft) >= 4.5 and _ratio(val("--c-text"), soft) >= 4.5, soft  # 띠 안 글자 4.5:1(밝게 · 어둡게)
+        assert _ratio(val("--c-warning-line"), soft) >= 3, soft  # 띠 선 3:1
 
 
 _POST_PR_SUBJECT_NODE = r"""
@@ -4436,7 +4447,7 @@ def test_cozy_office_display_name():
     assert "name: 'Post'" not in theme and "THEME_KEY = 'bh-theme'" in theme
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     assert "'파이프라인은 Cozy Office 테마에서 보여요', '설정에서 테마를 Cozy Office 로 바꾸면" in app
-    assert "장면 그림은 낮 모습 그대로 두고" in app and "낮 우체국" not in app
+    assert "테마 기본은 밝게예요. 어둡게를 고르면 사무실 장면도 밤 모습으로 바뀌어요." in app and "낮 모습 그대로" not in app and "낮 우체국" not in app
     assert "themeNow === 'post'" in app and "data-theme-opt" in app  # 내부 id 는 그대로
     assert "ptop-theme" not in app  # 위쪽 줄 테마 단추는 없다(설정에서 고른다)
     guide = (ROOT / "docs" / "guide" / "harness-guide.html").read_text(encoding="utf-8")
@@ -4528,6 +4539,57 @@ process.stdout.write(JSON.stringify(out));
 """
 
 
+_CTX_NODE = r"""
+const path = require('path');
+const dir = process.argv[1];
+function mkEl(tag) {
+  const e = { tagName: String(tag).toUpperCase(), className: '', attrs: {}, children: [], textContent: '',
+    setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+    appendChild(c) { this.children.push(c); return c; } };
+  return e;
+}
+global.document = { createElement: mkEl, createElementNS: (ns, tag) => mkEl(tag) };
+global.window = { BHPostLogic: require(path.join(dir, 'post-logic.js')) };
+require(path.join(dir, 'theme-post.js'));
+const ctx = window.BHPostScene.ctx;
+function dump(e) {
+  if (!e) return null;
+  const svg = e.children.find((c) => c.tagName === 'SVG'), num = e.children.find((c) => c.className === 'po-ctx-n');
+  return { cls: e.className, role: e.attrs.role || '', aria: e.attrs['aria-label'] || '', text: e.textContent,
+    svg: svg ? { cls: svg.attrs['class'], vb: svg.attrs.viewBox, w: svg.attrs.width, h: svg.attrs.height, hidden: svg.attrs['aria-hidden'],
+      circles: svg.children.map((c) => ({ cls: c.attrs['class'], sa: c.attrs['stroke-dasharray'] || '', tf: c.attrs.transform || '' })) } : null,
+    num: num ? num.textContent : null };
+}
+const out = {};
+out.none = dump(ctx(null));
+out.unknown = dump(ctx({ kind: 'unknown', title: 'T' }));
+out.tokens = dump(ctx({ kind: 'tokens', tokens: 30000, title: 'T' }));
+out.small = dump(ctx({ kind: 'tokens', tokens: 9999, title: 'T' }));
+out.pct = dump(ctx({ kind: 'pct', pct: 31, tokens: 310000, level: '', title: 'T' }));
+out.warn = dump(ctx({ kind: 'pct', pct: 85, level: 'warn', title: 'T' }));
+out.hot = dump(ctx({ kind: 'pct', pct: 92, level: 'hot', title: 'T' }));
+out.zero = dump(ctx({ kind: 'pct', pct: 0, level: '', title: 'T' }));
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+@pytest.mark.skipif(not NODE, reason="node 없음")
+def test_context_ring_builder_speaks_percent_or_tokens():
+    """R-RING-1: % 를 알면 16px 링 + 숫자, 토큰 수만 알면 「기억 3만」 글자, 모르면 그리지 않는다."""
+    r = subprocess.run([NODE, "-e", _CTX_NODE, str(STATIC)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    assert out["none"] is None and out["unknown"] is None
+    assert out["tokens"] == {"cls": "po-ctx", "role": "img", "aria": "기억 3만", "text": "기억 3만", "svg": None, "num": None}
+    assert out["small"]["text"] == "기억 <1만" and out["small"]["svg"] is None
+    assert out["pct"] == {"cls": "po-ctx", "role": "img", "aria": "기억 31%", "text": "",
+        "svg": {"cls": "po-ctx-ring", "vb": "0 0 16 16", "w": "16", "h": "16", "hidden": "true",
+                "circles": [{"cls": "po-ctx-tr", "sa": "", "tf": ""}, {"cls": "po-ctx-ar", "sa": "12.7 40.8", "tf": "rotate(-90 8 8)"}]},
+        "num": "31%"}
+    assert out["warn"]["cls"] == "po-ctx warn" and out["hot"]["cls"] == "po-ctx hot"
+    assert len(out["zero"]["svg"]["circles"]) == 1  # 0% 는 찬 고리를 그리지 않는다
+
+
 @pytest.mark.skipif(not NODE, reason="node 없음")
 def test_cozy_portraits_are_the_scene_person():
     # 2026-11-19 합류 2: 세션을 나타내는 사람 그림은 어느 화면에서든 사무실 장면의 그 사람(BHOfficeScene.portrait). 기록 docs/status/2026-11-19-cozy-office-portraits.md
@@ -4572,6 +4634,26 @@ def test_cozy_portraits_are_the_scene_person():
     assert "PS.avatar(s.id, st, { size: 'sm', name: name })" in home and "PS.avatar(s.id, s.state, { size: 'sm', name: name })" in home and "PS.avatar(s.id, st)" in home  # 내 세션 · 차분 목록 · 덱 카드
 
 
+def test_post_avatar_cells_use_av_tokens_for_dark_mode():
+    # 2026-11-26 사용자 판정 「사람 칸 어둡게 값: 어두운 남색 유지」 를 지키는 단언
+    lines = (STATIC / "theme-post.css").read_text(encoding="utf-8").splitlines()
+    for sel, bg, edge in (
+        (".po-av {", "--av-bg", "--av-edge"),
+        (".po-av-turn {", "--av-turn-bg", "--av-turn-edge"),
+        (".po-av-blocked {", "--av-blocked-bg", "--av-blocked-edge"),
+        (".po-av-done {", "--av-done-bg", "--av-done-edge"),
+        (".po-clerk span {", "--av-bg", "--av-edge"),
+        (".po-clerk span.po-av-turn {", "--av-turn-bg", "--av-turn-edge"),
+    ):
+        head = ':root[data-theme="post"] ' + sel
+        found = [l for l in lines if l.startswith(head)]
+        assert len(found) == 1, head
+        assert f"var({bg})" in found[0] and f"var({edge})" in found[0], found[0]
+        assert not re.search(r"#[0-9A-Fa-f]{3,8}", found[0]), found[0]
+    dark = (STATIC / "tokens.css").read_text(encoding="utf-8").split('[data-mode="dark"]', 1)[1]
+    assert "--av-bg: #3A4459" in dark
+
+
 def test_cozy_diorama_bundle_wired_to_memo():
     # 2026-11-19 합류 1: 코드로 그린 디오라마 번들(BHOfficeScene version 2)을 오늘 화면 메모에 연결. 기록 docs/status/2026-11-19-cozy-office-merge.md
     bundle = (STATIC / "post" / "office" / "office-post.js").read_text(encoding="utf-8")
@@ -4580,7 +4662,7 @@ def test_cozy_diorama_bundle_wired_to_memo():
         assert need in bundle, need
     for old in ("bh-office-tools", "data-office-live", "ot-bubble", "Office layout", "hello, team"):
         assert old not in bundle, old  # 옛 라인아트 장면의 부품·영어 그림 이름(V4)
-    assert "var(--of-ask" in bundle and "#C73E31" not in bundle  # 「?」 말풍선·숫자 배지는 알림 파랑(역할 색) — 빨강이 아니다
+    assert "var(--of-ask" in bundle and bundle.count("#C73E31") == 0 and "--of-pri: #24304A" in bundle and "--of-pri: #F3EEE3" in bundle  # 「?」 말풍선·숫자 배지는 알림 파랑(역할 색). 주 버튼은 남색(밝게 #24304A·어둡게 #F3EEE3, 2026-11-28 사용자 결정)
     for bad in ("eval(", "new Function", "import(", "innerHTML"):
         assert bad not in bundle
     assert set(re.findall(r"https?://[^\s\"'`)]+", bundle)) == {"http://www.w3.org/2000/svg"}
@@ -4817,7 +4899,7 @@ def test_cozy_office_design_g1_to_g10(tmp_path):
     assert ".po-clerk img { position: absolute; left: 50%; top: calc(-1 * calc(var(--s-8) + var(--s-1))); width: 104px;" in css and ".po-clerk.is-ask img { top: calc(-1 * var(--s-6)); }" in css
     assert ".po-av.is-kid img { width: 127px; top: calc(-1 * calc(var(--s-16) + var(--s-4))); }" in css and "(who === 'kid' ? ' is-kid' : '')" in (STATIC / "theme-post.js").read_text(encoding="utf-8")
     # G2: 좁은 폭 위쪽 줄은 화면마다 같은 자리(프로젝트 + 테마 / 한도 · 판 · 알림)
-    assert "#app > .top > .ptop-proj { flex: 1 1 100%; }" in css and "ptop-theme" not in css and "class: 'ptop-theme'" not in app  # 테마는 설정에서만 고른다  # 순서는 DOM 그대로(Tab 순서)
+    assert "#app > .top > .ptop-proj { flex: 1 1 100%; }" in css and "#app > .top > .ptop-gear { margin-left: auto; }" in css and ".ptop-gear { order" not in css  # 순서는 DOM 그대로(Tab 순서), 톱니가 이 줄 끝(R8)
     # G3: 요청 수와 시각은 한 묶음, 좁은 폭 카드 머리는 격자(열기는 둘째 줄)
     assert ".po-dc-h { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; }" in css and ".po-dc-wait + .po-dc-wait" not in css
     # G4: 단계 칸은 짧은 이름(전체 이름은 title), 칸은 열 맞춘 격자
@@ -4997,7 +5079,7 @@ def test_cozy_summary_one_place():
         assert gone not in home, gone
     assert ".po-lede" not in css and ".po-legend" not in css and ".nb-more" not in css
     # 숫자 카드 줄에만 있던 정보는 자리를 옮겼다: 이번 주 산출물 → 최근 산출물 칸, 팀 기록 → 아래 칸들 옆
-    assert "HK.recentCard(recent, showWeek);" in home and "'이번 주에 ' + n + '개 뽑았어요'" in home and "h('div', { class: 'po-tiles po-tb' }, stats.tbTile)" in home
+    assert "HK.recentCard(recentBody, showWeek);" in home and "recentBody.appendChild" in home and "'이번 주에 ' + n + '개 뽑았어요'" in home and "h('div', { class: 'po-tiles po-tb' }, stats.tbTile)" in home  # 「보기」 단추가 다시 그리는 칸 밖에 남는다
     assert "fixBox, recent, prSlot, tbSlot, slots.whatsSlot" in home
     assert "'끝난 세션 ' + ended + '개도 같이 보여요'" in home  # 내 세션 목록이 장면 머리 수보다 긴 까닭만 말한다
     # 왼쪽 메뉴 「오늘」 은 숫자 없는 점(오늘 화면에서는 없음), 뜻은 aria-label·title 글로. 알림 수는 알림 단추 한 곳, 말풍선에 +N 없음
@@ -5049,3 +5131,164 @@ console.log('ok');
     home = (STATIC / "post-home.js").read_text(encoding="utf-8")
     # 도장만 남은 카드(이미 처리됨)는 순서에 넣지 않고 끝에: 맨 위 카드는 늘 장면이 스스로 고르는 사람
     assert "left = all.filter(function (it) { return it.kind === 'turn' && !it.n; });" in home
+
+
+# ---- #1087 병합 의도 대조 2회차: 병합에서 빠지거나 두 쪽 고침이 겹쳐 깨졌던 자리 ----
+
+
+def _post_css() -> str:
+    return (STATIC / "theme-post.css").read_text(encoding="utf-8")
+
+
+def test_post_brief_placeholder_rule_is_valid_after_merge():
+    css = _post_css()
+    # 병합이 `#brief: :placeholder` 로 깨뜨려 규칙 전체가 버려졌다. 선택자 안 「: :」 는 어디에도 없어야 한다
+    assert ':root[data-theme="post"] .po-launch #brief::placeholder { color: var(--c-neutral-fg-muted); }' in css
+    assert ": :" not in css
+
+
+def test_post_n3_steps_grid_stays_in_narrow_container():
+    css = _post_css()
+    start = css.index('@container shell (max-width: 768px) {  /* 처음 화면 "이렇게 써" 세 단계')
+    block = css[start:css.index("\n}", start)]
+    assert ':root[data-theme="post"] .n3 { display: grid; grid-template-columns: 20px minmax(0, 1fr);' in block  # main 의 좁은 폭 격자(병합에서 빠졌다)
+
+
+def test_post_settings_box_keeps_main_layout():
+    css = _post_css()
+    # 우리 쪽 `.more` 일괄 여백이 설정 화면 접기 칸만 16px 밀었다(사용자 의도: 설정 화면은 main 이 고친 것)
+    assert ':root[data-theme="post"]:root[data-theme="post"] .setbox .more { padding-left: 0; padding-right: 0; }' in css
+    # v3 고르기 블록이 main 의 설정 부품(라디오 · 테마 카드 · 토글 줄)을 덮지 않는다(토글 줄 상자 · 고른 칸 600 이 겹쳐 생겼다)
+    assert not re.search(r'^:root\[data-theme="post"\](?:\[data-mode="dark"\])?:root\[data-theme="post"\](?:\[data-mode="dark"\])? \.(?:radio|swrow|theme-card)\b', css, re.M)
+
+
+def test_post_notice_line_text_has_no_underline():
+    css = _post_css()
+    # v4 5절: 알림 줄의 내용 글에는 밑줄을 두지 않는다
+    assert not re.search(r'\.nb-line[^{}]*\{[^}]*text-decoration:\s*underline', css)
+
+
+def test_post_deck_collapsed_card_opens_by_row_not_button():
+    home = (STATIC / "post-home.js").read_text(encoding="utf-8")
+    blk = home[home.index("var hd = h('div', { class: 'po-dc-h' }"):home.index("deckSlot.appendChild")]
+    # main 8c8aa89(사용자 2026-11-19): 접힌 카드는 「열기」 단추 대신 줄 전체를 누른다(Enter · Space 도)
+    assert "role: 'button'" in blk and "onKeydown" in blk and "pickTop(it.id)" in blk
+    assert "'열기'" not in blk and "UI.Button" not in blk
+
+
+# ---------------------------------------------------------------- 2026-11-28 studio 최종 검사(규칙 3 · 6 · 12, 쓰지 않게 된 v5 토큰)
+def _between(text: str, start: str, end: str) -> str:
+    return text[text.index(start):text.index(end)]
+
+
+def _css_rule(css: str, selector: str) -> str:
+    i = css.index(selector)
+    return css[i:css.index("}", i) + 1]
+
+
+def test_final_check_header_gear_is_icon_button():
+    app = (STATIC / "app.js").read_text(encoding="utf-8")
+    ui = (STATIC / "ui.js").read_text(encoding="utf-8")
+    head = _between(app, "function renderPostHead", "function renderPostRail")
+    assert "IconButton({ icon: 'gear', label: '설정', size: 40, legacy: 'ptop-gear', href: '/settings'" in head
+    assert "link('/settings', { class: 'ptop-gear" not in head
+    rail = _between(app, "function renderPostRail(d)", "function syncPostFrame(d)")
+    assert "'/settings'" not in rail and "prail-sp" not in rail
+    meanings = ui[ui.index("var ICON_MEANINGS = {"):].split("};", 1)[0]
+    assert "settings:" not in meanings and "gear: ['설정 열기', '설정']" in meanings
+    body = _between(ui, "function iconButton", "/* ---------- 배치")
+    assert "o.href ? h('a'" in body
+
+
+def test_final_check_office_scene_button_40():
+    office = (STATIC / "post" / "office" / "office-post.js").read_text(encoding="utf-8")
+    assert "height: 38px" not in office
+    assert "height: 40px" in _css_rule(office, ".bh-office .of-btn {")
+    assert "height: 40px" in _css_rule(office, ".bh-office.is-narrow .of-btn {")
+
+
+def test_final_check_unused_v5_tokens_gone():
+    tokens = (STATIC / "tokens.css").read_text(encoding="utf-8")
+    assert "--ask-hover" not in tokens and "--warn-hover" not in tokens and "--warn-band-ink" not in tokens
+
+
+def test_final_check_usage_word_memory():
+    home = (STATIC / "post-home.js").read_text(encoding="utf-8")
+    js = (STATIC / "theme-post.js").read_text(encoding="utf-8")
+    assert "PS.ctx(m)" in home  # 사용량 표시는 theme-post.js 의 링 하나가 그린다(R-RING-1)
+    assert "'기억 ' + m.pct + '%'" in js and "'컨텍스트 ' + m.text" not in home
+
+
+def test_post_status_icons_are_drawn_shapes_from_one_table():
+    """studio 디자인 3 R13 · R25: 상태 표시는 글자 기호(✓ ✕ ? !)가 아니라 한 표(post-logic.js ICON)의 그린 모양이고, 범례 · 세션 목록 · 머리 줄 · 단계 표 · 파이프라인이 같은 배지 함수를 쓴다."""
+    out = json.loads(subprocess.run(["node", "-e", r"""
+const P = require(process.argv[1]);
+const kinds = ['turn', 'blocked', 'unk', 'run', 'wait', 'done', 'idle', 'skipped'];
+console.log(JSON.stringify({
+  icon: kinds.map(k => P.iconOf(k, null)), warn: P.iconOf('turn', 'warn'), err: P.iconOf('turn', 'err'),
+  glyph: kinds.map(k => P.glyphOf(k, null)), warnGlyph: P.glyphOf('turn', 'warn'), shapes: Object.keys(P.ICON).sort(), legacy: P.GLYPH,
+}));
+""", str(STATIC / "post-logic.js")], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert out["icon"] == ["turn", "blocked", "unk", "run", "", "done", "", "skipped"]
+    assert out["shapes"] == ["blocked", "done", "run", "skipped", "turn", "unk"]
+    assert out["err"] == "blocked" and out["warn"] == ""  # 오류 쪽 내 차례는 막힘과 같은 그림, 경고 쪽은 그림이 정해지지 않아 ⚠ 글자 그대로
+    assert out["glyph"] == ["", "", "", "", "…", "", "", ""] and out["warnGlyph"] == "⚠︎"  # 승인 기다림 … · 쉬는 중(기호 없음)은 지금 모양
+    assert out["legacy"] == {"turn": "!", "blocked": "✕", "unk": "?", "done": "✓", "wait": "…"}  # 옛 라인아트 장면의 사람 표지(theme-post.js drawPeople)는 범위 밖이라 글자 그대로
+    js = (STATIC / "theme-post.js").read_text(encoding="utf-8")
+    assert "PL.ICON[ic].forEach" in js and "badge: badge, ctx: ctx }" in js
+    home = (STATIC / "post-home.js").read_text(encoding="utf-8")
+    app = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert "function stMark(kind, tone) { return PS.badge(kind, tone || null); }" in home
+    assert "PS.badge(state, state === 'turn' ? turnTone(s) || null : null)" in app and "window.BHPostScene.badge(stt," in app and "window.BHPostScene.badge(kind, open && !isQ ? 'warn' : null)" in app
+    assert "window.BHPostScene.badge(g, pl ? null : tone)" in (STATIC / "post-pipeline.js").read_text(encoding="utf-8")
+    assert "window.BHPostScene.badge(kind)" in (STATIC / "flow-ui.js").read_text(encoding="utf-8")
+    for f in ("post-home.js", "app.js", "post-pipeline.js", "flow-ui.js"):
+        assert "glyphOf(" not in (STATIC / f).read_text(encoding="utf-8"), f
+    # 단계 표: 칸마다 아이콘 하나, 지금 칸은 세션이 막힘 · 확인 못 함이면 그 아이콘(색 바탕 없음)이고 읽기 이름에 붙는다(R15). 도장 · 가로줄은 없다
+    assert "var KYUL_NOW = { unk: ['unk', 'unk', ' · 확인 못 함'], blocked: ['is-blocked', 'blocked', ' · 막힘'] };" in home and "kyul(x.steps, st)" in home
+    css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
+    assert "grid-template-rows: 18px 28px;" in css and ".po-kyul .now, :root[data-theme=\"post\"] .po-kyul .now small { background: var(--pri-soft); }" in css
+    assert "em::after" not in css.split(".po-kyul", 1)[1].split("/* 상태 칩", 1)[0]
+    assert "붉은 도장" not in home
+    # 「내 세션」 줄은 4열 격자(R14): 아바타 28px · 글 · 단계 표 · 상태 칸 100px
+    assert ".po-mine .po-ssa { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 100px; column-gap: var(--s-3); align-items: center; }" in css
+
+
+def test_post_memo_does_not_jitter_with_head_motion(tmp_path):
+    """사무실 장면 메모(말풍선)가 머리 동작에 떨리지 않는다. 사용자 녹화 `흔들림.mov`(60fps): 사람을 누른 뒤 메모가
+    4px 계단으로 미끄러지고, 멈춘 뒤에도 머리 동작마다 4px 씩 오갔다. 원인은 onFocus 가 좌표가 1px 바뀔 때마다
+    placeMemo 를 부르고 그 자리를 4 의 배수로 반올림한 것이다. 장면 좌표는 녹화 실측 모양(카메라 이동 5px/프레임, 머리 동작 ±3px)으로 만든다."""
+    if not shutil.which("node"):
+        pytest.skip("검사 못 함: node 가 없어 메모 따라가기 시험을 건너뜀(통과 아님)")
+    script = tmp_path / "memo_gate.js"
+    script.write_text(r"""
+const assert = require('assert');
+const P = require(process.argv[2]);
+const r = 21, bob = [0, 1, 2, 3, 2, 1, 0, -1, -2, -3, -2, -1];
+// 고치기 전 동작: 좌표가 올 때마다 자리를 다시 잡고 4 의 배수로 반올림 — 머리 동작만으로 메모 자리가 바뀐다
+const oldLeft = (x) => Math.round((x + r * 1.62) / 4) * 4;
+assert.ok(new Set(bob.map((d) => oldLeft(300 + d))).size > 1, '고치기 전 재현: 머리 동작에 메모 자리가 바뀌어야 한다');
+// 카메라 이동(5px/프레임): 매 프레임 따라가고, 자리는 머리 좌표 그대로(계단 없음)
+let g = null, t = 0, placed = [];
+for (let i = 0; i < 40; i++) { t += 16; const f = { id: 'a', x: 100 + i * 5, y: 200, r }; const o = P.memoGate(g, f, t); g = o.gate; if (o.place) placed.push(g.ax); }
+// 움직이기 시작한 첫 한 걸음(5px)은 머리 동작과 구별하지 못해 건너뛰고, 그 뒤로는 매 프레임 5px 씩(4px 계단 없음)
+assert.ok(placed.length >= 38, String(placed.length));
+assert.deepStrictEqual(placed.slice(2).map((x, i) => x - placed[i + 1]), Array(placed.length - 2).fill(5));
+// 카메라가 멈추고 0.3초가 지나면 머리 동작(±3px)으로는 메모를 옮기지 않는다
+t += 400; let moved = 0;
+for (let k = 0; k < 5; k++) for (const d of bob) { t += 16; const o = P.memoGate(g, { id: 'a', x: 295 + d, y: 200 + d, r }, t); g = o.gate; if (o.place) moved++; }
+assert.strictEqual(moved, 0, '머리 동작에 메모가 움직였다');
+assert.strictEqual(g.moving, false);  // 멈춘 자리는 4 의 배수로 다시 맞춘다(post-home placeMemo)
+// 끌기처럼 다시 크게 움직이면 바로 따라간다
+t += 16; assert.strictEqual(P.memoGate(g, { id: 'a', x: 320, y: 200, r }, t).place, true);
+// 다른 사람을 보면 첫 좌표에서 바로 자리를 잡는다
+assert.strictEqual(P.memoGate(g, { id: 'b', x: 321, y: 200, r }, t + 16).place, true);
+console.log('ok');
+""", encoding="utf-8")
+    out = subprocess.run(["node", str(script), str(STATIC / "post-logic.js")], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0 and out.stdout.strip() == "ok", out.stderr
+    home = (STATIC / "post-home.js").read_text(encoding="utf-8")
+    on = home[home.index("function onFocus(f)"):home.index("/* 다시 그린 뒤에도 장면이 보는 사람과 메모가 다르면")]
+    assert "PL.memoGate(memoGateSt, nf, Date.now())" in on and "if (move) placeMemo();" in on
+    place = home[home.index("function placeMemo()"):home.index("function pipWin()")]
+    assert "memoGateSt && memoGateSt.moving ? 1 : 4" in place  # 따라가는 동안은 1px 단위(4 의 배수로 맞추면 4px 계단으로 튄다), 멈춘 자리는 4 의 배수

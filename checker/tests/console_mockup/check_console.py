@@ -31,16 +31,22 @@ def _expect_js(ex: dict) -> str:
         json.dumps(ex["sel"]), json.dumps(ex["text"]))
 
 
-def check_screen(br, lib, screen: str, baseline: dict, builders: dict, shots: Path | None) -> tuple[list[str], list[str], dict]:
-    """한 화면을 만들어 두 너비로 대조한다. (실패 줄 목록, 측정 못 한 줄 목록, 너비별 측정값)을 돌려준다."""
+def _apply_mockup_theme(br, lib) -> None:
+    """시안은 Sauce 인데 콘솔 기본 테마가 6ac5f2d 부터 post 라서 재기 전에 테마를 걸어야 한다."""
+    br.goto(lib.BASE + "/zzz-theme")
+    br.evaluate("localStorage.setItem('bh-theme','sauce');localStorage.removeItem('bh-mode')")
+
+
+def measure_screen(br, lib, screen: str, builders: dict, shots: Path | None = None) -> tuple[dict, list[str]]:
+    """한 화면을 만들어 두 너비로 잰다. ({너비: 측정값}, 기능·글자 실패 줄)을 돌려준다."""
     cfg = SCREEN_CONFIG.get(screen, {})
     ov = {k: (dict(v) if v is not None else None) for k, v in cfg.get("elements", {}).items()}
-    cex = {**COLOR_EXCEPTIONS, **cfg.get("color_exceptions", {})}
     lib.start_server(first_run_done=not cfg.get("first_run"))  # 첫 화면(G-01~03)은 '시작하기를 아직 안 눌렀다' 로 띄운다
     api = lib.Api().login()
     path = builders[screen](api)
     br.set_cookie("harness_console", api.cookie, lib.BASE)
-    fails, unmeasured, got = [], [], {}
+    _apply_mockup_theme(br, lib)
+    expect_fails, got = [], {}
     sels = selectors("console", ov)
     for w in WIDTHS:
         br.set_viewport(w, 1000)
@@ -76,62 +82,118 @@ def check_screen(br, lib, screen: str, baseline: dict, builders: dict, shots: Pa
         got[w] = meas
         if shots:
             br.screenshot(shots / f"{screen}-{w}.png")
-        exp = borrow_later_mockup(baseline["screens"][screen]["widths"][str(w)], baseline["screens"], str(w), ov)
-        for d in screen_diffs(exp, meas, ov, cex):
-            (unmeasured if d.get("kind") == "unmeasured" else fails).append(fmt(screen, w, d))
         for ex in cfg.get("expect", []):
             if not br.evaluate(_expect_js(ex)):
-                fails.append(f"{screen} {w}px 기능·글자: '{ex['text']}' 가 {ex['sel']} 에 없음 - {ex.get('why', '')}")
+                expect_fails.append(f"{screen} {w}px 기능·글자: '{ex['text']}' 가 {ex['sel']} 에 없음 - {ex.get('why', '')}")
+    return got, expect_fails
+
+
+def check_screen(br, lib, screen: str, baseline: dict, builders: dict, shots: Path | None) -> tuple[list[str], list[str], dict]:
+    """한 화면을 만들어 두 너비로 대조한다. (실패 줄 목록, 측정 못 한 줄 목록, 너비별 측정값)을 돌려준다."""
+    cfg = SCREEN_CONFIG.get(screen, {})
+    ov = {k: (dict(v) if v is not None else None) for k, v in cfg.get("elements", {}).items()}
+    cex = {**COLOR_EXCEPTIONS, **cfg.get("color_exceptions", {})}
+    got, fails = measure_screen(br, lib, screen, builders, shots)
+    unmeasured = []
+    for w in WIDTHS:
+        exp = borrow_later_mockup(baseline["screens"][screen]["widths"][str(w)], baseline["screens"], str(w), ov)
+        for d in screen_diffs(exp, got[w], ov, cex):
+            (unmeasured if d.get("kind") == "unmeasured" else fails).append(fmt(screen, w, d))
     return fails, unmeasured, got
 
 
-def run(screens: list[str] | None, shots: Path | None = None) -> int:
+def check_all(screens: list[str] | None = None, shots: Path | None = None) -> dict:
+    """화면들을 만들어 시안과 대조한다.
+
+    돌려주는 값: {"results": {화면: {"fails": [...], "unmeasured": [...]}}, "exit": 종료 코드, "notice": 준비 실패·중간 오류 사유(없으면 None)}.
+    """
     from .fake_console import lib, screens as scr  # 시험 콘솔 도우미는 필요할 때만 불러온다
 
     if not BASELINE.exists():
-        print("검사 불능: baseline.json 이 없다. extract_baseline 으로 먼저 만든다.")
-        return 2
+        return {"results": {}, "exit": 2, "notice": "검사 불능: baseline.json 이 없다. extract_baseline 으로 먼저 만든다."}
     exe = find_browser()
     if not exe:
-        print("검사 불능: 헤드리스 브라우저(Chrome·Edge·Chromium)를 못 찾았다. CONSOLE_CHECK_BROWSER 로 실행 파일을 알려 줘.")
-        return 2
+        return {"results": {}, "exit": 2, "notice": "검사 불능: 헤드리스 브라우저(Chrome·Edge·Chromium)를 못 찾았다. CONSOLE_CHECK_BROWSER 로 실행 파일을 알려 줘."}
     baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
     todo = screens or sorted(scr.BUILDERS)
     unknown = [s for s in todo if s not in scr.BUILDERS or s not in baseline["screens"]]
     if unknown:
-        print(f"검사 불능: 상태 만들기나 기준이 없는 화면 {unknown}. 준비된 화면: {sorted(scr.BUILDERS)}")
-        return 2
+        return {"results": {}, "exit": 2, "notice": f"검사 불능: 상태 만들기나 기준이 없는 화면 {unknown}. 준비된 화면: {sorted(scr.BUILDERS)}"}
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
-    total, failed, unmeasured_screens, passed = 0, 0, 0, 0
+    results, notice = {}, None
     try:
         with Browser(exe) as br:
             for s in todo:
                 fails, unmeasured, _ = check_screen(br, lib, s, baseline, scr.BUILDERS, shots)
-                total += 1
-                if unmeasured:
-                    unmeasured_screens += 1
-                    print(f"[검사 불능] {s} - 못 잰 항목 {len(unmeasured)}건(통과도 위반도 아님)")
-                    for line in unmeasured:
-                        print("  " + line)
-                if fails:
-                    failed += 1
-                    print(f"[실패] {s} - 시안과 다른 곳 {len(fails)}건")
-                    for line in fails:
-                        print("  " + line)
-                elif not unmeasured:
-                    passed += 1
-                    print(f"[통과] {s} - 1440·1280 모두 시안 안")
+                results[s] = {"fails": fails, "unmeasured": unmeasured}
     except Exception as e:  # noqa: BLE001 - 어떤 이유든 "통과" 로 둘러대지 않고 검사 불능으로 알린다
-        print(f"검사 불능: {type(e).__name__}: {e}")
-        return 2
+        notice = f"검사 불능: {type(e).__name__}: {e}"
     finally:
         try:
             lib.stop_server()
         except Exception as e:  # noqa: BLE001 - 끄다가 난 문제는 알리기만 한다(결과 코드는 아래에서 정해진다)
             print(f"경고: 시험 콘솔을 끄지 못했다: {e}")
+    failed = sum(1 for r in results.values() if r["fails"])
+    unmeasured_screens = sum(1 for r in results.values() if r["unmeasured"])
+    exit_code = 2 if notice else (1 if failed else (2 if unmeasured_screens else 0))
+    return {"results": results, "exit": exit_code, "notice": notice}
+
+
+def measure_all(screens: list[str] | None = None) -> dict:
+    """화면들을 만들어 두 너비로 잰 값만 돌려준다({화면: {너비: 측정값}}). 기준 파일과 견주지 않는다.
+
+    extract_baseline.py --from-console 이 이 값을 baseline.json 으로 쓴다.
+    """
+    from .fake_console import lib, screens as scr  # 시험 콘솔 도우미는 필요할 때만 불러온다
+
+    exe = find_browser()
+    if not exe:
+        raise RuntimeError("헤드리스 브라우저(Chrome·Edge·Chromium)를 못 찾았다. CONSOLE_CHECK_BROWSER 로 실행 파일을 알려 줘.")
+    todo = screens or sorted(scr.BUILDERS)
+    unknown = [s for s in todo if s not in scr.BUILDERS]
+    if unknown:
+        raise RuntimeError(f"상태 만들기가 없는 화면 {unknown}. 준비된 화면: {sorted(scr.BUILDERS)}")
+    got = {}
+    try:
+        with Browser(exe) as br:
+            for s in todo:
+                per, _ = measure_screen(br, lib, s, scr.BUILDERS)
+                got[s] = per
+                print(f"{s}: " + ", ".join(f"{w}→{sum(1 for k, v in per[w].items() if v and k != '_layout')}개 요소" for w in WIDTHS))
+    finally:
+        try:
+            lib.stop_server()
+        except Exception as e:  # noqa: BLE001 - 끄다가 난 문제는 알리기만 한다
+            print(f"경고: 시험 콘솔을 끄지 못했다: {e}")
+    return got
+
+
+def run(screens: list[str] | None, shots: Path | None = None) -> int:
+    r = check_all(screens, shots)
+    if r["notice"]:
+        print(r["notice"])
+    if not r["results"]:
+        return r["exit"]
+    total, failed, unmeasured_screens, passed = 0, 0, 0, 0
+    for s, res in r["results"].items():
+        fails, unmeasured = res["fails"], res["unmeasured"]
+        total += 1
+        if unmeasured:
+            unmeasured_screens += 1
+            print(f"[검사 불능] {s} - 못 잰 항목 {len(unmeasured)}건(통과도 위반도 아님)")
+            for line in unmeasured:
+                print("  " + line)
+        if fails:
+            failed += 1
+            print(f"[실패] {s} - 시안과 다른 곳 {len(fails)}건")
+            for line in fails:
+                print("  " + line)
+        elif not unmeasured:
+            passed += 1
+            print(f"[통과] {s} - 1440·1280 모두 시안 안")
     print(f"\n{total}개 화면 중 {passed}개 통과, {failed}개 실패, {unmeasured_screens}개 검사 불능")
-    return 1 if failed else (2 if unmeasured_screens else 0)
+    return r["exit"]
 
 
 def main(argv=None) -> int:

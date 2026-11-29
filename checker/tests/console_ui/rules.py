@@ -12,6 +12,9 @@ import re
 from collections import Counter, defaultdict
 from typing import Callable, NamedTuple
 
+from .kinds import kind_of
+from .spec import BUTTON_HEIGHT_TOL, BUTTON_HEIGHTS, BUTTON_RADIUS
+
 RULES: dict[str, str] = {
     "R-TOKEN-1": "계산된 색이 역할 토큰(--c-*) 값 집합 밖",
     "R-TOKEN-3": "같은 글자의 칩이 화면마다 다른 색",
@@ -21,29 +24,57 @@ RULES: dict[str, str] = {
     "R-SHAPE-1": "모서리가 토큰(6/10/14/pill) 밖, 그림자가 세 가지를 넘음",
     "R-LAYOUT-2": "테두리·그림자 표면이 세 겹을 넘음",
     "R-LAYOUT-3": "같은 컴포넌트 class 의 모서리·여백·그림자가 둘 이상",
-    "R-LAYOUT-4": "가로 넘침·겹침·화면 폭만큼 늘어난 버튼·한 줄에 한 낱말",
+    "R-LAYOUT-4": "가로 넘침·겹침·화면 폭만큼 늘어난 버튼·한 줄에 한 낱말·입력칸 안 버튼이 테두리를 덮음",
     "R-LAYOUT-5": "본문 폭이 세 값(1296/640/560) 밖(세션형 화면은 목록+본문 합이 1296 이 아님)이거나 본문이 480px 밑",
     "R-LAYOUT-6": "떠 있는 것(말풍선·메뉴·대화상자)이 화면 밖으로 나가거나 버튼을 가림",
-    "R-LAYOUT-7": "카드 안 일반 글(칩·아이콘·버튼 안 글 제외) 시작 x 가 카드 안쪽 여백(16px)이 아니거나, 같은 줄 카드가 높이를 맞추려 늘어남",
-    "R-BTN-1": "버튼 모양이 변형 넷×크기 둘(높이 40/32) 밖, 그룹 안 크기 차이, 그림자 없음·모양(선 두께·모서리·그림자)이 하나가 아님",
-    "R-BTN-2": "비활성 버튼이 활성과 모양이 다름(선·그림자 없음), 색이 하나가 아님, opacity·cursor",
+    "R-LAYOUT-7": "카드 안 일반 글(칩·아이콘·버튼 안 글 제외) 시작 x 가 카드 안쪽 여백(16 · 20 · 24px)이 아니거나, 같은 줄 카드가 높이를 맞추려 늘어남",
+    "R-BTN-1": "버튼 모양이 변형 넷×크기 둘(높이 40/32) 밖, 그룹 안 크기 차이, 그림자가 있으면 위반·모양(선 두께·모서리·그림자)이 하나가 아님",
+    "R-BTN-2": "비활성 버튼이 활성과 모양이 다름(선·그림자가 있으면 위반), 색이 하나가 아님, opacity·cursor",
     "R-BTN-3": "버튼 그룹 오른쪽 끝이 영역 내용·위 카드 끝선과 다름, 간격 8px 이 아님, 위 내용과 16px 이 아님, 주요 버튼이 마지막 하나가 아님. 도구 줄(Toolbar)은 왼쪽 정렬 줄바꿈·간격 8·secondary sm 만",
     "R-BTN-4": "텍스트 옆 버튼 배치가 줄 오른쪽 끝·카드 아래 그룹이 아님, 같은 뜻 카드끼리 배치가 다름",
     "R-BTN-5": "밑줄 모양 button, 그룹 안에 버튼과 링크가 섞임",
     "R-BTN-6": "아이콘 버튼 크기·aria-label·title·아이콘 뜻이 표와 어긋남",
+    "R-BTN-7": "카드 안 버튼이 카드 바닥에 붙지 않음",
     "R-CHIP-1": "칩 모양이 24px·좌우 8px·pill·12/600 이 아님(Badge 는 R-BADGE-1)",
     "R-BADGE-1": "Badge 모양이 상태 기호 원 18px·개수 pill 높이 16·12/600 이 아님, 같은 기호가 화면마다 다른 색",
+    "R-STEPS-1": "단계 표 칸이 64 × 18+28 · 선 1.5 · 모서리 6 이 아님, 칸 배지가 둘 이상이거나 18×18 이 아님, 색 바탕 칸이 둘 이상이거나 일하는 중이 아님, 같은 단 시작선이 어긋남",
+    "R-RING-1": "컨텍스트 링이 16×16 · 숫자 사이 4px · 12px · 문턱 색 · 이름 「기억 N%」 이 아님, 링이 있어야 할 화면에 없음, 「기억 N%」 글자가 남음",
+    "R-WARN-1": "노랑 띠 바탕 · 선 · 글자 · 모서리가 경고 토큰이 아님, 경고 글자가 --c-warning-fg 가 아님",
     "R-STATE-1": "선택 컨트롤(Option·Segmented·Switch·Radio·RowButton)의 고른 모양이 하나가 아님·고른 것이 안 보임·상태가 aria 로 안 달림·크기(40/32) 미달",
     "R-STATE-2": "Tab 으로 닿는 요소에 포커스 고리가 없음",
-    "R-FORM-1": "입력칸 규격(높이 40, 좌우 12, 모서리 10, 14px)이나 이름(label)이 어긋남. 겹친 입력칸은 바깥 상자(field-box)로, 프로젝트 고르기(picker)는 선 없음·16/700·높이 32 이상·여백 4 배수로 잼",
+    "R-FORM-1": "입력칸 규격(높이 40, 좌우 12, 모서리 10, 14px)이나 이름(label)이 어긋남. 겹친 입력칸은 바깥 상자(field-box)로, 프로젝트 고르기(combo)는 헤더 32·화면 안 40·모서리 10·선과 바탕 있음으로 잼",
     "R-A11Y-1": "글자 대비 4.5:1(큰 글자 3:1)·경계 3:1·누름 크기 24px·div 에 손 모양 커서",
     "R-DIALOG-1": "대화상자 키보드 약속(제목 포커스·Tab 가둠·Esc·포커스 복귀)이나 제목(h2)이 어긋남",
     "R-DIALOG-2": "danger 버튼이 확인 대화상자 밖에 있음",
     "R-SAUCE-1": "Sauce 가 기준선(sauce_baseline.json)보다 나빠짐: 안 보이는 버튼(글자 대비 1.5 미만), 기준선에 없는 R-LAYOUT-4·6 위반",
 }
 
+# v5 규칙표(design-skills …/rules.md) 번호라 UI_RULES.md 동기화 대상이 아님
+PARTS: dict[str, str] = {
+    "V5-E1": "보이는 부품마다 종류(kinds.json)가 배정됨",
+    "V5-R3": "단단한 그림자(번짐 0 · 어긋남 있음) 없음",
+    "V5-R4": "번지는 그림자는 떠 있는 것(float)에만",
+    "V5-R1R2": "선 있는 부품의 선 굵기 1.5px(계산값 1 · 1.5) · 선 색 --bd(고른 것은 --c-selected-line)",
+    "V5-R14": "고르기 칸 바탕 --field, 보이는 기본 select 없음",
+    "V5-R6R9a": "버튼 높이 40 · 32, 모서리 10, 같은 줄 버튼 같은 높이",
+    "V5-R8": "헤더 아이콘 버튼은 종 · 톱니 한 쌍, 40×40, 사이 8px, 테마 버튼 없음",
+    "V5-R9": "숫자 원은 부모 안쪽 경계에서 위 · 오른쪽 4px, 높이 16, 10/600, 모드별 색",
+    "V5-R9a-tab": "탭 · 걸러 보기 높이 32 · 모서리 10, 선 1.5px --bd 는 바깥 상자에만 · 안쪽 탭은 선 없음(최종 검사 규칙 4)",
+    "V3-select": "탭 아닌 고르기 버튼 선 1 · 1.5px(고른 것은 --c-selected-line) · 모서리 10",
+    "V3-select-settings": "설정 화면 고르기 버튼(라디오 · 토글 줄 · 테마 카드 · 크기) 선 · 모서리(토글 줄은 main 모양이라 뺌)",
+    "F-R7-select": "고른 선택지는 --c-selected-bg 바탕 + --c-selected-line 선(최종 검사 규칙 7, R-STATE-1)",
+    "V3-text": "글자 버튼 · 이름표 · 알림 줄은 상자 없음",
+    "V5-R5": "보조 버튼 올림은 선만 --text, 누름은 바탕 --surface",
+    "V3-cardlink": "누르는 카드 올림 선은 남색",
+    "V5-R10R12": "같은 줄 카드 높이 · 제목 크기 · 버튼 아래 선이 같음",
+    "V5-R18": "링 표시(.ring) 없음",
+    "F-R5": "한 칸에 세로로 놓인 라디오 카드는 모두 같은 폭(2026-11-28 studio 최종 검사 규칙 5)",
+    "F-R10": "왼쪽 메뉴 칸 글자는 칸 안에 들어옴: scrollWidth ≤ clientWidth(2026-11-28 studio 최종 검사 규칙 10)",
+}
+
+BOX_GAP = 2  # 입력칸 안 버튼과 입력칸 테두리 사이 최소 틈(px): 틈 0 은 버튼이 테두리를 밀고 나온 것처럼 보인다
 # 어느 폭에서도 재는 규칙(나머지는 폭 1440 에서만 재서 같은 위반이 세 번 나오지 않게 한다)
-EVERY_WIDTH = {"R-LAYOUT-4", "R-LAYOUT-5", "R-LAYOUT-6", "R-LAYOUT-7", "R-BTN-3", "R-SAUCE-1"}
+EVERY_WIDTH = {"R-LAYOUT-4", "R-LAYOUT-5", "R-LAYOUT-6", "R-LAYOUT-7", "R-BTN-3", "R-SAUCE-1", "R-STEPS-1", "R-RING-1", "R-WARN-1"}
 # Sauce 에는 이 규칙만 적용한다(UI_RULES.md 적용 범위)
 SAUCE_RULES = {"R-LAYOUT-4", "R-LAYOUT-6", "R-SAUCE-1"}
 
@@ -54,7 +85,7 @@ BASELINE_RULES = {"R-LAYOUT-4", "R-LAYOUT-6", "R-SAUCE-1"}
 ICON_MEANINGS: dict[str, tuple[str, ...]] = {"bell": ("알림",), "menu": ("메뉴",), "close": ("닫기", "닫"), "back": ("뒤로",)}
 ICON_PATHS: dict[str, str] = {}  # 아이콘 path d -> 이름. check.py 가 static/*.js 의 아이콘 표를 읽어 채운다.
 
-TYPE_STYLES = [(22, 700, 1.3), (16, 700, 1.4), (14, 600, 1.4), (14, 400, 1.6), (12, 400, 1.5), (12, 600, 1.3), (13, 400, 1.5)]
+TYPE_STYLES = [(22, 700, 1.3), (16, 700, 1.4), (16, 600, 1.4), (14, 600, 1.4), (14, 400, 1.6), (12, 400, 1.5), (12, 600, 1.3), (13, 400, 1.5)]  # v5 R11: 카드 제목은 16 / 600 / 1.4
 BODY_WIDTHS = {"1296px", "640px", "560px"}
 
 
@@ -157,9 +188,23 @@ def _is_tab_like(r) -> bool:
     return bool(re.search(r"tab|seg|kind|radio|swrow|(^|\s)row(\s|$)|nb-x|fold-btn", r.get("cls", "")))
 
 
+def _kind(r):
+    return kind_of(r.get("tag") or "", r.get("cls") or "", r.get("kpath") or "")
+
+
+def _text_btn(r) -> bool:
+    return _kind(r) == "text" and bool(r.get("noBox"))
+
+
+def _combo(r) -> bool:
+    return _kind(r) == "combo"
+
+
 def _action(r, header_ok=True) -> bool:
     """모양·그룹 판정 대상인 동작 버튼(아이콘·카드형·분할 탭 제외)."""
-    if _selctl(r) or _bubble(r) or r.get("iconOnly") or r.get("card") or r.get("pattern") == "segmented-fill" or _is_tab_like(r):
+    # v5 R14: 고르기 칸(콤보박스)은 버튼이 아니라 부품 종류 검사(kinds.json)의 combo 종류로 잰다
+    # v3 종류 표 · v5 R9a: 글자 버튼(상자 없음)은 상자 버튼 규칙(R-BTN-1~4)에서 뺀다
+    if _selctl(r) or _bubble(r) or r.get("iconOnly") or r.get("card") or r.get("pattern") == "segmented-fill" or _is_tab_like(r) or _combo(r) or _text_btn(r):
         return False
     return header_ok or r.get("region") not in ("header", "nav")
 
@@ -190,7 +235,8 @@ def size_of(r) -> str:
     if r.get("dsize"):
         return r["dsize"]
     h = r["st"]["h"]
-    return "md" if abs(h - 40) < 0.6 else "sm" if abs(h - 32) < 0.6 else "?"
+    md, sm = BUTTON_HEIGHTS
+    return "md" if abs(h - md) < BUTTON_HEIGHT_TOL else "sm" if abs(h - sm) < BUTTON_HEIGHT_TOL else "?"
 
 
 def _sel(r) -> str:
@@ -214,14 +260,15 @@ def r_btn_1(m) -> list[V]:
     out = []
     for b in (m.get("extra") or {}).get("bubbles") or []:  # 알림 말풍선(쪼갠 버튼): 높이 40(버튼 md 와 같게), 열기·닫기 두 부분이 겹치지 않음, 닫기 쪽에 구분선
         bad = []
-        if abs(b["h"] - 40) > 0.6:
-            bad.append(f"말풍선 높이 {b['h']:g} (40)")
+        if abs(b["h"] - BUTTON_HEIGHTS[0]) > BUTTON_HEIGHT_TOL:
+            bad.append(f"말풍선 높이 {b['h']:g} ({BUTTON_HEIGHTS[0]})")
         if b.get("overlap", 0) > 0.5:
             bad.append(f"열기·닫기 두 부분이 {b['overlap']:g}px 겹침")
         if b.get("closeTop") is not None and abs(b["closeH"] - b["h"] + 2 * b["bw"]) > 1:
             bad.append(f"닫기 부분 높이 {b['closeH']:g} 가 말풍선 안쪽 높이와 다름")
-        if b.get("closeBorder", 0) <= 0 and b.get("hasClose"):
-            bad.append("닫기 부분 왼쪽 구분선 없음")
+        # v3 종류 표: 알림 줄 · 글자 버튼은 선 0. v5 R9a 글자 버튼(닫기)에 선이 있으면 위반
+        if b.get("closeBorder", 0) > 0:
+            bad.append(f"닫기 부분에 선 {b['closeBorder']}px (v3: 알림 줄 · 글자 버튼은 선 0)")
         if b.get("btnLike"):
             bad.append("열기·닫기 부분에 버튼(.ui-btn) 테두리·그림자가 따로 있음")
         for x in bad:
@@ -236,15 +283,16 @@ def r_btn_1(m) -> list[V]:
         if sz == "?":
             bad.append(f"높이 {st['h']} (40/32 밖)")
         else:
-            want_pad, want_fs = (16, 14) if sz == "md" else (12, 12)
+            want_pad, want_fs = (16, 14) if sz == "md" else (12, 13)  # v5 R6: sm 글자 13 (UI_RULES R-BTN-1 표 186줄)
             if abs(pl[3] - want_pad) > 0.6 or abs(pl[1] - want_pad) > 0.6:
                 bad.append(f"좌우 여백 {pl[3]:g}/{pl[1]:g} ({sz} 은 {want_pad})")
             if fs != want_fs or fw != 600:
                 bad.append(f"글자 {fs:g}/{fw} ({sz} 은 {want_fs}/600)")
-        if _px(st["radius"]) != 10:
-            bad.append(f"모서리 {st['radius']} (10)")
-        if st["shadow"] == "none" and not r.get("disabled"):
-            bad.append("바닥 그림자 없음(모든 버튼에 있어야 함)")
+        if _px(st["radius"]) != BUTTON_RADIUS:
+            bad.append(f"모서리 {st['radius']} ({BUTTON_RADIUS})")
+        # v5 R3: 단단한 그림자 0. 버튼에는 그림자가 없어야 한다(UI_RULES R-BTN-1 188줄)
+        if st["shadow"] != "none":
+            bad.append(f"그림자 있음 {st['shadow'][:40]} (v5 R3: 버튼 그림자 없음)")
         if v == "ghost":
             bad.append("ghost 변형은 없음(secondary 로)")
         for b in bad:
@@ -278,9 +326,10 @@ def r_btn_2(m) -> list[V]:
             continue
         bad = []
         st = r["st"]
-        if d["shadow"] == "none":
-            bad.append("비활성에 그림자 없음(모양은 활성과 같아야 함)")
-        elif r.get("stDis") and _shadow_geom(d["shadow"]) != _shadow_geom(st["shadow"]):
+        # v5 R3: 비활성도 그림자 없음(UI_RULES R-BTN-2 193줄)
+        if d["shadow"] != "none":
+            bad.append("비활성에 그림자 있음(v5 R3)")
+        if r.get("stDis") and d["shadow"] != "none" and _shadow_geom(d["shadow"]) != _shadow_geom(st["shadow"]):
             bad.append("비활성 그림자 모양이 활성과 다름")
         if r.get("stDis") and (d["bw"] != st["bw"] or d.get("radius", st["radius"]) != st["radius"]):
             bad.append(f"비활성 선 두께·모서리가 활성과 다름({d['bw']} vs {st['bw']})")
@@ -570,6 +619,211 @@ def x_badge_1(ms) -> list[Hit]:
     return out
 
 
+# ---------------------------------------------------------------- 단계 표·컨텍스트 링·노랑 띠(studio 디자인 3)
+RING_SCREENS = {"G-11", "X-post-rich", "X-post-calm", "X-post-mem", "X-post-insp-ctx", "X-post-pipeline-ring"}  # X-pipeline 은 카드가 없는 화면이라 링 자리가 없다
+# 문턱 class -> (찬 고리 토큰, 숫자 색 토큰, 숫자 굵기)
+RING_LEVELS = {"": ("--c-primary-fill", "--c-text-muted", 400), "warn": ("--c-warning-line", "--c-warning-fg", 600), "hot": ("--c-danger-line", "--c-danger-fg", 600)}
+
+
+def _tok(toks: dict, name: str):
+    v = (toks or {}).get(name)
+    return v.strip() if isinstance(v, str) and v.strip() else None
+
+
+def _same_color(a: str, b: str) -> bool:
+    """측정 색(fmtc: 소문자 #rrggbb, 반투명이면 /알파)과 토큰 값(대문자 #RRGGBB)을 견준다. 끝 1 알파는 무시한다."""
+    def key(c):
+        c = (c or "").strip().lower()
+        if c.endswith("/1"):
+            c = c[:-2]
+        m = re.fullmatch(r"#([0-9a-f]{6})", c)
+        if m:
+            h = m.group(1)
+            return ("rgb", int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+        v = _rgb(c)
+        return ("rgb", round(v[0]), round(v[1]), round(v[2])) if v and v[3] >= 0.999 else ("raw", c)
+    return key(a) == key(b)
+
+
+def r_steps_1(m) -> list[V]:
+    """단계 표는 한 모양(R-STEPS-1): 칸 64 × 18+28, 선 1.5 · 모서리 6, 칸 배지 ≤ 1(18×18), 색 바탕 칸 ≤ 1(일하는 중), 같은 단 시작선."""
+    out: list[V] = []
+    groups = defaultdict(list)
+    for t in (m.get("visual") or {}).get("steps") or []:
+        bad = []
+        if abs(t["radius"] - 6) > 0.6:
+            bad.append(f"모서리 {t['radius']:g} (6)")
+        if t["borderW"] not in (1.0, 1.5):  # 이 크롬은 1.5px 선을 계산값 1px 로 돌려준다(parts_rules.py V5-R1R2 와 같은 기준)
+            bad.append(f"바깥 선 {t['borderW']:g} (1.5)")
+        for c in t.get("cells") or []:
+            if abs(c["w"] - 64) > 0.6:
+                bad.append(f"칸 폭 {c['w']:g} (64)")
+            if abs(c["headH"] - 18) > 0.6:
+                bad.append(f"머리 높이 {c['headH']:g} (18)")
+            if abs(c["bodyH"] - 28) > 0.6:
+                bad.append(f"몸 높이 {c['bodyH']:g} (28)")
+            if c["badges"] > 1:
+                bad.append(f"칸 배지 {c['badges']}개 (1 이하)")
+            elif c["badges"] == 1 and (abs(c["bw"] - 18) > 0.6 or abs(c["bh"] - 18) > 0.6):
+                bad.append(f"칸 배지 {c['bw']:g}x{c['bh']:g} (18x18)")
+        table_bg = (t.get("tableBg") or "none").lower()
+        colored = [c for c in t.get("cells") or [] if c["bg"] != "none" and c["bg"].lower() != table_bg]
+        if len(colored) > 1:
+            bad.append(f"색 바탕 칸 {len(colored)}개 (1 이하)")
+        elif colored and not colored[0]["run"]:
+            bad.append("색 바탕 칸의 아이콘은 일하는 중이어야 함")
+        for x in bad:
+            out.append(V("R-STEPS-1", t["sel"], x, f"단계 표 '{t['sel']}': {x}"))
+        groups[t.get("colKey") or ""].append(t)
+    for ts in groups.values():
+        lefts = [x["left"] for x in ts]
+        if len(ts) > 1 and max(lefts) - min(lefts) > 1:
+            out.append(V("R-STEPS-1", ts[0]["sel"], f"시작선 차이 {max(lefts) - min(lefts):g}px", f"같은 단 단계 표 {len(ts)}개의 시작선이 어긋남(같은 단 줄은 시작선이 같아야 함)"))
+    for r in (m.get("visual") or {}).get("mine") or []:
+        bad = []
+        try:
+            col1 = float(str(r.get("col1") or "").removesuffix("px"))
+        except ValueError:
+            col1 = None
+        if col1 is None or abs(col1 - 28) > 0.6:
+            bad.append(f"아바타 열 {r.get('col1') or '?'} (28px)")
+        if r.get("avKind") and abs(r["avW"] - 28) > 0.6:
+            bad.append(f"아바타 폭 {r['avW']:g} (28)")
+        if r.get("avKind") == "pic" and abs(r["avH"] - 34) > 0.6:
+            bad.append(f"사람 그림 높이 {r['avH']:g} (34)")
+        if r.get("t3"):
+            if abs(r["t3H"] - 16) > 0.6:
+                bad.append(f"셋째 줄 높이 {r['t3H']:g} (16)")
+            if r.get("t3Over"):
+                bad.append("셋째 줄이 넘침")
+            if r.get("t3Chips"):
+                bad.append(f"셋째 줄 칩 {r['t3Chips']}개 (PR 은 글자)")
+        for x in bad:
+            out.append(V("R-STEPS-1", r["sel"], x, f"내 세션 줄 '{r['sel']}': {x}"))
+    return out
+
+
+MINE_PR_SCREENS = {"X-post-mine-pr"}
+
+
+def x_steps_1(ms) -> list[Hit]:
+    """「내 세션」 PR 이 있는 화면에는 사람 그림과 PR 글자가 있는 줄이 재져야 한다(R-STEPS-1 판정이 빈 모집단으로 통과하지 않게)."""
+    out = []
+    for theme, width, screen, m in ms:
+        if theme not in ("post-light", "post-dark") or screen not in MINE_PR_SCREENS:
+            continue
+        rows = (m.get("visual") or {}).get("mine") or []
+        if not [r for r in rows if r.get("avKind") == "pic" and r.get("t3Pr")]:
+            out.append(Hit(theme, width, screen, "R-STEPS-1", "ul.po-mine", f"잰 줄 {len(rows)}개", "사람 그림과 셋째 줄 PR 글자가 함께 있는 「내 세션」 줄이 0개(아바타 · 셋째 줄 판정이 잰 것이 없음)"))
+    return out
+
+
+def r_ring_1(m) -> list[V]:
+    """컨텍스트 사용량은 링 + 숫자(R-RING-1): 링 16×16, 사이 4px, 숫자 12px, 문턱 색, 이름 「기억 N%」."""
+    out: list[V] = []
+    vis = m.get("visual") or {}
+    toks = vis.get("tokens") or {}
+
+    def token(name, sel_):
+        v = _tok(toks, name)
+        if v is None:
+            out.append(V("R-RING-1", sel_, name, f"{name} 토큰 값을 읽지 못해 색을 견주지 못함(검사 못 함)"))
+        return v
+
+    for g in vis.get("ring") or []:
+        sel_ = g["sel"]
+        cls = (g.get("cls") or "").split()
+        level = "hot" if "hot" in cls else ("warn" if "warn" in cls else "")
+        svg, num = g.get("svg"), g.get("num")
+        bad = []
+        # 0% 는 찬 고리를 그리지 않는다(theme-post.js ctx). 찬 고리가 없어도 되는 것은 숫자가 0% 일 때뿐이다
+        no_arc = bool(svg) and not svg.get("arc") and bool(num) and num.get("text") == "0%"
+        if svg:
+            if abs(svg["w"] - 16) > 0.6 or abs(svg["h"] - 16) > 0.6:
+                bad.append(f"링 {svg['w']:g}x{svg['h']:g} (16x16)")
+            if svg.get("gap") is None or abs(svg["gap"] - 4) > 0.6:
+                bad.append(f"링과 숫자 사이 {svg.get('gap')}px (4)")
+            if not no_arc and abs(svg.get("sw", 0) - 2.5) > 0.1:
+                bad.append(f"링 선 {svg.get('sw', 0):g} (2.5)")
+            if not no_arc and svg.get("cap") != "round":
+                bad.append(f"링 끝 {svg.get('cap') or '없음'} (round)")
+            if num is None:
+                bad.append("링 아래 숫자 없음")
+        if num:
+            if num["fs"] != 12:
+                bad.append(f"숫자 {num['fs']:g}px (12)")
+            if not re.match(r"^\d{1,3}%$", num["text"]):
+                bad.append(f"숫자 '{num['text']}' (N%)")
+            if g.get("aria") != "기억 " + num["text"]:
+                bad.append(f"이름 '{g.get('aria') or '없음'}' (기억 {num['text']})")
+            pct = int(num["text"][:-1]) if re.match(r"^\d{1,3}%$", num["text"]) else None
+            want_level = "hot" if pct is not None and pct >= 90 else ("warn" if pct is not None and pct > 80 else "")
+            if pct is not None and level != want_level:
+                bad.append(f"문턱 class '{level or '없음'}' ({num['text']} -> {want_level or '없음'})")
+            arc_tok, num_tok, num_fw = RING_LEVELS[level]
+            checks = [("숫자 색", num["color"], num_tok)] if no_arc else [("찬 고리", (svg or {}).get("arc"), arc_tok), ("숫자 색", num["color"], num_tok)]
+            for label, got, name in checks:
+                want = token(name, sel_)
+                if want is not None and not _same_color(got, want):
+                    bad.append(f"{label} {got} ({name} {want})")
+            if int(re.sub(r"\D", "", str(num["fw"])) or 400) != num_fw:
+                bad.append(f"숫자 굵기 {num['fw']} ({num_fw})")
+            if svg:
+                want = token("--c-neutral-active", sel_)
+                if want is not None and not _same_color(svg.get("track"), want):
+                    bad.append(f"바탕 고리 {svg.get('track')} (--c-neutral-active {want})")
+        elif not svg:
+            if not re.match(r"^기억 (\d+만|<1만)$", (g.get("text") or "").strip()):
+                bad.append(f"글자 '{g.get('text') or ''}' (기억 3만)")
+        for x in bad:
+            out.append(V("R-RING-1", sel_, x, f"컨텍스트 표시 '{sel_}': {x}"))
+    for t in vis.get("ringText") or []:
+        out.append(V("R-RING-1", t.get("sel") or "", f"'{t.get('text', '')[:20]}'", "「기억 N%」 글자가 남음(링 + 숫자로 보인다)"))
+    return out
+
+
+def x_ring_1(ms) -> list[Hit]:
+    """컨텍스트 %를 아는 세션이 있는 화면에는 링이 있어야 한다(R-RING-1)."""
+    out = []
+    for theme, width, screen, m in ms:
+        if theme not in ("post-light", "post-dark") or screen not in RING_SCREENS:
+            continue
+        if not [g for g in (m.get("visual") or {}).get("ring") or [] if g.get("svg")]:
+            out.append(Hit(theme, width, screen, "R-RING-1", ".po-ctx", "링 0개", "링이 있어야 할 화면에 링 0개(컨텍스트 %를 아는 세션이 있는 화면)"))
+    return out
+
+
+def r_warn_1(m) -> list[V]:
+    """경고는 한 노랑 계열(R-WARN-1): 띠 바탕·선·글자·모서리, 경고 글자 색."""
+    out: list[V] = []
+    vis = m.get("visual") or {}
+    toks = vis.get("tokens") or {}
+
+    def token(name, sel_):
+        v = _tok(toks, name)
+        if v is None:
+            out.append(V("R-WARN-1", sel_, name, f"{name} 토큰 값을 읽지 못해 색을 견주지 못함(검사 못 함)"))
+        return v
+
+    for b in vis.get("warnBand") or []:
+        bad = []
+        for label, got, name in (("바탕", b["bg"], "--c-warning-soft"), ("선 색", b["line"], "--c-warning-line"), ("글자", b["color"], "--c-text")):
+            want = token(name, b["sel"])
+            if want is not None and not _same_color(got, want):
+                bad.append(f"{label} {got} ({name} {want})")
+        if b["lineW"] not in (1.0, 1.5):  # 계산값 1px 도 1.5px 선으로 받는다(r_steps_1 과 같음)
+            bad.append(f"선 굵기 {b['lineW']:g} (1.5)")
+        if abs(b["radius"] - 10) > 0.6:
+            bad.append(f"모서리 {b['radius']:g} (10)")
+        for x in bad:
+            out.append(V("R-WARN-1", b["sel"], x, f"노랑 띠({b['kind']}): {x}"))
+    for t in vis.get("warnText") or []:
+        want = token("--c-warning-fg", t["sel"])
+        if want is not None and not _same_color(t["color"], want):
+            out.append(V("R-WARN-1", t["sel"], t["color"], f"경고 글자 '{t.get('text') or ''}' 색 {t['color']} (--c-warning-fg {want})"))
+    return out
+
+
 def x_token_3(ms) -> list[Hit]:
     out = []
     by_theme = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
@@ -638,7 +892,8 @@ def r_type_1(m) -> list[V]:
         ok = any(fs == s and fw == w and ratio is not None and abs(ratio - l) <= 0.03 for s, w, l in TYPE_STYLES)
         if not ok and t["role"] == "배지" and fs == 12 and fw == 600:
             ok = True  # 기호·개수 배지는 줄높이를 원·pill 안에 맞춘다(R-BADGE-1: 글자 label 고정)
-        if not ok and t["role"] == "단추" and ((fs == 14 and fw == 600) or (fs == 12 and fw == 600 and ratio is not None and abs(ratio - 1.3) <= 0.03)):
+        # v5 R6: 단추 글자는 14/600(md) · 13/600(sm), 줄높이는 상자 높이에 맞춘다
+        if not ok and t["role"] == "단추" and ((fs == 14 and fw == 600) or (fs == 13 and fw == 600)):
             ok = True
         if not ok:
             r = "normal" if ratio is None else f"{ratio:.2f}"
@@ -742,6 +997,11 @@ def r_layout_4(m) -> list[V]:
         out.append(V("R-LAYOUT-4", o["sel"], f"+{o['over']:g}px", f"요소가 화면 밖(left {o['left']} right {o['right']}) '{o['text'][:14]}'"))
     for o in L.get("overlaps") or []:
         out.append(V("R-LAYOUT-4", o["a"] + " X " + o["b"], f"{o['w']}x{o['h']}", f"겹침 '{o['aText'][:12]}' / '{o['bText'][:12]}'"))
+    for o in ex.get("boxKids") or []:
+        over = max(o["over"].values())
+        if over > -BOX_GAP:
+            what = "를 덮음" if over > 0.5 else "에 붙음(틈 2px 미만)"
+            out.append(V("R-LAYOUT-4", o["box"] + " > " + o["kid"], f"{over:+g}px", f"입력칸 안 버튼이 입력칸 테두리{what} '{o['text'][:14]}'"))
     for o in L.get("stretched") or []:
         if o["narrowText"]:
             out.append(V("R-LAYOUT-4", o["sel"], f"{o['width']:g}px", f"화면 폭만큼 늘어남 '{o['text'][:14]}'(글 {o['textW']:g}px)"))
@@ -792,8 +1052,9 @@ def r_layout_7(m) -> list[V]:
     for c in (m.get("layout") or {}).get("cards") or []:
         if c["textX"] is not None and not c["nested"]:
             off = c["textX"] - c["x"]
-            if not (15.5 <= off <= 17.5):
-                out.append(V("R-LAYOUT-7", c["sel"], f"{off:g}px", f"카드 안 글 시작이 안쪽 여백 16px 이 아님('{c['text'][:12]}')"))
+            # v4 2절: 카드 · 패널 안쪽 여백은 16 · 20 · 24px 중 하나(v5 가 v4 여백 절을 유효로 둠)
+            if not any(p - 0.5 <= off <= p + 1.5 for p in (16, 20, 24)):
+                out.append(V("R-LAYOUT-7", c["sel"], f"{off:g}px", f"카드 안 글 시작이 안쪽 여백 16 · 20 · 24px 중 하나가 아님('{c['text'][:12]}')"))
         if c["sibRow"] and c["ratio"] is not None and c["bottomBlank"] >= 40 and c["ratio"] < 0.75:
             out.append(V("R-LAYOUT-7", c["sel"], f"빈 {c['bottomBlank']:g}px", f"같은 줄 카드 높이를 맞추려 늘어남('{c['text'][:12]}')"))
     return out
@@ -878,19 +1139,20 @@ def r_form_1(m) -> list[V]:
         if f["type"] in ("checkbox", "radio", "range", "file", "color", "hidden"):
             continue
         bad = []
-        if f.get("ui") == "picker":  # 프로젝트 고르기: 입력칸이 아니라 선 없는 picker 규격
-            if f["bw"] > 0:
-                bad.append(f"picker 는 선 없음({f['bw']:g}px)")
-            if f["fs"] != 16 or int(f.get("fw") or 400) != 700:
-                bad.append(f"picker 글자 {f['fs']:g}/{f.get('fw')} (16/700)")
-            if f["h"] < 32 - 0.6:
-                bad.append(f"picker 높이 {f['h']:g} (32 이상)")
-            if f["padL"] % 4 or f["padR"] % 4:
-                bad.append(f"picker 좌우 여백 {f['padL']:g}/{f['padR']:g} (4 배수)")
+        if f.get("ui") == "combo":  # v5 R14 닫힌 고르기 칸: 헤더 32 · 화면 안 40, 모서리 10, 선·바탕 있음
+            want_h = 32 if f.get("inHeader") else 40
+            if abs(f["h"] - want_h) > 0.6:
+                bad.append(f"combo 높이 {f['h']:g} ({want_h})")
+            if f["radius"] != 10:
+                bad.append(f"combo 모서리 {f['radius']:g} (10)")
+            if f["bw"] <= 0:
+                bad.append("combo 선 없음")
+            if not f.get("bgAlpha"):
+                bad.append("combo 바탕 투명")
             if not f["name"]:
                 bad.append("이름(label·aria-label) 없음")
             for b in bad:
-                out.append(V("R-FORM-1", f["sel"], b, f"picker {f['tag']}: {b}"))
+                out.append(V("R-FORM-1", f["sel"], b, f"combo: {b}"))
             continue
         want_h = 80 if f["tag"] == "textarea" else 40
         if f.get("ui") == "field-box" and f["tag"] == "textarea":
@@ -994,11 +1256,73 @@ def x_btn_1(ms) -> list[Hit]:
     return out
 
 
+def r_layout_3(m) -> list[V]:
+    """세션 머리 순서 알약은 상태와 상관없이 한 모양(R-LAYOUT-3): display · 여백 · 높이가 하나, 글자는 알약 세로 가운데."""
+    out: list[V] = []
+    pills = (m.get("visual") or {}).get("pills") or []
+    for key, name in (("display", "display"), ("padding", "여백")):
+        vals = sorted({p[key] for p in pills})
+        if len(vals) > 1:
+            out.append(V("R-LAYOUT-3", ".stepbar.big li.step", " / ".join(vals), f"순서 알약 {name} 값이 {len(vals)}가지({', '.join(p['cls'] + '=' + p[key] for p in pills)})"))
+    hs = sorted({round(p["h"]) for p in pills})
+    if len(hs) > 1:
+        out.append(V("R-LAYOUT-3", ".stepbar.big li.step", " / ".join(map(str, hs)), "순서 알약 높이가 여러 가지"))
+    for p in pills:
+        if abs(p["textOff"]) > 1:
+            out.append(V("R-LAYOUT-3", p["sel"], f"{p['textOff']}px", f"알약 '{p['cls']}' 글자가 세로 가운데가 아님"))
+    return out
+
+
+def r_layout_7_icon(m) -> list[V]:
+    """두 줄 파이프라인 카드의 상태 아이콘은 첫 줄(번호 줄)과 가운데가 맞는다(R-LAYOUT-7)."""
+    return [V("R-LAYOUT-7", c["sel"], f"{c['off']}px", "파이프라인 카드 아이콘이 첫 줄과 세로 가운데가 안 맞음(두 줄 사이에 뜸)")
+            for c in (m.get("visual") or {}).get("plIcon") or [] if not c["slim"] and abs(c["off"]) > 1]
+
+
+def r_btn_7(m) -> list[V]:
+    """홈 아래 칸 카드의 버튼은 카드 바닥에 붙는다(R-BTN-7): 카드 바닥 - 버튼 바닥 = 아래 안쪽 여백 + 선."""
+    return [V("R-BTN-7", c["sel"], f"바닥까지 {c['gap']}px(여백 {c['padB']}px)", f"카드 버튼 '{c['btn']}' 이 카드 바닥에 붙지 않음")
+            for c in (m.get("visual") or {}).get("footBtns") or [] if abs(c["gap"] - c["padB"]) > 1]
+
+
+def r_btn_1_row(m) -> list[V]:
+    """같은 줄 버튼은 같은 종류(R-BTN-1): 상자 있는 버튼 옆에 테두리 · 바탕 없는 글자 버튼을 두지 않는다."""
+    return [V("R-BTN-1", r["sel"], " · ".join(r["texts"]), "같은 줄에 상자 버튼과 글자 버튼이 섞임")
+            for r in (m.get("visual") or {}).get("btnRows") or []]
+
+
+LEFT_RING_SCREENS = {"X-post-insp-ctx"}  # 컨텍스트 92% 세션을 연 화면(홈은 왼쪽 목록이 숨어 있다)
+
+
+def x_ring_1_left(ms) -> list[Hit]:
+    """왼쪽 세션 목록 줄에도 링이 있다(R-RING-1, 2026-11-28 사용자 결정 「세션 줄 · 파이프라인 카드 · 오늘 화면 세션 목록」)."""
+    out = []
+    for theme, width, screen, m in ms:
+        if theme not in ("post-light", "post-dark") or screen not in LEFT_RING_SCREENS:
+            continue
+        ll = (m.get("visual") or {}).get("leftList")
+        if ll is None:
+            if width >= 1024:  # 좁은 폭은 왼쪽 목록이 접힌 고리 줄이라 재지 않는다
+                out.append(Hit(theme, width, screen, "R-RING-1", ".po-slist .nav-list", "목록 없음", "왼쪽 세션 목록이 보이지 않아 링을 재지 못함(검사 못 함)"))
+            continue
+        if not ll["rings"]:
+            out.append(Hit(theme, width, screen, "R-RING-1", ".po-slist .nav-list", f"줄 {ll['rows']}개 · 링 0개", "왼쪽 세션 목록에 링 0개(컨텍스트 %를 아는 세션이 있는 화면)"))
+    return out
+
+
 # 규칙 ID -> (함수, 범위). 같은 규칙이 one 과 all 둘 다 가질 수 있다(R-BTN-4).
 ONE: dict[str, list[Callable]] = defaultdict(list)
 ALL: dict[str, list[Callable]] = defaultdict(list)
 for _fn in (r_token_1, r_space_1, r_type_1, r_type_2, r_shape_1, r_layout_2, r_layout_4, r_layout_5, r_layout_6, r_layout_7, r_btn_1, r_btn_2, r_btn_3, r_btn_4, r_btn_5, r_btn_6,
-            r_chip_1, r_badge_1, r_state_1, r_state_2, r_form_1, r_a11y_1, r_dialog_1, r_dialog_2, r_sauce_1):
+            r_chip_1, r_badge_1, r_state_1, r_state_2, r_form_1, r_a11y_1, r_dialog_1, r_dialog_2, r_sauce_1,
+            r_steps_1, r_ring_1, r_warn_1):
     ONE["R-" + _fn.__name__[2:].upper().replace("_", "-", 1).replace("_", "-")].append(_fn)
-for _fn in (x_btn_1, x_btn_2, x_btn_4, x_state_1, x_token_3, x_badge_1, x_shape_1, x_layout_3):
+for _fn in (x_btn_1, x_btn_2, x_btn_4, x_state_1, x_token_3, x_badge_1, x_shape_1, x_layout_3, x_ring_1, x_steps_1):
     ALL["R-" + _fn.__name__[2:].upper().replace("_", "-", 1).replace("_", "-")].append(_fn)
+ONE["R-LAYOUT-3"].append(r_layout_3)
+ONE["R-LAYOUT-7"].append(r_layout_7_icon)
+ONE["R-BTN-7"].append(r_btn_7)
+ONE["R-BTN-1"].append(r_btn_1_row)
+ALL["R-RING-1"].append(x_ring_1_left)
+
+RULES.update(PARTS)

@@ -68,6 +68,22 @@
     applyPrefs();
     emit('bh-theme', v);
   }
+  // 주소의 ?theme=post(데모 콘솔이 붙인다)는 저장하고 주소에서 지운다. 실제 콘솔은 이 인자 없이 그대로 돈다.
+  function readThemeParam() {
+    try {
+      var m = /[?&]theme=([^&#]*)/.exec(location.search);
+      if (!m) return null;
+      var v = decodeURIComponent(m[1]);
+      for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === v) return v;
+      return null;
+    } catch (e) { return null; }
+  }
+  function stripThemeParam() {
+    if (!window.history || typeof history.replaceState !== 'function') return;
+    var rest = location.search.replace(/^\?/, '').split('&').filter(function (p) { return p && !/^theme=/.test(p); });
+    try { history.replaceState(null, '', location.pathname + (rest.length ? '?' + rest.join('&') : '') + location.hash); }
+    catch (e) { console.debug('주소에서 테마 인자를 지우지 못했습니다', e); }
+  }
 
   window.BH = {
     SCALES: SCALES,
@@ -88,6 +104,8 @@
     },
     read: read, write: write
   };
+  var themeParam = readThemeParam();
+  if (themeParam) { write(THEME_KEY, themeParam); stripThemeParam(); }
   applyScale(getScale());
   applyTheme(getTheme());
 })();

@@ -11,6 +11,7 @@ import base64
 import json
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -58,7 +59,13 @@ def _guard(command: str, bin_dir: Path, **env: str):
         "PYTHONPATH": str(REPO_ROOT),
         **env,
     }
-    return _run_guard(command, env=full)
+    # 이 저장소의 브랜치 상태를 훅이 읽지 않게 원격 없는 빈 저장소에서 돌린다. 이 저장소에서 .claude/settings.json 을 지우자(#1087,
+    # 플러그인 미적용) enabled_plugin_guard 의 푸시 검사가 origin/main 과 견줘 먼저 거부해 PR 작성자 검사까지 닿지 않았다
+    repo = bin_dir.parent / "guard-cwd"
+    if not repo.exists():
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q", "-b", "work"], cwd=repo, check=True)
+    return _run_guard(command, env=full, cwd=str(repo))
 
 
 def _reason(out: dict | None) -> str:

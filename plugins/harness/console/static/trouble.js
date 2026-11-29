@@ -89,11 +89,13 @@
       var msg = e && e.status === 404 ? e.message : (e && e.message) || '읽지 못했어요';
       return UI.Notice({ role: 'unknown', legacy: 'tb-empty tb-unk', children: [h('span', { class: 'tb-unk-t', text: '? 확인 못 함' }), ' · ' + (title || '') + msg] });
     }
-    function selectPill(label, value, options, onPick) {
-      if (isPostNow()) {  // Post: 규격 입력칸(UI.Select). 글에 「이름 · 값」 을 같이 적어 보이는 이름이 곧 칸의 이름이다
-        return UI.Select({ label: label, value: value, legacy: 'tb-selbox input', onChange: function (e) { onPick(e.target.value); },
-          options: [{ value: '', label: label + ' · 전체' }].concat(options.map(function (o) { return { value: o.value, label: label + ' · ' + o.text }; })) });
+    function selectPill(id, label, value, options, onPick) {
+      if (isPostNow()) {  // Post: 직접 그린 고르기 칸(R14~R17). 글에 「이름 · 값」 을 같이 적어 보이는 이름이 곧 칸의 이름이다(main 의 말씨 그대로)
+        return kit.combo({ id: id, value: value, ariaLabel: label, title: label,
+          options: [{ value: '', text: label + ' · 전체' }].concat(options.map(function (o) { return { value: o.value, text: label + ' · ' + o.text }; })),
+          onChange: onPick });
       }
+      // Sauce: main 의 기본 select 그대로(R-SAUCE-1)
       var sel = h('select', { class: 'tb-selnat', 'aria-label': label }, h('option', { value: '', text: '전체' }),
         options.map(function (o) { return h('option', { value: o.value, text: o.text }); }));
       sel.value = value;
@@ -149,8 +151,8 @@
             UI.Button({ variant: 'primary', legacy: 'pill dark', text: '찾기', onClick: search })),
           seg,
           h('div', { class: 'qo' },
-            selectPill('프로젝트', filter.project, ok.map(function (p) { return { value: p.slug, text: p.name }; }), function (v) { filter.project = v; reload(false); }),
-            selectPill('쓴 사람', filter.author, d.authors.map(function (a) { return { value: a, text: a }; }), function (v) { filter.author = v; reload(false); })),
+            selectPill('tb-project', '프로젝트', filter.project, ok.map(function (p) { return { value: p.slug, text: p.name }; }), function (v) { filter.project = v; reload(false); }),
+            selectPill('tb-author', '쓴 사람', filter.author, d.authors.map(function (a) { return { value: a, text: a }; }), function (v) { filter.author = v; reload(false); })),
           h('span', { class: 'tb-sp' }),
           linkButton('/troubles/new', { variant: 'primary', legacy: 'pill acc', text: '+ 새 기록' })));
         var rows = h('div');

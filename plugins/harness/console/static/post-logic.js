@@ -8,10 +8,23 @@
   /* 상태 순서(위가 먼저): 내 차례 > 막힘 > 확인 못 함 > 일하는 중 > 승인 기다림 > 끝 > 쉬는 중 */
   var STATES = ['turn', 'blocked', 'unk', 'run', 'wait', 'done', 'idle'];
   var LABEL = { turn: '답 기다림', blocked: '막힘', unk: '확인 못 함', run: '일하는 중', wait: '승인 기다림', done: '끝남', idle: '쉬는 중' };  // 장면 번들(office-post.ts LABEL)과 같은 말 — 상태 칩·정리 줄·메모·파이프라인 카드가 다 이것을 쓴다(문구 6회차)
-  var GLYPH = { turn: '!', blocked: '✕', unk: '?', done: '✓', wait: '…' };
-  // 같은 기호는 같은 색(R-BADGE-1): 「내 차례」 는 종류(색 역할)마다 기호도 다르다 — 질문·승인 ! (파랑), 경고 ⚠ (노랑), 오류 ✕ (빨강, 막힘과 같은 모양)
-  var TURN_GLYPH = { warn: '\u26A0\uFE0E', err: '✕' };
-  function glyphOf(kind, tone) { return kind === 'turn' && TURN_GLYPH[tone] ? TURN_GLYPH[tone] : GLYPH[kind] || ''; }
+  /* 상태 아이콘(studio 디자인 3 R13 · R25): 18 viewBox 에 그린 모양. 색은 class(theme-post.css .sti-*)로만 준다.
+     글자 기호가 남는 것은 그림이 정해지지 않은 둘: 승인 기다림 … 과 경고 쪽 내 차례 ⚠. 쉬는 중은 기호가 없다 */
+  var ICON = {
+    turn: [['circle', { cx: 9, cy: 9, r: 9 }, 'sti-turn'], ['rect', { x: 8, y: 4.2, width: 2, height: 6, rx: 1 }, 'sti-on'], ['circle', { cx: 9, cy: 13, r: 1.1 }, 'sti-on']],
+    blocked: [['circle', { cx: 9, cy: 9, r: 9 }, 'sti-blocked'], ['rect', { x: 4.5, y: 7.9, width: 9, height: 2.2, rx: 1.1 }, 'sti-on']],
+    unk: [['circle', { cx: 9, cy: 9, r: 8 }, 'sti-unk'], ['path', { d: 'M6.9 7.1a2.15 2.15 0 1 1 3 2c-.6.3-.9.7-.9 1.3v.4' }, 'sti-unk-q'], ['circle', { cx: 9, cy: 13, r: 1 }, 'sti-unk-dot']],
+    run: [['circle', { cx: 9, cy: 9, r: 7.75 }, 'sti-run'], ['path', { d: 'M9 9V3.9A5.1 5.1 0 0 1 9 14.1Z' }, 'sti-run-half']],
+    done: [['circle', { cx: 9, cy: 9, r: 9 }, 'sti-done'], ['path', { d: 'M5.2 9.4l2.6 2.6 5-5.2' }, 'sti-on-line']],
+    skipped: [['circle', { cx: 9, cy: 9, r: 7.75 }, 'sti-skip'], ['path', { d: 'M6 6l3 3-3 3M9.5 6l3 3-3 3' }, 'sti-skip-line']]
+  };
+  var GLYPH = { turn: '!', blocked: '✕', unk: '?', done: '✓', wait: '…' };  // 옛 라인아트 장면(theme-post.js drawPeople)의 사람 표지 글자. 콘솔 상태 표시는 ICON
+  // 같은 기호는 같은 색(R-BADGE-1): 「내 차례」 는 종류(색 역할)마다 기호도 다르다 — 질문·승인 ! (파랑), 경고 ⚠ (노랑), 오류는 막힘과 같은 그림(빨강)
+  function iconOf(kind, tone) {
+    if (kind === 'turn') return tone === 'warn' ? '' : tone === 'err' ? 'blocked' : 'turn';
+    return ICON[kind] ? kind : '';
+  }
+  function glyphOf(kind, tone) { return kind === 'turn' && tone === 'warn' ? '\u26A0\uFE0E' : kind === 'wait' ? GLYPH.wait : ''; }
   /* desk = 팀과 무관한 곳(검토 3 = 리뷰 룸, 끝 4 = 완료). 0~2 는 세션의 팀 이름으로 부른다(hereTitle). 요청 화면(placeOf·sealDesk)과 차분 목록(seatName)은 장면이 세운 곳을 따른다. */
   var STATION = [
     { name: '요구사항', hint: '무엇을 만들지 쓰기' }, { name: '개발 Spec', hint: '어떻게 만들지 설계' },
@@ -297,8 +310,24 @@
   }
   function reqFlowOf(s, d) { return reqBasisOf(s, d).flow; }
 
+  /* 메모 따라가기(post-home onFocus): 장면은 머리 좌표가 1px 만 바뀌어도 알려 준다. 일하는 머리 동작(몇 px 왕복)마다 메모를 옮기면 떨린다.
+     최근 0.3초 동안 좌표가 dead 보다 크게 움직였으면(카메라 이동 · 끌기, moving) 매번 따라가고, 아니면 머리 동작으로 보고 마지막 자리(ax, ay)에 둔다. */
+  var MEMO_WINDOW_MS = 300;
+  function memoGate(g, f, now) {
+    if (!g || g.id !== f.id || g.win !== f.win) g = { id: f.id, win: f.win, hist: [], ax: null, ay: null };
+    var dead = Math.max(8, Math.round((f.r > 0 ? f.r : 21) * 0.4));
+    g.hist = g.hist.filter(function (p) { return now - p.t <= MEMO_WINDOW_MS; });
+    g.hist.push({ t: now, x: f.x, y: f.y });
+    var xs = g.hist.map(function (p) { return p.x; }), ys = g.hist.map(function (p) { return p.y; });
+    var moving = Math.max.apply(null, xs) - Math.min.apply(null, xs) > dead || Math.max.apply(null, ys) - Math.min.apply(null, ys) > dead;
+    var place = g.ax === null || moving || Math.abs(f.x - g.ax) > dead || Math.abs(f.y - g.ay) > dead;
+    if (place) { g.ax = f.x; g.ay = f.y; }
+    g.moving = moving;
+    return { gate: g, place: place };
+  }
+
   var api = { TEAMS: TEAMS, teamOf: teamOf, teamFlowOf: teamFlowOf, teamBasisOf: teamBasisOf, teamCells: teamCells, stageName: stageName, atDesk: atDesk, reqFlowOf: reqFlowOf, reqBasisOf: reqBasisOf, useReqs: useReqs, SKILL_TEAM_FLOW: SKILL_TEAM_FLOW, turnLine: turnLine, turnVerb: turnVerb, projectView: projectView, FILTERS: FILTERS, byWait: byWait, filterMatch: filterMatch, filterCounts: filterCounts, statusText: statusText, hereTitle: hereTitle, seatName: seatName, infoRow: infoRow, INSP: INSP,
-    clerkLine: clerkLine, sealOf: sealOf, stampedLine: stampedLine, sealSub: sealSub, sealDesk: sealDesk, WHO: WHO, STATES: STATES, LABEL: LABEL, GLYPH: GLYPH, glyphOf: glyphOf, STATION: STATION, personOf: personOf, stateOf: stateOf, useOpenIds: useOpenIds, stationOf: stationOf, poseOf: poseOf, toneOf: toneOf };
+    clerkLine: clerkLine, sealOf: sealOf, stampedLine: stampedLine, sealSub: sealSub, sealDesk: sealDesk, WHO: WHO, STATES: STATES, LABEL: LABEL, GLYPH: GLYPH, ICON: ICON, iconOf: iconOf, glyphOf: glyphOf, STATION: STATION, personOf: personOf, stateOf: stateOf, useOpenIds: useOpenIds, stationOf: stationOf, poseOf: poseOf, toneOf: toneOf, memoGate: memoGate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BHPostLogic = api;
 })(typeof window !== 'undefined' ? window : this);

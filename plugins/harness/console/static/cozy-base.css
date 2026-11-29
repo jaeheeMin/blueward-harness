@@ -16,7 +16,7 @@
   --track: var(--c-neutral-active);
   --light: var(--c-card); --lightink: var(--c-text); --lmuted: var(--c-text-muted); --lline: var(--c-line); --card: var(--c-field); --stbg: var(--c-panel); --okbg: var(--c-success-soft); --okink: var(--c-success-fg);
   --st-now: var(--c-primary-fill); --st-now-bg: var(--c-primary-soft); --st-done: var(--c-success-fill); --st-done-bg: var(--c-success-soft);
-  --st-turn: var(--c-warning-fg); --st-turn-bg: var(--c-warning-soft); --st-turn-btn: var(--c-primary-fill); --st-turn-ink: var(--c-primary-on);
+  --st-turn: var(--c-warning-fg); --st-turn-bg: var(--c-warning-soft);
   --st-fail: var(--c-danger-line); --st-fail-ink: var(--c-danger-fg); --st-fail-bg: var(--c-danger-soft);
   --st-unk: var(--c-unknown-line); --st-unk-ink: var(--c-unknown-fg); --st-unk-bg: var(--c-unknown-soft);
   --danger: var(--c-danger-fill);
@@ -110,11 +110,6 @@
 :where(:root[data-theme="post"]) .ring { flex: none; display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: var(--r-pill); }
 :where(:root[data-theme="post"]) .ring b { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--r-pill); background: var(--surface); font-family: var(--mono); font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); line-height: var(--t-caption-lh); }
 :where(:root[data-theme="post"]) .ring.unk { border: var(--line-w-2) dashed var(--st-unk); color: var(--st-unk-ink); }
-:where(:root[data-theme="post"]) .ring.pct { --rcol: var(--accent); background: conic-gradient(var(--rcol) calc(var(--p) * 1%), var(--track) 0); }
-:where(:root[data-theme="post"]) .ring.pct.warn { --rcol: var(--st-turn); }
-:where(:root[data-theme="post"]) .ring.pct.hot { --rcol: var(--st-fail); }
-:where(:root[data-theme="post"]) .ring.pct b { width: 30px; height: 30px; border-radius: var(--r-pill); display: flex; align-items: center; justify-content: center; background: var(--surface); font-size: var(--t-caption-size); line-height: var(--t-caption-lh); }
-:where(:root[data-theme="post"]) .mem-near { margin-top: 0; }
 /* 시안 G-18: 제목 위 노란 배너. [새 세션으로 넘기기] 진한 단추 + [계속하기] 테두리 단추(시안 .bd · .bs) */
 :where(:root[data-theme="post"]) [data-r="memtop"]:empty { display: none; }
 :where(:root[data-theme="post"]) [data-r="memtop"] .banner.mem { margin: 0 0 var(--s-4); }
@@ -202,13 +197,9 @@
 :where(:root[data-theme="post"]) .btn.sm { padding: 0 var(--s-4); border-radius: var(--rb); font-size: var(--t-body-size); line-height: var(--t-body-lh); }
 :where(:root[data-theme="post"]) .btn-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); }
 :where(:root[data-theme="post"]) .linkbtn { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text); font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); }
-:where(:root[data-theme="post"]) .backbtn { display: flex; align-items: center; gap: var(--s-2); min-height: 44px; margin-top: var(--s-3); padding: 0; border: 0; background: transparent; color: var(--sec); font-size: var(--t-body-size); line-height: var(--t-body-lh); }
-:where(:root[data-theme="post"]) .backbtn:hover { color: var(--text); }
 :where(:root[data-theme="post"]) .input, :where(:root[data-theme="post"]) .textarea { width: 100%; min-height: 44px; padding: 0 var(--s-5); border-radius: var(--rb); border: var(--line-w) solid var(--line2); background: var(--surface); color: var(--text); }
 :where(:root[data-theme="post"]) .input.lg { min-height: 48px; padding: 0 var(--s-4); font-size: var(--t-heading-size); line-height: var(--t-heading-lh); }
 :where(:root[data-theme="post"]) .textarea { display: block; padding: var(--s-2) var(--s-3); border-radius: var(--r-md); resize: vertical; }
-:where(:root[data-theme="post"]) select.input { appearance: none; -webkit-appearance: none; padding-right: var(--s-12); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239fb3ae' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 18px center; }
-:where(:root[data-theme="post"]) select.input option { background: var(--surface); color: var(--text); }
 :where(:root[data-theme="post"]) .field-label { display: block; margin: var(--s-4) 0 var(--s-2); font-size: var(--t-body-size); color: var(--muted); line-height: var(--t-body-lh); }
 :where(:root[data-theme="post"]) .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s-4); }
 :where(:root[data-theme="post"]) .field-pair .field { min-width: 0; }
@@ -321,8 +312,6 @@
 :where(:root[data-theme="post"]) .cand .nm { display: block; font-size: var(--t-heading-size); font-weight: var(--t-heading-weight); overflow-wrap: anywhere; line-height: var(--t-heading-lh); }
 :where(:root[data-theme="post"]) .cand .rs { display: block; margin-top: 0; font-size: var(--t-body-size); color: var(--sec); line-height: var(--t-body-lh); }
 :where(:root[data-theme="post"]) .cand .pt { display: block; margin-top: var(--s-1); font-family: var(--mono); font-size: var(--t-caption-size); letter-spacing: 0; color: var(--muted); overflow-wrap: anywhere; line-height: var(--t-caption-lh); }
-:where(:root[data-theme="post"]) .cand-extra { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 44px; padding-left: var(--s-2); border-top: var(--line-w) solid var(--line); }
-:where(:root[data-theme="post"]) .cand-extra b { font-weight: var(--t-caption-weight); font-size: var(--t-caption-size); color: var(--accent); margin-right: var(--s-2); line-height: var(--t-caption-lh); }
 :where(:root[data-theme="post"]) .iconbtn { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: transparent; color: var(--sec); }
 :where(:root[data-theme="post"]) .iconbtn:hover { color: var(--text); }
 :where(:root[data-theme="post"]) .empty-line { padding: var(--s-3) 0; border-top: var(--line-w) solid var(--line); font-size: var(--t-body-size); color: var(--muted); line-height: var(--t-body-lh); }
@@ -358,12 +347,11 @@
 :where(:root[data-theme="post"]) .state code { padding: 0 var(--s-2); border-radius: var(--r-sm); background: var(--soft); font-family: var(--mono); font-size: var(--t-code-size); letter-spacing: 0; color: var(--text); line-height: var(--t-code-lh); }
 :where(:root[data-theme="post"]) .full { height: 100%; overflow-y: auto; padding: var(--s-8) clamp(var(--s-5), 4.5vw, var(--s-16)); }  /* ui-allow R-SPACE-1: 화면 폭에 비례하는 좌우 여백(vw) */
 :where(:root[data-theme="post"]) [hidden] { display: none !important; }
-:where(:root[data-theme="post"]) .mt-16 { margin-top: var(--s-4) !important; } :where(:root[data-theme="post"]) .mt-24 { margin-top: var(--s-6) !important; } :where(:root[data-theme="post"]) .mt-32 { margin-top: var(--s-8) !important; } :where(:root[data-theme="post"]) .mt-40 { margin-top: var(--s-10) !important; } :where(:root[data-theme="post"]) .mt-44 { margin-top: var(--s-12) !important; } :where(:root[data-theme="post"]) .mt-64 { margin-top: var(--s-16) !important; }
+:where(:root[data-theme="post"]) .mt-16 { margin-top: var(--s-4) !important; } :where(:root[data-theme="post"]) .mt-24 { margin-top: var(--s-6) !important; } :where(:root[data-theme="post"]) .mt-32 { margin-top: var(--s-8) !important; } :where(:root[data-theme="post"]) .mt-40 { margin-top: var(--s-10) !important; } :where(:root[data-theme="post"]) .mt-64 { margin-top: var(--s-16) !important; }
 
 /* 승인 화면: 입력 전체와 규칙 안내는 접지 않고, 긴 값은 스크롤로 끝까지 본다 */
 :where(:root[data-theme="post"]) .scroll { max-height: 320px; overflow: auto; }
 :where(:root[data-theme="post"]) dd.scroll { white-space: pre-wrap; padding: var(--s-2) var(--s-3); border-radius: var(--r-md); background: var(--surface); }
-:where(:root[data-theme="post"]) .attn-text { color: var(--attn, var(--c-danger-fg)); font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); }
 :where(:root[data-theme="post"]) .sugg { padding: var(--s-4) var(--s-4); border-radius: var(--rc); border: var(--line-w) solid var(--line); background: var(--surface); }
 :where(:root[data-theme="post"]) .sugg-h { font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); margin-bottom: var(--s-2); line-height: var(--t-subheading-lh); }
 :where(:root[data-theme="post"]) .sugg-l { margin: 0 0 var(--s-2); padding-left: var(--s-5); font-size: var(--t-caption-size); overflow-wrap: anywhere; line-height: var(--t-caption-lh); }
@@ -453,11 +441,6 @@
 @container shell (max-width: 768px) {
   :where(:root[data-theme="post"]) .docs-wrap, :where(:root[data-theme="post"]) .docs-wrap:has(.docs-pane[hidden]) { grid-template-columns: minmax(0, 1fr); }
 }
-
-/* 새 작업의 갈래 */
-:where(:root[data-theme="post"]) .flow-line { font-size: var(--t-heading-size); font-weight: var(--t-heading-weight); overflow-wrap: anywhere; line-height: var(--t-heading-lh); }
-:where(:root[data-theme="post"]) .grp-h { display: flex; justify-content: space-between; margin: var(--s-8) 0 var(--s-2); font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); color: var(--muted); line-height: var(--t-caption-lh); }
-:where(:root[data-theme="post"]) .grp-h span { font-variant-numeric: tabular-nums; }
 
 /* 홈 */
 :where(:root[data-theme="post"]) .summary { font-variant-numeric: tabular-nums; }
@@ -774,7 +757,6 @@
 :where(:root[data-theme="post"]) .light .sect-h { color: var(--lightink); }
 :where(:root[data-theme="post"]) .light .input, :where(:root[data-theme="post"]) .light .textarea { border-color: var(--lline); background: var(--card); color: var(--lightink); }
 :where(:root[data-theme="post"]) .light .input::placeholder, :where(:root[data-theme="post"]) .light .textarea::placeholder { color: var(--c-neutral-fg-muted); }
-:where(:root[data-theme="post"]) .light select.input option { background: var(--card); color: var(--lightink); }
 :where(:root[data-theme="post"]) .light .btn { color: var(--lightink); }
 :where(:root[data-theme="post"]) .light .btn:hover:not(:disabled) { background: var(--stbg); }
 :where(:root[data-theme="post"]) .light .chip { border-color: var(--lline); color: var(--lightink); }
@@ -787,7 +769,6 @@
 :where(:root[data-theme="post"]) .light .flowpick-grid .opt .order { color: var(--lmuted); }
 :where(:root[data-theme="post"]) .light .disclose { color: var(--lmuted); }
 :where(:root[data-theme="post"]) .light .disclose:hover { color: var(--lightink); }
-:where(:root[data-theme="post"]) .light .backbtn { color: var(--lmuted); }
 :where(:root[data-theme="post"]) .light .iconbtn { color: var(--lmuted); }
 :where(:root[data-theme="post"]) .light .skiplink { color: var(--lmuted); }
 :where(:root[data-theme="post"]) .light .md a { color: var(--c-success-fg); }
@@ -814,8 +795,6 @@
 :where(:root[data-theme="post"]) .light .cand input[type=checkbox], :where(:root[data-theme="post"]) .light .browser input[type=checkbox] { border-color: var(--lmuted); }
 :where(:root[data-theme="post"]) .light .cand input[type=checkbox]:checked, :where(:root[data-theme="post"]) .light .browser input[type=checkbox]:checked { border-color: var(--lightink); background: var(--lightink); }
 :where(:root[data-theme="post"]) .light .cand input[type=checkbox]:checked::after, :where(:root[data-theme="post"]) .light .browser input[type=checkbox]:checked::after { color: var(--accent); }
-:where(:root[data-theme="post"]) .light .cand-extra { border-color: var(--lline); }
-:where(:root[data-theme="post"]) .light .cand-extra b { color: var(--c-success-fg); }
 :where(:root[data-theme="post"]) .light .empty-line { border-color: var(--lline); }
 :where(:root[data-theme="post"]) .light .browser { border-color: var(--lline); background: var(--card); }
 :where(:root[data-theme="post"]) .light .browser-bar { border-color: var(--lline); color: var(--lmuted); }
@@ -830,7 +809,7 @@
 :where(:root[data-theme="post"]) .light dl.rows dt, :where(:root[data-theme="post"]) .light dl.rows dd { border-color: var(--lline); }
 :where(:root[data-theme="post"]) .light dd.scroll { background: var(--stbg); }
 :where(:root[data-theme="post"]) .light .sugg { border-color: var(--lline); background: var(--card); }
-:where(:root[data-theme="post"]) .light .attn-text, :where(:root[data-theme="post"]) .light .sub.attn { color: var(--c-warning-fg); }
+:where(:root[data-theme="post"]) .light .sub.attn { color: var(--c-warning-fg); }
 :where(:root[data-theme="post"]) .light .flow-name { color: var(--lightink); }
 :where(:root[data-theme="post"]) .light .flow-reason { color: var(--lmuted); }
 :where(:root[data-theme="post"]) .light .assist { border-color: var(--line2); }
@@ -856,7 +835,6 @@
 :where(:root[data-theme="post"]) .fs small { font-size: var(--t-caption-size); color: var(--lmuted); line-height: var(--t-caption-lh); }
 :where(:root[data-theme="post"]) .flowchoose { margin-top: 0; }
 :where(:root[data-theme="post"]) .flowchoose .btn[aria-pressed="true"] { border-color: var(--lightink); background: var(--lightink); color: var(--accent); }
-:where(:root[data-theme="post"]) .flowchoose .flow-line { font-size: var(--t-body-size); line-height: var(--t-body-lh); }
 :where(:root[data-theme="post"]) .flowpreview .quiet { margin: 0; font-size: var(--t-body-size); line-height: var(--t-body-lh); }
 
 /* 새 작업 */

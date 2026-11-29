@@ -42,6 +42,25 @@ def find_browser() -> str | None:
     return None
 
 
+def _read_devtools_port(port_file: Path, end: float) -> str:
+    """DevToolsActivePort 의 첫 낱말(디버그 포트)을 읽는다.
+
+    브라우저는 파일을 먼저 만들고 내용은 나중에 쓴다. 생긴 직후에 읽으면 빈 문자열이라
+    마감(end)까지 0.1초 간격으로 다시 읽는다.
+    """
+    while True:
+        try:
+            text = port_file.read_text()
+        except OSError:  # 아직 없거나 브라우저가 쓰는 중이면 다음 차례에 다시 읽는다
+            text = ""
+        words = text.split()
+        if words and words[0].isdigit():
+            return words[0]
+        if time.time() >= end:
+            raise RuntimeError(f"브라우저 디버그 포트 파일이 비어 있음: {port_file} (내용 {text!r})")
+        time.sleep(0.1)
+
+
 class WebSocket:
     """클라이언트 쪽 최소 WebSocket(텍스트 프레임만). DevTools 연결 하나에 필요한 만큼만 만든다."""
 
@@ -148,13 +167,15 @@ class Browser:
         if not port_file.exists():
             early = self.proc.poll() is not None
             raise RuntimeError(("브라우저가 바로 종료됨: " + self.exe) if early else "브라우저 디버그 포트를 못 받음")
-        port = port_file.read_text().split()[0]
+        port = _read_devtools_port(port_file, end)
         self.port = port
         pages = []
         while time.time() < end and not pages:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5) as r:
                 pages = [t for t in json.load(r) if t.get("type") == "page"]
             time.sleep(0.1) if not pages else None
+        if not pages:
+            raise RuntimeError(f"브라우저 페이지를 못 받음: 127.0.0.1:{port}/json/list")
         self.ws = WebSocket(pages[0]["webSocketDebuggerUrl"])
         self.call("Page.enable")
         self.call("Runtime.enable")

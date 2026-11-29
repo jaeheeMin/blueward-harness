@@ -11,23 +11,23 @@
   --c-secondary-fg: #24304A; --c-secondary-fill: #FFFCF6; --c-secondary-on: #24304A; --c-secondary-soft: #FBF6EC;
   --c-secondary-line: #24304A; --c-secondary-hover: #FFF3C8; --c-secondary-active: #FFEDB0;
   /* success: 초록 */
-  --c-success-fg: #1F5C42; --c-success-fill: #2F7D5B; --c-success-on: #FFFFFF; --c-success-soft: #DCEFE4;
-  --c-success-line: #2F7D5B; --c-success-hover: #286D4F; --c-success-active: #1B4E38;
+  --c-success-fg: #3B6A4D; --c-success-fill: #477657; --c-success-on: #FFFFFF; --c-success-soft: #E0EAD9;
+  --c-success-line: #4F7F60; --c-success-hover: #3E6A4D; --c-success-active: #335841;
   /* warning: 노랑 */
-  --c-warning-fg: #8A4B00; --c-warning-fill: #FFD66B; --c-warning-on: #24304A; --c-warning-soft: #FFF1C9;
-  --c-warning-line: #C47A12; --c-warning-hover: #FFCB45; --c-warning-active: #F2B91F;
+  --c-warning-fg: #7A5710; --c-warning-fill: #E8C878; --c-warning-on: #24304A; --c-warning-soft: #F5E8C4;
+  --c-warning-line: #9C7220; --c-warning-hover: #E0BC66; --c-warning-active: #D4AE52;
   /* danger: 빨강 */
-  --c-danger-fg: #A82A20; --c-danger-fill: #C2372C; --c-danger-on: #FFFFFF; --c-danger-soft: #FBE3DF;
-  --c-danger-line: #C2372C; --c-danger-hover: #B03126; --c-danger-active: #84231B;
+  --c-danger-fg: #9A3A2C; --c-danger-fill: #A8463A; --c-danger-on: #FFFFFF; --c-danger-soft: #F5E0D8;
+  --c-danger-line: #B4513F; --c-danger-hover: #963C31; --c-danger-active: #7A3127;
   /* neutral: 회남색 + 종이 */
   --c-neutral-fg: #5B647D; --c-neutral-fg-muted: #5B647D; --c-neutral-fill: #5B647D; --c-neutral-on: #FFFFFF; --c-neutral-soft: #EFE7D8;
-  --c-neutral-line: #D9CDB8; --c-neutral-hover: #E8DFCF; --c-neutral-active: #DDD2BE;
+  --c-neutral-line: #97825C; --c-neutral-hover: #E8DFCF; --c-neutral-active: #DDD2BE;
   /* info: 파랑 */
-  --c-info-fg: #2F5FA6; --c-info-fill: #2F5FA6; --c-info-on: #FFFFFF; --c-info-soft: #E3ECF8;
-  --c-info-line: #2F5FA6; --c-info-hover: #285496; --c-info-active: #214781;
+  --c-info-fg: #355D8C; --c-info-fill: #3F6797; --c-info-on: #FFFFFF; --c-info-soft: #E2E9F1;
+  --c-info-line: #5577A3; --c-info-hover: #375B86; --c-info-active: #2E4C70;
   /* unknown: 보라(점선 표시와 함께 쓴다) */
-  --c-unknown-fg: #5A47A8; --c-unknown-fill: #5A47A8; --c-unknown-on: #FFFFFF; --c-unknown-soft: #ECE8F8;
-  --c-unknown-line: #6550B8; --c-unknown-hover: #4E3D96; --c-unknown-active: #43347F;
+  --c-unknown-fg: #5B4E86; --c-unknown-fill: #5B4E86; --c-unknown-on: #FFFFFF; --c-unknown-soft: #EAE5EF;
+  --c-unknown-line: #7C6DA6; --c-unknown-hover: #4F4376; --c-unknown-active: #433966;
 
   /* 상태 */
   --c-selected-bg: #24304A; --c-selected-fg: #FFFCF6; --c-selected-line: #24304A;
@@ -60,14 +60,21 @@
 
   /* 모서리·그림자 */
   --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-pill: 999px;
-  --sh-card: 0 1px 0 #E8DFCF, 0 10px 24px -18px rgba(36,48,74,.35);
-  --sh-pop: 0 1px 0 #E8DFCF, 0 14px 28px -14px rgba(36,48,74,.5);
+  --sh-card: none;
+  --sh-pop: 0 8px 24px rgba(36,48,74,.12);
   --c-shadow-solid: #24304A;  /* 버튼·메모 바닥의 단단한 그림자 색 */
-  --sh-btn: 0 2px 0 var(--c-shadow-solid);
+  --sh-btn: none;
 
   /* 본문 폭·선 두께 */
   --w-wide: 1296px; --w-narrow: 640px; --w-box: 560px;
-  --line-w: 1px; --line-w-2: 2px;
+  --line-w: 1.5px; --line-w-2: 2px;
+
+  /* #1087 v4/v5: 남색 카드 · 역할 채움 올림 · 그림자 · 로고 · 사람 칸 */
+  --card-bg: var(--c-primary-fill); --card-ink: #FFFFFF; --card-ink-muted: #D5DBE8; --card-line: #C9D0E0; --card-pri-bg: var(--c-primary-on); --card-pri-ink: var(--c-primary-fill);
+  --ok-hover: var(--c-success-hover); --err-hover: var(--c-danger-hover);
+  --shadow-float: 0 8px 24px rgba(36,48,74,.12);
+  --logo-bg: #24304A;
+  --av-bg: #EFE4CF; --av-edge: #D9CDB8; --av-turn-bg: #CFE0F6; --av-turn-edge: #9DBBE6; --av-blocked-bg: #FFD9D3; --av-blocked-edge: #E7A79E; --av-done-bg: #D8EBDD; --av-done-edge: #A9CDB4;
 }
 
 :root[data-theme="post"][data-mode="dark"] {
@@ -75,18 +82,18 @@
   --c-primary-line: #F3EEE3; --c-primary-hover: #FFFFFF; --c-primary-active: #CFC8B8;
   --c-secondary-fg: #F3EEE3; --c-secondary-fill: #262E41; --c-secondary-on: #F3EEE3; --c-secondary-soft: #262E41;
   --c-secondary-line: #AEB6C8; --c-secondary-hover: #343E57; --c-secondary-active: #3D4863;
-  --c-success-fg: #8FD9B4; --c-success-fill: #2F7D5B; --c-success-on: #FFFFFF; --c-success-soft: #1F3A30;
-  --c-success-line: #5FC79B; --c-success-hover: #286D4F; --c-success-active: #1B4E38;
-  --c-warning-fg: #F2B24C; --c-warning-fill: #FFD66B; --c-warning-on: #24304A; --c-warning-soft: #3A3020;
-  --c-warning-line: #C98A2B; --c-warning-hover: #FFCB45; --c-warning-active: #F2B91F;
-  --c-danger-fg: #FF9A90; --c-danger-fill: #C2372C; --c-danger-on: #FFFFFF; --c-danger-soft: #3F2630;
-  --c-danger-line: #E5675C; --c-danger-hover: #B03126; --c-danger-active: #84231B;
+  --c-success-fg: #9CCBAA; --c-success-fill: #477657; --c-success-on: #FFFFFF; --c-success-soft: #22352C;
+  --c-success-line: #6E9F7E; --c-success-hover: #548A65; --c-success-active: #3E6A4D;
+  --c-warning-fg: #E2BE72; --c-warning-fill: #E2BE72; --c-warning-on: #24304A; --c-warning-soft: #3A3222;
+  --c-warning-line: #B8903F; --c-warning-hover: #EAC985; --c-warning-active: #D4AE5C;
+  --c-danger-fg: #E9A193; --c-danger-fill: #A8463A; --c-danger-on: #FFFFFF; --c-danger-soft: #3D2A2C;
+  --c-danger-line: #C4705F; --c-danger-hover: #B5503F; --c-danger-active: #8A3A2F;
   --c-neutral-fg: #9CA3B5; --c-neutral-fg-muted: #9CA3B5; --c-neutral-fill: #9CA3B5; --c-neutral-on: #161B27; --c-neutral-soft: #262E41;
-  --c-neutral-line: #2F384E; --c-neutral-hover: #2D364B; --c-neutral-active: #343E57;
-  --c-info-fg: #9CC0F5; --c-info-fill: #3D6FB6; --c-info-on: #FFFFFF; --c-info-soft: #1F2D47;
-  --c-info-line: #6F9BE0; --c-info-hover: #4A7CC6; --c-info-active: #34609E;
-  --c-unknown-fg: #BDB0F5; --c-unknown-fill: #5A47A8; --c-unknown-on: #FFFFFF; --c-unknown-soft: #2E2A4A;
-  --c-unknown-line: #A596E6; --c-unknown-hover: #6A57B8; --c-unknown-active: #4B3A92;
+  --c-neutral-line: #6D7C9E; --c-neutral-hover: #2D364B; --c-neutral-active: #343E57;
+  --c-info-fg: #A6C0E2; --c-info-fill: #3F6797; --c-info-on: #FFFFFF; --c-info-soft: #22304A;
+  --c-info-line: #7393BE; --c-info-hover: #4A74A6; --c-info-active: #375B86;
+  --c-unknown-fg: #C2B8E0; --c-unknown-fill: #5B4E86; --c-unknown-on: #FFFFFF; --c-unknown-soft: #2E2B42;
+  --c-unknown-line: #9488BE; --c-unknown-hover: #6A5C98; --c-unknown-active: #4F4376;
 
   --c-selected-bg: #F3EEE3; --c-selected-fg: #161B27; --c-selected-line: #F3EEE3;
   --c-disabled-bg: #848585; --c-disabled-fg: #161B27; --c-disabled-line: #6F7076;
@@ -99,7 +106,11 @@
   --c-scrim: rgba(8,11,18,.6);
   --c-inv-btn-fill: #F3EEE3; --c-inv-btn-on: #161B27; --c-inv-btn-hover: #FFFFFF; --c-inv-btn-ghost-hover: rgba(243,238,227,.16);
   --sh-card: none;
-  --sh-pop: 0 1px 0 #2A3245, 0 14px 28px -14px rgba(0,0,0,.6);
+  --sh-pop: 0 8px 24px rgba(36,48,74,.12);
   --c-shadow-solid: #0A0D14;
-  --sh-btn: 0 2px 0 var(--c-shadow-solid);
+  --sh-btn: none;
+
+  /* #1087 v4: 위 사용자 정의 토큰의 어둡게 값 */
+  --card-bg: var(--c-primary-soft); --card-line: #AEB6C8; --card-pri-bg: var(--c-primary-fill); --card-pri-ink: var(--c-primary-on);
+  --av-bg: #3A4459; --av-edge: #4A5570; --av-turn-bg: #2F4A75; --av-turn-edge: #44639A; --av-blocked-bg: #5A2F37; --av-blocked-edge: #7A4049; --av-done-bg: #2A4D3F; --av-done-edge: #3B6855;
 }

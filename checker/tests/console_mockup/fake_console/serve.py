@@ -20,6 +20,31 @@ sys.path.insert(0, str(CONSOLE))
 import gitstate  # noqa: E402
 import server  # noqa: E402
 
+
+# 데모 주소의 ?theme=post 를 일회용 /auth 리다이렉트 뒤에도 남긴다(theme.js 가 읽어 저장하고 주소에서 지운다).
+_ORIG_AUTH = server.Handler.auth
+AUTH_THEMES = ("post", "sauce")
+
+
+def _auth_with_theme(self, query):
+    theme = (query.get("theme") or [""])[0]
+    if theme not in AUTH_THEMES:
+        return _ORIG_AUTH(self, query)
+    orig_send = self.send
+
+    def send(status, body=b"", ctype="application/json; charset=utf-8", headers=None):
+        if status == 302 and headers and headers.get("Location") == "/":
+            headers = dict(headers, Location="/?theme=" + theme)
+        return orig_send(status, body, ctype, headers)
+
+    self.send = send
+    try:
+        return _ORIG_AUTH(self, query)
+    finally:
+        self.send = orig_send
+
+
+server.Handler.auth = _auth_with_theme
 PORT = int(os.environ["HARNESS_CONSOLE_PORT"])
 STATE = Path(os.environ["CLAUDE_PLUGIN_DATA"])
 

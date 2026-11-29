@@ -43,7 +43,6 @@
   var ICONS = {
     menu: { d: 'M4 7h16M4 12h16M4 17h10', w: 2 }, chev: { d: 'M9 5l7 7-7 7', w: 2 }, back: { d: 'M15 5l-7 7 7 7', w: 2 }, fold: { d: 'M12 6l-6 6 6 6M19 6l-6 6 6 6', w: 2 }, unfold: { d: 'M12 6l6 6-6 6M5 6l6 6-6 6', w: 2 }, close: { d: 'M6 6l12 12M18 6L6 18', w: 2 },
     brand: { d: 'M4 6l7 6-7 6M13 6l7 6-7 6', w: 2.2 },
-    settings: { d: 'M4 7h10M18 7h2M4 17h2M10 17h10', w: 1.8, extra: [['circle', { cx: 16, cy: 7, r: 2 }], ['circle', { cx: 8, cy: 17, r: 2 }]] },
     folder: { d: 'M3 6h6l2 2h10v11H3z', w: 1.8 }, plus: { d: 'M12 5v14M5 12h14', w: 2 },
     panel: { d: 'M4 5h16v14H4zM9 5v14', w: 1.8 }, warn: { d: 'M12 4l9 16H3zM12 10v4M12 17v.5', w: 1.6 },
     plug: { d: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4', w: 1.6 },
@@ -59,7 +58,7 @@
     chat: { d: 'M5 5h14a1 1 0 011 1v9a1 1 0 01-1 1h-7l-4.5 3.5V16H5a1 1 0 01-1-1V6a1 1 0 011-1z', w: 1.9 }, check: { d: 'M5 12.5l4.5 4.5L19 7.5', w: 2.4 },
     bell: { d: 'M6 16.5v-5.5a6 6 0 0112 0v5.5l1.5 2h-15zM10 20.5a2.2 2.2 0 004 0', w: 1.8 }, help: { d: 'M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5M12 17.5v.5', w: 1.8, extra: [['circle', { cx: 12, cy: 12, r: 9 }]] },
     route: { d: 'M6 9v3a3 3 0 003 3h6a3 3 0 013 3', w: 1.8, extra: [['circle', { cx: 6, cy: 6, r: 2.5 }], ['circle', { cx: 18, cy: 19, r: 2.5 }]] },
-    palette: { d: 'M12 3a9 9 0 100 18c1.6 0 2.2-1.1 1.6-2.2-.6-1.1 0-2.3 1.4-2.3h2a3 3 0 003-3c0-5.4-3.8-10.5-8-10.5z', w: 1.8, extra: [['circle', { cx: 8, cy: 11, r: .8 }], ['circle', { cx: 12, cy: 7.5, r: .8 }], ['circle', { cx: 16, cy: 10, r: .8 }]] }
+    gear: { d: 'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z', w: 1.8 },
   };
   function icon(name, size) {
     var def = ICONS[name], s = document.createElementNS(SVGNS, 'svg');
@@ -86,7 +85,7 @@
     fold: ['목록 접기', '접기'],
     unfold: ['목록 펼치기', '펼치기'],
     brand: ['홈으로 가기'],
-    settings: ['설정 열기', '설정'],
+    gear: ['설정 열기', '설정'],
     folder: ['폴더 고르기', '폴더'],
     plus: ['새로 만들기', '추가하기'],
     panel: ['패널 열기', '패널'],
@@ -105,7 +104,6 @@
     check: ['완료'],
     help: ['도움말'],
     route: ['작업 순서'],
-    palette: ['테마 바꾸기', '테마']
   };
   function meaningOk(name, label) {
     var list = ICON_MEANINGS[name];
@@ -144,7 +142,7 @@
     kids.forEach(function (k) { el.appendChild(k); });
     return el;
   }
-  /* IconButton({ icon, label, size: 32|40, onClick, legacy, attrs }): aria-label 과 title 필수, 아이콘과 뜻의 짝은 ICON_MEANINGS 에 있어야 한다. */
+  /* IconButton({ icon, label, size: 32|40, onClick, legacy, attrs, href }): aria-label 과 title 필수, 아이콘과 뜻의 짝은 ICON_MEANINGS 에 있어야 한다. href 가 있으면 같은 모양의 링크(<a>)다(이동 동작, Button 과 같다). */
   function iconButton(o) {
     o = o || {};
     var size = o.size === 32 ? 32 : 40;
@@ -152,8 +150,9 @@
     if (!o.label) problem('IconButton: label(aria-label·title)이 필요해요', o.icon);
     if (!ICON_MEANINGS[o.icon]) problem('IconButton: ICON_MEANINGS 표에 없는 아이콘', o.icon);
     else if (o.label && !meaningOk(o.icon, o.label)) problem('IconButton: 아이콘과 뜻의 짝이 표에 없어요', o.icon, o.label);
-    var el = h('button', { type: 'button', class: cls('ui-btn ui-icon-btn', o.legacy), 'data-ui': 'icon-button', 'data-size': String(size),
-      'aria-label': o.label || null, title: o.label || null });
+    var props = { class: cls('ui-btn ui-icon-btn', o.legacy), 'data-ui': 'icon-button', 'data-size': String(size),
+      'aria-label': o.label || null, title: o.label || null };
+    var el = o.href ? h('a', Object.assign({ href: o.href }, props)) : h('button', Object.assign({ type: 'button' }, props));
     setAttrs(el, o.attrs);
     if (ICONS[o.icon]) el.appendChild(icon(o.icon, size === 32 ? 16 : 18));
     (function flat(c) { if (Array.isArray(c)) c.forEach(flat); else if (c) el.appendChild(c); })(o.children);
@@ -226,6 +225,85 @@
   function input(o) { return field('input', o); }
   function textarea(o) { return field('textarea', o); }
   function select(o) { return field('select', o); }
+
+  /* ComboBox({ id, selectId, value, options, ariaLabel, title, describedBy, size, disabled, onChange }):
+     직접 그린 고르기 칸(UI_RULES R14~R17). 화면에는 칸과 목록을 그리고, native select 는 값의 원천으로만 남긴다(보이지 않는다).
+     머리 줄은 이벤트마다 다시 그려지지만 patchChildren 이 노드를 그대로 두므로, 열어 둔 목록 상태는 id 별로 둔다. */
+  var comboState = {};
+  function comboBox(cfg) {
+    var id = cfg.id, opts = cfg.options || [];
+    var st = comboState[id] || (comboState[id] = { open: false, at: 0, outside: null });
+    function current() { return opts.filter(function (o) { return o.value === sel.value; })[0] || opts[0] || { value: '', text: '' }; }
+    var sel = h('select', { id: cfg.selectId || null, class: 'ptop-pick', tabindex: '-1', 'aria-hidden': 'true',
+      onChange: function (e) { commit(e.target.value); } },
+      opts.map(function (o) { return h('option', { value: o.value, text: o.text }); }));
+    sel.value = cfg.value;
+    var label = h('span', { class: 'ptop-combo-t', text: current().text });
+    var chev = icon('chev', 16); chev.setAttribute('class', 'ptop-combo-chev');
+    var list = h('ul', { class: 'ptop-combo-list', role: 'listbox', 'aria-label': cfg.ariaLabel || '', id: id + '-list', hidden: true });
+    var btn = h('button', { type: 'button', class: 'ptop-combo-btn', 'aria-haspopup': 'listbox', 'aria-controls': id + '-list', 'aria-expanded': 'false',
+      'aria-label': cfg.ariaLabel || null, 'aria-describedby': cfg.describedBy || null, title: cfg.title || null, disabled: cfg.disabled || null }, label, chev);
+    var root = h('span', { class: 'ptop-combo' + (cfg.size === 'sm' ? ' sm' : ''), 'data-ui': 'combo' }, sel, btn, list);
+    function optId(i) { return id + '-opt-' + i; }
+    function paint() {
+      var k = current().value;
+      while (list.firstChild) list.removeChild(list.firstChild);
+      opts.forEach(function (o, i) {
+        var on = o.value === k, check = null;
+        if (on) { check = icon('check', 16); check.setAttribute('class', 'ptop-combo-check'); }
+        list.appendChild(h('li', { class: 'ptop-combo-opt' + (i === st.at ? ' hot' : ''), role: 'option', id: optId(i), 'aria-selected': String(on) }, check, h('span', { text: o.text })));
+      });
+    }
+    function close() {
+      if (!st.open) return;
+      st.open = false; list.hidden = true;
+      btn.setAttribute('aria-expanded', 'false'); btn.removeAttribute('aria-activedescendant');
+      if (st.outside) { document.removeEventListener('mousedown', st.outside, true); st.outside = null; }
+    }
+    function outside(e) { if (!root.isConnected || !root.contains(e.target)) close(); }
+    function openList() {
+      if (st.open) return;
+      st.open = true; st.at = Math.max(0, opts.indexOf(current()));
+      paint(); list.hidden = false;
+      btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-activedescendant', optId(st.at));
+      if (st.outside) document.removeEventListener('mousedown', st.outside, true);  // 다시 그려도 감시는 하나만
+      st.outside = outside; document.addEventListener('mousedown', outside, true);
+    }
+    function move(d) {
+      if (!opts.length) return;
+      st.at = (st.at + d + opts.length) % opts.length;
+      paint(); btn.setAttribute('aria-activedescendant', optId(st.at));
+    }
+    function commit(v) { if (cfg.onChange) cfg.onChange(v); }
+    function choose(i) {
+      var o = opts[i];
+      close();
+      if (!o) return;
+      label.textContent = o.text;  // 다음 그리기 전에도 닫힌 칸이 고른 값을 바로 보이게
+      if (o.value !== sel.value) { sel.value = o.value; commit(o.value); }
+      if (btn.focus) btn.focus();
+    }
+    function sync() { label.textContent = current().text; st.at = Math.max(0, opts.indexOf(current())); if (st.open) paint(); }
+    btn.addEventListener('click', function () { if (st.open) close(); else openList(); });
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!st.open) openList(); else move(e.key === 'ArrowDown' ? 1 : -1); return; }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (st.open) choose(st.at); else openList(); return; }
+      if (e.key === 'Escape' && st.open) { e.preventDefault(); close(); return; }
+      if (e.key === 'Tab' && st.open) close();
+    });
+    list.addEventListener('mousedown', function (e) { if (e.target && e.target.closest && e.target.closest('[role="option"]')) e.preventDefault(); });  // 고를 때 버튼의 초점을 뺏지 않는다
+    list.addEventListener('mousemove', function (e) {
+      var li = e.target && e.target.closest ? e.target.closest('[role="option"]') : null, i = li ? Number(li.id.replace(id + '-opt-', '')) : -1;
+      if (i >= 0 && i !== st.at) { st.at = i; paint(); btn.setAttribute('aria-activedescendant', optId(st.at)); }
+    });
+    list.addEventListener('click', function (e) {
+      var li = e.target && e.target.closest ? e.target.closest('[role="option"]') : null;
+      if (li) choose(Number(li.id.replace(id + '-opt-', '')));
+    });
+    if (st.open) { paint(); list.hidden = false; btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-activedescendant', optId(st.at)); }  // 다시 그려도 열어 둔 목록은 그대로
+    sel._combo = { sync: sync, close: close, disabled: function (d) { btn.disabled = !!d; sel.disabled = !!d; if (d) close(); } };
+    return root;
+  }
 
   /* ---------- 상태 표시 ---------- */
   /* inline: true 면 뿌리와 글 요소를 span 으로 그린다(옛 DOM 이 한 줄 안의 span 이던 자리, Sauce 에서 줄 안에 그대로 있게).
@@ -508,12 +586,12 @@
   var UI = {
     h: h, add: add, icon: icon, ICON_MEANINGS: ICON_MEANINGS,
     button: button, buttonGroup: buttonGroup, iconButton: iconButton, row: row, stack: stack, chip: chip,
-    input: input, textarea: textarea, select: select, dialog: dialog,
+    input: input, textarea: textarea, select: select, comboBox: comboBox, dialog: dialog,
     emptyState: emptyState, loading: loading, errorState: errorState, notice: notice,
     title: title, noticeBubble: noticeBubble, option: optionBtn, rowButton: rowButton, segmented: segmented, switchBtn: switchBtn, radio: radio
   };
   UI.Button = button; UI.ButtonGroup = buttonGroup; UI.IconButton = iconButton; UI.Row = row; UI.Stack = stack; UI.Chip = chip;
-  UI.Input = input; UI.Textarea = textarea; UI.Select = select; UI.Dialog = dialog;
+  UI.Input = input; UI.Textarea = textarea; UI.Select = select; UI.ComboBox = comboBox; UI.Dialog = dialog;
   UI.EmptyState = emptyState; UI.Loading = loading; UI.ErrorState = errorState; UI.Notice = notice;
   UI.Title = title; UI.NoticeBubble = noticeBubble; UI.Option = optionBtn; UI.RowButton = rowButton; UI.Segmented = segmented; UI.Switch = switchBtn; UI.Radio = radio;
   window.UI = UI;

@@ -13,15 +13,20 @@ import argparse
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
+import tempfile
 import time
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from .parts import KPATH_JS
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
-JS = (HERE / "measure.js").read_text(encoding="utf-8")
+JS = KPATH_JS + "\n" + (HERE / "measure.js").read_text(encoding="utf-8")
 NO_ANIM = "(function(){var s=document.createElement('style');s.textContent='*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}';document.head.appendChild(s)})()"
 DEFAULT_THEMES = "post-light,post-dark,sauce"
 DEFAULT_WIDTHS = "1440,1024,768"
@@ -31,6 +36,155 @@ TAB_CAP = 120
 
 def _split(s: str) -> list[str]:
     return [x.strip() for x in s.split(",") if x.strip()]
+
+
+# ---------------------------------------------------------------- 부품 종류 검사(--profile parts)
+PARTS_SCREENS = [f"G-{i:02d}" for i in range(1, 25)]
+PARTS_PROTECTED_PORTS = {4873, 4874, 4881}
+PARTS_TIMEOUT = 900
+
+
+class PartsUnavailable(Exception):
+    """브라우저가 없거나 수집을 시작할 수 없음(검사 못 함)."""
+
+
+class PartsError(Exception):
+    """수집 판 하나라도 실패(검사 못 함. 통과도 위반도 아니다)."""
+
+
+def _free_port(used: set[int] | None = None) -> int:
+    """쓸 수 있는 포트 하나. used 를 주면 이미 고른 포트를 다시 고르지 않는다(연달아 고르면 같은 포트가 나온다)."""
+    while True:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        if port not in PARTS_PROTECTED_PORTS and (used is None or port not in used):
+            if used is not None:
+                used.add(port)
+            return port
+
+
+def _shards(items: list[str], n: int) -> list[list[str]]:
+    return [items[i::n] for i in range(n)]
+
+
+def _parts_worker(args: list[str], env: dict, out: Path) -> dict:
+    """수집 판 하나를 띄우고 결과 JSON 을 돌려준다. 실패는 error 키로 알린다(예외를 밖으로 던지지 않는다)."""
+    cmd = [sys.executable, "-B", "-m", "checker.tests.console_ui.parts_worker", *args, "--out", str(out)]
+    try:
+        done = subprocess.run(cmd, cwd=str(REPO), env=env, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=PARTS_TIMEOUT)
+    except Exception as e:  # noqa: BLE001 - 판 실패를 통과로 뭉개지 않고 모아서 알린다
+        return {"error": f"작업자 실행 실패 {type(e).__name__}: {e}"}
+    if not out.exists():
+        return {"error": f"결과 없음(종료 {done.returncode})\n{done.stdout[-2000:]}\n{done.stderr[-2000:]}"}
+    try:
+        data = json.loads(out.read_text(encoding="utf-8"))
+    except Exception as e:  # noqa: BLE001
+        return {"error": f"결과 파일을 읽지 못함 {type(e).__name__}: {e}"}
+    if not isinstance(data, dict):
+        return {"error": f"결과 파일 모양이 다름: {type(data).__name__}"}
+    if done.returncode != 0 or data.get("error") or data.get("unavailable"):
+        return {"error": f"종료 {done.returncode}: {data.get('error') or data.get('unavailable')}\n"
+                         f"{done.stdout[-2000:]}\n{done.stderr[-2000:]}"}
+    return data
+
+
+def _parts_hit(target: str, rule: str, line: str):
+    """위반 줄 `"{screen} {width}px {mode} {state}: {나머지}"` 을 Hit 로 바꾼다. 머리를 못 읽으면 screen="?" 로 남긴다."""
+    from checker.tests.console_ui import rules
+    m = re.match(r"^(?P<screen>\S+) (?P<width>\d+)px (?P<mode>\S+) (?P<state>\S+): (?P<rest>.*)$", line)
+    if m:
+        raw = m.group("screen")
+        screen = raw if target == "g" else f"{target}:{raw}"
+        width = int(m.group("width"))
+        mode = m.group("mode")
+        rest = m.group("rest")
+    else:
+        screen, width, mode, rest = "?", 0, "?", line
+    if " — " in rest:
+        sel = rest.split(" — ", 1)[0]
+        value = rest.rsplit(" — ", 1)[-1]
+    else:
+        sel, value = "", rest
+    return rules.Hit("post-" + mode, width, screen, rule, sel, value, line)
+
+
+def run_parts(dump_dir: str = "") -> tuple[list, dict]:
+    """데모 + G-01~G-24 를 판 5개로 동시에 수집해 Hit 목록과 수집 meta 를 돌려준다. 못 하면 예외(통과로 치지 않는다)."""
+    from checker.tests.console_mockup.cdp import find_browser
+    if find_browser() is None:
+        raise PartsUnavailable("헤드리스 브라우저(Chrome·Edge·Chromium)를 못 찾았다")
+    root = Path(tempfile.mkdtemp(prefix="console-parts-"))
+    base_env = dict(os.environ, CONSOLE_CHECK_REPO=str(REPO), PYTHONDONTWRITEBYTECODE="1")
+    used: set[int] = set()
+    jobs: list[tuple[list[str], dict, Path]] = []
+
+    demo_args = ["--target", "demo", "--port", str(_free_port(used)), "--state-dir", str(root / "demo-state")]
+    if dump_dir:
+        demo_args += ["--dump", dump_dir]
+    jobs.append((demo_args, dict(base_env), root / "demo.json"))
+    for i, group in enumerate(_shards(PARTS_SCREENS, 4)):
+        env = dict(base_env, CONSOLE_CHECK_PORT=str(_free_port(used)), CONSOLE_CHECK_RUN=str(root / f"g{i}-run"))
+        args = ["--target", "g", "--screens", ",".join(group)]
+        if dump_dir:
+            args += ["--dump", dump_dir]
+        jobs.append((args, env, root / f"g{i}.json"))
+
+    t0 = time.time()
+    with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+        futures = [pool.submit(_parts_worker, args, env, out) for args, env, out in jobs]
+        results, errors = [], []
+        for f in futures:
+            data = f.result()
+            if data.get("error"):
+                errors.append(data["error"])
+            else:
+                results.append(data)
+    wall = round(time.time() - t0, 1)
+    if errors:
+        raise PartsError("; ".join(errors))
+
+    hits: list = []
+    meta = {"screens": 0, "renders": 0, "elements": 0, "seconds": 0.0, "wall_seconds": wall,
+            "notes": [], "kinds_by_target": {}}
+    for r in results:
+        target = r.get("target") or "?"
+        for rule, lines in (r.get("violations") or {}).items():
+            for line in lines:
+                hits.append(_parts_hit(target, rule, line))
+        meta["screens"] += len(r.get("screens") or [])
+        meta["renders"] += r.get("renders") or 0
+        meta["elements"] += r.get("elements") or 0
+        meta["seconds"] += r.get("seconds") or 0
+        meta["notes"].extend(r.get("notes") or [])
+        tally = meta["kinds_by_target"].setdefault(target, {})
+        for kind, n in (r.get("kinds") or {}).items():
+            tally[kind] = tally.get(kind, 0) + n
+    meta["seconds"] = round(meta["seconds"], 1)
+    return hits, meta
+
+
+def _main_parts(a) -> int:
+    out = Path(a.json) if a.json else None
+    try:
+        hits, meta = run_parts(a.dump)
+    except PartsUnavailable as e:
+        if out:
+            out.write_text(json.dumps({"profile": "parts", "unavailable": str(e)}, ensure_ascii=False), encoding="utf-8")
+        print("검사 못 함: " + str(e))
+        return 2
+    except PartsError as e:
+        if out:
+            out.write_text(json.dumps({"profile": "parts", "error": str(e)}, ensure_ascii=False), encoding="utf-8")
+        print("검사 못 함(수집 실패): " + str(e))
+        return 2
+    for h in sorted(hits, key=lambda h: (h.theme, h.rule, h.screen, h.width, h.sel)):
+        print("\t".join([h.theme, str(h.width), h.screen, h.rule, h.sel, h.value, h.desc]))
+    if out:
+        out.write_text(json.dumps({"profile": "parts", "hits": [h._asdict() for h in hits], "unmeasured": {}, "meta": meta},
+                                  ensure_ascii=False, indent=1), encoding="utf-8")
+    return 1 if hits else 0
 
 
 def load_icon_paths(repo: Path = REPO) -> dict[str, str]:
@@ -107,6 +261,13 @@ def _probe_dialog(br, base_url, path, cfg, opener) -> dict:
     return out
 
 
+def measure_script() -> str:
+    """측정에 쓸 평가 문자열."""
+    from . import screens as S
+    # UI_RULES.md R-LAYOUT-7 절 끝: 겹침 · 넘침(R-LAYOUT-4)은 늘 맨 위(스크롤 0)에서 잰다. 세션 화면은 안쪽 스크롤 칸이라 늦은 따라가기 스크롤이 내린 채로 재지 않게, 모든 화면에서 되돌리기와 측정을 한 평가 안에서 한다
+    return S.SCROLL_TOP_JS + ";\n" + JS
+
+
 def run_worker(args) -> int:
     from checker.tests.console_mockup.cdp import Browser, find_browser
     from checker.tests.console_mockup.fake_console import lib
@@ -170,7 +331,7 @@ def run_worker(args) -> int:
                                 lib.stop_server()
                                 time.sleep(8)
                             br.evaluate(NO_ANIM)
-                            got = br.evaluate(JS)
+                            got = br.evaluate(measure_script())
                             if got["meta"]["theme"] != th or (th == "post" and got["meta"]["mode"] != mode):
                                 unm[key] = f"테마가 안 걸림(data-theme={got['meta']['theme']!r} data-mode={got['meta']['mode']!r})"
                                 continue
@@ -326,6 +487,8 @@ def main(argv=None) -> int:
     ap.add_argument("--screens", default="")
     ap.add_argument("--rule", default="")
     ap.add_argument("--shots", default="")
+    ap.add_argument("--profile", choices=("full", "parts"), default="full", help="full: 지금 동작(전체 실측). parts: 부품 종류 검사")
+    ap.add_argument("--dump", default="", help="--profile parts: 판마다 수집 원자료를 이 폴더에 쓴다")
     ap.add_argument("--json", default="")
     ap.add_argument("--ports", default=DEFAULT_PORTS)
     ap.add_argument("--raw", default="", help="측정 원자료를 이 폴더에 쓴다(판정만 다시 돌릴 때 --from-raw)")
@@ -337,6 +500,8 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default="")
     a = ap.parse_args(argv)
 
+    if a.profile == "parts":
+        return _main_parts(a)
     if a.worker:
         os.environ["CONSOLE_CHECK_PORT"] = a.port
         os.environ["CONSOLE_CHECK_REPO"] = str(REPO)
@@ -371,6 +536,11 @@ def main(argv=None) -> int:
             unmeasured.update(d.get("unmeasured", {}))
         for k in [k for k in unmeasured if k in measures]:  # 나중에 다시 재서 잰 것은 '측정 못 함' 에서 뺀다(여러 번 나눠 돈 원자료를 합칠 때)
             del unmeasured[k]
+        for m in measures.values():
+            rows = (m.get("buttons") or {}).get("rows") or []
+            if rows and not any("kpath" in r for r in rows):
+                print("검사 못 함: 옛 원자료라 kpath 가 없어 종류를 가를 수 없음(다시 측정 필요)")
+                return 2
     else:
         from checker.tests.console_mockup.cdp import find_browser
         if not find_browser():

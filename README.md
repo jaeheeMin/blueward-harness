@@ -9,8 +9,6 @@
 checker/            검사 엔진. 문서를 읽어 규칙 위반 목록을 낸다
 plugins/harness/    위 엔진과 협업 Skill·규칙·훅을 함께 부르는 Claude Code 플러그인
 .claude-plugin/     이 저장소가 플러그인 마켓플레이스임을 선언
-.claude/            harness 플러그인 설치 설정 (enabledPlugins) — 스킬·훅 자체는 plugins/harness/ 에 있다
-.githooks/          main 직접 커밋·푸시를 막는 git hook
 ```
 
 ### 검사 엔진이 플러그인 밖에 있는 이유
@@ -117,6 +115,11 @@ main 에 직접 커밋하거나 맨손 `git push` 하면 훅이 거부한다. �
 
 자세한 규칙은 `plugins/harness/rules/` 가 정본이다. 요약은 `CLAUDE.md` 에 있다.
 
+```bash
+uv run --no-project python -m checker.tests.console_mockup.fake_console.demo
+```
+가짜 데이터가 찬 웹 콘솔을 포트 4881·임시 상태 폴더로 띄운다(`--port`·`--no-open`, Ctrl-C 로 끔, 실제 상태 폴더는 건드리지 않음).
+
 **위험한 PR 만 승인을 요구한다(#102).** 고객사 Project Repository 에는 `/harness:scaffold` 가
 `.github/risk-gate.yaml`(기준)과 `.github/workflows/pr-checks.yml`·`main-checks.yml`(PR 검사·병합 뒤 감지)을
 넣는다. 크기, 위험 경로, 비밀값, 다른 검사 결과 중 하나라도 걸리면 승인자 목록의 사람(작성자
@@ -143,18 +146,8 @@ main 에 직접 커밋하거나 맨손 `git push` 하면 훅이 거부한다. �
 이유는, 저장소마다 한 벌씩 복사하면 설치법이 바뀔 때 고칠 곳이 갈라지기
 때문이다.
 
-clone 한 뒤 git hook 을 설치한다. Claude Code 세션에서는 시작 훅이 자동으로
-해 준다.
-
-```bash
-bash scripts/install-hooks.sh
-```
-
-아래 출력이 `.githooks` 면 된 것이다.
-
-```bash
-git config --get core.hooksPath
-```
+이 저장소에는 harness 플러그인과 git hook 을 적용하지 않는다. 플러그인은 시험할 때만
+새 세션에 작업 트리를 명시해 싣는다(`CLAUDE.md` 「이 저장소에는 harness 플러그인을 적용하지 않는다」).
 
 ## 저장소 설정 기록
 

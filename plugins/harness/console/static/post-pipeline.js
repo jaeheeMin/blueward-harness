@@ -124,9 +124,7 @@
       return s;
     }
     function ring(s) {
-      var m = L.memoryOf(s);
-      if (m.kind !== 'pct') return null;  // 모르는 기억은 그리지 않는다(카드는 세션 상태가 주인공이다)
-      return h('span', { class: 'ring pct po-pl-ring' + (m.level ? ' ' + m.level : ''), style: '--p:' + m.pct, role: 'img', 'aria-label': '컨텍스트 ' + m.pct + '%', title: m.title }, h('b'));
+      return window.BHPostScene.ctx(L.memoryOf(s));  // 모르는 기억은 그리지 않는다(카드는 세션 상태가 주인공이다)
     }
     function card(c) {
       var it = c.item, s = c.session, st = c.state;
@@ -138,9 +136,8 @@
       var cls = 'po-pl-req' + (mark === 'turn' ? ' turn' : mark === 'blocked' ? ' blocked' : '');
       var line = pl ? pl.text : s ? sessLabel(st, tone) : '';
       var slim = !line;  // 아래 줄이 없는 카드(세션도 PR 도 없는 일)는 한 줄로(판정 P3) — 제목이 잘리면 전체는 title 로
-      var gl = g === 'blocked' ? '✕' : g === 'done' ? '✓' : PL.glyphOf(g, pl ? null : tone);
       var kids = [
-        h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + g, 'data-color-role': pl ? null : tone, 'aria-hidden': 'true', text: gl }),
+        window.BHPostScene.badge(g, pl ? null : tone),
         h('span', { class: 'po-pl-rid', text: slim ? it.dev || it.req : (it.req ? it.req + ' · ' : '') + it.dev }),  // 한 줄 카드는 번호 하나(제목 자리를 남긴다), 둘 다는 title
         h('b', { class: 'po-pl-t', text: it.title }),
         it.kind ? h('span', { class: 'po-pl-kind', text: it.kind }) : null,
@@ -218,7 +215,10 @@
         var skipped = [], gone = [], failed = [];
         gs.forEach(function (g) { if (g.data.state === 'no' && skipped.indexOf(g.name) < 0) skipped.push(g.name); });
         res.forEach(function (r) {  // 403 = 서버가 아는 작업 폴더가 아니다(지운 worktree 따위). 그 밖은 읽지 못한 것
-          if (r.error) (r.error.status === 403 ? gone : failed).push(r.cwd.replace(/[\\/]+$/, '').split(/[\\/]/).pop() + (r.error.status === 403 ? '' : '(' + (r.error.message || '오류') + ')'));
+          if (!r.error) return;
+          var nm = r.cwd.replace(/[\\/]+$/, '').split(/[\\/]/).pop();
+          if (r.error.status === 403) gone.push(nm);
+          else failed.push({ name: nm, why: r.error.message || '오류' });
         });
         shown.forEach(function (g) { page.push(panel(g, narrow)); });
         if (!shown.length) {
@@ -229,9 +229,16 @@
               : '프로젝트 폴더에서 새 작업을 시작하면 그 폴더의 요구사항이 여기 칸별로 보여요.' }),
             res.length ? null : h('div', { class: 'acts' }, kit.linkButton('/new', { variant: 'primary', legacy: 'btn', text: '새 작업' }))));
         }
-        if (skipped.length) page.push(note('SRS·진행 원장이 없는 폴더는 뺐어요: ' + skipped.join(', '), 'skip'));
-        if (gone.length) page.push(note('없어진 작업 폴더는 뺐어요: ' + gone.join(', '), 'skip'));
-        if (failed.length) page.push(note('요구사항을 읽지 못한 폴더: ' + failed.join(', '), 'skip unk'));
+        // 파이프라인에서 뺀 폴더는 무엇을 몇 곳 뺐는지 제목 한 줄 + 이름 · 이유 한 줄씩으로 모아 알린다
+        var skipN = skipped.length + gone.length;
+        if (skipN || failed.length) {
+          page.push(h('div', { class: 'po-pl-skip' },
+            skipN ? h('p', { class: 'po-pl-note skip-h', text: '파이프라인에 넣지 않은 폴더 ' + skipN + '곳' }) : null,
+            h('ul', { class: 'po-pl-skiplist' },
+              skipped.map(function (n) { return h('li', null, h('b', { text: n }), ' · 요구사항 문서와 진행 기록이 없는 폴더라서 넣지 않았어요'); }),
+              gone.map(function (n) { return h('li', null, h('b', { text: n }), ' · 작업 폴더가 지워져서 넣지 않았어요'); }),
+              failed.map(function (f) { return h('li', { class: 'unk' }, h('b', { text: f.name }), ' · 요구사항을 읽지 못했어요(' + f.why + ')'); }))));  // ui-allow R-FEEDBACK-1: 목록 한 줄의 실패 이유(칸 전체 오류 표시가 아니다)
+        }
       }
       kit.clear(rootEl);
       rootEl.appendChild(h('div', { class: 'page po-pl-page' }, page));

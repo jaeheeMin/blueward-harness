@@ -239,7 +239,10 @@ function buttons() {
         var stretched = r.width >= c.w * 0.95 && c.w > 80 && (tw + padH) < r.width * 0.75;
         // 폭이 같은 줄 안에서 내용보다 훨씬 넓은 경우(flex:1 로 자란 단추)도 잡는다
         var grown = !stretched && tw > 0 && r.width > tw + padH + 48 && (g.length > 1 || r.width >= c.w * 0.5) && cs2.flexGrow !== '0' && /flex/.test(cs.display) || (!stretched && tw > 0 && r.width > tw + padH + 48 && cs2.display !== 'inline' && /grid/.test(cs.display));
+        // v5 R14 · v3 종류 표: 글자 버튼 · 고르기 칸 단추는 부품 종류표(kinds.json)의 text · combo 종류로 가른다(rules.py `_kind`)
+        // 글자 버튼은 상자가 없을 때만(noBox) 상자 버튼 규칙에서 뺀다
         rows.push({
+          kpath: __bhPath(b, 5), noBox: bgAlpha(b) < 0.1 && parseFloat(cs2.borderTopWidth) === 0,
           text: lab, sel: short(b), cls: b.getAttribute('class') || '', region: region(b),
           rect: [Math.round(r.left), Math.round(r.top + window.scrollY), Math.round(r.width), Math.round(r.height)],
           row: short(P), rowDisplay: cs.display, rowDir: cs.flexDirection, rowJustify: cs.justifyContent, rowGap: cs.columnGap,
@@ -300,8 +303,9 @@ function layout() {
   }
   function txt(e) { return (e.innerText || e.textContent || e.getAttribute('aria-label') || e.getAttribute('title') || '').replace(/\s+/g, ' ').trim().slice(0, 36); }
   function R(r) { return [num(r.left), num(r.top + scrollY), num(r.width), num(r.height)]; }
-  // 요소가 실제로 보이는 영역: 조상 가운데 overflow 가 visible 이 아닌 것의 상자로 자른다
-  function clipRect(e) {
+  // 요소가 실제로 보이는 영역: 조상 가운데 overflow 가 visible 이 아닌 것의 상자로 자른다.
+  // skipV 를 주면 그 조상 하나의 세로 자르기만 뺀다(같은 세로 스크롤 칸 안의 두 요소를 스크롤 위치와 상관없는 좌표로 견줄 때)
+  function clipRect(e, skipV) {
     var r = e.getBoundingClientRect(), l = r.left, t = r.top, rr = r.right, b = r.bottom;
     for (var p = e.parentElement; p && p !== document.documentElement; p = p.parentElement) {
       var c = cs(p);
@@ -309,10 +313,17 @@ function layout() {
       if (/(hidden|clip|auto|scroll)/.test(c.overflowX + ' ' + c.overflowY)) {
         var pr = p.getBoundingClientRect();
         if (/(hidden|clip|auto|scroll)/.test(c.overflowX)) { l = Math.max(l, pr.left); rr = Math.min(rr, pr.right); }
-        if (/(hidden|clip|auto|scroll)/.test(c.overflowY)) { t = Math.max(t, pr.top); b = Math.min(b, pr.bottom); }
+        if (p !== skipV && /(hidden|clip|auto|scroll)/.test(c.overflowY)) { t = Math.max(t, pr.top); b = Math.min(b, pr.bottom); }
       }
     }
     return { left: l, top: t, right: rr, bottom: b, width: rr - l, height: b - t };
+  }
+  // 가장 가까운 세로 스크롤 조상(overflowY auto·scroll). 없으면 null
+  function vScrollAnc(e) {
+    for (var p = e.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+      if (/^(auto|scroll)$/.test(cs(p).overflowY)) return p;
+    }
+    return null;
   }
   function isFixed(e) { for (var p = e; p && p !== document.documentElement; p = p.parentElement) if (cs(p).position === 'fixed') return true; return false; }
 
@@ -404,18 +415,27 @@ function layout() {
   // 4) 겹침: 서로 다른 상호작용 요소의 보이는 영역이 겹침
   var INT = 'button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [tabindex]:not([tabindex="-1"])';
   var DLG = '[role=dialog], [aria-modal=true], dialog[open], .nb-dialog, .modal';
-  var els = Array.prototype.filter.call(document.body.querySelectorAll(INT), function (e) { return visible(e) && !e.closest('svg'); }).map(function (e) { return { e: e, r: clipRect(e) }; }).filter(function (o) { return o.r.width >= 4 && o.r.height >= 4; });
+  var els = Array.prototype.filter.call(document.body.querySelectorAll(INT), function (e) { return visible(e) && !e.closest('svg'); }).map(function (e) {
+    var va = vScrollAnc(e), r = clipRect(e), raw = e.getBoundingClientRect(), vr = va ? va.getBoundingClientRect() : null;
+    return {
+      e: e, va: va, r: r, rn: va ? clipRect(e, va) : r,
+      below: !!(vr && (raw.top < vr.top - 0.5 || raw.bottom > vr.bottom + 0.5))
+    };
+  }).filter(function (o) { return (o.r.width >= 4 && o.r.height >= 4) || (o.rn.width >= 4 && o.rn.height >= 4); });
   var ov = [];
   for (var i = 0; i < els.length; i++) for (var j = i + 1; j < els.length; j++) {
     var a = els[i], b = els[j];
     if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
     if (!!a.e.closest(DLG) !== !!b.e.closest(DLG)) continue;  // 대화상자 안과 그 뒤 화면 요소는 겹쳐 보여도 뒤 화면이 inert 로 가려지는 것이 설계라 세지 않는다(대화상자 안끼리는 센다)
     if (a.e.matches('.of-view') || b.e.matches('.of-view')) continue;  // 사무실 장면 전체를 덮는 입력 판(.of-view)은 메모·말풍선이 그 위에 뜨는 것이 설계라 뺀다(측정 못 한 것이 아니라 제외한 것)
-    var w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), hh = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
-    if (w > 0 && hh > 0 && w * hh >= T.OVERLAP_MIN) ov.push({ a: sel(a.e), aText: txt(a.e), b: sel(b.e), bText: txt(b.e), area: num(w * hh), w: num(w), h: num(hh) });
+    // 같은 세로 스크롤 칸 안(둘 다 없음 포함)이면 그 칸의 세로 자르기를 뺀 상자로, 아니면 지금처럼 자른 상자로 견준다
+    var sameVa = a.va === b.va, ar = sameVa ? a.rn : a.r, br = sameVa ? b.rn : b.r;
+    var w = Math.min(ar.right, br.right) - Math.max(ar.left, br.left), hh = Math.min(ar.bottom, br.bottom) - Math.max(ar.top, br.top);
+    if (w > 0 && hh > 0 && w * hh >= T.OVERLAP_MIN) ov.push({ a: sel(a.e), aText: txt(a.e), b: sel(b.e), bText: txt(b.e), area: num(w * hh), w: num(w), h: num(hh), below: !!(a.below || b.below) });
   }
   out.overlaps = ov;
   out.interactiveCount = els.length;
+  out.interactiveBelow = els.filter(function (o) { return o.below && o.rn.height >= 4; }).length;  // 스크롤 칸 아래쪽에서 겹침 후보에 든 수(측정이 아래쪽까지 닿는지 보는 근거)
 
   // 5) 왼쪽 기준선(카드 안 콘텐츠 x 시작점)
   var CARD = '.light, .q, .call, .bad, .ask, .banner, .po-panel, .po-dc, .tile2, .kind, .nextstep, .contbox, .docs-pane, .tiles2 > *, .ann, .strip, .state, .startchecks, .nextflow, .intro-box, .po-memo, .focus-card';
@@ -538,6 +558,10 @@ function visual() {
     if (e.closest('.sr-only')) return false;  // 보이지 않게 숨긴 요소(화면 읽기용)는 글자·경계 대비를 재지 않는다
     return true;
   }
+  function hiddenValSrc(e) {  // v5 R14: 고르기 칸이 값의 원천으로 숨긴 native select(aria-hidden + 1px clip)는 재지 않는다
+    var r = e.getBoundingClientRect();
+    return (r.width <= 2 || r.height <= 2) && !!e.closest('[aria-hidden="true"]');
+  }
   function sel(e) {
     var s = e.tagName.toLowerCase();
     var cl = (typeof e.className === 'string' ? e.className : (e.className && e.className.baseVal) || '').split(/\s+/).filter(function (c) { return c && !/^(on|open|is-|active|hidden|sel)$/.test(c) && c.length < 28; }).slice(0, 3);
@@ -592,7 +616,7 @@ function visual() {
 
   // ---- 글자 위계 / 대비 / 색 사용(글자)
   all.forEach(function (e) {
-    if (!visSet.get(e)) return;
+    if (!visSet.get(e) || hiddenValSrc(e)) return;
     var tag = e.tagName.toLowerCase(), isField = /^(input|textarea|select)$/.test(tag);
     var txt = ownText(e);
     if (isField && !/^(checkbox|radio|hidden|file|range|color)$/.test(e.type || '')) {
@@ -635,10 +659,10 @@ function visual() {
   });
   // 입력·단추의 경계 대비(UI 3:1)
   all.forEach(function (e) {
-    if (!visSet.get(e)) return;
+    if (!visSet.get(e) || hiddenValSrc(e)) return;
     var tag = e.tagName.toLowerCase();
     var du = e.getAttribute('data-ui') || '';
-    if (du === 'field-inner' || du === 'picker') return;  // 안쪽 입력칸은 선이 없고 바깥 상자가 선을 맡는다. 프로젝트 고르기는 선 없는 picker 규격(R-FORM-1)
+    if (du === 'field-inner') return;  // 안쪽 입력칸은 선이 없고 바깥 상자가 선을 맡는다. 고르기 칸(combo)은 보이는 버튼이 선·바탕을 가져 경계 대비를 잰다(v5 R14, R-FORM-1)
     if (!/^(input|textarea|select)$/.test(tag) && !isBtn(e) && du !== 'field-box') return;
     if (/^(checkbox|radio|hidden)$/.test(e.type || '') && tag === 'input') { /* 체크 상자는 따로 */ }
     var s = getComputedStyle(e), bd = backdrop(e, false);
@@ -654,7 +678,7 @@ function visual() {
   });
   // 자리표시자 글자 대비
   all.forEach(function (e) {
-    if (!visSet.get(e) || !/^(input|textarea)$/i.test(e.tagName) || !e.placeholder || e.value) return;
+    if (!visSet.get(e) || hiddenValSrc(e) || !/^(input|textarea)$/i.test(e.tagName) || !e.placeholder || e.value) return;
     var s = getComputedStyle(e, '::placeholder'), bd = backdrop(e, true), col = parse(s.color);
     var fg = over([col[0], col[1], col[2], col[3] * (parseFloat(s.opacity) || 1)], bd.c), cr = ratio(fg, bd.c), fs = parseFloat(getComputedStyle(e).fontSize);
     agg(out.cont, mK, 'P|' + sel(e) + '|' + hex(fg) + hex(bd.c), { kind: 'placeholder', sel: sel(e), role: '입력', fg: hex(fg), bg: hex(bd.c), ratio: Math.round(cr * 100) / 100, need: 4.5, fs: fs, fw: '', pass: cr >= 4.5 ? 'y' : 'n', note: '', sample: e.placeholder.slice(0, 24) });
@@ -748,11 +772,127 @@ function visual() {
     if (r.width < 2 || r.height < 2) return;
     var t = (e.textContent || '').replace(/\s+/g, ' ').trim(), bg = parse(s.backgroundColor);
     var pc = function (ps) { var c = getComputedStyle(e, ps).content; return c && c !== 'none' && c !== 'normal' && c !== '""' && c !== "''"; };
-    // ::before/::after 가 크기를 가진 도형(content "" 이어도 width·height 가 있음)을 그리면 글자 없는 상태 기호다
+    // ::before/::after 가 크기를 가진 도형(content "" 이어도 width·height 가 있음)이나 안쪽 svg 그림을 그리면 글자 없는 상태 기호다
     var ps = function (p2) { var q = getComputedStyle(e, p2); return q.content !== 'none' && q.content !== 'normal' && q.display !== 'none' && parseFloat(q.width) > 0 && parseFloat(q.height) > 0; };
-    var drawn = t === '' && (ps('::before') || ps('::after'));
+    var drawn = t === '' && (ps('::before') || ps('::after') || !!e.querySelector('svg'));
     out.badge.push({ sel: sel(e), text: t.slice(0, 12), drawn: drawn, kind: (t === '' && !drawn && !pc('::before') && !pc('::after')) ? 'dot' : (/^\d+\+?$/.test(t) ? 'count' : 'status'), w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, radius: parseFloat(s.borderTopLeftRadius), fs: parseFloat(s.fontSize), fw: s.fontWeight,
       color: fmtc(parse(s.color)), bg: bg && bg[3] > 0 ? fmtc(bg) : 'none' });
+  });
+
+  // ---- 단계 표 · 컨텍스트 링 · 노랑 띠(R-STEPS-1 · R-RING-1 · R-WARN-1)
+  function r1(v) { return Math.round(v * 10) / 10; }
+  function colorOr(el, prop) { var b = parse(getComputedStyle(el)[prop]); return b && b[3] > 0.001 ? fmtc(b) : 'none'; }
+  function txtOf(el) { return (el.textContent || '').replace(/\s+/g, ' ').trim(); }
+  out.steps = [];
+  Array.prototype.forEach.call(document.querySelectorAll('.po-kyul'), function (e) {
+    if (!vis(e)) return;
+    var r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    if (r.width < 2 || r.height < 2) return;
+    var li = e.closest('ul.po-mine > li'), panel = e.closest('.po-panel');
+    var colKey = (li ? r1(li.getBoundingClientRect().left) : '') + '|' + (panel ? sel(panel) : '');
+    var cells = Array.prototype.map.call(e.children, function (c) {
+      if (c.tagName.toLowerCase() !== 'span') return null;
+      var cr = c.getBoundingClientRect(), head = c.querySelector('small'), body = c.querySelector('em'), badges = c.querySelectorAll('[data-ui=badge]');
+      var b0 = badges.length ? badges[0].getBoundingClientRect() : null;
+      return { cls: typeof c.className === 'string' ? c.className : '', w: r1(cr.width), h: r1(cr.height),
+        headH: head ? r1(head.getBoundingClientRect().height) : 0, bodyH: body ? r1(body.getBoundingClientRect().height) : 0,
+        bg: colorOr(c, 'backgroundColor'), badges: badges.length, bw: b0 ? r1(b0.width) : 0, bh: b0 ? r1(b0.height) : 0, run: !!c.querySelector('.sti-k-run') };
+    }).filter(Boolean);
+    out.steps.push({ sel: sel(e), colKey: colKey, left: r1(r.left), radius: r1(parseFloat(s.borderTopLeftRadius) || 0), borderW: r1(parseFloat(s.borderTopWidth) || 0), cells: cells, tableBg: colorOr(e, 'backgroundColor') });
+  });
+  // 「내 세션」 줄(R-STEPS-1 의 아바타 열 · 셋째 줄): 아바타 열 폭, 사람 그림 크기, 셋째 줄 높이 · 넘침, 셋째 줄 PR 이 칩인지 글자인지
+  out.mine = [];
+  Array.prototype.forEach.call(document.querySelectorAll('ul.po-mine > li > .po-ssa'), function (a) {
+    if (!vis(a)) return;
+    var av = a.querySelector(':scope > .po-av'), t3 = a.querySelector('.po-rt > .t3'), s = getComputedStyle(a);
+    var ar = av ? av.getBoundingClientRect() : null, tr = t3 ? t3.getBoundingClientRect() : null;
+    var t3chips = t3 ? Array.prototype.filter.call(t3.querySelectorAll('*'), function (c) { var k = typeof c.className === 'string' ? c.className : ''; return /(^|\s)(prchip|chip)(\s|$)/.test(k) || c.getAttribute('data-ui') === 'chip'; }).length : 0;
+    out.mine.push({ sel: sel(a), col1: (s.gridTemplateColumns || '').split(' ')[0] || '', avKind: av ? (av.classList.contains('po-av-letter') ? 'letter' : av.classList.contains('po-av-pic') ? 'pic' : 'img') : '',
+      avW: ar ? r1(ar.width) : 0, avH: ar ? r1(ar.height) : 0, t3: !!t3, t3H: tr ? r1(tr.height) : 0, t3Over: t3 ? t3.scrollWidth > t3.clientWidth + 1 : false,
+      t3Chips: t3chips, t3Pr: t3 ? t3.querySelectorAll('.po-prt').length : 0 });
+  });
+  // 세션 머리 순서 알약(R-LAYOUT-3): 알약마다 display · 여백 · 높이, 글자 가운데와 알약 가운데의 세로 차이
+  out.pills = [];
+  Array.prototype.forEach.call(document.querySelectorAll('.stepbar.big > li.step'), function (li) {
+    if (!vis(li)) return;
+    var s = getComputedStyle(li), lr = li.getBoundingClientRect(), t = li.querySelector('.snm'), tr = t ? t.getBoundingClientRect() : null;
+    out.pills.push({ sel: sel(li), cls: typeof li.className === 'string' ? li.className : '', display: s.display, padding: s.padding, h: r1(lr.height),
+      textOff: tr ? r1((tr.top + tr.height / 2) - (lr.top + lr.height / 2)) : 0 });
+  });
+  // 파이프라인 카드 상태 아이콘(R-LAYOUT-7): 아이콘 가운데와 첫 줄(번호 줄) 가운데의 세로 차이
+  out.plIcon = [];
+  Array.prototype.forEach.call(document.querySelectorAll('.po-pl-req'), function (c) {
+    var i = c.querySelector(':scope > .po-st'), d = c.querySelector(':scope > .po-pl-rid');
+    if (!vis(c) || !i || !d) return;
+    var ir = i.getBoundingClientRect(), dr = d.getBoundingClientRect();
+    out.plIcon.push({ sel: sel(c), slim: c.classList.contains('slim'), off: r1((ir.top + ir.height / 2) - (dr.top + dr.height / 2)) });
+  });
+  // 왼쪽 세션 목록(R-RING-1): 줄 수와 그 안의 링 수
+  var sl = document.querySelector('.po-slist .nav-list');
+  out.leftList = sl && vis(sl) ? { rows: sl.querySelectorAll('.srow').length, rings: sl.querySelectorAll('.po-ctx svg').length } : null;
+  // 홈 아래 칸 카드 버튼(R-BTN-7): 카드 바닥과 버튼 바닥 사이(카드 아래 안쪽 여백만큼이어야 한다)
+  out.footBtns = [];
+  Array.prototype.forEach.call(document.querySelectorAll('.po-foot :is(.fixpr, .po-mini, .tile2)'), function (c) {
+    if (!vis(c)) return;
+    var bs = Array.prototype.filter.call(c.querySelectorAll('button, a.ui-btn, a.pill'), vis);
+    if (!bs.length) return;
+    var b = bs[bs.length - 1], cr = c.getBoundingClientRect(), br = b.getBoundingClientRect();
+    out.footBtns.push({ sel: sel(c), btn: txtOf(b).slice(0, 20), gap: r1(cr.bottom - br.bottom), padB: r1(parseFloat(getComputedStyle(c).paddingBottom) || 0) + r1(parseFloat(getComputedStyle(c).borderBottomWidth) || 0) });
+  });
+  // 같은 줄 버튼의 종류(R-BTN-1): 한 부모 안 같은 줄에 상자 있는 버튼과 글자 버튼(테두리 · 바탕 없음)이 섞였는지
+  out.btnRows = [];
+  var rowsByKey = new Map();
+  Array.prototype.forEach.call(document.querySelectorAll('.ui-btn'), function (b) {
+    if (!vis(b) || !b.parentElement) return;
+    var s = getComputedStyle(b), r = b.getBoundingClientRect(), bg = parse(s.backgroundColor);
+    var boxed = (parseFloat(s.borderTopWidth) || 0) > 0 || (bg && bg[3] > 0);
+    var arr = rowsByKey.get(b.parentElement) || []; arr.push({ top: Math.round(r.top), boxed: boxed, text: txtOf(b).slice(0, 16) }); rowsByKey.set(b.parentElement, arr);
+  });
+  rowsByKey.forEach(function (arr, par) {
+    var lines = {};
+    arr.forEach(function (x) { (lines[x.top] = lines[x.top] || []).push(x); });
+    Object.keys(lines).forEach(function (k) {
+      var l = lines[k];
+      if (l.some(function (x) { return x.boxed; }) && l.some(function (x) { return !x.boxed; })) out.btnRows.push({ sel: sel(par), texts: l.map(function (x) { return (x.boxed ? '[상자]' : '[글자]') + x.text; }) });
+    });
+  });
+  out.ring = [];
+  Array.prototype.forEach.call(document.querySelectorAll('.po-ctx'), function (e) {
+    if (!vis(e)) return;
+    var r = e.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return;
+    var svg = e.querySelector('svg'), numEl = e.querySelector('.po-ctx-n'), svgObj = null, num = null;
+    if (svg) {
+      var sr = svg.getBoundingClientRect(), arc = e.querySelector('.po-ctx-ar'), tr = e.querySelector('.po-ctx-tr'), as = arc ? getComputedStyle(arc) : null;
+      svgObj = { w: r1(sr.width), h: r1(sr.height), gap: numEl ? r1(numEl.getBoundingClientRect().left - sr.right) : null,
+        arc: arc ? fmtc(parse(as.stroke)) : '', track: tr ? fmtc(parse(getComputedStyle(tr).stroke)) : '',
+        sw: as ? r1(parseFloat(as.strokeWidth) || 0) : 0, cap: as ? as.strokeLinecap : '' };
+    }
+    if (numEl) { var ns = getComputedStyle(numEl); num = { text: txtOf(numEl), fs: parseFloat(ns.fontSize), fw: ns.fontWeight, color: fmtc(parse(ns.color)) }; }
+    out.ring.push({ sel: sel(e), cls: typeof e.className === 'string' ? e.className : '', aria: e.getAttribute('aria-label') || '', role: e.getAttribute('role') || '', text: txtOf(e), svg: svgObj, num: num });
+  });
+  out.ringText = [];
+  var tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (var tn = tw.nextNode(); tn && out.ringText.length < 20; tn = tw.nextNode()) {
+    var p = tn.parentElement;
+    if (!p || !vis(p) || p.closest('.po-ctx') || p.closest('[data-ui=illust]')) continue;
+    var tt = (tn.nodeValue || '').replace(/\s+/g, ' ').trim();
+    if (/기억\s*\d+\s*%/.test(tt)) out.ringText.push({ sel: sel(p), text: tt });
+  }
+  out.warnBand = [];
+  Array.prototype.forEach.call(document.querySelectorAll('.banner.mem, .folder-notice'), function (e) {
+    if (!vis(e)) return;
+    var r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    if (r.width < 2 || r.height < 2) return;
+    out.warnBand.push({ sel: sel(e), kind: e.classList.contains('mem') ? 'mem' : 'folder', bg: colorOr(e, 'backgroundColor'), line: fmtc(parse(s.borderTopColor)),
+      lineW: r1(parseFloat(s.borderTopWidth) || 0), color: fmtc(parse(s.color)), radius: r1(parseFloat(s.borderTopLeftRadius) || 0) });
+  });
+  out.warnText = [];
+  Array.prototype.forEach.call(document.querySelectorAll('.note-attn:not([role="alert"]):not([data-alert]), .po-ctx.warn .po-ctx-n, [data-cell="pr"] .w'), function (e) {
+    if (!vis(e)) return;
+    var r = e.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return;
+    out.warnText.push({ sel: sel(e), text: txtOf(e).slice(0, 20), color: fmtc(parse(getComputedStyle(e).color)) });
   });
   out.meta.maxDepth = maxDepth; out.meta.deepSel = deepSel;
 
@@ -773,7 +913,7 @@ function visual() {
 }
 function extra() {
   // 여백·색 집합·제목·폼·누름 크기·떠 있는 것·한 줄에 한 낱말 글을 잰다. 사무실 장면(그림)은 뺀다.
-  var out = { spacing: [], colors: [], tokenColors: {}, headings: [], mimic: [], forms: [], targets: [], pointer: [], floaters: [], oneWord: [], radii: [], shadows: [] };
+  var out = { spacing: [], colors: [], tokenColors: {}, headings: [], mimic: [], forms: [], boxKids: [], targets: [], pointer: [], floaters: [], oneWord: [], radii: [], shadows: [] };
   var SKIPTAG = /^(SCRIPT|STYLE|PATH|CIRCLE|RECT|LINE|G|USE|DEFS|POLYLINE|POLYGON|TITLE|TEMPLATE|NOSCRIPT|BR|OPTION|HEAD|META|LINK)$/i;
   var SCENE = '.of-view, .po-scene, canvas, svg';
   function cs(e) { return getComputedStyle(e); }
@@ -786,6 +926,10 @@ function extra() {
     }
     var d = e.closest('details'); if (d && !d.open && !e.closest('summary')) return false;
     return true;
+  }
+  function hiddenValSrc(e) {  // v5 R14: 고르기 칸이 값의 원천으로 숨긴 native select(aria-hidden + 1px clip)는 입력칸으로 재지 않는다
+    var r = e.getBoundingClientRect();
+    return (r.width <= 2 || r.height <= 2) && !!e.closest('[aria-hidden="true"]');
   }
   function cl(e) { return (typeof e.className === 'string' ? e.className : (e.getAttribute('class') || '')).trim().split(/\s+/).filter(Boolean); }
   function sel(e) {
@@ -840,7 +984,7 @@ function extra() {
         var v = s[p]; if (!v || v === 'auto') return;
         var px = parseFloat(v); if (isNaN(px) || px < 0 || px % 1 !== 0 || px % 4 === 0) return;
         if (s.position === 'sticky') return;
-        var opp = { right: 'left', bottom: 'top' }[p];  // 반대쪽 끝(left·top)이 4 배수 자리면 right·bottom 은 부모 크기에서 나온 계산값이라 정한 여백이 아니다
+        var opp = { right: 'left', bottom: 'top', left: 'right', top: 'bottom' }[p];  // 반대쪽 끝이 4 배수 자리면 이쪽은 부모 크기에서 나온 계산값이라 정한 여백이 아니다(v5 R9: 숫자 원은 위·오른쪽 4px 로 걸고 left 는 계산값)
         if (opp && s[opp] !== 'auto' && parseFloat(s[opp]) % 4 === 0) return;
         put(sp, se + '|' + p + '|' + v, { sel: se, prop: p, value: v, sample: txt(e) });
       });
@@ -883,7 +1027,7 @@ function extra() {
     return '';
   }
   Array.prototype.forEach.call(document.querySelectorAll('input:not([type=hidden]), textarea, select'), function (e) {
-    if (!vis(e) || e.closest(SCENE)) return;
+    if (!vis(e) || e.closest(SCENE) || hiddenValSrc(e)) return;
     var s = cs(e), r = e.getBoundingClientRect(), ty = e.type || '';
     var ph = e.getAttribute('placeholder') != null && !e.value ? cs(e, '::placeholder') : null;
     var du = e.getAttribute('data-ui') || '';
@@ -894,12 +1038,38 @@ function extra() {
   });
   // 겹친 입력칸: 바깥 상자(data-ui=field-box)로 입력칸 규격을 잰다(안쪽 field-inner 는 위에서 건너뜀)
   Array.prototype.forEach.call(document.querySelectorAll('[data-ui=field-box]'), function (b) {
-    if (!vis(b) || b.closest(SCENE)) return;
+    if (!vis(b) || b.closest(SCENE) || hiddenValSrc(b)) return;
     var inn = b.querySelector('[data-ui=field-inner]') || b.querySelector('input:not([type=hidden]), textarea, select');
     var s = cs(b), r = b.getBoundingClientRect(), si = inn ? cs(inn) : s;
     out.forms.push({ ui: 'field-box', fw: parseInt(si.fontWeight, 10), sel: sel(b), tag: inn && inn.tagName.toLowerCase() === 'textarea' ? 'textarea' : 'input', type: inn ? (inn.type || '') : '', h: Math.round(r.height * 10) / 10, w: Math.round(r.width),
       padL: parseFloat(s.paddingLeft) + (inn ? parseFloat(si.paddingLeft) : 0), padR: parseFloat(s.paddingRight) + (inn ? parseFloat(si.paddingRight) : 0), radius: parseFloat(s.borderTopLeftRadius), fs: parseFloat(si.fontSize), ff: si.fontFamily.split(',')[0].replace(/["']/g, '').trim(),
       bw: parseFloat(s.borderTopWidth), name: inn ? accName(inn) : '', hasPlaceholder: !!(inn && inn.getAttribute('placeholder') != null), required: false, invalid: '', hidden: false, inDialog: !!b.closest('[role=dialog],.nb-dialog,.modal') });
+  });
+  // 겹친 입력칸 안 버튼: 버튼 border box 가 상자의 padding box 안에 있는지(R-LAYOUT-4)
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ui=field-box]'), function (b) {
+    if (!vis(b) || b.closest(SCENE) || hiddenValSrc(b)) return;
+    var br = b.getBoundingClientRect(), bs = cs(b);
+    var bl = br.left + parseFloat(bs.borderLeftWidth), bt = br.top + parseFloat(bs.borderTopWidth);
+    var bri = br.right - parseFloat(bs.borderRightWidth), bb = br.bottom - parseFloat(bs.borderBottomWidth);
+    Array.prototype.forEach.call(b.querySelectorAll('button, a[href], [role=button]'), function (k) {
+      if (!vis(k) || k.closest('[data-ui=field-inner]')) return;
+      var kr = k.getBoundingClientRect();
+      if (kr.width <= 2 || kr.height <= 2) return;
+      function r1(v) { return Math.round(v * 10) / 10; }
+      out.boxKids.push({ box: sel(b), kid: sel(k), text: txt(k),
+        over: { top: r1(bt - kr.top), right: r1(kr.right - bri), bottom: r1(kr.bottom - bb), left: r1(bl - kr.left) } });
+    });
+  });
+  // 닫힌 고르기 칸(data-ui=combo): 보이는 버튼을 입력칸 규격으로 잰다(헤더 32 · 화면 40, v5 R14)
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ui=combo]'), function (c) {
+    if (!vis(c)) return;
+    var btn = c.querySelector('.ptop-combo-btn') || c.querySelector('button');
+    if (!btn || !vis(btn)) return;
+    var s = cs(btn), r = btn.getBoundingClientRect(), bm = String(s.backgroundColor).match(/^rgba?\(([^)]+)\)$/);
+    var bg = bm ? bm[1].split(/[ ,\/]+/).filter(Boolean).map(parseFloat) : [0, 0, 0, 0];
+    out.forms.push({ ui: 'combo', inHeader: !!(c.closest('#app > .top') || c.closest('header')), fw: parseInt(s.fontWeight, 10), sel: sel(btn), tag: 'button', type: '', h: Math.round(r.height * 10) / 10, w: Math.round(r.width),
+      padL: parseFloat(s.paddingLeft), padR: parseFloat(s.paddingRight), radius: parseFloat(s.borderTopLeftRadius), fs: parseFloat(s.fontSize), ff: s.fontFamily.split(',')[0].replace(/["']/g, '').trim(),
+      bw: parseFloat(s.borderTopWidth), bgAlpha: bg.length > 3 ? bg[3] : 1, name: accName(btn), hasPlaceholder: false, required: false, invalid: '', hidden: false, inDialog: !!c.closest('[role=dialog],.nb-dialog,.modal') });
   });
   // 알림 말풍선(data-ui=bubble, Cozy 쪼갠 버튼): 높이·두 부분 겹침·구분선. Sauce 에선 규격 밖이라 재지 않는다
   out.bubbles = [];
@@ -1003,7 +1173,7 @@ window.__uiTab = function () {
     parentRing: par ? (function () { var s = getComputedStyle(par); return { os: s.outlineStyle, ow: s.outlineWidth, bs: s.boxShadow }; })() : null, inView: r.bottom > 0 && r.top < innerHeight };
   a.setAttribute('data-uitab', '1'); window.__uiPrev = a; return o;
 };
-try { window.scrollTo(0, 0); } catch (er) { /* 고정·붙는(sticky) 막대가 스크롤된 내용 위에 걸려 겹쳐 보이는 것을 막는다: 늘 맨 위에서 잰다 */ }
+try { window.scrollTo(0, 0); } catch (er) { /* 맨 위에서 한 번만 잰다 */ }
 return {
   meta: { theme: document.documentElement.getAttribute('data-theme') || '', mode: document.documentElement.getAttribute('data-mode') || '', W: innerWidth, H: innerHeight },
   buttons: buttons(), layout: layout(), visual: visual(), extra: extra()

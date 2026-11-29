@@ -1,0 +1,12 @@
+{
+ "_source": {
+  "decision": "규칙표 14(2026-11-28 사용자 승인): 다른 테마(Sauce)의 시안 비교 기준은 지금 Sauce 화면으로 새로 뜬다.",
+  "command": "CONSOLE_CHECK_PORT=4882 uv run python -m checker.tests.console_mockup.extract_baseline --from-console 로 baseline.json 을 다시 뜬 뒤 CONSOLE_CHECK_PORT=4882 CONSOLE_MOCKUP_CHECK=1 uv run pytest checker/tests/console_mockup -q -rsxX",
+  "from": "05a7b96 + 커밋 전 9회차 변경",
+  "date": "2026-11-28",
+  "theme": "Sauce (localStorage bh-theme=sauce, bh-mode 제거)",
+  "why": "기준선(baseline.json)을 시안이 아니라 지금 Sauce 콘솔이 그린 값으로 바꿨으므로 콘솔과 기준선의 차이는 0줄이다. 여기에 줄이 생기면 그때부터는 새 퇴행이다.",
+  "normalized": "없음 - 기준선과 콘솔 측정이 같은 실행 경로(check_console.measure_screen)를 쓴다."
+ },
+ "screens": {}
+}

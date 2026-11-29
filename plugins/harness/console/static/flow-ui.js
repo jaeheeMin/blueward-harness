@@ -406,7 +406,7 @@
           box.appendChild(UI.Title({ text: later ? ask.later : ask.q }));
           box.appendChild(h('p', { class: 'sub', text: (a.cannotSend ? '' : a.disabledReason) || (later ? ask.laterSub : ask.sub) }));  // 일하는 중이면 그 이유. 터미널이라 못 보내는 이유는 입력칸 아래에 한 번만(#818)
           box.appendChild(ButtonGroup({ legacy: 'acts', children: [
-            Button({ variant: 'secondary', legacy: 'skiplink', disabled: st.busy, text: '이 단계 건너뛰기', onClick: function () { askSkip(a.step); } }),
+            Button({ variant: 'secondary', legacy: 'pill line', disabled: st.busy, text: '이 단계 건너뛰기', attrs: { 'data-step-skip': '1' }, onClick: function () { askSkip(a.step); } }),
             later ? null : Button({ variant: 'secondary', legacy: 'pill line', text: '아직 올리지 않기', attrs: { 'data-ask-later': '1' }, onClick: function () { st.later[s.id] = true; draw(); } }),
             Button({ variant: 'primary', legacy: 'pill acc', disabled: st.busy || a.disabled, text: ask.yes, attrs: { title: a.disabledReason || null },
               onClick: function () { act(runSkill(last, a.skill), HARNESS_PREFIX + a.skill + ' 실행을 요청했어요.'); } })] }));
@@ -415,7 +415,7 @@
         }
         box.appendChild(UI.Title({ text: '지금 할 일 · ' + a.stepName }));
         if (a.hint) box.appendChild(h('p', { class: 'sub', text: a.hint }));
-        var skipBtn = Button({ variant: 'secondary', legacy: 'skiplink', disabled: st.busy, text: '이 단계 건너뛰기', onClick: function () { askSkip(a.step); } });
+        var skipBtn = Button({ variant: 'secondary', legacy: 'pill line', disabled: st.busy, text: '이 단계 건너뛰기', attrs: { 'data-step-skip': '1' }, onClick: function () { askSkip(a.step); } });
         var row = [skipBtn];
         if (a.type === 'skill') {
           row.push(Button({ variant: 'primary', legacy: 'pill acc', disabled: st.busy || a.disabled, text: a.label, attrs: { title: a.disabledReason || null },
@@ -805,7 +805,7 @@
         function send() { var t = askVal.trim(); if (t) ask(entry, prefix + t); }
         input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); } });
         return h('div', { class: 'dask' }, h('label', { for: 'doc-ask', class: 'sr-only', text: 'AI에게 말하기' }),
-          h('div', { class: 'comp', 'data-ui': 'field-box' }, input, UI.Button({ variant: 'primary', legacy: 'pill dark', disabled: !can, text: '보내기', onClick: send })));
+          h('div', { class: 'comp', 'data-ui': 'field-box' }, input, UI.Button({ variant: 'primary', size: 'sm', legacy: 'pill dark', disabled: !can, text: '보내기', onClick: send })));
       }
       function previewBox(entry) {
         var f = entry.file, c = entry.chip, s = entry.session, can = s.canSend !== false;
@@ -851,7 +851,7 @@
           var cells = st.preview ? L.formCells(st.preview) : st.previewError ? { known: false } : { known: false, pending: true };
           var kind = !cells.known ? 'unk' : cells.empty ? 'wait' : 'done';
           secs.push(h('section', { class: 'dm-sec' }, h('h3', { text: '문서 검사' }),
-            h('ul', { class: 'dchk' }, h('li', null, h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + kind, 'aria-hidden': 'true', text: kind === 'unk' ? '?' : kind === 'wait' ? '' : '✓' }), h('span', { text: cellsText(cells) })))));
+            h('ul', { class: 'dchk' }, h('li', null, kind === 'wait' ? h('i', { 'data-ui': 'badge', class: 'po-st po-st-wait', 'aria-hidden': 'true' }) : window.BHPostScene.badge(kind), h('span', { text: cellsText(cells) })))));
         }
         var acts = [];
         // 양식으로 뽑기는 머리와 미리보기 줄에 이미 있어 여기서는 되풀이하지 않는다
@@ -896,7 +896,7 @@
       function drawNow() {
         clear(page);
         if (!kit.loaded()) { page.appendChild(title('산출물', '내가 만든 문서')); page.appendChild(kit.loadingBox('세션을 불러오는 중이에요.')); return; }
-        if (!pool().length) { page.appendChild(title('산출물', '내가 만든 문서')); page.appendChild(kit.stateBox('folder', '아직 만든 문서가 없어요', '작업을 시작하면 세션이 만든 문서가 여기에 모여요.', kit.linkButton('/new', { variant: 'primary', legacy: 'btn', text: '새 작업 시작하기' }))); return; }
+        if (!pool().length) { page.appendChild(title('산출물', '내가 만든 문서')); page.appendChild(h('section', { class: 'light dsec' }, UI.EmptyState({ legacy: 'note-muted', text: '아직 만든 문서가 없어요. 작업을 시작하면 세션이 만든 문서가 여기에 모여요.' }), h('div', { class: 'acts' }, kit.linkButton('/new', { variant: 'primary', legacy: 'btn', text: '새 작업 시작하기' })))); return; }
         if (!st.parts) { page.appendChild(title('산출물', '내가 만든 문서')); page.appendChild(kit.loadingBox('문서를 모으는 중이에요.')); return; }
         var all = docs();
         multiSess = isPost() && all.reduce(function (n, d) { return n.indexOf(d.session.id) < 0 ? n.concat(d.session.id) : n; }, []).length > 1;
@@ -1230,7 +1230,7 @@
         shown.forEach(function (it, i) {
           var url = kit.safeHttp(it.url), s = target(it), msg = h('span', { class: 'quiet', role: 'status', hidden: true });
           var label = '#' + it.number + ' ' + (it.title || '') + ' · 검사 실패';
-          var btn = UI.Button({ variant: 'primary', legacy: 'pill dark', attrs: { 'data-fix-send': String(it.number) }, text: 'AI 에게 고치라고 하기', onClick: function () {
+          var btn = UI.Button({ variant: (window.BH && window.BH.getTheme && window.BH.getTheme() === 'post') ? 'secondary' : 'primary', size: 'sm', legacy: 'pill dark', attrs: { 'data-fix-send': String(it.number) }, text: 'AI 에게 고치라고 하기', onClick: function () {
             if (!s) { startNew(say(it)); return; }
             btn.disabled = true;
             api('POST', '/api/sessions/' + sid(s) + '/messages', { text: say(it) }).then(function () { msg.textContent = '세션에 보냈어요.'; },
@@ -1400,7 +1400,7 @@
       var input = h('input', { id: 'home-brief', class: 'comp-in', 'data-ui': 'field-inner', type: 'text', placeholder: '하고 싶은 일을 적어 주세요. 예: 구매오더 조회 앱 요구사항 써 줘', autocomplete: 'off' });
       var form = h('form', { class: 'comp', 'data-ui': 'field-box', onSubmit: function (e) { e.preventDefault(); startNew(input.value); } },
         h('label', { class: 'sr-only', for: 'home-brief', text: '하고 싶은 일' }), input,
-        UI.Button({ variant: 'primary', legacy: 'pill dark', attrs: { type: 'submit' }, text: '보내기' }));
+        UI.Button({ variant: 'primary', size: 'sm', legacy: 'pill dark', attrs: { type: 'submit' }, text: '보내기' }));
       page.appendChild(h('section', { class: 'light' }, h('h2', { text: '첫 작업을 시작해 볼까요?' }),
         h('p', { class: 'lm', text: '자주 하는 일이에요. 눌러도 되고, 아래에 하고 싶은 일을 그냥 적어도 돼요.' }), grid, form));
       page.appendChild(h('div', { class: 'tiles2' }, tile('답을 기다리는 일', '0', ''), tile('일하는 중', '0', ''), tile('만든 산출물', '0', '')));

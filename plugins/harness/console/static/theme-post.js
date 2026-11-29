@@ -328,6 +328,50 @@
      opts.size: 'sm'(30×36, 목록 줄 — 세션이 100개가 넘을 수 있어 움직이지 않는다) · 'lg'(88×104, 세션 머리, 허리까지) · 생략(34×40, 카드 머리).
      opts.still: 참이면 안 움직인다. Post 가 아니어도 만들 수 있지만 보이는 것은 Post 일 때뿐이다(CSS).
      번들이 없으면 옛 그림이다: 'sm' 는 글자 아바타(opts.name 의 첫 글자 — 위 letterAvatar), 나머지는 라인아트 직원(personOf). */
+  /* 상태 표시 배지(18px 원) 하나: 범례 · 세션 목록 · 머리 줄 · 단계 표 · 파이프라인이 같이 쓴다(studio 디자인 3 R25) */
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function badge(kind, tone) {
+    var ic = PL.iconOf(kind, tone), el = document.createElement('i');
+    el.className = 'po-st po-st-' + kind + (ic ? ' po-st-ic' : '');
+    el.setAttribute('data-ui', 'badge'); el.setAttribute('aria-hidden', 'true');
+    if (tone) el.setAttribute('data-color-role', tone);
+    if (!ic) { el.textContent = PL.glyphOf(kind, tone); return el; }
+    var svg = document.createElementNS(SVGNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 18 18'); svg.setAttribute('width', '18'); svg.setAttribute('height', '18'); svg.setAttribute('class', 'sti sti-k-' + ic);
+    PL.ICON[ic].forEach(function (p) {
+      var n = document.createElementNS(SVGNS, p[0]);
+      Object.keys(p[1]).forEach(function (k) { n.setAttribute(k, p[1][k]); });
+      n.setAttribute('class', p[2]); svg.appendChild(n);
+    });
+    el.appendChild(svg);
+    return el;
+  }
+  /* 컨텍스트 사용량(studio 디자인 3 R16~R18, UI_RULES R-RING-1): % 를 알면 16px 링 + 「31%」, 토큰 수만 알면 「기억 3만」, 모르면 그리지 않는다 */
+  function ctx(m) {
+    if (!m || (m.kind !== 'pct' && m.kind !== 'tokens')) return null;
+    if (m.kind === 'tokens') {
+      var tx = '기억 ' + (m.tokens >= 10000 ? Math.round(m.tokens / 10000) + '만' : '<1만');
+      var t = el('span', 'po-ctx', tx);
+      t.setAttribute('role', 'img'); t.setAttribute('aria-label', tx); t.setAttribute('title', m.title);
+      return t;
+    }
+    var box = el('span', 'po-ctx' + (m.level ? ' ' + m.level : ''));
+    box.setAttribute('role', 'img'); box.setAttribute('aria-label', '기억 ' + m.pct + '%'); box.setAttribute('title', m.title);
+    var svg = document.createElementNS(SVGNS, 'svg');
+    svg.setAttribute('class', 'po-ctx-ring'); svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('width', '16'); svg.setAttribute('height', '16'); svg.setAttribute('aria-hidden', 'true');
+    var tr = document.createElementNS(SVGNS, 'circle');
+    tr.setAttribute('class', 'po-ctx-tr'); tr.setAttribute('cx', '8'); tr.setAttribute('cy', '8'); tr.setAttribute('r', '6.5');
+    svg.appendChild(tr);
+    if (m.pct > 0) {
+      var C = 2 * Math.PI * 6.5, ar = document.createElementNS(SVGNS, 'circle');
+      ar.setAttribute('class', 'po-ctx-ar'); ar.setAttribute('cx', '8'); ar.setAttribute('cy', '8'); ar.setAttribute('r', '6.5');
+      ar.setAttribute('transform', 'rotate(-90 8 8)'); ar.setAttribute('stroke-dasharray', (C * m.pct / 100).toFixed(1) + ' ' + C.toFixed(1));
+      svg.appendChild(ar);
+    }
+    box.appendChild(svg);
+    box.appendChild(el('span', 'po-ctx-n', m.pct + '%'));
+    return box;
+  }
   function avatar(sessionId, state, opts) {
     var size = opts && opts.size, tone = PL.toneOf(state);
     var pic = portraitOf(sessionId, state, size === 'lg' ? 'half' : 'bust', size !== 'sm' && !(opts && opts.still));
@@ -348,5 +392,5 @@
   }
 
   /* 다른 화면이 쓰는 것: personOf·stateOf·stationOf(post-logic.js 와 같은 함수), avatar, portraitOf, isPost, STEP(단계 이름·풀이) */
-  window.BHPostScene = { attach: attach, STEP: STEP, avatar: avatar, portraitOf: portraitOf, isPost: isPost, calm: calm, animOn: animOn, letterOf: letterOf, personOf: PL.personOf, stateOf: PL.stateOf, stationOf: PL.stationOf, poseOf: PL.poseOf, LABEL: PL.LABEL, GLYPH: PL.GLYPH };
+  window.BHPostScene = { attach: attach, STEP: STEP, avatar: avatar, portraitOf: portraitOf, isPost: isPost, calm: calm, animOn: animOn, letterOf: letterOf, personOf: PL.personOf, stateOf: PL.stateOf, stationOf: PL.stationOf, poseOf: PL.poseOf, LABEL: PL.LABEL, GLYPH: PL.GLYPH, badge: badge, ctx: ctx };
 })();

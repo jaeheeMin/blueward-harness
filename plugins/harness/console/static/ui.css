@@ -7,30 +7,30 @@
   box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
   width: auto; min-width: 0; max-width: 100%; margin: 0; padding: 0 var(--s-4);
   height: var(--s-10); min-height: 0;
-  border: var(--line-w-2) solid var(--c-secondary-line); border-radius: var(--r-md);
+  border: var(--line-w) solid var(--c-neutral-line); border-radius: var(--r-md);
   background: var(--c-secondary-fill); color: var(--c-secondary-fg);
   font-family: inherit; font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh);  /* 14/600: --t-body 크기에 굵기 600 = --t-subheading 와 같은 값 */
   text-decoration: none; white-space: nowrap; opacity: 1; cursor: pointer;
   box-shadow: var(--sh-btn); transform: none;
   transition: transform .08s, box-shadow .08s, background-color .12s;
 }
-:root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-size="sm"] { height: var(--s-8); padding: 0 var(--s-3); font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); }
+:root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-size="sm"] { height: var(--s-8); padding: 0 var(--s-3); font-size: var(--t-code-size); font-weight: var(--t-subheading-weight); line-height: var(--t-body-lh); }
 :root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="primary"] { border-color: var(--c-primary-line); background: var(--c-primary-fill); color: var(--c-primary-on); }
-:root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="secondary"] { border-color: var(--c-secondary-line); background: var(--c-secondary-fill); color: var(--c-secondary-fg); }
+:root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="secondary"] { border-color: var(--c-neutral-line); background: var(--c-secondary-fill); color: var(--c-secondary-fg); }
 :root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="success"] { border-color: var(--c-success-line); background: var(--c-success-fill); color: var(--c-success-on); }
 :root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="danger"] { border-color: var(--c-danger-line); background: var(--c-danger-fill); color: var(--c-danger-on); }
 
 /* hover: 살짝 뜬다 */
 :root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn:hover:not(:disabled):not([aria-disabled="true"]) { transform: translateY(-1px); text-decoration: none; opacity: 1; }
 :root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="primary"]:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--c-primary-hover); color: var(--c-primary-on); }
-:root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="secondary"]:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--c-secondary-hover); color: var(--c-secondary-fg); }
+:root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="secondary"]:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--c-secondary-fill); border-color: var(--c-secondary-fg); color: var(--c-secondary-fg); }
 :root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="success"]:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--c-success-hover); color: var(--c-success-on); }
 :root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="danger"]:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--c-danger-hover); color: var(--c-danger-on); }
 
 /* active: 눌린다 */
 :root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(2px); box-shadow: none; }
 :root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="primary"]:active:not(:disabled):not([aria-disabled="true"]) { background: var(--c-primary-active); }
-:root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="secondary"]:active:not(:disabled):not([aria-disabled="true"]) { background: var(--c-secondary-active); }
+:root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="secondary"]:active:not(:disabled):not([aria-disabled="true"]) { background: var(--c-panel); }
 :root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="success"]:active:not(:disabled):not([aria-disabled="true"]) { background: var(--c-success-active); }
 :root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="danger"]:active:not(:disabled):not([aria-disabled="true"]) { background: var(--c-danger-active); }
 
@@ -42,8 +42,8 @@
 :root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[aria-disabled="true"],
 :root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-variant]:disabled:hover,
 :root[data-theme="post"] .ui-btn.ui-btn.ui-btn.ui-btn[data-variant][aria-disabled="true"]:hover {
-  border-color: var(--c-disabled-line); background: var(--c-disabled-bg); color: var(--c-disabled-fg);
-  box-shadow: 0 2px 0 var(--c-disabled-line); transform: none; opacity: 1; cursor: not-allowed;  /* ui-allow R-SHAPE-1: 위와 같은 모양, 색만 --c-disabled-line */
+  border-color: var(--c-neutral-line); background: var(--c-disabled-bg); color: var(--c-disabled-fg);
+  box-shadow: none; transform: none; opacity: 1; cursor: not-allowed;  /* 2026-11-28 사용자 결정(v5): 단단한 그림자 0 */
 }
 
 /* 어두운 표면([data-surface="inverse"], 남색 질문 카드 .ask) 위: 주 = 크림 채움 + 남색 글자, 보조 = 투명 + 크림 선 + 크림 글자. 모양·그림자(--sh-btn)는 그대로, 색만 뒤집는다(주가 가장 강하다) */
@@ -52,11 +52,8 @@
 :root[data-theme="post"] :is([data-surface="inverse"], .ask) .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="secondary"]:not(:disabled):not([aria-disabled="true"]) { border-color: var(--c-inv-btn-fill); background: transparent; color: var(--c-inv-btn-fill); }
 :root[data-theme="post"] :is([data-surface="inverse"], .ask) .ui-btn.ui-btn.ui-btn.ui-btn[data-variant="secondary"]:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--c-inv-btn-ghost-hover); color: var(--c-inv-btn-fill); }
 
-/* 노랑 배너(.banner) 위: 밤 모드의 크림·연회색 선이 노랑에 묻히니 선만 남색(--c-warning-on)으로(선 3:1) */
-:root[data-theme="post"] .banner .ui-btn.ui-btn.ui-btn.ui-btn:not(:disabled):not([aria-disabled="true"]) { border-color: var(--c-warning-on); }
-
 /* 아이콘 버튼: 정사각, 알림 건수 점(.nb-dot)을 얹을 수 있게 relative */
-:root[data-theme="post"] .ui-btn.ui-icon-btn.ui-btn.ui-btn { position: relative; width: var(--s-10); padding: 0; border-radius: var(--r-pill); }
+:root[data-theme="post"] .ui-btn.ui-icon-btn.ui-btn.ui-btn { position: relative; flex: none; width: var(--s-10); padding: 0; border-radius: var(--r-md); }
 :root[data-theme="post"] .ui-btn.ui-icon-btn.ui-btn.ui-btn[data-size="32"] { width: var(--s-8); height: var(--s-8); }
 :root[data-theme="post"] .ui-btn.ui-icon-btn.ui-btn.ui-btn[data-size="40"] { width: var(--s-10); height: var(--s-10); }
 
@@ -94,7 +91,7 @@
 
 /* ---------- 입력칸 ---------- */
 :root[data-theme="post"] .ui-field.ui-field { box-sizing: border-box; display: block; width: 100%; height: var(--s-10); margin: 0; padding: 0 var(--s-3);
-  border: var(--line-w) solid var(--c-line-strong); border-radius: var(--r-md); background: var(--c-field); color: var(--c-text);
+  border: var(--line-w) solid var(--c-neutral-line); border-radius: var(--r-md); background: var(--c-field); color: var(--c-text);
   font-family: inherit; font-size: var(--t-body-size); font-weight: var(--t-body-weight); line-height: var(--t-body-lh); }
 :root[data-theme="post"] textarea.ui-field.ui-field { height: auto; min-height: calc(var(--s-16) + var(--s-4)); padding: var(--s-2) var(--s-3); resize: vertical; }
 :root[data-theme="post"] .ui-field.ui-field::placeholder { color: var(--c-neutral-fg-muted); opacity: 1; }
@@ -172,7 +169,7 @@
 :root[data-theme="post"] [data-ui="switch"]:disabled[data-ui][data-ui] .ui-switch-track.ui-switch-track.ui-switch-track.ui-switch-track { border-color: var(--c-disabled-line); background: var(--c-disabled-bg); }
 
 /* 안 골랐을 때의 모양도 규격 하나(옛 class 의 값이 아니라 이 컴포넌트가 정한다): 크기·여백·글자·모서리·선 */
-:root[data-theme="post"] [data-ui="option"][data-ui][data-ui][data-ui][data-ui] { display: inline-flex; align-items: center; gap: var(--s-1); padding: var(--s-2) var(--s-4); border: var(--line-w) solid var(--c-neutral-fg); border-radius: var(--r-md);
+:root[data-theme="post"] [data-ui="option"][data-ui][data-ui][data-ui][data-ui] { display: inline-flex; align-items: center; gap: var(--s-1); padding: var(--s-2) var(--s-4); border: var(--line-w) solid var(--c-neutral-line); border-radius: var(--r-md);
   background: var(--c-card); color: var(--c-text); font-size: var(--t-body-size); font-weight: var(--t-body-weight); line-height: var(--t-body-lh); }
 :root[data-theme="post"] [data-ui="option"][data-size="sm"][data-ui][data-ui][data-ui][data-ui] { padding: var(--s-1) var(--s-3); font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); }
 :root[data-theme="post"] [data-ui="option"][data-ui][data-ui][data-ui][data-ui] :is(small, .d) { font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); line-height: var(--t-caption-lh); }
@@ -181,9 +178,9 @@
 :root[data-theme="post"] [data-ui="segment"][data-ui][data-ui][data-ui][data-ui] { display: inline-flex; align-items: center; justify-content: center; padding: 0 var(--s-3); border: 0; border-radius: var(--r-md); background: transparent; color: var(--c-text-2);
   font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); line-height: var(--t-caption-lh); }
 :root[data-theme="post"] [data-ui="segment"]:hover:not(:disabled):not([aria-selected="true"]):not([aria-checked="true"])[data-ui][data-ui][data-ui][data-ui] { background: var(--c-neutral-hover); color: var(--c-text); }
-:root[data-theme="post"] [data-ui="radio"][data-ui][data-ui][data-ui][data-ui] { align-self: flex-start; gap: var(--s-2); padding: var(--s-2) var(--s-3); border: var(--line-w) solid var(--c-neutral-fg); border-radius: var(--r-md); background: var(--c-card); box-shadow: none; color: var(--c-text);
+:root[data-theme="post"] [data-ui="radio"][data-ui][data-ui][data-ui][data-ui] { align-self: flex-start; gap: var(--s-2); padding: var(--s-2) var(--s-3); border: var(--line-w) solid var(--c-neutral-line); border-radius: var(--r-md); background: var(--c-card); box-shadow: none; color: var(--c-text);
   font-size: var(--t-body-size); line-height: var(--t-body-lh); }
-:root[data-theme="post"] [data-ui="row-button"][data-ui][data-ui][data-ui][data-ui] { border-color: var(--c-neutral-fg); }
+:root[data-theme="post"] [data-ui="row-button"][data-ui][data-ui][data-ui][data-ui] { border-color: var(--c-neutral-line); }
 :root[data-theme="post"] [data-ui="row-button"][aria-pressed="true"][data-ui][data-ui][data-ui][data-ui] { border-color: var(--c-selected-line); }
 /* 쓸 수 없을 때: 안 고른 것만 회색(고른 것은 고른 채로 보인다) */
 :root[data-theme="post"] [data-ui="option"]:disabled:not([aria-pressed="true"])[data-ui][data-ui][data-ui][data-ui], :root[data-theme="post"] [data-ui="segment"]:disabled:not([aria-selected="true"]):not([aria-checked="true"])[data-ui][data-ui][data-ui][data-ui],
@@ -208,7 +205,6 @@
 /* 대화 칸 맨 아래 묶음: 위 대화 목록의 아래 여백을 걷고 묶음 여백으로 위 내용과 --s-4 */
 :root[data-theme="post"] .po-stream > .msgs:has(~ [data-ui="button-group"]:not([hidden])) { padding-bottom: var(--s-0); }
 :root[data-theme="post"] .po-stream > [data-ui="button-group"] { margin-top: var(--s-4); }
-:root[data-theme="post"] .ui-field.ui-field.tb-selbox { width: auto; flex: none; cursor: pointer; }  /* 팀 기록 걸러보기 칸: 줄 폭을 다 쓰지 않고 글만큼 */
 /* 단추 그룹 위 여백: 위 내용과 16 = 감싼 쪽 gap 12 + 4. 기본 그룹 여백 8(위)은 gap 8 인 칸용이라, gap 12 인 칸은 4 로 줄인다 */
 :root[data-theme="post"] :is(.ui-dialog, .intro-box[data-pick], .nb-body) > [data-ui="button-group"][data-ui] { margin-top: var(--s-1); }
 :root[data-theme="post"] .po-memo > .po-memo-acts[data-ui="button-group"][data-ui] { margin-top: var(--s-4); }  /* 내 차례 메모는 gap 0 이라 여백이 곧 16 */

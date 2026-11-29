@@ -9,7 +9,7 @@ import json
 import time
 
 from checker.tests.console_mockup.fake_console import lib, screens as scr
-from checker.tests.console_mockup.fake_console.lib import LOGIN, add_req_row, hook_flow_session, make_project, pr, set_gh
+from checker.tests.console_mockup.fake_console.lib import LOGIN, add_req_row, git, hook_flow_session, make_project, pr, set_gh
 from checker.tests.console_mockup.fake_console.screens import _hold_request, _hub_world, _managed_srs, _ready_home, wait_for
 from checker.tests.console_mockup.screen_config import SCREEN_CONFIG
 
@@ -101,9 +101,70 @@ def x_pipeline(api):
     return "/pipeline"
 
 
+def x_post_mem(api):
+    scr.g11(api)
+    root = lib.WORK / "proj-g11"  # 「내 세션」 은 고른 프로젝트의 세션만 보이므로 G-11 의 내 프로젝트 폴더에 더한다(문턱 셋과 여러 줄 시작선을 함께 잰다)
+    hook_flow_session(api, "h4", root, "출고 지시서 인쇄", "srs", "srs", None, "작업 중", tokens=920_000, stop=False)
+    hook_flow_session(api, "h5", root, "입고 검수 기록", "srs", "srs", None, "작업 중", tokens=850_000, stop=False)
+    return "/"
+
+
+def x_post_insp_ctx(api):
+    scr.g11(api)
+    root = lib.WORK / "proj-g11"
+    hook_flow_session(api, "h4", root, "출고 지시서 인쇄", "srs", "srs", None, "작업 중", tokens=920_000, stop=False)
+    return "/s/h4"
+
+
+def x_post_mine_pr(api):
+    scr.g11(api)
+    root = lib.WORK / "proj-g11"
+    prs = json.loads(lib.GH_STATE.read_text(encoding="utf-8"))["prs"]
+    set_gh(prs + [pr(12, "docs/4-srs-purchase-order", "OPEN", "SRS: 출고 지시서 인쇄", LOGIN, ["docs/ssot/SRS.md"], "pass")])  # 「내 세션」 셋째 줄 PR 글자(R-STEPS-1)를 재려면 내 프로젝트 브랜치에 PR 이 있어야 한다
+    hook_flow_session(api, "h6", root, "출고 지시서 인쇄", "srs", "srs", None, "작업 중", tokens=420_000, stop=False)
+    cmd, url = "gh pr create --fill", "https://github.com/example/proj/pull/12"  # 세션 PR 은 이 세션이 만든 PR 만 붙는다(hooks_api PR_CREATE)
+    api.event("h6", str(root), "PreToolUse", tool_name="Bash", tool_input={"command": cmd})
+    api.event("h6", str(root), "PostToolUse", tool_name="Bash", tool_input={"command": cmd}, tool_response=url)
+    api.post("/api/sessions/h6/flow/refresh")
+    wait_for(lambda: (api.get("/api/sessions/h6")[1].get("flowPr") or {}).get("number") == 12 or None, 15)
+    return "/"
+
+
+def x_post_pipeline_ring(api):
+    root = make_project("proj-xpl", "main")  # 파이프라인 판은 origin/main 의 SRS 표를 읽는다
+    add_req_row(root)
+    git(root, "remote", "set-url", "origin", str(lib.WORK / "_origin_proj-xpl.git"))  # make_project 가 GitHub 모양으로 바꾼 주소를 로컬 bare 로(서버가 origin/main 을 fetch 한다)
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "REQ-001")
+    git(root, "push", "-q", "origin", "main")
+    api.post("/api/folders/last", {"path": str(root)})
+    hook_flow_session(api, "xp1", root, "REQ-001 구매오더 조회 앱 요구사항", "srs", "srs", None, "작업 중", tokens=420_000, stop=False)
+    return "/pipeline"
+
+
 def x_pipeline_empty(api):
     _ready_home(api)
     return "/pipeline"
+
+
+def x_docs_empty(api):
+    _ready_home(api)
+    return "/docs"
+
+
+def x_docs_none(api):
+    root = make_project("proj-xdocs-none", None)
+    api.post("/api/folders/last", {"path": str(root)})
+    hook_flow_session(api, "xdocsnone", root, "구매오더 매뉴얼 마무리", "srs", "srs", None, "작업을 마쳤어요.")
+    return "/docs"
+
+
+def x_folder_busy(api):
+    root = make_project("proj-xfolder-busy", None)
+    api.post("/api/folders/last", {"path": str(root)})
+    hook_flow_session(api, "xfolder-other", root, "구매오더 매뉴얼 쓰기", "srs", "srs", None, "작업 중", stop=False)
+    hook_flow_session(api, "xfolder-mine", root, "구매오더 조회 앱 요구사항", "srs", "srs", None, "작업을 마쳤어요.")
+    return "/s/xfolder-mine"
 
 
 def x_question_request(api):
@@ -138,11 +199,21 @@ def _all() -> dict[str, dict]:
     out["X-perm-plain"] = _entry("보통 승인 요청 /r/<id>", x_perm_plain)
     out["X-pipeline"] = _entry("파이프라인 탭", x_pipeline, {"ready": ".po-pl-page"})
     out["X-pipeline-empty"] = _entry("파이프라인 탭(세션 없음)", x_pipeline_empty, {"ready": ".po-pl-page"})
+    out["X-docs-empty"] = _entry("산출물 탭(세션 없음, 빈 상태)", x_docs_empty, {"ready": "[data-ui=empty-state]"})
+    out["X-docs-none"] = _entry("산출물 탭(세션은 있지만 양식 산출물 없음)", x_docs_none, {"ready": "[data-ui=empty-state]"})
+    out["X-folder-busy"] = _entry("같은 폴더에서 다른 세션이 일하는 중(노랑 띠)", x_folder_busy, {"ready": ".folder-notice:not([hidden])"})
     out["X-question-request"] = _entry("질문 /r/<id> 전용 화면", x_question_request)
-    out["X-modal-skip"] = _entry("G-09 '이 단계 건너뛰기' 대화상자", scr.g09, {"clicks": [".skiplink"], "ready": ".modal"}, {"dialog": ".skiplink"})
+    out["X-modal-skip"] = _entry("G-09 '이 단계 건너뛰기' 대화상자", scr.g09, {"clicks": ["[data-step-skip]"], "ready": ".modal"}, {"dialog": "[data-step-skip]"})
     out["X-modal-handoff"] = _entry("G-18 '새 세션으로 넘기기' 대화상자", scr.g18, {"clicks": [".mem-go"], "ready": ".modal"}, {"dialog": ".mem-go"})
     out["X-post-calm"] = _entry("G-11 홈을 Post 차분(fx=0)으로", scr.g11, SCREEN_CONFIG.get("G-11", {}), {"fx": "0", "only_post": True})
     out["X-post-rich"] = _entry("G-11 홈을 Post 화려(fx=2)로", scr.g11, SCREEN_CONFIG.get("G-11", {}), {"fx": "2", "only_post": True})
+    out["X-post-mem"] = _entry("G-11 홈의 내 프로젝트에 컨텍스트 92% · 85% 세션을 더함(링 빨강 · 노랑, 여러 줄 정렬)", x_post_mem, SCREEN_CONFIG.get("G-11", {}), {"only_post": True})
+    out["X-post-insp-ctx"] = _entry("세션 점검의 「컨텍스트」 탭(컨텍스트 92% 세션, 링 빨강)", x_post_insp_ctx,
+                                    {"clicks": ["#po-tab-2"], "ready": "#po-pan-2:not([hidden]) .po-ctx"}, {"only_post": True})
+    out["X-post-mine-pr"] = _entry("G-11 홈의 내 프로젝트에 PR #12(검사 통과)가 있는 세션을 더함(「내 세션」 셋째 줄 PR 글자)", x_post_mine_pr,
+                                  {"ready": "ul.po-mine [data-session=h6] .po-prt, ul.po-mine [data-session=h6] .prchip"}, {"only_post": True})
+    out["X-post-pipeline-ring"] = _entry("파이프라인 카드에 세션 링(컨텍스트 42%, 개발 칸 카드)", x_post_pipeline_ring,
+                                        {"ready": ".po-pl-sess .po-ctx"}, {"only_post": True})
     return out
 
 
@@ -157,12 +228,16 @@ UNMAKEABLE = {
     "세션 오류로 멈춤·한도·MCP·권한 우회·서브에이전트·되감기·자동완성 팝업": "해당 훅 이벤트나 입력 상호작용을 만드는 builder·스크립트 없음",
     "새 작업 분석 중·분석 실패·폴더 찾아보기": "분석을 느리게/실패시키는 옵션, 트리 클릭 스크립트 없음",
     "팀 기록 읽기 실패·비었음": "가짜 gh 가 오류·빈 목록을 돌려주는 상태 없음",
-    "hover·active 모양 강제 측정": "정적 검사(상태 규칙 유무) 몫으로 두고 실측에는 넣지 않음(CDP 강제 상태는 느려서 뺌)",
+    "hover·active 모양 강제 측정": "전체 실측(measure.js)에는 넣지 않음(느림). 부품 종류 검사(--profile parts)가 데모 · G 화면에서 강제해 잰다",
 }
 
 
 # ---------------------------------------------------------------- 띄우기
-def settle(br, cfg: dict) -> None:
+# 세션 화면은 main.main 이 안쪽 스크롤 칸이라 window 만 올리면 늦은 다시 그리기가 내린 위치를 그대로 잰다
+SCROLL_TOP_JS = "(function(){window.scrollTo(0,0);document.querySelectorAll('*').forEach(function(e){if(e.scrollTop)e.scrollTop=0})})()"
+
+
+def wait_loaded(br) -> None:
     end = time.time() + 15
     while time.time() < end and not br.evaluate("!!document.querySelector('main.main > *')"):
         time.sleep(0.3)
@@ -173,6 +248,9 @@ def settle(br, cfg: dict) -> None:
     end = time.time() + 15
     while time.time() < end and not br.evaluate("Array.from(document.images).every(function(i){return i.complete})"):
         time.sleep(0.3)
+
+
+def apply_cfg(br, cfg: dict) -> None:
     for sel in cfg.get("clicks", []):
         end = time.time() + 15
         while time.time() < end and not br.evaluate(f"!!document.querySelector({json.dumps(sel)})"):
@@ -185,6 +263,14 @@ def settle(br, cfg: dict) -> None:
             time.sleep(0.3)
         time.sleep(0.5)
     time.sleep(0.8)
+    if cfg.get("scroll_top"):
+        br.evaluate(SCROLL_TOP_JS)
+        time.sleep(0.3)
+
+
+def settle(br, cfg: dict) -> None:
+    wait_loaded(br)
+    apply_cfg(br, cfg)
 
 
 def apply_theme(br, theme: str, fx: str = "1") -> tuple[str, str]:

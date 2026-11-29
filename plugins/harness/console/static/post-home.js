@@ -40,7 +40,7 @@
     var redrawNow = function () {};
     var qc = kit.questionCards(function () { redrawNow(); }, function () {}, { noAvatar: true });  // 고른 값은 홈을 떠났다 와도 기억한다. 카드 머리에 사람이 이미 있다
 
-    function stMark(kind, tone) { return h('i', { 'data-ui': 'badge', class: 'po-st po-st-' + kind, 'data-color-role': tone || null, 'aria-hidden': 'true', text: PL.glyphOf(kind, tone) }); }
+    function stMark(kind, tone) { return PS.badge(kind, tone || null); }
 
     /* 덱에 올릴 카드: 나를 찾는 사람 — 내 차례·막힘·확인 못 함. PR 검사가 실패한 세션(고쳐야 함)도 내 차례라 카드로 올린다("고쳐야 할 내 PR" 칸은 따로 그대로 있다).
        순서는 장면과 같다: 가장 오래 기다린 사람부터, 막힘·확인 못 함도 같이 섞어(번들 group(list, 'ask') — t 오름차순, 같으면 장면 목록 순서).
@@ -122,16 +122,16 @@
       return b;
     }
 
-    /* 상태 칩(시안 .st): 색 + 모양. 답 기다림 세모 · 일하는 중 채운 동그라미 · 승인 기다림 네모 · 쉬는 중 빈 동그라미 · 막힘 마름모 · 확인 못 함 점선 동그라미 · 끝 체크.
+    /* 상태 칸(studio 디자인 3 R14): 상태 배지(범례 · 세션 목록과 같은 PS.badge) + 상태 이름.
        글은 장면·정리 줄·메모와 같은 상태 이름(PS.LABEL — 번들 LABEL 과 같은 명사구)이다. 칩만 따로 짧은 이름(「내 차례」·「끝남」)을 쓰던 것을 문구 6회차에 하나로 합쳤다. */
-    function stChip(state, tone) { return h('span', { class: 'po-stc po-stc-' + state, 'data-color-role': tone || null, text: PS.LABEL[state] || '' }); }
+    function stChip(state, tone, text, title) { return h('span', { class: 'po-stc po-stc-' + state, 'data-color-role': tone || null, title: title || null }, PS.badge(state, tone || null), h('span', { text: text || PS.LABEL[state] || '' })); }
     /* 세션 표의 상태 칩: Sauce 표(flow-ui.js homeTable)와 같은 판정이다. API 오류(#865)는 '끝남'·'쉬는 중' 이 아니라 오류로, PR 검사가 실패한 세션은 "내 차례" 가 아니라 "고쳐야 함" 으로 말한다.
        (막힘·확인 못 함은 stateOf 가 이미 가린다.) */
     function rowChip(s, st) {
       var bk = L.blockOf(s), an = !bk && window.BHApiNotice ? window.BHApiNotice.notice(s) : null;
       if (an && an.sideTone === 'err') return h('span', { class: 'po-stc po-stc-err', title: an.title, text: an.side });
       var g = L.groupOf(s, HK.openIds);
-      if (!bk && s.status !== 'ended' && g !== 'running' && !HK.pendingOf(s) && L.prNeedsFix(s)) return h('span', { class: 'po-stc po-stc-turn', 'data-color-role': 'err', title: 'PR #' + s.flowPr.number + ' 의 자동 검사가 실패했어요', text: '고쳐야 함' });
+      if (!bk && s.status !== 'ended' && g !== 'running' && !HK.pendingOf(s) && L.prNeedsFix(s)) return stChip('turn', 'err', '고쳐야 함', 'PR #' + s.flowPr.number + ' 의 자동 검사가 실패했어요');
       return stChip(st, st === 'turn' && kit.turnTone ? kit.turnTone(s) : '');
     }
 
@@ -142,20 +142,24 @@
       if (issue) parts.push(h('span', { class: 'mono', text: '이슈 #' + issue }));
       // 칩 색·기호는 검사 결과(checks)로 정하지만 합쳐진·닫힌 PR 은 남은 검사 결과가 아니라 상태로(닫힌 PR 이 빨간 ✕ "닫힘" 으로 보이지 않게)
       var prSt = pr && String(s.flowPr.state || '').toUpperCase(), prCls = prSt === 'MERGED' ? 'pass' : prSt === 'CLOSED' ? 'none' : pr && pr.checks;
-      if (pr) parts.push(h('span', { class: 'prchip ' + prCls, text: 'PR #' + pr.number + ' · ' + pr.text }));
-      if (m.kind !== 'unknown') parts.push(h('span', { class: 'mono' + (m.level ? ' ' + m.level : ''), title: m.title, text: '컨텍스트 ' + m.text }));
-      return parts.length ? h('div', { class: 't3' }, parts) : null;
+      if (pr) parts.push(h('span', { class: 'po-prt ' + prCls, text: 'PR #' + pr.number + ' · ' + pr.text }));  // 셋째 줄은 16px 라 칩이 아니라 글자(studio 디자인 3 R14, 사용자 결정 11-29)
+      if (m.kind !== 'unknown') { var mem = PS.ctx(m); if (mem) parts.push(mem); }
+      return parts.length ? h('div', { class: 't3' }, parts.reduce(function (a, p, i) { return i ? a.concat(h('span', { class: 'po-sep', 'aria-hidden': 'true' }), p) : [p]; }, [])) : null;
     }
 
-    /* 결재란(시안 .kyul): 칸은 그 세션 갈래의 실제 단계(BHLogic.barSteps — 홈 표의 단계 막대와 같은 값)이고 이름은 짧은 이름(stepShort).
-       끝난 칸은 붉은 도장(결재 도장), 지금 칸은 남색 줄. 갈래가 없으면 칸이 없고 자리만 비운다(줄 정렬이 흔들리지 않게 자리 폭은 목록에서 가장 긴 결재란에 맞춘다). */
+    /* 결재란(단계 표, 시안 .kyul): 칸은 그 세션 갈래의 실제 단계(BHLogic.barSteps — 홈 표의 단계 막대와 같은 값)이고 이름은 짧은 이름(stepShort).
+       칸마다 상태 아이콘 하나(studio 디자인 3 R13): 끝남 · 건너뜀, 지금 칸은 일하는 중 — 세션이 막힘 · 확인 못 함이면 지금 칸이 그 아이콘이고 색 바탕은 깔지 않는다.
+       갈래가 없으면 칸이 없고 자리만 비운다(줄 정렬이 흔들리지 않게 자리 폭은 목록에서 가장 긴 결재란에 맞춘다). */
     var KYUL_CELL = 64;  // 칸 하나의 폭(px). 갈래 단계의 짧은 이름은 여섯 글자 이하(workflow.json)
-    function kyul(steps) {
+    var KYUL_NOW = { unk: ['unk', 'unk', ' · 확인 못 함'], blocked: ['is-blocked', 'blocked', ' · 막힘'] };
+    function kyul(steps, st) {
       if (!steps.length) return null;
       var now = steps.filter(function (x) { return x.state === 'now'; })[0], fin = steps.every(function (x) { return x.state === 'done' || x.state === 'skipped'; });
-      return h('span', { class: 'po-kyul', role: 'img', 'aria-label': '결재란: ' + (fin ? '모든 단계 끝' : now ? L.stepShort(now) + ' 단계' : '단계 확인 못 함') },
-        steps.map(function (st) {
-          return h('span', { class: st.state === 'done' ? 'done' : st.state === 'now' ? 'now' : '', title: st.name }, h('small', { text: L.stepShort(st) }), h('em'));
+      var bad = KYUL_NOW[st] || ['now', 'run', ''];
+      return h('span', { class: 'po-kyul', role: 'img', 'aria-label': '결재란: ' + (fin ? '모든 단계 끝' : now ? L.stepShort(now) + ' 단계' + bad[2] : '단계 확인 못 함') },
+        steps.map(function (x) {
+          var c = x.state === 'done' ? ['done', 'done'] : x.state === 'skipped' ? ['skip', 'skipped'] : x.state === 'now' ? bad : ['', ''];
+          return h('span', { class: c[0] || null, title: x.name }, h('small', { text: L.stepShort(x) }), h('em', null, c[1] ? PS.badge(c[1]) : null));
         }));
     }
 
@@ -170,7 +174,7 @@
         return h('li', { 'data-session': s.id }, kit.link('/s/' + encodeURIComponent(s.id), { class: 'po-ssa' },
           PS.avatar(s.id, st, { size: 'sm', name: name }),  // 사무실 장면의 그 사람(작은 칸은 안 움직인다). 번들이 없으면 제목 첫 글자
           h('div', { class: 'po-rt' }, h('div', { class: 't1', text: name, title: name }), h('div', { class: 't2' }, sub, kit.projectTag ? kit.projectTag(s) : null), metaLine(s)),  // 같은 저장소의 다른 폴더·저장소 확인 못 함 표(#1070)
-          h('span', { class: 'po-kyulc', style: 'width:' + (maxN ? maxN * KYUL_CELL + 2 : 0) + 'px' }, kyul(x.steps)),
+          h('span', { class: 'po-kyulc', style: 'width:' + (maxN ? maxN * KYUL_CELL + 2 : 0) + 'px' }, kyul(x.steps, st)),
           rowChip(s, st)));
       });
       return h('section', { class: 'light po-panel po-cols', 'aria-labelledby': 'po-ss-h' },
@@ -181,7 +185,7 @@
 
     /* slots: { sceneHost, whatsSlot, scene() — 지금 붙은 장면 제어(focus(id) 를 줄 수 있으면 준다) } */
     function view(root, slots) {
-      var calmAll = false, gone = false, topId = null, items = [], officeOn = false, foc = null, memoId = null;
+      var calmAll = false, gone = false, topId = null, items = [], officeOn = false, foc = null, memoGateSt = null, memoSnapT = 0, memoExact = false, memoId = null;
       /* 메모가 누구 것인가(승인된 동작 시안): 고른 사람이 없으면 장면이 스스로 고른 사람(가장 오래 기다린 사람 — 번들의 auto 와 같은 사람)의 메모다.
          pickId: 사용자가 고른 세션(장면의 사람·버튼, 메모의 「다음」, J·K, 덱의 「열기」). pickKind: 고를 때 그 사람이 손을 들고 있었는지('ask')·끝냈는지('done') —
                  그 상태가 풀리면 번들이 스스로 놓고 다음 사람으로 가니(letGo) 여기도 같이 놓는다.
@@ -192,8 +196,11 @@
       var memoOpener = null, pickId = null, pickKind = '', shutId = null, over = false, told = null, saidOpen = false;
       var approvals = h('div', { class: 'approvals light po-panel po-mini' });
       var recent = h('div', { class: 'light po-panel po-mini', 'data-recent': '1' });
+      var recentBody = h('div', { class: 'po-minibody' });  // recentCard 가 매번 비우는 자리 — 「보기」 단추는 그 밖에 두어 지워지지 않게 한다
+      recent.appendChild(recentBody);
+      recent.appendChild(kit.link('/docs', { class: 'pill line sm', text: '보기' }));
       /* 이번 주에 뽑은 산출물 수: 숫자 칸 줄에 따로 있던 것을 최근 산출물 칸 머리 바로 아래로 옮겼다(recentCard 가 머리를 그린 직후 부른다). 0 개와 확인 못 함은 그 칸의 문장이 이미 말한다 */
-      function showWeek(n) { if (n > 0) recent.appendChild(h('span', { class: 'po-week', 'data-week': String(n), text: '이번 주에 ' + n + '개 뽑았어요' })); }
+      function showWeek(n) { if (n > 0) recentBody.appendChild(h('span', { class: 'po-week', 'data-week': String(n), text: '이번 주에 ' + n + '개 뽑았어요' })); }
       var projects = h('div', { class: 'projects' });
       var fixBox = h('div', { class: 'fixbox' });
       var stats = HK.homeStats();
@@ -304,7 +311,8 @@
         }
         var hx = ox + foc.x, hy = oy + foc.y, gap = (foc.r > 0 ? foc.r : 21) * 1.62;
         var flip = hx + gap + mw > W - 10, x = flip ? hx - gap - mw : hx + gap, y = hy - 26;
-        x = Math.max(8, Math.min(Math.round(x / 4) * 4, Math.floor((W - 8 - mw) / 4) * 4)); y = Math.max(8, Math.min(Math.round(y / 4) * 4, Math.floor((H - mh - (pw ? 8 : 58)) / 4) * 4));  // 자리는 4 의 배수(R-SPACE-1)  // 큰 장면은 아래 버튼 줄(58px)을 가린다 하지 않는다. 작은 창은 메모가 작아 창 안에서 줄을 피하지 못해도 안 잘리는 쪽을 먼저 한다
+        var q = memoGateSt && memoGateSt.moving ? 1 : 4; memoExact = q === 1;  // 멈춘 자리는 4 의 배수(R-SPACE-1). 카메라를 따라가는 동안 4 로 맞추면 4px 계단으로 튀어 1px 단위로 둔다
+        x = Math.max(8, Math.min(Math.round(x / q) * q, Math.floor((W - 8 - mw) / q) * q)); y = Math.max(8, Math.min(Math.round(y / q) * q, Math.floor((H - mh - (pw ? 8 : 58)) / q) * q));  // 큰 장면은 아래 버튼 줄(58px)을 가리지 않는다. 작은 창은 메모가 작아 창 안에서 줄을 피하지 못해도 안 잘리는 쪽을 먼저 한다
         memo.style.left = Math.round(x) + 'px'; memo.style.top = Math.round(y) + 'px';
         memo.classList.remove('is-loose');
         memo.style.setProperty('--tail', Math.round(Math.max(14, Math.min(mh - 24, hy - y))) + 'px');
@@ -348,8 +356,12 @@
       }
       function onFocus(f) {
         if (gone) return;  // 홈을 떠난 뒤에도 작은 창의 장면은 이 콜백을 쥐고 있다
-        foc = f && typeof f.x === 'number' && typeof f.y === 'number' ? f : null;
-        placeMemo();
+        var nf = f && typeof f.x === 'number' && typeof f.y === 'number' ? f : null, move = !nf;
+        if (nf) { var g = PL.memoGate(memoGateSt, nf, Date.now()); memoGateSt = g.gate; move = g.place; nf = move ? nf : Object.assign({}, nf, { x: g.gate.ax, y: g.gate.ay }); } else memoGateSt = null;
+        foc = nf;
+        if (move) placeMemo();  // 머리 동작만큼의 흔들림은 메모를 옮기지 않는다(PL.memoGate)
+        if (memoGateSt && memoGateSt.moving) { clearTimeout(memoSnapT); memoSnapT = setTimeout(function () { if (!gone && memoGateSt && memoExact) { memoGateSt.moving = false; placeMemo(); } }, 320); }  // 좌표가 더 오지 않아도 멈추면 한 번 4 의 배수 자리로
+        else if (memoExact) placeMemo();  // 움직임이 끝난 뒤 첫 좌표에서 4 의 배수 자리로
         if (!foc) return;  // 끌어서 틀 밖으로 나갔다 들어올 때마다 다시 그리지 않게 chased 는 그대로 둔다
         if (foc.id === memoId) { chased = null; adopted = null; return; }
         if (gone || chased === foc.id) return;
@@ -591,7 +603,7 @@
         if (slots.whatsSlot.parentNode !== foot) foot.appendChild(slots.whatsSlot);  // 세션이 없던 동안 restSlot 으로 옮겨 갔으면 되돌린다
         restSlot.appendChild(foot);
         restSlot.appendChild(projects);
-        HK.recentCard(recent, showWeek);
+        HK.recentCard(recentBody, showWeek);
         HK.approvalCard(approvals);
         HK.projectCard(projects);
         HK.fixCard(fixBox);
