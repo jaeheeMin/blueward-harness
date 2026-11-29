@@ -65,8 +65,8 @@
 `pyproject.toml`, `uv.lock`, `scripts/`, 그리고 Project Repository 가 부르는 재사용 워크플로(`workflow_call` 을
 가진 `.github/workflows/*.yml`)다. 이 파일이 main 에 들어오면 `release-tag.yml` 이 다음 패치 버전
 (가장 큰 `v*` 태그와 지금 plugin.json version 중 큰 값 + 1)을 정해 plugin.json 에 쓰고, version 이 없는 새 소식
-조각에 그 버전을 써 넣고, 봇 커밋 `chore(release): v{version} [skip ci]` 을 main 에 push 한 뒤 그 커밋에
-`v{version}` 태그를 붙이고 움직이는 태그 `stable` 을 옮긴다. 사람이 따로 배포를 지시하지 않는다.
+조각에 그 버전을 써 넣고, 봇 커밋 `chore(release): v{version} [skip ci]` 과 그 커밋의
+`v{version}` 태그를 한 번에(`git push --atomic`) main 에 올리고 움직이는 태그 `stable` 을 옮긴다. 사람이 따로 배포를 지시하지 않는다.
 
 팀원이 알아야 할 변경이면 `plugins/harness/console/whats_new.d/<이슈번호>.json` 에 `{"lines": ["쉬운 말 한두 줄"]}` 를
 쓴다. version 은 적지 않는다(PR 검사가 막는다. 병합 뒤 Actions 가 매긴다). 웹 콘솔이 `whats_new.json` 과 조각들을

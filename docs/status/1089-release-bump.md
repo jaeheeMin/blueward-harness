@@ -11,7 +11,7 @@
 - PR 검사(`checker/plugin_version.py`)를 뒤집었다. PR 이 plugin.json version 을 바꾸면 실패("버전은 병합 뒤 Actions 가 올린다").
   PR 이 새로 더한 새 소식 조각에 `version` 이 있어도 실패한다.
 - `release-tag.yml` 이 main 끝을 받아 다음 패치 버전(max(가장 큰 `v*` 태그, plugin.json version)+1)을 plugin.json 과
-  version 없는 조각에 쓰고, 봇 커밋 `chore(release): v{version} [skip ci]` 을 main 에 push 한 뒤 `v{version}`·`stable` 을 붙인다.
+  version 없는 조각에 쓰고, 봇 커밋 `chore(release): v{version} [skip ci]` 과 `v{version}` 태그를 `git push --atomic` 한 번으로 올리고 `stable` 을 옮긴다.
   push 가 거절되면 세 번까지 다시 받아서 한다. 실패 알림 이슈·Teams 알림·concurrency 는 그대로다.
 - 조각에 version 을 써 넣는 쪽을 골랐다. 콘솔(`server.py` `read_whats_new_fragments`)이 조각의 version 을 버전 키로 읽기 때문이다.
   병합 직후 봇 커밋 전의 version 없는 조각은 콘솔이 "못 읽은 조각" 으로 치지 않고 조용히 건너뛴다.
@@ -27,6 +27,7 @@
 
 ## 남은 것
 
+- 옛 방식으로 열린 PR 의 전환: main 과 충돌하면 plugin.json 은 main 쪽을 택하고, 새 소식 조각(`whats_new.d/<이슈>.json`)에서 `version` 칸을 지운다.
 - 하네스 저장소 PR 끼리 plugin.json version 순으로 병합 순서를 정하는 규칙(`checker/pr_queue.py` (d), `pre-bash-git-guard.sh`,
   `pr-queue-self.yml`, `rules/governance.md`, 길잡이)은 그대로 두었다. PR 이 version 을 바꾸지 않으니 이 규칙에 걸릴 PR 이 없다.
   코드와 문서를 함께 걷어내는 것은 따로 한다.

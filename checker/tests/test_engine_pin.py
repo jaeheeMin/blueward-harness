@@ -623,6 +623,31 @@ class TestReleaseTagScript:
         assert done.returncode == 1
         assert "push 하지 못했다" in env.problem()
         assert env.remote_main() == sha and env.remote_tag("v0.10.55") == ""
+        # 거절된 시도의 로컬 태그는 지운다(다음 시도가 새 main 끝 위에 다시 만든다)
+        assert env._git(env.work, "tag", "--list", "v0.10.55") == ""
+        assert env.tagged() == ""
+
+    def test_봇_커밋과_태그는_한_번의_atomic_push_로_올린다(self, env, release_wf):
+        script = _script(release_wf)
+        assert 'git push --atomic origin HEAD:refs/heads/main "refs/tags/v$version"' in script
+        assert 'git push origin "HEAD:refs/heads/main"' not in script  # 커밋만 따로 올리는 길이 없다
+
+    def test_한_번_거절되면_로컬_태그를_지우고_다시_올린다(self, env):
+        env.start("0.10.54")
+        sha = env.merge()
+        # 첫 push 만 거절한다(main 이 그 사이 움직인 경우와 같은 길). 로컬 태그를 안 지우면 다시 만들 때 실패한다.
+        flag = env.tmp / "once"
+        hook = env.origin / "hooks" / "pre-receive"
+        hook.write_text(
+            f'#!/bin/sh\nif [ ! -e "{flag.as_posix()}" ]; then touch "{flag.as_posix()}"; exit 1; fi\nexit 0\n',
+            encoding="utf-8", newline="\n")
+        hook.chmod(0o755)
+        done = env.run(sha)
+        assert done.returncode == 0, done.stderr
+        assert "다시 받아서 한다(1/3)" in done.stdout
+        bot = env.released("0.10.55")
+        assert env._git(env.origin, "rev-parse", f"{bot}^") == sha
+        assert env.tagged() == "v0.10.55"
 
     def test_stable_이_조상이_아니면_옮기지_않고_사유를_남긴다(self, env):
         sha = env.start("0.10.54")
@@ -694,6 +719,7 @@ class TestReleaseTagScript:
         assert "v0.10.54" in joined  # 직전 태그
         assert "feat: 첫 변경 (#12)" in joined and "fix: 둘째 변경 (#13)" in joined
         assert "release (#10)" not in joined  # 직전 태그 이전은 담지 않는다
+        assert "chore(release)" not in joined  # 봇 커밋은 병합 목록에서 뺀다
         assert "/reload-plugins" in joined
 
     @pytest.mark.skipif(shutil.which("jq") is None, reason="jq 가 없으면 카드를 만들어 볼 수 없다")
