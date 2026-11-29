@@ -18,11 +18,15 @@
 
 ## 고친 것
 
-- (a) `console_ui/parts.py`: 페이지 스크립트보다 먼저 `setInterval`·`setTimeout` 을 감싸는 `HOLD_JS` 를 심고(`install_timer_hold`,
-  parts_worker 가 브라우저를 연 직후), `collect_states` 가 수집하는 동안만 정기 갱신을 멈춘다. setInterval 차례는 건너뛰고 setTimeout 은
-  미뤘다가 풀 때 돌린다. 재시도와 "검사 못 함" 판정은 그대로다. 검사 못 함이면 시도마다 변경 수·사라진 노드·걸린 시간·바뀐 요소를
-  사유에 남긴다. 시험 둘 추가: 200ms 갱신 화면을 느리게 재도 멈춤이 있으면 첫 시도에 재고(미룬 setTimeout 도 돈다), 멈춤이 없으면
-  검사 못 함이다. 로컬 부품 검사의 재시도 기록이 6건에서 0건이 됐다(위반 0 · 측정 못 함 0).
+- (a) `console_ui/parts.py`: 페이지 스크립트보다 먼저 `setInterval` 을 감싸는 `HOLD_JS` 를 심고(`install_timer_hold`,
+  parts_worker 가 브라우저를 연 직후), `collect_states` 가 수집하는 동안만 setInterval 차례를 건너뛴다. setTimeout·rAF·이벤트는 멈추지
+  않는다 — 첫 PR 실행에서 setTimeout 까지 미뤘더니 아직 그려지는 중인 화면(pipeline 390px 어둡게, 요소 6173 < 로컬 6301)이 반쯤 그려진
+  채 굳어 헤더 버튼 선·모서리가 없는 값으로 재여 위반 5종이 났다. 수집 전에 `document.fonts.ready` 도 기다린다(글꼴이 늦게 오면 글 폭이
+  바뀌어도 DOM 변경으로 안 잡힌다). 재시도와 "검사 못 함" 판정은 그대로다. 검사 못 함이면 시도마다 변경 수·사라진 노드·걸린 시간·바뀐 요소를
+  사유에 남긴다. 시험 둘 추가: 200ms 갱신 화면을 느리게 재도 멈춤이 있으면 첫 시도에 재고, 멈춤이 없으면
+  검사 못 함이다. setTimeout 으로 이어 그리는 화면은 멈추지 않고 다시 잰다는 시험도 더했다.
+  로컬 부품 검사는 위반 0 · 측정 못 함 0. 화면이 뜬 뒤 늦게 오는 응답(`div.fixbox`·`span.tline`)으로 2번째 시도에 재는 화면은 남는데,
+  다 그려진 값을 재려는 재시도라 그대로 둔다.
   - CDP 가상 시간(`Emulation.setVirtualTimePolicy` pause)은 수집 중 변경 0 이었지만 풀 때(`advance`) 페이지 시계가 수만 초 앞으로 내달려 버렸다.
     `Page.setWebLifecycleState frozen` 은 CDP DOM 명령까지 멈춰 못 썼다.
   - R17: 고르기 칸이 뜰 때까지(최대 30초) 기다린다. 고르기 칸 동작이 타이머에 기댈 수 있어 이 시험에는 멈춤을 넣지 않았다.

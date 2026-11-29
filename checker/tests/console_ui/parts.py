@@ -167,30 +167,20 @@ MUT_JS = r"""
 
 # 화면의 정기 갱신(app.js 의 15초 tick 이 홈을 통째로 다시 그린다, PR 상태 1분 재조회 등)을 수집하는 동안만 멈춘다(#1090).
 # 수집 한 번이 느린 러너(Windows CI 에서 시도당 약 37초)에서는 15초 tick 을 매번 맞아 네 번 다 "다시 그려짐" 으로 끝났다.
-# 페이지 스크립트보다 먼저 setInterval·setTimeout 을 감싸 두고(Page.addScriptToEvaluateOnNewDocument), 멈춘 동안
-# setInterval 의 차례는 건너뛰고(다음 차례에 다시 돈다) setTimeout 은 미뤘다가 풀 때 돌린다. requestAnimationFrame 과
-# 이벤트 처리는 건드리지 않는다. CDP 가상 시간(Emulation.setVirtualTimePolicy)은 풀 때 시계가 앞으로 내달려 쓰지 않는다.
+# 페이지 스크립트보다 먼저 setInterval 을 감싸 두고(Page.addScriptToEvaluateOnNewDocument), 멈춘 동안에는 그 차례를 건너뛴다
+# (다음 차례에 다시 돈다). setTimeout · requestAnimationFrame · 이벤트는 건드리지 않는다 — 화면이 아직 그려지는 중이면 그 변경이
+# 그대로 잡혀 다시 재야 한다(멈추면 반쯤 그려진 화면을 굳힌 채 재게 된다).
+# CDP 가상 시간(Emulation.setVirtualTimePolicy)은 풀 때 시계가 앞으로 내달려 쓰지 않는다.
 HOLD_JS = r"""
 (function () {
   if (window.__bhHold) return;
-  var held = false, queued = {}, si = window.setInterval, st = window.setTimeout, ct = window.clearTimeout;
+  var held = false, si = window.setInterval;
   window.setInterval = function (fn, ms) {
     if (typeof fn !== 'function') return si.apply(window, arguments);
     var a = Array.prototype.slice.call(arguments, 2);
     return si.call(window, function () { if (!held) fn.apply(window, a); }, ms);
   };
-  window.setTimeout = function (fn, ms) {
-    if (typeof fn !== 'function') return st.apply(window, arguments);
-    var a = Array.prototype.slice.call(arguments, 2), id;
-    id = st.call(window, function () { if (held) queued[id] = function () { fn.apply(window, a); }; else fn.apply(window, a); }, ms);
-    return id;
-  };
-  window.clearTimeout = function (id) { delete queued[id]; return ct.call(window, id); };
-  window.__bhHold = function (on) {
-    held = !!on;
-    if (!held) { var q = queued; queued = {}; Object.keys(q).forEach(function (k) { st.call(window, q[k], 0); }); }
-    return held;
-  };
+  window.__bhHold = function (on) { held = !!on; return held; };
 })();
 """
 
@@ -255,6 +245,8 @@ def collect_states(br, attempts: int = 4) -> tuple[dict[str, list[dict]], int]:
     br.evaluate("(function(){var s=document.createElement('style');s.textContent="
                 "'*,*::before,*::after{transition:none!important;animation:none!important}';"
                 "document.head.appendChild(s);})()")
+    # 웹 글꼴(Pretendard)이 늦게 오면 글 폭이 바뀌어도 DOM 변경으로는 안 잡힌다. 다 받을 때까지 기다린다.
+    br.evaluate("document.fonts ? document.fonts.ready.then(function () { return 1; }) : 1")
     tried = []
     # 정기 갱신을 멈춘다. HOLD_JS 가 없는 문서(install_timer_hold 전에 연 화면)면 아무것도 안 하고 재시도에 맡긴다.
     br.evaluate("window.__bhHold && window.__bhHold(true)")

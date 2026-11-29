@@ -1278,7 +1278,9 @@ def test_R17_combo_keyboard(tmp_path):
                 end = time.time() + 30
                 while time.time() < end and not br.evaluate("(function(){try{return !!(%s)}catch(e){return false}})()" % expr):
                     time.sleep(0.2)
-                assert br.evaluate("(function(){try{return !!(%s)}catch(e){return false}})()" % expr), f"{path} 의 고르기 칸이 30초 안에 안 그려졌다"
+                if not br.evaluate("(function(){try{return !!(%s)}catch(e){return false}})()" % expr):
+                    shown = br.evaluate("(document.querySelector('main')||document.body).innerText.slice(0,600)")
+                    pytest.fail(f"{path} 의 고르기 칸이 30초 안에 안 그려졌다. 화면 글: {shown!r}")
                 time.sleep(0.5)  # 첫 그리기 직후 이어지는 다시 그리기를 넘긴다
                 br.evaluate("(function(){var b=%s;if(b)b.focus();})()" % expr)
                 before = json.loads(_combo_state(br, expr))
@@ -1440,22 +1442,20 @@ def _slow_node_ids(monkeypatch):
 
 
 def test_collect_states_holds_periodic_timers_while_collecting(monkeypatch):
-    """정기 갱신(setInterval)이 수집보다 잦아도 수집하는 동안 멈춰 첫 시도에 잰다. 미룬 setTimeout 은 풀 때 돈다(#1090)."""
+    """정기 갱신(setInterval)이 수집보다 잦아도 수집하는 동안 멈춰 첫 시도에 잰다(#1090). setTimeout 은 멈추지 않는다."""
     from checker.tests.console_ui import parts
 
     br = _tick_page(hold=True)
     try:
-        br.evaluate("window.__late=0;setTimeout(function(){window.__late=1},50)")
         _slow_node_ids(monkeypatch)
         states, tries = parts.collect_states(br)
-        time.sleep(0.3)
         late = br.evaluate("window.__late")
         ticking = br.evaluate("(function(){var n=0;new MutationObserver(function(){n++}).observe(document.body,{childList:true,subtree:true});return new Promise(function(r){setTimeout(function(){r(n)},700)})})()")
     finally:
         br.__exit__(None, None, None)
     assert tries == 1
     assert [r for r in states["active"] if r["tag"] == "button"][0]["bg"] == "rgb(239, 231, 216)"
-    assert late == 1  # 멈춘 동안 미룬 setTimeout 이 풀린 뒤 돌았다
+    assert late == 1  # 수집 전에 건 setTimeout 은 제때 돌았다
     assert ticking > 0  # 풀린 뒤 정기 갱신이 다시 돈다
 
 
@@ -1470,6 +1470,22 @@ def test_collect_states_without_hold_cannot_measure_frequent_ticks(monkeypatch):
             parts.collect_states(br, attempts=2)
     finally:
         br.__exit__(None, None, None)
+
+
+def test_collect_states_does_not_hold_settimeout_rendering(monkeypatch):
+    """아직 그려지는 중인 화면(setTimeout 으로 이어 그림)은 멈추지 않아 변경이 잡히고, 다 그려진 뒤의 값을 잰다(#1090)."""
+    from checker.tests.console_ui import parts
+
+    br = _tick_page(hold=True)
+    try:
+        # 정기 갱신(200ms)은 수집 중 멈춘다. 수집 도중 setTimeout 으로 한 번 다시 그리는 화면을 만든다
+        br.evaluate("setTimeout(function(){document.getElementById('target').style.background='rgb(1, 2, 3)';window.__rr()},300)")
+        _slow_node_ids(monkeypatch)
+        states, tries = parts.collect_states(br)
+    finally:
+        br.__exit__(None, None, None)
+    assert tries >= 2
+    assert [r for r in states["base"] if r["tag"] == "button"][0]["bg"] == "rgb(1, 2, 3)"
 
 
 def test_collect_states_reports_unmeasurable_when_always_rerendering(monkeypatch):
