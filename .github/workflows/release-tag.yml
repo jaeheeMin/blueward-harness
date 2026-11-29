@@ -203,7 +203,8 @@ jobs:
                   continue
               if not isinstance(data, dict) or "version" in data:
                   continue
-              path.write_text(json.dumps({"version": ver, **data}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+              with open(path, "w", encoding="utf-8", newline="\n") as f:  # write_text(newline=) 는 3.10 부터
+                  f.write(json.dumps({"version": ver, **data}, ensure_ascii=False, indent=2) + "\n")
               print(path.as_posix())
           PY
           )"
