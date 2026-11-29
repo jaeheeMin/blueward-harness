@@ -1269,18 +1269,27 @@ def test_R17_combo_keyboard(tmp_path):
         with Browser(find_browser()) as br:
             br.set_cookie("harness_console", cookie, base)
             br.set_viewport(1440, 900)
+            # 화면이 비면 원인을 알 수 있게 페이지 스크립트 오류를 모은다
+            br.call("Page.addScriptToEvaluateOnNewDocument", source="window.__bhErrors=[];addEventListener('error',function(e){__bhErrors.push(String(e.message).slice(0,200))});"
+                    "addEventListener('unhandledrejection',function(e){__bhErrors.push('reject: '+String(e.reason).slice(0,200))});")
             br.goto(base + "/")
             br.evaluate("localStorage.setItem('bh-theme','post');localStorage.setItem('bh-mode','light')")
             for which, path in (("project", "/"), ("model", "/new")):
                 br.goto(base + path)
                 expr = _combo_expr(which)
                 # 느린 러너(Windows CI)에서는 2.5초 뒤에도 고르기 칸이 아직 안 그려져 있었다(#1090). 뜰 때까지 기다린다.
-                end = time.time() + 30
+                end = time.time() + 90
                 while time.time() < end and not br.evaluate("(function(){try{return !!(%s)}catch(e){return false}})()" % expr):
                     time.sleep(0.2)
                 if not br.evaluate("(function(){try{return !!(%s)}catch(e){return false}})()" % expr):
-                    shown = br.evaluate("(document.querySelector('main')||document.body).innerText.slice(0,600)")
-                    pytest.fail(f"{path} 의 고르기 칸이 30초 안에 안 그려졌다. 화면 글: {shown!r}")
+                    page = br.evaluate("JSON.stringify({url:location.href,ready:document.readyState,html:document.documentElement.outerHTML.length,"
+                                       "text:document.body?document.body.innerText.slice(0,400):null,errors:window.__bhErrors||[]})")
+                    t0 = time.time()
+                    try:
+                        api = api_call(port, "GET", "/api/sessions", cookie=cookie)[0]
+                    except OSError as e:
+                        api = repr(e)
+                    pytest.fail(f"{path} 의 고르기 칸이 90초 안에 안 그려졌다. 화면: {page} · 서버 /api/sessions {api} {time.time() - t0:.1f}s")
                 time.sleep(0.5)  # 첫 그리기 직후 이어지는 다시 그리기를 넘긴다
                 br.evaluate("(function(){var b=%s;if(b)b.focus();})()" % expr)
                 before = json.loads(_combo_state(br, expr))
