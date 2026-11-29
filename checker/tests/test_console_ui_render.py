@@ -1270,7 +1270,7 @@ def test_R17_combo_keyboard(tmp_path):
             br.set_cookie("harness_console", cookie, base)
             br.set_viewport(1440, 900)
             # 화면이 비면 원인을 알 수 있게 페이지 스크립트 오류를 모은다
-            br.call("Page.addScriptToEvaluateOnNewDocument", source="window.__bhErrors=[];addEventListener('error',function(e){__bhErrors.push(String(e.message).slice(0,200))});"
+            br.call("Page.addScriptToEvaluateOnNewDocument", source="window.__bhErrors=[];addEventListener('error',function(e){__bhErrors.push(e.message?String(e.message).slice(0,200):'load fail: '+(e.target&&(e.target.src||e.target.href)))},true);"
                     "addEventListener('unhandledrejection',function(e){__bhErrors.push('reject: '+String(e.reason).slice(0,200))});")
             br.goto(base + "/")
             br.evaluate("localStorage.setItem('bh-theme','post');localStorage.setItem('bh-mode','light')")
@@ -1282,8 +1282,9 @@ def test_R17_combo_keyboard(tmp_path):
                 while time.time() < end and not br.evaluate("(function(){try{return !!(%s)}catch(e){return false}})()" % expr):
                     time.sleep(0.2)
                 if not br.evaluate("(function(){try{return !!(%s)}catch(e){return false}})()" % expr):
-                    page = br.evaluate("JSON.stringify({url:location.href,ready:document.readyState,html:document.documentElement.outerHTML.length,"
-                                       "text:document.body?document.body.innerText.slice(0,400):null,errors:window.__bhErrors||[]})")
+                    page = br.evaluate("JSON.stringify({url:location.href,ready:document.readyState,html:document.documentElement.outerHTML.slice(0,1600),"
+                                       "text:document.body?document.body.innerText.slice(0,400):null,errors:window.__bhErrors||[],"
+                                       "res:performance.getEntriesByType('resource').map(function(r){return r.name.replace(location.origin,'')+' '+Math.round(r.duration)+'ms'})})")
                     t0 = time.time()
                     try:
                         api = api_call(port, "GET", "/api/sessions", cookie=cookie)[0]
