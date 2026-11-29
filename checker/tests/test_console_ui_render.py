@@ -1077,8 +1077,10 @@ def _parts_result(data: dict) -> dict:
 def _run_parts_check(tmp_path_factory) -> dict:
     out = tmp_path_factory.mktemp("console-parts") / "out.json"
     try:
+        # Windows 에서 자식의 한글 출력이 cp1252 로 깨지지 않게 UTF-8 로 맞춘다(#1090)
         p = subprocess.run([sys.executable, "-m", "checker.tests.console_ui.check", "--profile", "parts", "--json", str(out)],
-                           cwd=str(REPO), capture_output=True, text=True, timeout=1200)
+                           cwd=str(REPO), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1200,
+                           env=dict(os.environ, PYTHONIOENCODING="utf-8"))
         if out.exists():
             return json.loads(out.read_text(encoding="utf-8"))
         return {"error": f"검사기가 결과 파일을 쓰지 않았다(종료 {p.returncode}): {p.stdout[-2000:]}{p.stderr[-2000:]}"}
@@ -1271,8 +1273,13 @@ def test_R17_combo_keyboard(tmp_path):
             br.evaluate("localStorage.setItem('bh-theme','post');localStorage.setItem('bh-mode','light')")
             for which, path in (("project", "/"), ("model", "/new")):
                 br.goto(base + path)
-                time.sleep(2.5)
                 expr = _combo_expr(which)
+                # 느린 러너(Windows CI)에서는 2.5초 뒤에도 고르기 칸이 아직 안 그려져 있었다(#1090). 뜰 때까지 기다린다.
+                end = time.time() + 30
+                while time.time() < end and not br.evaluate("(function(){try{return !!(%s)}catch(e){return false}})()" % expr):
+                    time.sleep(0.2)
+                assert br.evaluate("(function(){try{return !!(%s)}catch(e){return false}})()" % expr), f"{path} 의 고르기 칸이 30초 안에 안 그려졌다"
+                time.sleep(0.5)  # 첫 그리기 직후 이어지는 다시 그리기를 넘긴다
                 br.evaluate("(function(){var b=%s;if(b)b.focus();})()" % expr)
                 before = json.loads(_combo_state(br, expr))
                 assert before, f"{which}: 고르기 칸이 없다"
@@ -1401,6 +1408,68 @@ def test_collect_states_recollects_after_rerender(monkeypatch):
     assert btn, "조각 페이지의 단추를 누름 기록에서 못 찾았다"
     assert btn[0]["bg"] == "rgb(239, 231, 216)"
     assert tries >= 2
+
+
+TICK_FRAGMENT = RERENDER_FRAGMENT.replace("</script>", ";setInterval(window.__rr,200);window.__late=0;setTimeout(function(){window.__late=1},300);</script>")
+
+
+def _tick_page(hold: bool):
+    import urllib.parse
+    from checker.tests.console_mockup.cdp import Browser
+    from checker.tests.console_ui import parts
+
+    br = Browser(_need_browser("정기 갱신 멈춤")).__enter__()
+    if hold:
+        parts.install_timer_hold(br)
+    br.set_viewport(1000, 800)
+    br.goto("data:text/html;charset=utf-8," + urllib.parse.quote(TICK_FRAGMENT))
+    return br
+
+
+def _slow_node_ids(monkeypatch):
+    """느린 러너처럼 상태마다 노드 목록을 받는 데 0.5초 걸리게 한다(200ms 갱신을 반드시 맞는다)."""
+    from checker.tests.console_ui import parts
+
+    orig = parts._node_ids
+
+    def slow(b):
+        time.sleep(0.5)
+        return orig(b)
+
+    monkeypatch.setattr(parts, "_node_ids", slow)
+
+
+def test_collect_states_holds_periodic_timers_while_collecting(monkeypatch):
+    """정기 갱신(setInterval)이 수집보다 잦아도 수집하는 동안 멈춰 첫 시도에 잰다. 미룬 setTimeout 은 풀 때 돈다(#1090)."""
+    from checker.tests.console_ui import parts
+
+    br = _tick_page(hold=True)
+    try:
+        br.evaluate("window.__late=0;setTimeout(function(){window.__late=1},50)")
+        _slow_node_ids(monkeypatch)
+        states, tries = parts.collect_states(br)
+        time.sleep(0.3)
+        late = br.evaluate("window.__late")
+        ticking = br.evaluate("(function(){var n=0;new MutationObserver(function(){n++}).observe(document.body,{childList:true,subtree:true});return new Promise(function(r){setTimeout(function(){r(n)},700)})})()")
+    finally:
+        br.__exit__(None, None, None)
+    assert tries == 1
+    assert [r for r in states["active"] if r["tag"] == "button"][0]["bg"] == "rgb(239, 231, 216)"
+    assert late == 1  # 멈춘 동안 미룬 setTimeout 이 풀린 뒤 돌았다
+    assert ticking > 0  # 풀린 뒤 정기 갱신이 다시 돈다
+
+
+def test_collect_states_without_hold_cannot_measure_frequent_ticks(monkeypatch):
+    """멈춤이 없으면(설치 전 문서) 같은 화면은 통과로 뭉개지 않고 검사 못 함이다. 위 시험이 멈춤 덕에 통과함을 보인다."""
+    from checker.tests.console_ui import parts
+
+    br = _tick_page(hold=False)
+    try:
+        _slow_node_ids(monkeypatch)
+        with pytest.raises(RuntimeError, match="검사 못 함"):
+            parts.collect_states(br, attempts=2)
+    finally:
+        br.__exit__(None, None, None)
 
 
 def test_collect_states_reports_unmeasurable_when_always_rerendering(monkeypatch):

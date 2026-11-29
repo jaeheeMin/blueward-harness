@@ -4377,7 +4377,8 @@ def test_post_settings_first_run_and_limits_fixes():
 
 
 _POST_LIMTEXT_NODE = r"""
-const src = require('fs').readFileSync(require('path').join(process.argv[1], 'app.js'), 'utf8');
+// Windows 의 autocrlf checkout 은 app.js 를 CRLF 로 바꾼다. 줄바꿈을 맞춘 뒤 함수 끝을 자른다(#1090).
+const src = require('fs').readFileSync(require('path').join(process.argv[1], 'app.js'), 'utf8').replace(/\r\n/g, '\n');
 const body = src.split('function limText(t) {')[1].split('\n    }\n')[0];
 const run = (post, path, t) => new Function('isPostTheme', 'limCfg', 't', body)(() => post, { settingsPath: path }, t);
 const P = 'C:\\Users\\김\\.claude\\settings.json';
