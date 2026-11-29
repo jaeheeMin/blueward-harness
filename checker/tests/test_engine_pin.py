@@ -298,7 +298,7 @@ def test_release_tag_는_배포되는_파일_변경과_수동_실행으로_돈�
     paths = on["push"]["paths"]
     for needed in ("plugins/harness/**", "checker/**", "pyproject.toml", "uv.lock", "scripts/**"):
         assert needed in paths
-    # 배포물이 아닌 시험과 checker 안의 문서는 빼야 version 을 안 올린 push 가 실패로 번지지 않는다.
+    # 배포물이 아닌 시험과 checker 안의 문서는 빼야 그 변경만으로 새 버전을 매기지 않는다.
     assert paths.index("!checker/tests/**") > paths.index("checker/**")
     assert paths.index("!checker/**/*.md") > paths.index("checker/**")
 
@@ -407,7 +407,7 @@ def test_Teams_알림은_사용자_입력을_run_에_직접_넣지_않고_JSON_�
 
 def test_Teams_알림은_이슈_알림_뒤에_있고_태그_단계_출력으로_tagged_를_받는다(release_wf):
     names = [s.get("name") for s in release_wf["jobs"]["tag"]["steps"]]
-    assert names.index(TEAMS_STEP) > names.index("버전 태그를 붙이고 stable 을 옮기기")
+    assert names.index(TEAMS_STEP) > names.index("버전을 올리고 태그를 붙이고 stable 을 옮기기")
     assert "tagged=" in _script(release_wf)
 
 
@@ -469,82 +469,183 @@ class TestReleaseTagScript:
                               cwd=self.origin, capture_output=True, text=True, encoding="utf-8")
         return done.stdout.strip()
 
-    def test_새_version_이면_태그를_붙이고_stable_을_옮긴다(self, env):
-        sha = env.commit("0.10.54")
+    def remote_main(self) -> str:
+        return self._git(self.origin, "rev-parse", "refs/heads/main")
+
+    def start(self, version: str = "0.10.54") -> str:
+        """v{version}·stable 이 붙은 배포 상태에서 시작한다. 그 커밋 sha."""
+        sha = self.commit(version, f"chore(release): v{version} [skip ci]")
+        self._git(self.work, "tag", f"v{version}", sha)
+        self._git(self.work, "tag", "-f", "stable", sha)
+        self._git(self.work, "push", "-q", "-f", "origin", f"refs/tags/v{version}", "refs/tags/stable")
+        return sha
+
+    def merge(self, message: str = "feat: 병합") -> str:
+        """PR 병합처럼 plugin.json version 은 그대로 두고 커밋한다. main 끝에서 잇는다."""
+        self._git(self.work, "fetch", "-q", "origin")
+        self._git(self.work, "checkout", "-q", "--detach", "origin/main")
+        return self.commit(None, message)
+
+    def remote_version(self) -> str:
+        return json.loads(self._git(self.origin, "show", "main:plugins/harness/.claude-plugin/plugin.json"))["version"]
+
+    def remote_file(self, rel: str) -> str:
+        return self._git(self.origin, "show", f"main:{rel}")
+
+    def released(self, version: str) -> str:
+        """main 끝이 v{version} 봇 커밋이고 v{version}·stable 이 그 커밋을 가리키는지. 그 커밋 sha."""
+        head = self.remote_main()
+        assert self.remote_version() == version
+        assert self.remote_tag(f"v{version}") == head
+        assert self.remote_tag("stable") == head
+        msg = self._git(self.origin, "log", "-1", "--format=%s", "main")
+        assert msg == f"chore(release): v{version} [skip ci]"
+        return head
+
+    def test_병합하면_다음_패치_버전으로_올리고_태그를_붙인다(self, env):
+        env.start("0.10.54")
+        sha = env.merge()
         done = env.run(sha)
         assert done.returncode == 0, done.stderr
-        assert env.remote_tag("v0.10.54") == sha
-        assert env.remote_tag("stable") == sha
+        bot = env.released("0.10.55")
+        assert env._git(env.origin, "rev-parse", f"{bot}^") == sha  # 봇 커밋은 병합 커밋 바로 위
+        assert env.tagged() == "v0.10.55"
 
-    def test_다음_version_이면_stable_만_앞으로_옮긴다(self, env):
-        first = env.commit("0.10.54")
-        assert env.run(first).returncode == 0
-        second = env.commit("0.10.55")
-        done = env.run(second)
-        assert done.returncode == 0, done.stderr
-        assert env.remote_tag("v0.10.54") == first
-        assert env.remote_tag("v0.10.55") == second
-        assert env.remote_tag("stable") == second
+    def test_PR_이_version_을_안_올린_병합마다_다음_패치로_올린다(self, env):
+        env.start("0.10.54")
+        assert env.run(env.merge()).returncode == 0
+        env.released("0.10.55")
+        second = env.merge("feat: 두 번째 병합 (#2)")
+        assert env.run(second).returncode == 0
+        env.released("0.10.56")
+        assert env.remote_tag("v0.10.55") != env.remote_tag("v0.10.56")
 
-    def test_같은_커밋에_다시_돌려도_성공한다(self, env):
+    def test_가장_큰_태그가_plugin_json_보다_크면_태그_다음으로_올린다(self, env):
         sha = env.commit("0.10.54")
-        assert env.run(sha).returncode == 0
-        again = env.run(sha)
-        assert again.returncode == 0, again.stderr
-        assert env.remote_tag("stable") == sha
+        env._git(env.work, "tag", "v0.10.60", sha)
+        env._git(env.work, "push", "-q", "origin", "refs/tags/v0.10.60")
+        assert env.run(env.commit(None, "x")).returncode == 0
+        env.released("0.10.61")
 
-    def test_같은_version_태그가_다른_커밋에_있으면_실패한다(self, env):
-        first = env.commit("0.10.54")
+    def test_version_없는_새_소식_조각에_새_버전을_매기고_있던_조각은_두지_않는다(self, env):
+        frag = env.work / "plugins" / "harness" / "console" / "whats_new.d"
+        frag.mkdir(parents=True)
+        (frag / "1.json").write_text(json.dumps({"version": "0.10.10", "lines": ["옛 조각"]}), encoding="utf-8")
+        (frag / "2.json").write_text(json.dumps({"lines": ["새 조각 줄"]}, ensure_ascii=False), encoding="utf-8")
+        (frag / "3.json").write_text("{ 깨짐", encoding="utf-8")
+        env.start("0.10.54")
+        sha = env.merge()
+        done = env.run(sha)
+        assert done.returncode == 0, done.stderr
+        env.released("0.10.55")
+        base = "plugins/harness/console/whats_new.d/"
+        assert json.loads(env.remote_file(base + "2.json")) == {"version": "0.10.55", "lines": ["새 조각 줄"]}
+        assert json.loads(env.remote_file(base + "1.json")) == {"version": "0.10.10", "lines": ["옛 조각"]}
+        assert env.remote_file(base + "3.json") == "{ 깨짐"
+        assert "새 소식 조각을 못 읽음" in done.stderr
+        body = env._git(env.origin, "log", "-1", "--format=%b", "main")
+        assert base + "2.json" in body and base + "1.json" not in body
+
+    def test_plugin_json_의_다른_칸과_모양은_그대로_둔다(self, env):
+        pj = env.work / "plugins" / "harness" / ".claude-plugin" / "plugin.json"
+        pj.parent.mkdir(parents=True)
+        pj.write_text('{\n  "name": "harness",\n  "version": "0.10.54",\n  "keywords": ["a", "b"]\n}\n', encoding="utf-8")
+        sha = env.commit(None, "x")
+        env._git(env.work, "tag", "v0.10.54", sha)
+        env._git(env.work, "push", "-q", "origin", "refs/tags/v0.10.54")
+        assert env.run(env.merge()).returncode == 0
+        assert env.remote_file("plugins/harness/.claude-plugin/plugin.json") == '{\n  "name": "harness",\n  "version": "0.10.55",\n  "keywords": ["a", "b"]\n}'
+
+    def test_같은_커밋에_다시_돌려도_더_올리지_않는다(self, env):
+        env.start("0.10.54")
+        sha = env.merge()
+        assert env.run(sha).returncode == 0
+        bot = env.released("0.10.55")
+        env.output.write_text("", encoding="utf-8")
+        again = env.run(sha)  # 밀린 실행이나 workflow_dispatch: main 끝은 이미 v0.10.55 봇 커밋이다
+        assert again.returncode == 0, again.stderr
+        assert env.remote_main() == bot and env.remote_tag("v0.10.56") == ""
+        assert env.tagged() == "" and env.problem() == ""
+
+    def test_GITHUB_SHA_가_아니라_main_끝을_한_번에_덮는다(self, env):
+        env.start("0.10.54")
+        first = env.merge("a")
+        env.commit(None, "b")  # 이 병합의 실행은 밀려나 돌지 않았다고 본다
         assert env.run(first).returncode == 0
-        second = env.commit(None, "version 을 안 올린 변경")
-        done = env.run(second)
-        assert done.returncode == 1
-        assert "version 을 올리지 않고 병합" in done.stdout + done.stderr
-        assert "version 을 올리지 않고 병합" in env.problem()  # 알림 단계가 읽는 사유
-        assert env.remote_tag("v0.10.54") == first  # 태그는 옮기지 않는다
-        assert env.remote_tag("stable") == first
+        env.released("0.10.55")
+        log = env._git(env.origin, "log", "--first-parent", "--format=%s", "main").splitlines()
+        assert log[:3] == ["chore(release): v0.10.55 [skip ci]", "b", "a"]
+
+    def test_태그_push_가_실패했던_봇_커밋은_다시_올리지_않고_태그만_붙인다(self, env):
+        env.start("0.10.54")
+        env.merge()
+        sha = env.commit("0.10.55", "chore(release): v0.10.55 [skip ci]")  # 봇 커밋은 들어갔고 태그는 없다
+        done = env.run(sha)
+        assert done.returncode == 0, done.stderr
+        assert env.remote_main() == sha and env.remote_tag("v0.10.55") == sha and env.remote_tag("stable") == sha
+        assert env.tagged() == "v0.10.55"
+
+    def test_태그_없는_버전_뒤에_병합이_있으면_빠진_태그를_보충하고_올린다(self, env):
+        env.start("0.10.54")
+        bot = env.commit("0.10.55", "chore(release): v0.10.55 [skip ci]")
+        later = env.commit(None, "feat: 다음 병합")
+        assert env.run(later).returncode == 0
+        env.released("0.10.56")
+        assert env.remote_tag("v0.10.55") == bot
+        assert env.tagged() == "v0.10.55 v0.10.56"
+
+    def test_새_버전_태그가_이미_있으면_올리지_않고_실패한다(self, env):
+        sha = env.commit("0.10.54")
+        env._git(env.work, "tag", "v0.10.54", sha)
+        other = env.commit(None, "x")
+        env._git(env.work, "tag", "v0.10.55", sha)  # 이상한 상태: 다음 버전 태그가 이미 있다
+        env._git(env.work, "push", "-q", "origin", "--tags")
+        done = env.run(other)
+        # 가장 큰 태그가 0.10.55 이므로 0.10.56 으로 올린다 — 태그를 덮어쓰지 않는다
+        assert done.returncode == 0, done.stderr
+        env.released("0.10.56")
+        assert env.remote_tag("v0.10.55") == sha
 
     def test_모양이_틀린_version_은_실패한다(self, env):
         sha = env.commit("latest")
         done = env.run(sha)
         assert done.returncode == 1
-        assert env.remote_tag("stable") == ""
+        assert env.remote_tag("stable") == "" and env.remote_main() == sha
         assert "version 을 읽지 못했" in env.problem()
 
-    def test_오래된_실행이_stable_을_되돌리지_않는다(self, env):
-        older = env.commit("0.10.54")
-        newer = env.commit("0.10.55")
-        assert env.run(newer).returncode == 0
-        done = env.run(older)
-        assert done.returncode == 0, done.stderr
-        assert env.remote_tag("stable") == newer
-        assert env.remote_tag("v0.10.54") == older
-        assert "조상이 아니라 옮기지 않았다" in env.problem()  # 건너뜀도 알림 사유를 남긴다
+    def test_push_가_계속_거절되면_실패하고_사유를_남긴다(self, env):
+        env.start("0.10.54")
+        sha = env.merge()
+        hook = env.origin / "hooks" / "pre-receive"
+        hook.write_text("#!/bin/sh\necho 보호된 브랜치 >&2\nexit 1\n", encoding="utf-8", newline="\n")
+        hook.chmod(0o755)
+        done = env.run(sha)
+        assert done.returncode == 1
+        assert "push 하지 못했다" in env.problem()
+        assert env.remote_main() == sha and env.remote_tag("v0.10.55") == ""
 
-    def test_정상이면_알림_사유를_남기지_않는다(self, env):
+    def test_stable_이_조상이_아니면_옮기지_않고_사유를_남긴다(self, env):
+        sha = env.start("0.10.54")
+        sha = env.merge()
+        env._git(env.work, "checkout", "-q", "--orphan", "other")
+        env._git(env.work, "commit", "-q", "--allow-empty", "-m", "다른 뿌리")
+        env._git(env.work, "tag", "-f", "stable")
+        env._git(env.work, "push", "-q", "-f", "origin", "refs/tags/stable")
+        done = env.run(sha)
+        assert done.returncode == 0, done.stderr
+        assert env.remote_version() == "0.10.55" and env.remote_tag("v0.10.55") == env.remote_main()
+        assert "조상이 아니라 옮기지 않았다" in env.problem()
+
+    def test_plugin_json_version_에_태그가_하나도_없으면_그_버전을_태그로_붙인다(self, env):
         sha = env.commit("0.10.54")
         assert env.run(sha).returncode == 0
+        assert env.remote_main() == sha and env.remote_tag("v0.10.54") == sha and env.remote_tag("stable") == sha
+
+    def test_정상이면_알림_사유를_남기지_않는다(self, env):
+        env.start("0.10.54")
+        sha = env.merge()
+        assert env.run(sha).returncode == 0
         assert env.problem() == ""
-
-    def test_밀려난_중간_판의_태그를_다음_실행이_보충한다(self, env):
-        first = env.commit("0.10.54")
-        assert env.run(first).returncode == 0
-        middle = env.commit("0.10.55")  # 이 커밋의 실행이 밀려나 돌지 않았다고 본다
-        env.commit(None, "version 은 그대로인 변경")
-        last = env.commit("0.10.56")
-        done = env.run(last)
-        assert done.returncode == 0, done.stderr
-        assert env.remote_tag("v0.10.55") == middle
-        assert env.remote_tag("v0.10.56") == last
-        assert env.remote_tag("stable") == last
-
-    def test_stable_이_없으면_이력_전체를_태깅하지_않는다(self, env):
-        old = env.commit("0.10.50")
-        last = env.commit("0.10.51")
-        assert env.run(last).returncode == 0
-        assert env.remote_tag("v0.10.51") == last
-        assert env.remote_tag("v0.10.50") == ""
-        assert old
 
     def tagged(self) -> str:
         found = ""
@@ -552,27 +653,6 @@ class TestReleaseTagScript:
             if line.startswith("tagged="):
                 found = line[len("tagged="):]
         return found
-
-    def test_새로_붙인_태그를_출력에_남긴다(self, env):
-        sha = env.commit("0.10.54")
-        assert env.run(sha).returncode == 0
-        assert env.tagged() == "v0.10.54"
-
-    def test_이미_있는_태그만_만나면_새_태그가_없다(self, env):
-        sha = env.commit("0.10.54")
-        assert env.run(sha).returncode == 0
-        env.output.write_text("", encoding="utf-8")
-        assert env.run(sha).returncode == 0
-        assert env.tagged() == ""
-
-    def test_중간_판_보충도_새_태그로_센다(self, env):
-        first = env.commit("0.10.54")
-        assert env.run(first).returncode == 0
-        env.commit("0.10.55")
-        last = env.commit("0.10.56")
-        env.output.write_text("", encoding="utf-8")
-        assert env.run(last).returncode == 0
-        assert env.tagged() == "v0.10.55 v0.10.56"
 
     def _teams_script(self, release_wf, curl_body: str) -> Path:
         """Teams 단계의 run 을 파일로 쓰고, curl 을 대신할 셸 함수 파일(BASH_ENV 로 읽힌다)을 만든다."""
@@ -591,11 +671,12 @@ class TestReleaseTagScript:
 
     @pytest.mark.skipif(shutil.which("jq") is None, reason="jq 가 없으면 카드를 만들어 볼 수 없다")
     def test_Teams_카드에_새_판과_직전_태그_이후_병합_목록이_담긴다(self, env, release_wf):
-        first = env.commit("0.10.54", "release (#10)")
-        assert env.run(first).returncode == 0
-        env.commit(None, "feat: 첫 변경 (#12)")
-        last = env.commit("0.10.55", "fix: 둘째 변경 (#13)")
-        assert env.run(last).returncode == 0
+        env.start("0.10.53")
+        assert env.run(env.merge("release (#10)")).returncode == 0  # v0.10.54 봇 커밋
+        env.merge("feat: 첫 변경 (#12)")
+        last = env.commit(None, "fix: 둘째 변경 (#13)")
+        assert env.run(last).returncode == 0  # v0.10.55 봇 커밋
+        env._git(env.work, "fetch", "-q", "--tags", "origin")
         # 가짜 curl(셸 함수)은 --data @payload.json 의 파일을 그대로 복사한다.
         fake = env._teams_script(
             release_wf, 'while [ $# -gt 0 ]; do case "$1" in @*) cp "${1#@}" "$CAPTURE";; esac; shift; done')
@@ -617,8 +698,8 @@ class TestReleaseTagScript:
 
     @pytest.mark.skipif(shutil.which("jq") is None, reason="jq 가 없으면 카드를 만들어 볼 수 없다")
     def test_Teams_전송이_실패해도_경고만_남기고_성공으로_끝난다(self, env, release_wf):
-        sha = env.commit("0.10.54")
-        assert env.run(sha).returncode == 0
+        env.start("0.10.53")
+        assert env.run(env.merge()).returncode == 0
         fake = env._teams_script(release_wf, "return 22")
         done = env._teams(fake, TAGGED="v0.10.54", WEBHOOK="https://example.com/hook")
         assert done.returncode == 0

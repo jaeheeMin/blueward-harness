@@ -49,7 +49,7 @@ Actions 는 팀원 PC 에 설치된 플러그인을 쓸 수 없다. 엔진을 `p
 - **재사용 워크플로(`.github/workflows/`).** Project Repository 가 불러 쓴다. `pr-checks.yml`(PR 마다: 비밀정보 gitleaks,
   문서·코드 검사 doc-guard, SRS 변경 승인 ssot-approval, 위험한 PR 승인 risk-gate, 병합 순서 pr-queue 를 한 job 의 단계로),
   `pr-review.yml`(승인이 들어오면 ssot-approval·risk-gate 를 다시 판정하고 옛 실패 실행을 다시 돌림), `main-checks.yml`(main push 때 같은 검사와 병합 뒤 감지),
-  `ai-review.yml`(위험한 PR 포함 모든 PR 의 AI 리뷰, 기본 꺼짐. 새 줄에 비밀값 패턴이 보이면 diff 를 AI 에 보내지 않고 검사 불능으로 실패), `pr-tamper-alert.yml`(작성자가 아닌 계정의 push·리뷰 해제 알림), `ledger-complete.yml`(병합 뒤 진행 원장이 완료인지 확인, 아니면 이슈), `pr-checks.yml` 등의 pr-queue 단계(열린 PR 의 병합 순서를 PR 코멘트와 `merge-order` status 로 보이고 차례가 되면 알림). `/harness:scaffold` 가 호출 쪽 파일을 만든다. `checker.yml`(테스트, plugin.json version 올림과 열린 PR 끼리 version 겹침 확인), `pr-queue-self.yml`(이 저장소 자신의 병합 순서)과
+  `ai-review.yml`(위험한 PR 포함 모든 PR 의 AI 리뷰, 기본 꺼짐. 새 줄에 비밀값 패턴이 보이면 diff 를 AI 에 보내지 않고 검사 불능으로 실패), `pr-tamper-alert.yml`(작성자가 아닌 계정의 push·리뷰 해제 알림), `ledger-complete.yml`(병합 뒤 진행 원장이 완료인지 확인, 아니면 이슈), `pr-checks.yml` 등의 pr-queue 단계(열린 PR 의 병합 순서를 PR 코멘트와 `merge-order` status 로 보이고 차례가 되면 알림). `/harness:scaffold` 가 호출 쪽 파일을 만든다. `checker.yml`(테스트, PR 이 plugin.json version 을 바꾸지 않았는지 확인), `release-tag.yml`(병합 뒤 버전을 올리고 `v{version}`·`stable` 태그), `pr-queue-self.yml`(이 저장소 자신의 병합 순서)과
   `human-merge-alert.yml` 은 이 저장소 자신이 쓴다.
 - **양식 기반 문서.** 고객사 양식을 읽는 양식 지도(`templates/forms/*.yaml`) → `/harness:spec` 이 쓰는
   작업본(`## 양식 항목`) → 양식 xlsx 산출. 오피스 파일의 검사는 Actions 가 맡는다.
@@ -127,7 +127,7 @@ uv run --no-project python -m checker.tests.console_mockup.fake_console.demo
 거부한다. 기준은 `.github/risk-gate.yaml` 에서 고치고 파일을 지우면 꺼진다. 이 저장소
 자신은 승인자가 한 명뿐이라 아직 이 파일을 두지 않았다(게이트 꺼짐).
 
-**Plugin version 올림도 검사한다(#136).** `plugins/harness/` 를 바꾼 PR 은 `plugin.json` version 이 base 보다 커야 `checker` 워크플로가 통과한다(`scripts/check_plugin_version.py --base <ref>` 로 로컬에서도 돌릴 수 있다).
+**PR 은 plugin version 을 바꾸지 않는다(#1089, 예전에는 올림을 검사했다 #136).** 버전은 병합 뒤 `release-tag.yml` 이 올린다. PR 이 `plugin.json` version 을 바꾸거나 새 소식 조각(`whats_new.d/*.json`)에 version 을 적으면 `checker` 워크플로가 실패한다(`scripts/check_plugin_version.py --base <ref>` 로 로컬에서도 돌릴 수 있다).
 
 > **브랜치 보호가 걸려 있지 않다.** 이 저장소는 개인 계정의 private 저장소이고
 > 요금제가 Free 라, GitHub 서버 쪽에서 main 을 강제로 지킬 수 없다. 지금

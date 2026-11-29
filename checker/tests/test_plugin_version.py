@@ -1,4 +1,4 @@
-"""#136 — plugins/harness/ 변경 PR 의 plugin.json version 올림 검사."""
+"""#1089 — PR 이 plugin.json version 을 바꾸지 않았는지 검사(예전 #136 올림 검사를 뒤집음)."""
 from __future__ import annotations
 
 import json
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from checker.plugin_version import PLUGIN_JSON, is_reusable_workflow, judge, main, parse_version
+from checker.plugin_version import PLUGIN_JSON, WHATS_NEW_DIR, _is_released, is_reusable_workflow, judge, judge_fragments, main, parse_version
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SKILL = "plugins/harness/skills/start/SKILL.md"
@@ -33,43 +33,25 @@ def test_version_형식이_틀리면_예외다(bad):
         parse_version(bad)
 
 
-def test_plugin_이_안_바뀌었으면_통과한다():
-    v = judge(["README.md", "docs/status.md"], "0.10.17", "0.10.17")
-    assert v.code == 0
+def test_plugin_json_을_안_건드리면_무엇을_바꿔도_통과한다():
+    # 버전은 병합 뒤 Actions 가 올린다(#1089). 배포되는 파일을 바꿔도 PR 은 version 을 올리지 않는다.
+    for files in (["README.md"], ["checker/engine.py"], [SKILL], ["pyproject.toml", "scripts/risk_gate.py"], []):
+        assert judge(files, "0.10.17", "0.10.17").code == 0, files
 
 
-def test_엔진을_바꾸고_version_이_같으면_실패한다():
-    # 엔진은 version 과 같은 태그로 배포되므로 version 을 안 올리면 퍼지지 않는다(#149).
-    v = judge(["checker/engine.py"], "0.10.17", "0.10.17")
+def test_PR_이_version_을_올리면_실패한다():
+    v = judge([SKILL, PLUGIN_JSON], "0.10.17", "0.10.18")
     assert v.code == 1
-    assert "다음:" in v.message and "checker/" in v.message
+    assert "버전은 병합 뒤 Actions 가 올린다" in v.message
+    assert "다음:" in v.message and "0.10.17" in v.message
 
 
-def test_엔진을_바꾸고_version_을_올렸으면_통과한다():
-    assert judge(["checker/engine.py"], "0.10.17", "0.10.18").code == 0
+def test_PR_이_version_을_내려도_실패한다():
+    assert judge([PLUGIN_JSON], "0.10.17", "0.10.9").code == 1
 
 
-@pytest.mark.parametrize("path", ["pyproject.toml", "uv.lock", "scripts/risk_gate.py", "scripts/gitleaks_scan.sh"])
-def test_빌드_설정과_scripts_를_바꾸고_version_이_같으면_실패한다(path):
-    assert judge([path], "0.10.17", "0.10.17").code == 1
-    assert judge([path], "0.10.17", "0.10.18").code == 0
-
-
-def test_재사용_워크플로를_바꾸고_version_이_같으면_실패한다():
-    wf = ".github/workflows/pr-checks.yml"
-    assert judge([wf], "0.10.17", "0.10.17", frozenset({wf})).code == 1
-    assert judge([wf], "0.10.17", "0.10.18", frozenset({wf})).code == 0
-
-
-def test_이_저장소_전용_워크플로는_배포물이_아니다():
-    wf = ".github/workflows/checker.yml"
-    assert judge([wf], "0.10.17", "0.10.17", frozenset()).code == 0
-    assert judge([wf], "0.10.17", "0.10.17", frozenset({".github/workflows/pr-checks.yml"})).code == 0
-
-
-def test_checker_안의_md_문서는_배포물이_아니다():
-    assert judge(["checker/README.md", "checker/sub/NOTES.md"], "0.10.17", "0.10.17").code == 0
-    assert judge(["checker/engine.py", "checker/README.md"], "0.10.17", "0.10.17").code == 1
+def test_plugin_json_의_다른_칸만_바꾸면_통과한다():
+    assert judge([PLUGIN_JSON], "0.10.17", "0.10.17").code == 0
 
 
 def test_workflow_call_을_가진_yaml_만_재사용_워크플로로_본다():
@@ -78,53 +60,48 @@ def test_workflow_call_을_가진_yaml_만_재사용_워크플로로_본다():
     assert not is_reusable_workflow("# 부르는 쪽: workflow_call: 로 부른다\non: push\n")
 
 
-def test_엔진_시험만_바꾸면_version_을_따지지_않는다():
-    assert judge(["checker/tests/test_x.py"], "0.10.17", "0.10.17").code == 0
+@pytest.mark.parametrize(
+    "path, released",
+    [
+        (SKILL, True), ("checker/engine.py", True), ("pyproject.toml", True), ("uv.lock", True),
+        ("scripts/risk_gate.py", True), ("checker/tests/test_x.py", False), ("checker/README.md", False),
+        ("checker_notes/a.md", False), ("scripts_old/x.py", False), ("docs/status.md", False),
+    ],
+)
+def test_배포되는_파일_범위(path, released):
+    assert _is_released(path) is released
 
 
-def test_checker_와_이름이_비슷한_다른_폴더는_엔진이_아니다():
-    assert judge(["checker_notes/a.md", "scripts_old/x.py", "docs/status.md"], "0.10.17", "0.10.17").code == 0
-
-
-def test_변경_파일이_없어도_통과한다():
-    assert judge([], "0.10.17", "0.10.17").code == 0
-
-
-def test_plugin_을_바꾸고_version_을_올렸으면_통과한다():
-    assert judge([SKILL, PLUGIN_JSON], "0.10.17", "0.10.18").code == 0
-
-
-def test_숫자_자리가_늘어도_올린_것으로_본다():
-    assert judge([SKILL], "0.9.9", "0.10.0").code == 0
-
-
-def test_plugin_을_바꾸고_version_이_같으면_실패한다():
-    v = judge([SKILL], "0.10.17", "0.10.17")
-    assert v.code == 1
-    assert "다음:" in v.message and "version" in v.message
-
-
-def test_plugin_을_바꾸고_version_을_내렸으면_실패한다():
-    assert judge([SKILL], "0.10.17", "0.10.9").code == 1
-
-
-def test_plugin_json_만_바뀌고_version_이_올랐으면_통과한다():
-    assert judge([PLUGIN_JSON], "0.10.17", "0.11.0").code == 0
-
-
-def test_plugin_json_만_바뀌고_version_이_같으면_실패한다():
-    assert judge([PLUGIN_JSON], "0.10.17", "0.10.17").code == 1
+def test_재사용_워크플로만_배포물이다():
+    wf = ".github/workflows/pr-checks.yml"
+    assert _is_released(wf, frozenset({wf}))
+    assert not _is_released(".github/workflows/checker.yml", frozenset({wf}))
 
 
 @pytest.mark.parametrize("bad", ["", "latest", "1.a"])
 def test_version_형식이_틀리면_통과가_아니라_판정_불가다(bad):
-    v = judge([SKILL], "0.10.17", bad)
+    v = judge([PLUGIN_JSON], "0.10.17", bad)
     assert v.code == 2
     assert "다음:" in v.message
 
 
-def test_형식이_틀려도_plugin_이_안_바뀌었으면_따지지_않는다():
+def test_형식이_틀려도_plugin_json_을_안_건드렸으면_따지지_않는다():
     assert judge(["README.md"], "0.10.17", "latest").code == 0
+
+
+def test_새_조각에_version_이_없으면_통과한다():
+    assert judge_fragments({WHATS_NEW_DIR + "1089.json": '{"lines": ["줄"]}'}).code == 0
+    assert judge_fragments({}).code == 0
+
+
+def test_새_조각에_version_을_적으면_실패한다():
+    v = judge_fragments({WHATS_NEW_DIR + "1089.json": '{"version": "0.10.336", "lines": ["줄"]}'})
+    assert v.code == 1 and "버전은 병합 뒤 Actions 가 올린다" in v.message and "1089.json" in v.message
+
+
+@pytest.mark.parametrize("text", ["{ 깨짐", '{"lines": "줄"}', '["줄"]', '{"lines": [1]}'])
+def test_새_조각_모양이_틀리면_실패한다(text):
+    assert judge_fragments({WHATS_NEW_DIR + "1.json": text}).code == 1
 
 
 # --- git 을 실제로 쓰는 진입점 ------------------------------------------------
@@ -165,24 +142,19 @@ def _commit(repo: Path) -> None:
     _git(repo, "commit", "-q", "-m", "change")
 
 
-def test_진입점_plugin_을_바꾸고_version_을_안_올리면_1(repo, capsys):
+def test_진입점_배포되는_파일만_바꾸면_0(repo):
     _write(repo, SKILL, "바뀜\n")
+    _write(repo, ".github/workflows/pr-checks.yml", "on:\n  workflow_call:\n")
     _commit(repo)
-    assert main(["--base", "main"]) == 1
-    assert "다음:" in capsys.readouterr().err
+    assert main(["--base", "main"]) == 0
 
 
-def test_진입점_plugin_을_바꾸고_version_을_올리면_0(repo):
+def test_진입점_version_을_올리면_1(repo, capsys):
     _write(repo, SKILL, "바뀜\n")
     _write(repo, PLUGIN_JSON, _plugin_json("0.1.1"))
     _commit(repo)
-    assert main(["--base", "main"]) == 0
-
-
-def test_진입점_plugin_이_안_바뀌면_0(repo):
-    _write(repo, "README.md", "x\n")
-    _commit(repo)
-    assert main(["--base", "main"]) == 0
+    assert main(["--base", "main"]) == 1
+    assert "버전은 병합 뒤 Actions 가 올린다" in capsys.readouterr().err
 
 
 def test_진입점_base_를_못_읽으면_통과가_아니라_2(repo, capsys):
@@ -193,14 +165,13 @@ def test_진입점_base_를_못_읽으면_통과가_아니라_2(repo, capsys):
 
 
 def test_진입점_plugin_json_이_깨졌으면_2(repo):
-    _write(repo, SKILL, "바뀜\n")
     _write(repo, PLUGIN_JSON, "{ 깨짐")
     _commit(repo)
     assert main(["--base", "main"]) == 2
 
 
 def test_스크립트가_모듈_진입점을_부른다(repo):
-    _write(repo, SKILL, "바뀜\n")
+    _write(repo, PLUGIN_JSON, _plugin_json("0.2.0"))
     _commit(repo)
     done = subprocess.run(
         [sys.executable, str(REPO_ROOT / "scripts" / "check_plugin_version.py"), "--base", "main"],
@@ -210,24 +181,25 @@ def test_스크립트가_모듈_진입점을_부른다(repo):
     assert done.returncode == 1
 
 
-def test_진입점_재사용_워크플로를_바꾸고_version_을_안_올리면_1(repo):
-    _write(repo, ".github/workflows/pr-checks.yml", "on:\n  workflow_call:\n")
+def test_진입점_새_조각에_version_을_적으면_1(repo, capsys):
+    _write(repo, WHATS_NEW_DIR + "7.json", '{"version": "0.1.1", "lines": ["줄"]}')
     _commit(repo)
     assert main(["--base", "main"]) == 1
+    assert "7.json" in capsys.readouterr().err
 
 
-def test_진입점_이_저장소_전용_워크플로만_바꾸면_0(repo):
-    _write(repo, ".github/workflows/checker.yml", "on:\n  push:\n")
+def test_진입점_새_조각에_version_이_없으면_0(repo):
+    _write(repo, WHATS_NEW_DIR + "7.json", '{"lines": ["줄"]}')
     _commit(repo)
     assert main(["--base", "main"]) == 0
 
 
-def test_진입점_재사용_워크플로를_지워도_version_을_따진다(repo):
-    _write(repo, ".github/workflows/old.yml", "on:\n  workflow_call:\n")
-    _commit(repo)
+def test_진입점_이미_있던_조각의_version_은_따지지_않는다(repo):
+    # main 에 이미 있는 조각은 release-tag 가 version 을 매긴 것이다. PR 이 줄만 고쳐도 통과한다.
     _git(repo, "checkout", "-q", "main")
-    _git(repo, "merge", "-q", "--ff-only", "feat")
-    _git(repo, "checkout", "-q", "-b", "feat2")
-    (repo / ".github/workflows/old.yml").unlink()
+    _write(repo, WHATS_NEW_DIR + "6.json", '{"version": "0.1.0", "lines": ["옛 줄"]}')
     _commit(repo)
-    assert main(["--base", "main"]) == 1
+    _git(repo, "checkout", "-q", "-b", "feat2")
+    _write(repo, WHATS_NEW_DIR + "6.json", '{"version": "0.1.0", "lines": ["고친 줄"]}')
+    _commit(repo)
+    assert main(["--base", "main"]) == 0

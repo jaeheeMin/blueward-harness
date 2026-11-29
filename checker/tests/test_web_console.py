@@ -6704,12 +6704,25 @@ def test_whats_new_skips_only_the_broken_fragment_and_shows_the_rest(tmp_path, m
         c.close()
 
 
+def test_whats_new_fragment_without_version_is_not_released_yet_and_not_skipped(tmp_path, monkeypatch):
+    # 병합 직후 release-tag 가 version 을 매기기 전의 조각(#1089). 보이지도, 못 읽은 조각으로 치지도 않는다.
+    c = _wn_console(tmp_path, monkeypatch, {"9.9.9": ["파일 줄"]}, seen="9.9.0", version="9.9.9")
+    try:
+        _wn_fragment(c, "1089.json", {"lines": ["아직 버전 없음"]})
+        body = c.call("GET", "/api/whats-new")[1]
+        assert body["items"] == [{"version": "9.9.9", "lines": ["파일 줄"]}] and "skipped" not in body
+    finally:
+        c.close()
+
+
 def test_whats_new_fragments_in_repo_are_well_formed():
-    """저장소의 실제 조각(`whats_new.d/*.json`)은 `{"version": 판, "lines": [문자열…]}` 이고 줄이 비지 않았다."""
+    """저장소의 실제 조각(`whats_new.d/*.json`)은 `{"lines": [문자열…]}` 이고 줄이 비지 않았다.
+    `version` 은 병합 뒤 release-tag 가 매기므로(#1089) 있으면 버전 모양이어야 하고, 막 더한 조각에는 없다."""
     folder = Path(console_server.__file__).resolve().parent / "whats_new.d"
     for f in sorted(folder.glob("*.json")) if folder.is_dir() else []:
         data = json.loads(f.read_text(encoding="utf-8"))
-        assert console_server.parse_version(data["version"]) and data["lines"], f.name
+        assert data["lines"], f.name
+        assert "version" not in data or console_server.parse_version(data["version"]), f.name
         assert all(isinstance(x, str) and x.strip() for x in data["lines"]), f.name
 
 

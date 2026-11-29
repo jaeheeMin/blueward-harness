@@ -57,31 +57,33 @@
 
 ## 엔진 배포 (plugin.json version 과 태그)
 
-`plugins/harness/.claude-plugin/plugin.json` 의 version 이 곧 배포 단위다. 배포되는 파일을
-바꾸면 version 을 올린다: `plugins/harness/` 전부, 엔진 `checker/`(시험 `checker/tests/` 와 안의
-`*.md` 문서는 제외), `pyproject.toml`, `uv.lock`, `scripts/`, 그리고 Project Repository 가 부르는
-재사용 워크플로(`workflow_call` 을 가진 `.github/workflows/*.yml`). PR 검사(`checker/plugin_version.py`)가
-확인한다. version 을 정할 때는 main 과 열린 PR 의 version 을 모두 보고 그보다 큰 다음 값으로 올린다.
-같은 version 으로 올린 열린 PR 이 또 있으면 이 저장소의 PR 검사(`checker` 워크플로)가
-**실패**한다 — 검사가 도는 순간 먼저 그 version 을 쓴 PR 이 이기고, 늦은 쪽이 메시지의 다음 값으로 올려
-다시 푸시한다(먼저 병합되는 쪽만 `v{version}` 태그를 받아 배포된다. #324, 경고였다가 초록이라 겹쳐 병합돼 실패로 바꿈 #470).
-version 을 올리는 PR 이 팀원이 알아야 할 변경이면 `plugins/harness/console/whats_new.d/<이슈번호>.json` 에 `{"version": "0.10.x", "lines": ["쉬운 말 한두 줄"]}` 를 쓴다(웹 콘솔이 `whats_new.json` 과 조각들을 합쳐 판이 바뀐 뒤 처음 열 때 보여 준다. 시험·내부 정리는 적지 않는다. PR 마다 파일이 달라 서로 충돌하지 않는다. `whats_new.json` 에 직접 더하지 않는다, #1074).
-다른 PR 이 먼저 병합돼 plugin.json version 줄(과 `whats_new.json`)만 충돌하면 `/harness:deliver`·`/harness:sync` 가 엔진(`version_rebase`)으로 판을 다시 매기고 내 조각의 version 도 바꾼다. 다른 파일이 섞인 충돌은 지금처럼 멈추고 보고한다.
+`plugins/harness/.claude-plugin/plugin.json` 의 version 이 곧 배포 단위다. **PR 은 version 을 바꾸지 않는다** —
+버전은 병합 뒤 Actions(`release-tag.yml`)가 올린다(#1089). PR 마다 version 줄을 고치면 열린 PR 끼리 늘 같은
+줄에서 충돌했다. PR 검사(`checker/plugin_version.py`)가 PR 이 version 을 바꿨으면 실패시킨다.
 
-main 에 version 이 바뀐 plugin.json 이 병합되면 Actions(`release-tag.yml`)가 그 커밋에
-`v{version}` 태그를 붙이고 움직이는 태그 `stable` 을 그 커밋으로 옮긴다. 사람이 따로 배포를
-지시하지 않는다. 팀원 PC 훅은 엔진을 `v{version}` 으로, Project Repository 의 caller workflow 는
-`@stable` 로 받는다. 같은 `v{version}` 태그가 이미 다른 커밋에 있으면(version 을 안 올리고 병합)
-워크플로가 실패하고, 실패하거나 stable 을 옮기지 못하고 건너뛰면 저장소 owner 앞으로 이슈
-("release-tag: 엔진 판 배포가 안 됐다")가 열린다. 병합 직후 태그가 붙기까지 잠시 걸리므로, 그 사이
-갱신한 PC 에서는 엔진 판을 받을 수 없다는 안내가 나올 수 있다 — 병합 뒤 `git ls-remote --tags origin`
-으로 `v{version}` 과 `stable` 이 새 커밋을 가리키는지 본 다음 플러그인을 갱신한다.
+배포되는 파일은 `plugins/harness/` 전부, 엔진 `checker/`(시험 `checker/tests/` 와 안의 `*.md` 문서는 제외),
+`pyproject.toml`, `uv.lock`, `scripts/`, 그리고 Project Repository 가 부르는 재사용 워크플로(`workflow_call` 을
+가진 `.github/workflows/*.yml`)다. 이 파일이 main 에 들어오면 `release-tag.yml` 이 다음 패치 버전
+(가장 큰 `v*` 태그와 지금 plugin.json version 중 큰 값 + 1)을 정해 plugin.json 에 쓰고, version 이 없는 새 소식
+조각에 그 버전을 써 넣고, 봇 커밋 `chore(release): v{version} [skip ci]` 을 main 에 push 한 뒤 그 커밋에
+`v{version}` 태그를 붙이고 움직이는 태그 `stable` 을 옮긴다. 사람이 따로 배포를 지시하지 않는다.
 
-짧은 간격으로 병합이 겹쳐 중간 판의 실행이 밀려나도(실행은 줄을 서고 대기 중인 실행은 최신 하나만
-남는다) 다음 실행이 직전 `stable` 이후 main 이력에서 plugin.json 이 바뀐 커밋 중 태그 없는 version 을
-각각 그 커밋에 붙인다. 그래도 빠진 태그나 어긋난 `stable` 이 있으면 Actions 에서 `release-tag` 를
-main 으로 수동 실행(workflow_dispatch)해 보충한다 — 그 커밋 기준으로 `v{version}` 을 붙이고 `stable` 을
-옮긴다.
+팀원이 알아야 할 변경이면 `plugins/harness/console/whats_new.d/<이슈번호>.json` 에 `{"lines": ["쉬운 말 한두 줄"]}` 를
+쓴다. version 은 적지 않는다(PR 검사가 막는다. 병합 뒤 Actions 가 매긴다). 웹 콘솔이 `whats_new.json` 과 조각들을
+합쳐 버전이 바뀐 뒤 처음 열 때 보여 준다. 시험·내부 정리는 적지 않는다. PR 마다 파일이 달라 서로 충돌하지 않는다.
+`whats_new.json` 에 직접 더하지 않는다(#1074).
+
+팀원 PC 훅은 엔진을 `v{version}` 으로, Project Repository 의 caller workflow 는 `@stable` 로 받는다.
+워크플로가 실패하거나(version 을 못 읽음, 봇 커밋 push 가 거절됨, 새 태그가 이미 다른 커밋에 있음) stable 을
+옮기지 못하고 건너뛰면 저장소 owner 앞으로 이슈("release-tag: 엔진 판 배포가 안 됐다")가 열린다. 병합 직후 봇
+커밋과 태그가 붙기까지 잠시 걸리므로, 그 사이 갱신한 PC 에서는 엔진 버전을 받을 수 없다는 안내가 나올 수 있다 —
+병합 뒤 `git ls-remote --tags origin` 으로 `v{version}` 과 `stable` 이 새 봇 커밋을 가리키는지 본 다음 플러그인을
+갱신한다.
+
+짧은 간격으로 병합이 겹쳐 실행이 밀려나도(실행은 줄을 서고 대기 중인 실행은 최신 하나만 남는다) 각 실행은
+그 순간의 main 끝을 기준으로 버전을 올리므로 밀린 병합도 다음 버전에 함께 담긴다. 태그가 빠졌거나 `stable` 이
+어긋났으면 Actions 에서 `release-tag` 를 main 으로 수동 실행(workflow_dispatch)한다 — main 끝에 태그가 없으면
+다음 버전으로 올리고, 봇 커밋은 들어갔는데 태그만 빠졌으면 그 커밋에 태그를 붙인다.
 
 ## 릴리즈 노트 구성
 
