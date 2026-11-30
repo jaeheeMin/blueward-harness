@@ -1,4 +1,4 @@
-{"_note": "튼튼상사 데모용 모의 응답(abap-adt-teunteun-dev (080), 2026-11-28). transportsByConfig(configUri=…/searchconfiguration/configurations/<id>, targets=true) 응답 형식을 따랐고 links 배열은 넣지 않았다. 요청마다 tasks 가 하나씩 있다.",
+{"_note": "다온유통 데모용 모의 응답(abap-adt-daon-dev (080), 2026-11-28). transportsByConfig(configUri=…/searchconfiguration/configurations/<id>, targets=true) 응답 형식을 따랐고 links 배열은 넣지 않았다. 요청마다 tasks 가 하나씩 있다.",
  "status": "success",
  "transports": {
   "workbench": [

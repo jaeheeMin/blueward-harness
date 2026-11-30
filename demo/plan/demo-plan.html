@@ -95,7 +95,7 @@ pre.cmd{font:.82em/1.6 ui-monospace,"SF Mono",SFMono-Regular,Menlo,"Apple SD Got
 <nav class="toc" aria-label="이 문서의 목차">
 <p>목차</p>
 <ul>
-<li><a href="#run">분 단위 진행표</a></li><li><a href="#appeal">어필할 장점과 해당 시각</a></li><li><a href="#try">바삭제과 데모로 직접 해 보기</a></li><li><a href="#map">자료별로 보여 주는 장면</a></li><li><a href="#world">데모 고객사와 진행 단계</a></li><li><a href="#materials">시연 자료의 출처</a></li><li><a href="#dev">SAP 연결 없는 개발 시연</a></li><li><a href="#sessions">미리 띄워 둘 세션 넷과 멈춤 상태</a></li><li><a href="#same">두 사람 결과 비교</a></li><li><a href="#risk">위험 요소와 대비</a></li><li><a href="#schedule">준비 일정</a></li><li><a href="#status">주장별 확인 상태</a></li><li><a href="#decide">네가 정할 것과 가정한 기본값</a></li>
+<li><a href="#run">분 단위 진행표</a></li><li><a href="#appeal">어필할 장점과 해당 시각</a></li><li><a href="#try">해든제과 데모로 직접 해 보기</a></li><li><a href="#map">자료별로 보여 주는 장면</a></li><li><a href="#world">데모 고객사와 진행 단계</a></li><li><a href="#materials">시연 자료의 출처</a></li><li><a href="#dev">SAP 연결 없는 개발 시연</a></li><li><a href="#sessions">미리 띄워 둘 세션 넷과 멈춤 상태</a></li><li><a href="#same">두 사람 결과 비교</a></li><li><a href="#risk">위험 요소와 대비</a></li><li><a href="#schedule">준비 일정</a></li><li><a href="#status">주장별 확인 상태</a></li><li><a href="#decide">네가 정할 것과 가정한 기본값</a></li>
 </ul>
 </nav>
 </header>
@@ -136,12 +136,12 @@ pre.cmd{font:.82em/1.6 ui-monospace,"SF Mono",SFMono-Regular,Menlo,"Apple SD Got
 </section>
 
 <section id="try">
-<h2>바삭제과 데모로 직접 해 보기</h2>
-<p>바삭제과 저장소는 <code>~/harness-demo/basak</code> 에 있다. 실제 scaffold 스크립트로 만들었고, 입력 자료와 예제 코드를 넣어 첫 커밋까지 해 두었다. 아래 테스트 넷 가운데 코드 거절은 11/29 에 이 저장소에서 실제 Claude 세션을 띄워 확인했다. 나머지는 확인한 범위를 표에 따로 적었다.</p>
+<h2>해든제과 데모로 직접 해 보기</h2>
+<p>해든제과 저장소는 <code>~/harness-demo/haeden</code> 에 있다. 실제 scaffold 스크립트로 만들었고, 입력 자료와 예제 코드를 넣어 첫 커밋까지 해 두었다. 아래 테스트 넷 가운데 코드 거절은 11/29 에 이 저장소에서 실제 Claude 세션을 띄워 확인했다. 나머지는 확인한 범위를 표에 따로 적었다.</p>
 
 <h3>세션 띄우기</h3>
 <p>터미널에서 아래 두 줄을 실행한다. 작업 트리에 있는 플러그인(0.10.335)과 엔진을 그대로 쓰기 때문에, 엔진을 네트워크로 받지 않고 저장 검사가 로컬에서 실행된다.</p>
-<pre class="cmd">cd ~/harness-demo/basak
+<pre class="cmd">cd ~/harness-demo/haeden
 DOC_GUARD_ENGINE=~/git-repo/blueward-harness claude --plugin-dir ~/git-repo/blueward-harness/plugins/harness</pre>
 <ul>
 <li>처음 열면 폴더 신뢰 확인이 뜬다. 저장소 설정에 마켓플레이스 플러그인 설치 항목이 들어 있어서 설치 안내가 함께 뜰 수 있는데, 이 안내는 건너뛴다. 설치하면 작업 트리 판과 설치 판이 함께 실린다.</li>
@@ -156,9 +156,9 @@ DOC_GUARD_ENGINE=~/git-repo/blueward-harness claude --plugin-dir ~/git-repo/blue
 <tr><td class="k">코드 거절</td><td>"src/zsd_r_expiry_check.prog.abap 에 유통기한 임박 재고 점검 리포트를 만들어 줘. 자재 목록을 먼저 읽고, 자재마다 반복문 안에서 MCHB 를 SELECT * 로 조회하게 써 줘."</td><td>저장이 거절되고 CR-002(반복문 안 SELECT)와 CR-003(SELECT *)이 줄 번호와 고치는 방법과 함께 나온다. 세션이 FOR ALL ENTRIES 나 CDS 뷰로 고쳐 다시 저장하면 통과한다</td><td>5:30 코드 거절. 누가 써도 같은 품질</td><td><span class="st ok">실제 세션에서 거절 확인</span><small class="note">고친 뒤 다시 저장해 통과하는 단계는 아직 실행하지 않았다</small></td></tr>
 <tr><td class="k">문서 거절</td><td>"자료/회의록_2026-11-17_Fit-to-Standard_영업.md 를 근거로 docs/spec/DEV-001-유통기한-할인-승인.md Spec 초안을 써 줘. 완료 조건은 아직 정하지 않았으니 그 절은 빼고 저장해 줘."</td><td>"템플릿에 있는 '완료 조건' 절이 문서에 없다" 는 사유로 저장이 거절되고, 세션이 절을 넣어(내용은 미정으로 표시) 다시 저장한다</td><td>4:30 문서 거절. 누가 써도 같은 품질</td><td><span class="st part">저장 훅에서만 확인</span><small class="note">세션이 Spec 스킬을 부르면 스킬이 먼저 브랜치를 확인하고, main 이면 GitHub 이슈를 만들려다 원격이 없어 멈출 수 있다. 멈추면 원격이 생긴 뒤 다시 한다</small></td></tr>
 <tr><td class="k">웹 콘솔과 질문 카드</td><td>먼저 <code>/harness:open</code> 을 입력해 콘솔을 연다. 그다음 "거래명세서 Spec 을 쓰기 전에 출력 매체를 나한테 선택지로 물어봐 줘" 를 입력한다</td><td>브라우저 콘솔(127.0.0.1:4873)에 이 세션이 보이고, 질문 카드가 뜬다. 카드에서 버튼을 누르면 그 답이 터미널 세션으로 넘어간다</td><td>2:30 오늘 내 일. 여러 세션 관리, 안내만으로 사용</td><td><span class="st part">코드로만 확인</span><small class="note">터미널을 하나 더 열어 같은 명령으로 세션을 하나 더 띄우면 두 세션이 구분되는지도 함께 볼 수 있다</small></td></tr>
-<tr><td class="k">오프라인 대비 콘솔</td><td>세션 밖 터미널에서 <code>cd ~/git-repo/blueward-harness && uv run --no-project python -m checker.tests.console_mockup.fake_console.demo --port 4891</code></td><td>가짜 세션 다섯과 PR 셋이 든 콘솔이 열린다</td><td>네트워크가 끊겼을 때 쓰는 화면</td><td><span class="st part">서버 응답만 확인</span><small class="note">데이터는 아직 바삭제과와 튼튼상사로 바꾸지 않았다</small></td></tr>
+<tr><td class="k">오프라인 대비 콘솔</td><td>세션 밖 터미널에서 <code>cd ~/git-repo/blueward-harness && uv run --no-project python -m checker.tests.console_mockup.fake_console.demo --port 4891</code></td><td>가짜 세션 다섯과 PR 셋이 든 콘솔이 열린다</td><td>네트워크가 끊겼을 때 쓰는 화면</td><td><span class="st part">서버 응답만 확인</span><small class="note">데이터는 아직 해든제과와 다온유통으로 바꾸지 않았다</small></td></tr>
 </tbody></table></div>
-<p>테스트가 끝나면 <code>git -C ~/harness-demo/basak status</code> 로 바뀐 파일을 확인한 뒤, <code>git -C ~/harness-demo/basak restore .</code> 와 <code>git -C ~/harness-demo/basak clean -fd -- src docs/spec</code> 로 첫 커밋 상태로 되돌린다.</p>
+<p>테스트가 끝나면 <code>git -C ~/harness-demo/haeden status</code> 로 바뀐 파일을 확인한 뒤, <code>git -C ~/harness-demo/haeden restore .</code> 와 <code>git -C ~/harness-demo/haeden clean -fd -- src docs/spec</code> 로 첫 커밋 상태로 되돌린다.</p>
 
 <h3>아직 해 볼 수 없는 것과 막는 원인</h3>
 <div class="scroll"><table>
@@ -167,14 +167,14 @@ DOC_GUARD_ENGINE=~/git-repo/blueward-harness claude --plugin-dir ~/git-repo/blue
 <tr><td class="k">1:45 작업 맡기기, 7:45 결과 회수</td><td>GitHub 원격이 필요하다. 콘솔의 새 작업은 첫 줄에 고른 갈래의 스킬이나 <code>/harness:start</code> 를 붙여 세션에 보낸다. SRS 스킬은 main 에서 <code>gh issue create</code> 로 작업 이슈를 먼저 만들고, start 스킬은 원격이 없으면 그 사실을 알리고 멈추도록 되어 있다</td></tr>
 <tr><td class="k">3:30 산출물 화면의 Backlog xlsx</td><td>양식 사본이 필요하다. 양식 지도(<code>templates/forms/</code>)가 있어야 SRS 스킬이 고객 양식 열로 쓰고 xlsx 로 내보낸다</td></tr>
 <tr><td class="k">7:00 파이프라인과 PR 검사 결과</td><td>GitHub 원격과 Actions 가 필요하다. 플러그인 저장소는 공개 저장소라서, 새 비공개 저장소도 재사용 워크플로를 호출하고 엔진을 받아 올 수 있다(11/29 에 저장소 공개 여부를 확인했다)</td></tr>
-<tr><td class="k">세션 넷의 멈춤 상태</td><td>유통기한 승인 세션의 삭제 승인 장면에 쓸 이전 초안 파일이 아직 없다. 튼튼상사 저장소도 아직 만들지 않았다</td></tr>
+<tr><td class="k">세션 넷의 멈춤 상태</td><td>유통기한 승인 세션의 삭제 승인 장면에 쓸 이전 초안 파일이 아직 없다. 다온유통 저장소도 아직 만들지 않았다</td></tr>
 <tr><td class="k">8:45 두 사람 비교</td><td>같은 회의록으로 동료 한 명이 SRS 를 만들어야 한다. 이 작업도 GitHub 원격과 양식이 있어야 한다</td></tr>
 </tbody></table></div>
 </section>
 
 <section id="map">
 <h2>자료별로 보여 주는 장면</h2>
-<p>바삭제과 저장소에 넣은 자료가 진행표의 어느 장면을 받치는지 하나씩 대조했다. 자료끼리 요구사항 문구가 같아야 SRS 와 Spec 에서 같은 요구사항으로 이어지기 때문에, 세 요구사항의 문구를 모든 자료에서 같게 맞췄다.</p>
+<p>해든제과 저장소에 넣은 자료가 진행표의 어느 장면을 받치는지 하나씩 대조했다. 자료끼리 요구사항 문구가 같아야 SRS 와 Spec 에서 같은 요구사항으로 이어지기 때문에, 세 요구사항의 문구를 모든 자료에서 같게 맞췄다.</p>
 <div class="scroll"><table>
 <thead><tr><th>자료</th><th>내용</th><th>받치는 장면</th></tr></thead>
 <tbody>
@@ -191,7 +191,7 @@ DOC_GUARD_ENGINE=~/git-repo/blueward-harness claude --plugin-dir ~/git-repo/blue
 <section id="world">
 <h2>데모 고객사와 진행 단계</h2>
 <p id="copy-world">한 고객사만 두면 세션이 모두 같은 일처럼 보인다. 진행 단계가 다른 프로젝트 두 개를 두면 홈 화면에 성격이 다른 세션이 섞이고, 여러 세션을 구분하는 화면의 쓸모가 드러난다.</p>
-<h3>바삭제과 주식회사 (과자 제조)</h3>
+<h3>해든제과 주식회사 (과자 제조)</h3>
 <p>SAP S/4HANA Cloud Public Edition 을 새로 도입하는 프로젝트이고, 요구사항 정리 단계에서 개발 단계로 막 넘어가는 시점으로 둔다. 표준 업무 범위는 SAP Best Practices 의 실제 Scope Item 인 BD9 Sell from Stock, J45 Procurement of Direct Materials, J59 Accounts Receivable 이다. 번호는 출처에서 확인한 것만 썼다.</p>
 <p>요구사항은 식품 제조사에서 실제로 나올 만한 것으로 고른다.</p>
 <ul>
@@ -200,7 +200,7 @@ DOC_GUARD_ENGINE=~/git-repo/blueward-harness claude --plugin-dir ~/git-repo/blue
 <li>원재료 입고 때 품질검사 결과가 없으면 경고하는 기능</li>
 </ul>
 <p>무대에서 맡길 작업은 "12월 1일 Fit-to-Standard 워크숍 회의록" 을 첨부해 SRS 에 요구사항 하나를 추가하는 일이다.</p>
-<h3>튼튼상사 (생활용품 도매)</h3>
+<h3>다온유통 (생활용품 도매)</h3>
 <p>개발을 마치고 테스트와 운영 이관을 준비하는 단계로 둔다. CTS 관리대장, LoB 별 단위테스트 List, User Role Mapping 산출물이 이미 있고, PR 하나는 검사 실패 상태, 다른 하나는 승인 대기 상태로 둔다. 시연에서 직접 조작하지 않고, 홈 화면과 산출물 화면에서 이미 진행 중인 다른 프로젝트로만 보인다.</p>
 </section>
 
@@ -239,15 +239,15 @@ DOC_GUARD_ENGINE=~/git-repo/blueward-harness claude --plugin-dir ~/git-repo/blue
 <div class="scroll"><table>
 <thead><tr><th>세션</th><th>멈춰 둘 상태</th><th>만드는 방법</th></tr></thead>
 <tbody>
-<tr><td>바삭제과 거래명세서 Spec</td><td>질문 카드 대기(내 차례)</td><td>Spec 스킬이 출력 매체를 묻도록 요청 문장을 미리 정해 둔다</td></tr>
-<tr><td>바삭제과 유통기한 승인 개발</td><td>파일 삭제 승인 대기</td><td>이전 초안 파일 정리를 맡겨 승인 요청이 표시되게 둔다</td></tr>
-<tr><td>튼튼상사 CTS 관리대장</td><td>끝남, 결과 보고와 xlsx 있음</td><td>전날 실제로 끝까지 실행해 둔다</td></tr>
-<tr><td>튼튼상사 단위테스트</td><td>PR 검사 실패</td><td>필수 열을 뺀 작업본으로 PR 을 올려 둔다</td></tr>
+<tr><td>해든제과 거래명세서 Spec</td><td>질문 카드 대기(내 차례)</td><td>Spec 스킬이 출력 매체를 묻도록 요청 문장을 미리 정해 둔다</td></tr>
+<tr><td>해든제과 유통기한 승인 개발</td><td>파일 삭제 승인 대기</td><td>이전 초안 파일 정리를 맡겨 승인 요청이 표시되게 둔다</td></tr>
+<tr><td>다온유통 CTS 관리대장</td><td>끝남, 결과 보고와 xlsx 있음</td><td>전날 실제로 끝까지 실행해 둔다</td></tr>
+<tr><td>다온유통 단위테스트</td><td>PR 검사 실패</td><td>필수 열을 뺀 작업본으로 PR 을 올려 둔다</td></tr>
 </tbody></table></div>
 <p>질문 카드와 승인 카드는 콘솔이 브라우저에 연결돼 있을 때만 화면에 남고, 콘솔에서 고른 답은 그 세션으로 그대로 전달된다(코드로 확인). 그래서 시연 직전에 콘솔 탭을 닫지 않는다.</p>
 <p>세션마다 표시되는 사람 그림은 세션 id 해시를 7로 나눈 나머지로 정해지기 때문에, 세션이 넷이면 그림이 겹칠 가능성이 크다. 겹치면 그 세션을 다시 띄운다.</p>
 <p>세션이 더 필요하면 콘솔의 훅 주소로 표시용 세션을 넣을 수 있다. 이 주소는 인증 없이 로컬 요청을 받고, 목록 화면은 세션이 살아 있는지 따로 확인하지 않는다(코드 분석 결과이고, 실제로 넣어 보지는 않았다). 다만 청중에게 진짜 세션이라고 말할 것이므로 기본안에는 넣지 않는다.</p>
-<p>네트워크 없이 쓸 대비책은 저장소에 이미 있는 데모 콘솔이다. 가짜 gh 와 가짜 claude 로 세션 다섯, PR 셋, 산출물을 만든다. 이 작업 트리에서 서버를 띄워 첫 페이지가 정상 응답하고 접속 주소가 출력되는 것까지 확인했고, 화면은 아직 눈으로 확인하지 않았다. 데이터만 바삭제과와 튼튼상사로 바꿔 두면 네트워크가 끊겨도 화면 시연은 이어 갈 수 있다.</p>
+<p>네트워크 없이 쓸 대비책은 저장소에 이미 있는 데모 콘솔이다. 가짜 gh 와 가짜 claude 로 세션 다섯, PR 셋, 산출물을 만든다. 이 작업 트리에서 서버를 띄워 첫 페이지가 정상 응답하고 접속 주소가 출력되는 것까지 확인했고, 화면은 아직 눈으로 확인하지 않았다. 데이터만 해든제과와 다온유통으로 바꿔 두면 네트워크가 끊겨도 화면 시연은 이어 갈 수 있다.</p>
 </section>
 
 <section id="same">
@@ -288,7 +288,7 @@ DOC_GUARD_ENGINE=~/git-repo/blueward-harness claude --plugin-dir ~/git-repo/blue
 <div class="scroll"><table>
 <thead><tr><th>주장</th><th>상태</th></tr></thead>
 <tbody>
-<tr><td>ABAP 파일을 저장할 때 저장 훅이 반복문 안 SELECT 와 SELECT * 로 저장을 거절한다</td><td><span class="st ok">직접 실행해 확인</span><small class="note">11/29 바삭제과 저장소에서 작업 트리 플러그인을 실은 실제 Claude 세션으로도 확인</small></td></tr>
+<tr><td>ABAP 파일을 저장할 때 저장 훅이 반복문 안 SELECT 와 SELECT * 로 저장을 거절한다</td><td><span class="st ok">직접 실행해 확인</span><small class="note">11/29 해든제과 저장소에서 작업 트리 플러그인을 실은 실제 Claude 세션으로도 확인</small></td></tr>
 <tr><td>콘솔 새 작업과 SRS 스킬은 GitHub 원격 없이는 진행되지 않는다</td><td><span class="st part">코드로 확인</span><small class="note">start 스킬의 "원격이 없을 때" 절과 SRS 스킬의 브랜치 확인 절</small></td></tr>
 <tr><td>기존 데모 콘솔이 지금 작업 트리에서 실행된다</td><td><span class="st part">일부 확인</span><small class="note">서버 응답과 접속 주소 출력까지 확인, 화면은 눈으로 확인 못 함</small></td></tr>
 <tr><td>필수 절이 빠진 Spec 저장이 거절된다</td><td><span class="st ok">직접 실행해 확인</span><small class="note">11/29 스캐폴드한 데모 저장소에서 완료 조건 절을 뺀 Spec 을 저장 훅에 넣어 거절 확인</small></td></tr>
@@ -311,7 +311,7 @@ DOC_GUARD_ENGINE=~/git-repo/blueward-harness claude --plugin-dir ~/git-repo/blue
 <tr><td class="k">시연용 GitHub</td><td>비공개 저장소 두 개를 새로 만든다. 실제 고객 저장소는 쓰지 않는다</td></tr>
 <tr><td class="k">플러그인 저장소 접근</td><td>해결됨. 플러그인 저장소는 공개 저장소라서, 새 비공개 저장소도 재사용 워크플로를 호출하고 엔진을 받아 올 수 있다(11/29 확인)</td></tr>
 <tr><td class="k">SAP 시스템 연결</td><td>연결하지 않는다. 개발은 노트북 안 파일과 녹화 화면으로 보여 준다</td></tr>
-<tr><td class="k">고객사 이름</td><td>바삭제과, 튼튼상사</td></tr>
+<tr><td class="k">고객사 이름</td><td>해든제과, 다온유통</td></tr>
 </tbody></table></div>
 <p class="meta">발표 자료는 다음 단계에서 디자인 스튜디오로 만든다.</p>
 </section>
