@@ -61,9 +61,13 @@ class _Quiet(http.server.SimpleHTTPRequestHandler):
         return super().translate_path(path)
 
 
+class _Server(http.server.ThreadingHTTPServer):
+    request_queue_size = 128  # 기본 5 는 Windows 에서 동시 요청을 바로 거절한다(#1090)
+
+
 def serve_dir(directory: Path) -> tuple[http.server.ThreadingHTTPServer, int]:
     handler = functools.partial(_Quiet, directory=str(directory))
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    srv = _Server(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, srv.server_address[1]
 

@@ -34,3 +34,14 @@
 - (b) 시험이 읽은 `app.js` 의 CRLF 를 LF 로 맞춘 뒤 자른다.
 - (c) release-tag 태그 단계 맨 위에 `export PYTHONUTF8=1`.
 - 건너뛰게 만든 시험은 없다. plugin.json version 은 건드리지 않았다.
+
+## R17 빈 화면의 원인: 서버 접속 대기열 (2026-11-30)
+
+- 진단 커밋의 사유로 원인이 나왔다. 페이지 HTML 은 왔는데 `#root` 가 비었고, css·js 24개 중 앞 6개만 받고 7번째부터는 24ms 만에
+  전부 `load fail` 이었다. 서버 `/api/sessions` 는 200 이었다.
+- 콘솔 `Server(ThreadingHTTPServer)` 의 `request_queue_size` 가 socketserver 기본값 5 였다. Linux·macOS 는 listen 대기열이 넘친
+  접속을 기다리게 두지만 Windows 는 바로 거절(RST)한다. 브라우저가 한꺼번에 여는 접속이 넘쳐 스크립트가 못 불렸다.
+- 시험만의 문제가 아니다. 실제 콘솔 서버라 Windows 사용자 화면도 빌 수 있었다. `request_queue_size = 128` 로 올렸고, 측정용
+  `measure_lib.serve_dir` 도 같게 했다. 새 소식 `whats_new.d/1090.json`.
+- 시험 `test_server_accepts_a_burst_of_connections`: 대기열 값이 64 이상인지, accept 하지 않는 서버에 접속 40개가 다 붙는지.
+  macOS 에서는 기본값으로도 붙어서, 값 확인이 실제 지킴이다.

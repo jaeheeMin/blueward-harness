@@ -9711,3 +9711,23 @@ def test_cozy_teams3_branch_touch_and_foreign_skill_names(tmp_path, monkeypatch)
         assert {f["skill"]: f["state"] for f in s["flow"]}.get("spec", "idle") == "idle"
     finally:
         c.close()
+
+
+def test_server_accepts_a_burst_of_connections():
+    """#1090: 브라우저는 페이지의 css·js 를 한꺼번에 요청한다. 기본 대기열 5 면 Windows 가 넘친 접속을 바로 거절해 화면이 빈다."""
+    import socket
+
+    assert console_server.Server.request_queue_size >= 64
+    srv = console_server.Server(("127.0.0.1", 0), console_server.BaseHTTPRequestHandler)
+    try:
+        port = srv.server_address[1]
+        socks = []
+        try:
+            for _ in range(40):  # 서버가 accept 하지 않는 동안 대기열에만 쌓인다
+                socks.append(socket.create_connection(("127.0.0.1", port), timeout=5))
+        finally:
+            for s in socks:
+                s.close()
+        assert len(socks) == 40
+    finally:
+        srv.server_close()
