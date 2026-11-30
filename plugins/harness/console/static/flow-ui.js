@@ -493,7 +493,7 @@
         box.appendChild(h('p', { class: 'sub', text: (cant ? '검사를 못 했어요. 통과도 실패도 아니에요. ' : '') + (can
           ? '위 카드에서 고치는 법을 보고 AI 에게 맡기거나 직접 고쳐 주세요.'
           : '이 세션은 터미널에서 열었어요. 터미널에서 고친 뒤 이어서 하면 돼요.') }));
-        box.appendChild(ButtonGroup({ legacy: 'acts', children: [Button({ variant: 'secondary', legacy: 'skiplink', text: s.flowId ? '그래도 다음 단계 보기' : '그래도 먼저 일 고르기', attrs: { 'data-hold-skip': '1' }, onClick: function () { st.skipHold[s.id + ':' + bk.t] = true; draw(); } })] }));
+        box.appendChild(ButtonGroup({ legacy: 'acts', children: [Button({ variant: 'secondary', size: 'sm', text: s.flowId ? '그래도 다음 단계 보기' : '그래도 먼저 일 고르기', attrs: { 'data-hold-skip': '1' }, onClick: function () { st.skipHold[s.id + ':' + bk.t] = true; draw(); } })] }));
         el.appendChild(box);
       }
 
@@ -514,7 +514,7 @@
         box.appendChild(h('span', { class: 'eb', text: '⚠ 오류 · 먼저 할 일' }));
         box.appendChild(h('b', { text: API_HOLD[ah.kind][0] }));
         box.appendChild(h('p', { class: 'sub', text: API_HOLD[ah.kind][1] }));
-        box.appendChild(ButtonGroup({ legacy: 'acts', children: [Button({ variant: 'secondary', legacy: 'skiplink', text: s.flowId ? '그래도 다음 단계 보기' : '그래도 먼저 일 고르기', attrs: { 'data-hold-skip': '1' }, onClick: function () { st.skipHold[ah.key] = true; draw(); } })] }));
+        box.appendChild(ButtonGroup({ legacy: 'acts', children: [Button({ variant: 'secondary', size: 'sm', text: s.flowId ? '그래도 다음 단계 보기' : '그래도 먼저 일 고르기', attrs: { 'data-hold-skip': '1' }, onClick: function () { st.skipHold[ah.key] = true; draw(); } })] }));
         el.appendChild(box);
       }
 
@@ -1411,6 +1411,14 @@
     }
     // 표시 약속(시안 16): 화면 어디서나 같은 뜻으로 쓰는 세 가지 표시
     function legend() {
+      // Post(S1): 전체 폭 패널 대신 대화 판 안 한 줄 — 그린 아이콘 16px + 이름 12/600 + 풀이 12. Sauce 는 종전 흰 칸(.lt legend) 그대로.
+      if (postTheme() && window.BHPostScene && window.BHPostScene.badge) {
+        function item(kind, name, why) { return h('span', null, window.BHPostScene.badge(kind), h('b', { text: name }), h('span', { text: why })); }
+        return h('div', { class: 'po-marks', role: 'group', 'aria-label': '표시 약속' },
+          item('blocked', '막혔어요', '잘못을 찾았어요. 고쳐야 넘어가요'),
+          item('unk', '확인하지 못했어요', '검사를 못 했어요. 통과로도 실패로도 치지 않아요'),
+          item('turn', '답을 기다려요', '내 답이나 확인이 필요해요'));
+      }
       // 시안 G-16: 막힘·확인 못 함 카드가 있는 세션 화면 아래, 전체 폭 흰 칸(.lt) 안에 줄(표시 | 뜻). 홈에는 없다(G-04·G-11).
       return h('div', { class: 'lt legend', role: 'group', 'aria-label': '표시 약속' },
         h('span', { class: 'eb', text: '표시 약속' }),
@@ -1483,7 +1491,7 @@
       return { prTile: prTile, weekTile: weekTile, tbTile: tbTile, showPr: showPr, showWeek: showWeek, load: function () { loadTrouble(0); },
         refresh: function () { if (scopeKey() !== tbKey) loadTrouble(0); } };  // 고른 프로젝트가 바뀌었을 때만 다시 센다
     }
-    /* 홈의 "내 세션" 표와 "검토 요청(PR)" 칸. Sauce 홈과 Post 홈(post-home.js)이 같은 데이터·같은 칸을 쓴다. */
+    /* 홈의 "세션 목록" 표와 "검토 요청(PR)" 칸. Sauce 홈과 Post 홈(post-home.js)이 같은 데이터·같은 칸을 쓴다. */
     function homeTable(list) {
         var head = h('tr', null, ['작업', '단계', '번호', '컨텍스트', '상태'].map(function (t) { return h('th', { scope: 'col', text: t }); }));
         var rows = list.map(function (s) {
@@ -1511,7 +1519,7 @@
             })()),
             h('td', { 'data-l': '상태' }, chip));
         });
-        return h('section', { class: 'light tablebox' }, h('h2', { text: '내 세션' }),
+        return h('section', { class: 'light tablebox' }, h('h2', { text: '세션 목록' }),
           h('table', { class: 'list' }, h('thead', null, head), h('tbody', null, rows)));
     }
     function homePrBox(list, approvals) {

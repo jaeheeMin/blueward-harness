@@ -388,6 +388,15 @@ def test_form_1_field_box_is_judged_on_the_box_and_textarea_box_needs_40_not_80(
     assert {"높이 24 (40)", "선 없음"} <= {v.value for v in bad}
 
 
+def test_form_1_one_line_comp_is_48_with_16_left_and_8_right():
+    """A3(2026-11-30): 한 줄 입력칸 .comp 만 높이 48 · 왼쪽 16 · 오른쪽 8. 여러 줄(textarea) 입력칸은 그대로."""
+    comp = _form(ui="field-box", sel="div.comp", h=48, padL=16, padR=8)
+    assert rules.r_form_1(_m(extra={"forms": [comp]})) == []
+    assert any("높이 40 (48)" in v.value for v in rules.r_form_1(_m(extra={"forms": [dict(comp, h=40)]})))
+    assert any("16/8" in v.value for v in rules.r_form_1(_m(extra={"forms": [dict(comp, padL=12, padR=12)]})))
+    assert rules.r_form_1(_m(extra={"forms": [_form(ui="field-box", sel="div.comp", tag="textarea", h=48)]})) == []  # textarea 는 12 여백 그대로
+
+
 def test_form_1_combo_has_its_own_spec_height_32_header_40_body_radius_10_border_and_fill():
     ok = _form(ui="combo", sel="button.ptop-combo-btn", tag="button", type="", inHeader=True, h=32.4, radius=10, bw=1.5, bgAlpha=1, name="프로젝트")
     assert rules.r_form_1(_m(extra={"forms": [ok]})) == []
@@ -441,6 +450,15 @@ def test_toolbar_is_judged_by_its_own_spec_and_leaves_the_right_edge_rule():
         assert rules.r_btn_3(_m(tools, extra={"toolbars": [_tb(**kw)]})), kw
     big = [_btn("가", x=0, inToolbar=True, variant="primary", st=_st(h=40))]
     assert any("secondary sm" in v.desc for v in rules.r_btn_3(_m(big, extra={"toolbars": [_tb()]})))
+
+
+def test_toolbar_in_right_panel_is_two_equal_columns():
+    """S5(2026-11-30): 오른쪽 탭 패널 안 도구 줄은 같은 폭 2열 격자 · 버튼 높이 32 · 사이 8."""
+    tools = [_btn("가", x=0, inToolbar=True, variant="secondary", dsize="sm", st=_st(h=32))]
+    grid = _tb(display="grid", wrap="", jc="normal", dir="row", n=4, inPanel=True, cols=2, widths=[100, 100, 100, 100], heights=[32, 32, 32, 32])
+    assert rules.r_btn_3(_m(tools, extra={"toolbars": [grid]})) == []
+    for kw in ({"cols": 1}, {"widths": [100, 120, 100, 100]}, {"heights": [32, 40, 32, 32]}, {"cg": 12}):
+        assert rules.r_btn_3(_m(tools, extra={"toolbars": [dict(grid, **kw)]})), kw
 
 
 # ---------------------------------------------------------------- measure.js 조각 시험(브라우저 필요, 없으면 건너뜀)
@@ -1599,7 +1617,7 @@ def test_v3_select_settings_swrow_unit():
 
 
 def test_navrow_po_ssa_assignment_unit():
-    """kinds.json 배정: 홈 「내 세션」 줄 a.po-ssa 는 이동 줄(theme-post.css:1894-1895 — 선 0 · 모서리 0 · 바탕 투명, 올리면 --soft)."""
+    """kinds.json 배정: 홈 「세션 목록」 줄 a.po-ssa 는 이동 줄(theme-post.css:1894-1895 — 선 0 · 모서리 0 · 바탕 투명, 올리면 --soft)."""
     from checker.tests.console_ui.kinds import kind_of
     assert kind_of("a", "po-ssa", "a.po-ssa") == "navrow"
     assert kind_of("a", "rec", "a.rec") == "cardlink"
@@ -1808,11 +1826,48 @@ def test_type_3_still_judges_style_on_rows_without_color_fields():
     assert [v.rule for v in rules.r_type_3(_m(visual={"type": [old]}))] == ["R-TYPE-3"]
 
 
-def test_ring_1_left_session_list_has_rings():
-    def ms(ll, screen="X-post-insp-ctx", width=1440):
-        return [("post-light", width, screen, _m(visual={"leftList": ll}))]
-    assert rules.x_ring_1_left(ms({"rows": 2, "rings": 1})) == []
-    assert rules.x_ring_1_left(ms({"rows": 2, "rings": 0}))
-    assert rules.x_ring_1_left(ms(None))  # 넓은 화면에서 목록을 못 재면 빈 모집단으로 통과하지 않는다
-    assert rules.x_ring_1_left(ms(None, width=768)) == []
-    assert rules.x_ring_1_left(ms({"rows": 2, "rings": 0}, screen="G-11")) == []
+def test_ring_1_left_session_list_avatar_ring():
+    """L3·L4: 왼쪽 목록의 기억 고리는 아바타(34×40)를 감싸는 46×52 둥근 네모다."""
+    TOK = {"--c-primary-fill": "#24304A", "--c-warning-line": "#9C7220", "--c-danger-line": "#B4513F",
+           "--c-neutral-active": "#DDD2BE", "--c-neutral-hover": "#2D364B"}
+
+    def item(pct, cls="", svg=True, arc="--c-primary-fill", dash=None, rx="13", w=46, h=52, sw=3, cap="round", pl="100", title=None, role="img", aria=None):
+        s = None
+        if svg:
+            n = int(pct[:-1]) if re.match(r"^\d+%$", pct) else 0
+            s = {"w": w, "h": h, "rx": rx, "sw": sw, "pathLen": pl, "cap": cap,
+                 "dash": dash if dash is not None else (f"{n} 100" if n > 0 else None),
+                 "track": TOK["--c-neutral-active"] if re.match(r"^\d+%$", pct) else "", "arc": TOK[arc]}
+        return {"aria": aria if aria is not None else ("기억 " + pct if re.match(r"^\d+%$", pct) else ""),
+                "title": title if title is not None else ("기억 " + pct + " · 세션" if re.match(r"^\d+%$", pct) else ""),
+                "role": role, "cls": cls, "pct": pct, "ctx": False, "avW": 34, "avH": 40, "svg": s}
+
+    def token(aria="기억 12만", title="창 크기를 몰라서 %는 확인 못 함 · 12만 토큰 사용", role="img"):
+        return {"aria": aria, "title": title, "role": role, "cls": "", "pct": "", "ctx": False, "avW": 34, "avH": 40, "svg": None}
+
+    def ms(items, theme="post-light", width=1440, screen="X-post-insp-ctx", ctx=0):
+        ll = {"rows": len(items), "rings": sum(1 for i in items if i["svg"]), "ctx": ctx, "items": items}
+        return [(theme, width, screen, _m(visual={"leftList": ll, "tokens": TOK}))]
+
+    assert rules.x_ring_1_left(ms([item("31%")])) == []
+    assert rules.x_ring_1_left(ms([item("85%", cls="warn", arc="--c-warning-line")])) == []
+    assert rules.x_ring_1_left(ms([item("93%", cls="hot", arc="--c-danger-line")])) == []
+    assert rules.x_ring_1_left(ms([item("0%")])) == []  # 0% 는 찬 고리 없이 바탕 고리만
+    assert rules.x_ring_1_left(ms([item("93%", cls="", arc="--c-danger-line")]))  # 문턱 class 없음
+    assert rules.x_ring_1_left(ms([item("93%", cls="hot", arc="--c-primary-fill")]))  # 찬 고리 색이 문턱 색 아님
+    assert rules.x_ring_1_left(ms([item("31%", svg=False)]))  # 퍼센트를 아는 줄에 고리 없음
+    assert rules.x_ring_1_left(ms([item("31%", w=16, h=16, sw=2.5, rx="7", pl=None)]))  # 옛 16px 고리
+    assert rules.x_ring_1_left(ms([item("31%", dash="12 100")]))  # 찬 만큼이 퍼센트와 다름
+    assert rules.x_ring_1_left(ms([item("31%", rx="13")], theme="post-dark"))  # 어둡게 바탕 고리는 --c-neutral-hover
+    assert rules.x_ring_1_left(ms([item("31%", title="기억 31%")]))  # 설명이 「기억 N% · 」 로 시작하지 않음
+    assert rules.x_ring_1_left(ms([item("31%")], ctx=1))  # 줄 끝 숫자(.po-ctx)가 남음
+    # 토큰 수만 아는 줄은 고리 없이 이름 「기억 12만」 과 「창 크기를 몰라서」 설명, 모르는 줄은 이름·설명 없음
+    assert rules.x_ring_1_left(ms([token()])) == []
+    assert rules.x_ring_1_left(ms([token(title="기억 12만")]))  # 설명에 창 크기 문구 없음
+    assert rules.x_ring_1_left(ms([token(role="")]))  # role img 아님
+    assert rules.x_ring_1_left(ms([{"aria": "", "title": "", "role": "", "cls": "", "pct": "", "ctx": False, "avW": 34, "avH": 40, "svg": None}])) == []
+    assert rules.x_ring_1_left(ms([{"aria": "기억 31%", "title": "기억 31% · 세션", "role": "img", "cls": "", "pct": "", "ctx": False, "avW": 34, "avH": 40, "svg": None}]))  # 이름만 있고 고리 없음
+    assert rules.x_ring_1_left(ms([{"aria": "", "title": "기억 93% · 세션", "role": "", "cls": "", "pct": "", "ctx": False, "avW": 34, "avH": 40, "svg": None}]))  # 모르는 줄에 설명
+    assert rules.x_ring_1_left([("post-light", 1440, "X-post-insp-ctx", _m(visual={"leftList": None}))])  # 넓은 화면에서 목록을 못 재면 통과하지 않는다
+    assert rules.x_ring_1_left([("post-light", 768, "X-post-insp-ctx", _m(visual={"leftList": None}))]) == []
+    assert rules.x_ring_1_left(ms([item("31%")], screen="G-11")) == []

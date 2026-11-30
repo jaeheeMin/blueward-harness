@@ -1176,6 +1176,8 @@ TERMS = [
     (re.compile(r'검토 요청'), None, '"검토 요청"(PR 뜻) 대신 "PR"'),
 ]
 RE_TURN = re.compile(r'내\s?차례')
+# 2026-11-30 사용자 결정(N1·N2): 오늘 화면 패널 이름이 「내 차례」 다. 이 이름을 그대로 쓴 승인된 문구만 통과시킨다.
+TURN_NAME_COPY = {'내 차례', '내 차례 메모', '내 차례 메모로 돌아가기', '내 차례 보기', '내 차례가 있어요', '지금은 내 차례가 없어요.'}
 RE_BTN_NORM = re.compile(r'(\s*\([^()]*\)|\s*\{\}|[\s\d…·.]+)+$')
 
 FEED_LOAD = re.compile(r'불러오는 중')
@@ -1223,7 +1225,7 @@ def copy_checks(rel, rows, is_py=False, in_component=None, in_heading=None):
                 out.append(vio(rel, ln, 'R-COPY-3', '%s: "%s"' % (msg, txt.strip()[:50])))
                 break
         # R-COPY-4
-        if RE_TURN.search(txt):
+        if RE_TURN.search(txt) and txt.strip() not in TURN_NAME_COPY:
             out.append(vio(rel, ln, 'R-COPY-4', '"내 차례" 는 누구 차례인지 헷갈려요: "%s". 무엇이 필요한지 쓴다' % txt.strip()[:50]))
         # R-COPY-2 (버튼이 아닌 글에서는 뜻이 안 갈리는 말만)
         for rx, msg in COPY_BANS_ALL:

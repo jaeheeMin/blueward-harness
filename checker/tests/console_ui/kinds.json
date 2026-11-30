@@ -53,6 +53,7 @@
     {"kind": "frame", "tag": "div$", "need": ["tb-ptool"], "bad": [], "path": null},
     {"kind": "cardbtn", "tag": "(a|button)$", "need": ["pill"], "bad": [], "path": "\\.ask( >|$)"},
     {"kind": "cardbtn", "tag": "(a|button)$", "need": ["btn"], "bad": [], "path": "\\.ask( >|$)"},
+    {"kind": "cardbtn", "tag": "(a|button)$", "need": ["ui-btn"], "bad": [], "path": "\\.ask( >|$)"},
     {"kind": "navrow", "tag": "a$", "need": ["prail-new"], "bad": [], "path": null},
     {"kind": "second", "tag": "button$", "need": ["po-memo-next"], "bad": [], "path": null},
     {"kind": "text", "tag": "button$", "need": ["po-link"], "bad": [], "path": null},

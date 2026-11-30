@@ -43,7 +43,7 @@ RULES: dict[str, str] = {
     "R-WARN-1": "노랑 띠 바탕 · 선 · 글자 · 모서리가 경고 토큰이 아님, 경고 글자가 --c-warning-fg 가 아님",
     "R-STATE-1": "선택 컨트롤(Option·Segmented·Switch·Radio·RowButton)의 고른 모양이 하나가 아님·고른 것이 안 보임·상태가 aria 로 안 달림·크기(40/32) 미달",
     "R-STATE-2": "Tab 으로 닿는 요소에 포커스 고리가 없음",
-    "R-FORM-1": "입력칸 규격(높이 40, 좌우 12, 모서리 10, 14px)이나 이름(label)이 어긋남. 겹친 입력칸은 바깥 상자(field-box)로, 프로젝트 고르기(combo)는 헤더 32·화면 안 40·모서리 10·선과 바탕 있음으로 잼",
+    "R-FORM-1": "입력칸 규격(높이 40, 좌우 12, 모서리 10, 14px)이나 이름(label)이 어긋남. 한 줄 .comp 는 높이 48·왼쪽 16·오른쪽 8. 겹친 입력칸은 바깥 상자(field-box)로, 프로젝트 고르기(combo)는 헤더 32·화면 안 40·모서리 10·선과 바탕 있음으로 잼",
     "R-A11Y-1": "글자 대비 4.5:1(큰 글자 3:1)·경계 3:1·누름 크기 24px·div 에 손 모양 커서",
     "R-DIALOG-1": "대화상자 키보드 약속(제목 포커스·Tab 가둠·Esc·포커스 복귀)이나 제목(h2)이 어긋남",
     "R-DIALOG-2": "danger 버튼이 확인 대화상자 밖에 있음",
@@ -361,14 +361,27 @@ def r_btn_3(m) -> list[V]:
     out = []
     for tb in (m.get("extra") or {}).get("toolbars") or []:
         bad = []
-        if tb["display"] not in ("flex", "inline-flex") or tb["dir"] not in ("row", "row-reverse") or tb["wrap"] != "wrap":
-            bad.append(f"줄바꿈 가로 줄이 아님({tb['display']} {tb['dir']} {tb['wrap']})")
-        if tb["jc"] in TOOLBAR_LEFT_BAD or tb["leftOff"] > 1.5:
-            bad.append(f"왼쪽 정렬이 아님({tb['jc']}, 왼쪽 끝에서 {tb['leftOff']:g}px)")
-        if tb["n"] > 1 and abs(tb["cg"] - 8) > 0.6:
-            bad.append(f"가로 간격 {tb['cg']:g}px (8)")
-        if tb["multi"] and abs(tb["rg"] - 8) > 0.6:
-            bad.append(f"세로 간격 {tb['rg']:g}px (8)")
+        if tb.get("inPanel"):
+            # 2026-11-30 사용자 결정: 오른쪽 탭 패널 안은 같은 폭 2열 격자. 버튼이 칸을 채우고 높이 32
+            if tb["display"] != "grid" or tb.get("cols") != 2:
+                bad.append(f"패널 안 도구 줄이 같은 폭 2열 격자가 아님({tb['display']} {tb.get('cols')}열)")
+            if tb["n"] > 1 and abs(tb["cg"] - 8) > 0.6:
+                bad.append(f"가로 간격 {tb['cg']:g}px (8)")
+            ws = [w for w in tb.get("widths") or [] if w > 0]
+            if ws and max(ws) - min(ws) > 1.5:
+                bad.append(f"버튼 폭이 같지 않음({min(ws):g}~{max(ws):g})")
+            hs = [h for h in tb.get("heights") or [] if h > 0]
+            if hs and any(abs(h - 32) > 0.6 for h in hs):
+                bad.append(f"버튼 높이 {hs} (32)")
+        else:
+            if tb["display"] not in ("flex", "inline-flex") or tb["dir"] not in ("row", "row-reverse") or tb["wrap"] != "wrap":
+                bad.append(f"줄바꿈 가로 줄이 아님({tb['display']} {tb['dir']} {tb['wrap']})")
+            if tb["jc"] in TOOLBAR_LEFT_BAD or tb["leftOff"] > 1.5:
+                bad.append(f"왼쪽 정렬이 아님({tb['jc']}, 왼쪽 끝에서 {tb['leftOff']:g}px)")
+            if tb["n"] > 1 and abs(tb["cg"] - 8) > 0.6:
+                bad.append(f"가로 간격 {tb['cg']:g}px (8)")
+            if tb["multi"] and abs(tb["rg"] - 8) > 0.6:
+                bad.append(f"세로 간격 {tb['rg']:g}px (8)")
         if bad:
             out.append(V("R-BTN-3", tb["sel"], "; ".join(bad), "도구 줄(Toolbar)"))
     for r in _rows(m):
@@ -700,7 +713,7 @@ def r_steps_1(m) -> list[V]:
             if r.get("t3Chips"):
                 bad.append(f"셋째 줄 칩 {r['t3Chips']}개 (PR 은 글자)")
         for x in bad:
-            out.append(V("R-STEPS-1", r["sel"], x, f"내 세션 줄 '{r['sel']}': {x}"))
+            out.append(V("R-STEPS-1", r["sel"], x, f"세션 목록 줄 '{r['sel']}': {x}"))
     return out
 
 
@@ -708,14 +721,14 @@ MINE_PR_SCREENS = {"X-post-mine-pr"}
 
 
 def x_steps_1(ms) -> list[Hit]:
-    """「내 세션」 PR 이 있는 화면에는 사람 그림과 PR 글자가 있는 줄이 재져야 한다(R-STEPS-1 판정이 빈 모집단으로 통과하지 않게)."""
+    """「세션 목록」 PR 이 있는 화면에는 사람 그림과 PR 글자가 있는 줄이 재져야 한다(R-STEPS-1 판정이 빈 모집단으로 통과하지 않게)."""
     out = []
     for theme, width, screen, m in ms:
         if theme not in ("post-light", "post-dark") or screen not in MINE_PR_SCREENS:
             continue
         rows = (m.get("visual") or {}).get("mine") or []
         if not [r for r in rows if r.get("avKind") == "pic" and r.get("t3Pr")]:
-            out.append(Hit(theme, width, screen, "R-STEPS-1", "ul.po-mine", f"잰 줄 {len(rows)}개", "사람 그림과 셋째 줄 PR 글자가 함께 있는 「내 세션」 줄이 0개(아바타 · 셋째 줄 판정이 잰 것이 없음)"))
+            out.append(Hit(theme, width, screen, "R-STEPS-1", "ul.po-mine", f"잰 줄 {len(rows)}개", "사람 그림과 셋째 줄 PR 글자가 함께 있는 「세션 목록」 줄이 0개(아바타 · 셋째 줄 판정이 잰 것이 없음)"))
     return out
 
 
@@ -1193,13 +1206,17 @@ def r_form_1(m) -> list[V]:
             for b in bad:
                 out.append(V("R-FORM-1", f["sel"], b, f"combo: {b}"))
             continue
-        want_h = 80 if f["tag"] == "textarea" else 40
+        is_comp = ".comp" in (f.get("sel") or "") and f["tag"] != "textarea"  # A3(2026-11-30): 한 줄 입력칸 .comp 만 높이 48 · 왼쪽 16 · 오른쪽 8
+        want_h = 48 if is_comp else (80 if f["tag"] == "textarea" else 40)
         if f.get("ui") == "field-box" and f["tag"] == "textarea":
             want_h = 40  # 겹친 입력칸은 바깥 상자 높이 40 이상(안쪽 textarea 가 자란다)
         if (f["h"] < want_h - 0.6) if f["tag"] == "textarea" else abs(f["h"] - want_h) > 0.6:
             bad.append(f"높이 {f['h']:g} ({'최소 ' if f['tag'] == 'textarea' else ''}{want_h})")
         pr_ok = abs(f["padR"] - 12) <= 0.6 or (f["tag"] == "select" and f["padR"] > 12)  # select 는 오른쪽에 ▾ 자리가 더 필요하다(왼쪽은 12)
-        if abs(f["padL"] - 12) > 0.6 or not pr_ok:
+        if is_comp:
+            if abs(f["padL"] - 16) > 0.6 or abs(f["padR"] - 8) > 0.6:
+                bad.append(f"좌우 여백 {f['padL']:g}/{f['padR']:g} (16/8)")
+        elif abs(f["padL"] - 12) > 0.6 or not pr_ok:
             bad.append(f"좌우 여백 {f['padL']:g}/{f['padR']:g} (12)")
         if f["radius"] != 10:
             bad.append(f"모서리 {f['radius']:g} (10)")
@@ -1334,7 +1351,13 @@ LEFT_RING_SCREENS = {"X-post-insp-ctx"}  # 컨텍스트 92% 세션을 연 화면
 
 
 def x_ring_1_left(ms) -> list[Hit]:
-    """왼쪽 세션 목록 줄에도 링이 있다(R-RING-1, 2026-11-28 사용자 결정 「세션 줄 · 파이프라인 카드 · 오늘 화면 세션 목록」)."""
+    """왼쪽 세션 목록 줄의 기억 고리는 아바타(34×40)를 감싸는 46×52 둥근 네모다(R-RING-1, 2026-11-30 L3·L4).
+
+    줄에는 숫자(.po-ctx)를 두지 않고, %를 아는 줄마다 고리가 정확히 하나여야 한다.
+    %를 아는 줄의 아바타 칸 설명은 「기억 N% · …」 로 시작하고, 토큰만 아는 줄은 고리 없이 이름 「기억 12만」 과
+    「창 크기를 몰라서」 설명을, 모르는 줄은 이름·설명이 없어야 한다. 문턱 색(80% 넘음 --c-warning-line,
+    90% 이상 --c-danger-line)과 바탕(--track)을 토큰 값과 견준다.
+    """
     out = []
     for theme, width, screen, m in ms:
         if theme not in ("post-light", "post-dark") or screen not in LEFT_RING_SCREENS:
@@ -1342,10 +1365,68 @@ def x_ring_1_left(ms) -> list[Hit]:
         ll = (m.get("visual") or {}).get("leftList")
         if ll is None:
             if width >= 1024:  # 좁은 폭은 왼쪽 목록이 접힌 고리 줄이라 재지 않는다
-                out.append(Hit(theme, width, screen, "R-RING-1", ".po-slist .nav-list", "목록 없음", "왼쪽 세션 목록이 보이지 않아 링을 재지 못함(검사 못 함)"))
+                out.append(Hit(theme, width, screen, "R-RING-1", ".po-slist .nav-list", "목록 없음", "왼쪽 세션 목록이 보이지 않아 고리를 재지 못함(검사 못 함)"))
             continue
-        if not ll["rings"]:
-            out.append(Hit(theme, width, screen, "R-RING-1", ".po-slist .nav-list", f"줄 {ll['rows']}개 · 링 0개", "왼쪽 세션 목록에 링 0개(컨텍스트 %를 아는 세션이 있는 화면)"))
+        toks = (m.get("visual") or {}).get("tokens") or {}
+        track_tok = "--c-neutral-hover" if theme == "post-dark" else "--c-neutral-active"
+        for it in ll.get("items") or []:
+            bad = []
+            aria = it.get("aria") or ""
+            title = it.get("title") or ""
+            pct_m = re.match(r"^(\d{1,3})%$", it.get("pct") or "")
+            pct = int(pct_m.group(1)) if pct_m else None
+            if ll.get("ctx") or it.get("ctx"):
+                bad.append("줄 끝 숫자(.po-ctx)")
+            if pct is None:
+                tok_m = re.match(r"^기억 (\d+만|<1만)$", aria)
+                if it.get("svg"):
+                    bad.append(f"퍼센트를 모르는 줄({aria or '이름 없음'})에 고리")
+                if tok_m:
+                    if it.get("role") != "img":
+                        bad.append(f"토큰만 아는 줄 role '{it.get('role') or '없음'}' (img)")
+                    if "창 크기를 몰라서" not in title:
+                        bad.append(f"토큰만 아는 줄 설명 '{title or '없음'}' (창 크기를 몰라서 …)")
+                else:
+                    if aria:
+                        bad.append(f"퍼센트를 모르는 줄에 이름 '{aria}'")
+                    if title:
+                        bad.append(f"퍼센트를 모르는 줄에 설명 '{title}'")
+                for x in bad:
+                    out.append(Hit(theme, width, screen, "R-RING-1", ".po-avw", x, f"아바타 '{aria or '이름 없음'}': {x}"))
+                continue
+            svg = it.get("svg")
+            if not svg:
+                out.append(Hit(theme, width, screen, "R-RING-1", ".po-avw", f"{it.get('pct')} 줄 · 고리 0개", "퍼센트를 아는 왼쪽 목록 줄에 아바타 고리 0개"))
+                continue
+            if abs(svg["w"] - 46) > 0.6 or abs(svg["h"] - 52) > 0.6:
+                bad.append(f"고리 {svg['w']:g}x{svg['h']:g} (46x52)")
+            if abs(svg["sw"] - 3) > 0.1:
+                bad.append(f"고리 선 {svg['sw']:g} (3)")
+            if str(svg.get("rx")) != "13":
+                bad.append(f"모서리 rx {svg.get('rx')} (13)")
+            if str(svg.get("pathLen")) != "100":
+                bad.append(f"pathLength {svg.get('pathLen')} (100)")
+            if svg.get("cap") != "round":
+                bad.append(f"고리 끝 {svg.get('cap') or '없음'} (round)")
+            if pct > 0 and not (svg.get("dash") or "").startswith(f"{pct} "):
+                bad.append(f"찬 만큼 {svg.get('dash')} ({pct} 100)")
+            want_level = "hot" if pct >= 90 else ("warn" if pct > 80 else "")
+            got_level = "hot" if "hot" in (it.get("cls") or "").split() else ("warn" if "warn" in (it.get("cls") or "").split() else "")
+            if got_level != want_level:
+                bad.append(f"문턱 class '{got_level or '없음'}' ({pct}% -> {want_level or '없음'})")
+            if aria != "기억 " + it.get("pct", ""):
+                bad.append(f"이름 '{aria or '없음'}' (기억 {it.get('pct')})")
+            if not title.startswith("기억 " + it.get("pct", "") + " · "):
+                bad.append(f"설명 '{title or '없음'}' (기억 {it.get('pct')} · 세션 이름)")
+            if abs(it.get("avW", 0) - 34) > 0.6 or abs(it.get("avH", 0) - 40) > 0.6:
+                bad.append(f"아바타 {it.get('avW', 0):g}x{it.get('avH', 0):g} (34x40)")
+            arc_tok = RING_LEVELS[want_level][0]
+            for label, got, name in (("바탕 고리", svg.get("track"), track_tok), ("찬 고리", svg.get("arc"), arc_tok)):
+                want = _tok(toks, name)
+                if want is not None and not _same_color(got, want):
+                    bad.append(f"{label} {got} ({name} {want})")
+            for x in bad:
+                out.append(Hit(theme, width, screen, "R-RING-1", ".po-avw", x, f"아바타 고리 '{it.get('pct')}': {x}"))
     return out
 
 

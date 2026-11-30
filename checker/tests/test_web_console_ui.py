@@ -1518,8 +1518,8 @@ def test_post_home_field_memo_layout():
     # 장면 칸 밖: 덱·팀 요약 줄은 그대로. 범례는 숫자를 붙인 정리 줄(po-sum)이 됐고, 숫자 카드 줄·인사 문장은 없앴다(요약 정리 — test_cozy_summary_one_place)
     for keep in ("paintDeck()", "po-sum", "po-teams"):
         assert keep in home
-    # 내 세션(#1065): Post 는 두 단 목록, 위쪽 띠·strip 은 없다. Sauce 표는 그대로
-    for need in ("sessionsPanel(list)", "po-mine", "po-kyul", "po-stc", "PS.avatar(s.id, st, { size: 'sm', name: name })", "L.barSteps(s)", "L.stepShort(", "'정해진 플로우 없음'", "text: '내 세션' }"):
+    # 세션 목록(#1065): Post 는 두 단 목록, 위쪽 띠·strip 은 없다. Sauce 표는 그대로
+    for need in ("sessionsPanel(list)", "po-mine", "po-kyul", "po-stc", "PS.avatar(s.id, st, { size: 'sm', name: name })", "L.barSteps(s)", "L.stepShort(", "'정해진 플로우 없음'", "text: '세션 목록' }"):
         assert need in home
     assert "appendChild(HK.homeTable(" not in home and "po-strip" not in home and "표로 보기" not in home
     # 칩 글은 상태 이름 한 벌(PS.LABEL = 번들 LABEL)을 쓴다 — 칩만 따로 두던 ST_TEXT(「내 차례」·「끝남」 …)는 없앴다
@@ -3852,7 +3852,7 @@ def test_post_verify_c_state_uses_open_ids_and_filter_name_differs_from_turn():
     # 이미 답한 요청만 남은 세션은 답을 기다리는 일가 아니다 — 직접 넘기든 화면이 알려 두든(useOpenIds) 같고, 안 알리면 서버 값을 믿는다
     assert out["plain"] == "turn" and out["passed"] == "idle" and out["registered"] == "idle" and out["reset"] == "turn"
     # 목록 걸러보기는 답을 기다리는 일 + 막힘 + 확인 못 함 묶음이라 "답을 기다리는 일" 가 아니라 "할 일" 이다(홈·띠의 답을 기다리는 일 N건과 이름이 겹치지 않게)
-    assert out["label"] == "전체,나를 찾는 사람,일하는 중,끝남"
+    assert out["label"] == "전체,내 차례,일하는 중,끝남"
     # 답을 기다리는 일 건수(요청·올릴 차례 하나하나) 3 = 홈 타일·띠·알림의 답을 기다리는 일, 할 일(세션 수) 3 = 답을 기다리는 일 세션 2 + 확인 못 함 1
     assert out["turnItems"] == 3 and out["counts"]["todo"] == 2 and out["counts"]["unsure"] == 1 and out["counts"]["running"] == 1
     assert out["filter"] == {"all": 5, "turn": 3, "run": 1, "done": 1}
@@ -3941,7 +3941,7 @@ def test_post_home_B_session_chips_whats_new_and_pr_poll_and_letter_avatar():
     # 새 소식 칸은 세션이 없을 때·불러오는 중에도 붙고, 세션이 생기면 foot 으로 되돌린다
     assert home.count("restSlot.appendChild(slots.whatsSlot)") == 2 and "foot.appendChild(slots.whatsSlot)" in home
     # 검사가 실패한 PR 세션도 카드로 올리고, 한 세션의 요청 여럿은 "요청 +N". 덱 머리에는 숫자가 없다(요약 정리 — 수는 장면 아래 정리 줄에)
-    assert "fix: true" in home and "return '고쳐야 함'" in home and "turnTotal" not in home and "h('h2', { text: '나를 찾는 사람' })" in home
+    assert "fix: true" in home and "return '고쳐야 함'" in home and "turnTotal" not in home and "h('h2', { text: '내 차례' })" in home
     assert "'요청 +' + it.more" in home and "].filter(Boolean).join(' · ')" in home  # G3: 요청 수와 시각은 한 묶음(좁은 폭에서 시각만 다음 줄로 떨어지지 않게)
     # 열린 PR 상태를 홈이 열려 있는 동안 1분마다 다시 읽고, 홈을 떠나면 멈춘다(Sauce 홈과 같은 간격)
     assert "MY_PRS_POLL_MS = 20000" in home and "clearInterval(prTimer)" in home and "delete fixBox.dataset.ready" in home
@@ -3950,7 +3950,7 @@ def test_post_home_B_session_chips_whats_new_and_pr_poll_and_letter_avatar():
     # #1066: 사무실 번들이 없을 때의 작은 아바타는 잘린 라인아트 직원 그림이 아니라 글자(번들이 있으면 장면의 그 사람 얼굴 — test_cozy_portraits_are_the_scene_person), 기억을 모르는 점선 ? 링은 Post 에서 뺀다
     js = (STATIC / "theme-post.js").read_text(encoding="utf-8")
     assert "if (size === 'sm') return letterAvatar(opts.name);" in js and "po-av-letter" in js
-    assert "Intl.Segmenter" in js and "letterOf: letterOf" in js and "po-ava" not in home  # 국기·가족 이모지·제로폭 시작 제목도 한 글자. 홈 「내 세션」 도 같은 avatar() 를 쓴다(따로 만든 글자 칸 .po-ava 는 없앴다)
+    assert "Intl.Segmenter" in js and "letterOf: letterOf" in js and "po-ava" not in home  # 국기·가족 이모지·제로폭 시작 제목도 한 글자. 홈 「세션 목록」 도 같은 avatar() 를 쓴다(따로 만든 글자 칸 .po-ava 는 없앴다)
     assert "stChip('turn', 'err', '고쳐야 함', 'PR #' + s.flowPr.number + ' 의 자동 검사가 실패했어요')" in home
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
     logic = (STATIC / "flow-logic.js").read_text(encoding="utf-8")
@@ -3987,7 +3987,7 @@ def test_post_verify_B2_memo_count_teams_and_session_fixes():
     assert "when: when ? when.replace(/^오늘 /, '') : '', source: w.source || ''," in notice
     # 사이드 목록: 접기 단추 포커스 되돌림, 지금 세션 줄을 목록 창 안으로, 걸러보기 탭 방향키·roving tabindex, 글자 아바타에 이름을 넘김
     assert "function postSideAfter(cur)" in app and "sideMode = col; sideShownFor = '';" in app and "foldRefocus" in app and "function onPostFilterKey(e)" in app and "sideEl.addEventListener('keydown', onPostFilterKey);" in app
-    assert "legacy: 'po-ftabs', value: postFilter" in app and "{ size: 'sm', name: sessionTitle(s) }" in app
+    assert "legacy: 'po-ftabs', value: postFilter" in app and "PS.avatar(s.id, state, { name: sessionTitle(s) })" in app and "class: 'po-avring'" in app  # L3: 왼쪽 목록 아바타는 34×40, 고리는 아바타를 감싼다
     # 요청 화면: 도장 튕김이 다시 그리기로 끊기지 않게(STAMP_ANIM_MS 안에는 still 이 아니고, 지난 시간만큼 앞당겨 이어서), 여기서 답하지 않은 요청은 체크 없이
     assert "still: st.shown && Date.now() - st.at.getTime() >= STAMP_ANIM_MS" in app
     sess = (STATIC / "post-session.js").read_text(encoding="utf-8")
@@ -4415,11 +4415,11 @@ def test_post_regress_sweep_fixes():
     assert "if (isPostTheme() && window.BHPostScene) {" in rail
     assert "window.BHPostLogic.filterMatch('turn', window.BHPostLogic.stateOf(s, window.BHLogic))" in rail and "n = turnRows.length;" in rail
     assert "countHref = d.todo.length ? d.todo[0].href : '/'" in rail and "link(countHref, { class: 'rail-count'" in rail
-    # 판정 E1 나: 걸러보기 네 칸 같은 폭, 보이는 글 「찾는 사람」, 읽는 이름 그대로, 지금 보는 세션은 실선
+    # 판정 E1 나·L5: 걸러보기는 글자 폭 탭을 가로로 밀어 보고(넘칠 때만 오른쪽 끝 흐림), 접기 단추는 밀리는 칸 밖 오른쪽 끝에 고정. 보이는 글 「내 차례」, 읽는 이름 그대로, 지금 보는 세션은 실선
     _css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
-    assert "grid-template-columns: repeat(4, minmax(0, 1fr)) var(--s-8)" in _css and '.srow[aria-current="page"] { border-color: var(--btn-edge); border-style: solid;' in _css
+    assert ".po-ftabs-scroll { display: flex;" in _css and "overflow-x: auto;" in _css and ".po-ftabs .fold-btn { flex: none;" in _css and '.srow[aria-current="page"] { border-color: var(--btn-edge); border-style: solid;' in _css
     assert "text: (f.short || f.label) + ' ' + cnt[f.id], attrs: { 'data-pf': f.id, 'aria-label': f.label + ' ' + cnt[f.id] }" in (STATIC / "app.js").read_text(encoding="utf-8")
-    assert "railShort = '찾는 사람'" in rail and "text: railShort || railName, 'aria-hidden': 'true'" in rail  # 판정 C2: 좁은 칸 보이는 글만 한 줄로, 읽는 이름은 그대로
+    assert "railShort = '내 차례'" in rail and "text: railShort || railName, 'aria-hidden': 'true'" in rail  # 판정 C2: 좁은 칸 보이는 글만 한 줄로, 읽는 이름은 그대로
     assert rail.index("var n = d.todo.length") < rail.index("if (isPostTheme()")  # Sauce 는 요청 수 그대로
     # 2. 좁은 화면에서 붙어 있는 위 메뉴줄(z 5)을 스크롤할 때 머리 줄 말풍선(.nb-bubble 40)·도장(.po-seal 6)이 덮었다
     #    → 메뉴줄을 그 위로, 대화상자·알림 창·연결 끊김 띠(.conn, 전처럼 메뉴줄 위)는 그보다 위
@@ -4631,7 +4631,7 @@ def test_cozy_portraits_are_the_scene_person():
     sess = (STATIC / "post-session.js").read_text(encoding="utf-8")
     assert "clerk/idle.svg" not in sess and "PS.portraitOf(sessionId, 'turn', 'half', true)" in sess
     home = (STATIC / "post-home.js").read_text(encoding="utf-8")
-    assert "PS.avatar(s.id, st, { size: 'sm', name: name })" in home and "PS.avatar(s.id, s.state, { size: 'sm', name: name })" in home and "PS.avatar(s.id, st)" in home  # 내 세션 · 차분 목록 · 덱 카드
+    assert "PS.avatar(s.id, st, { size: 'sm', name: name })" in home and "PS.avatar(s.id, s.state, { size: 'sm', name: name })" in home and "PS.avatar(s.id, st)" in home  # 세션 목록 · 차분 목록 · 덱 카드
 
 
 def test_post_avatar_cells_use_av_tokens_for_dark_mode():
@@ -4658,7 +4658,7 @@ def test_cozy_diorama_bundle_wired_to_memo():
     # 2026-11-19 합류 1: 코드로 그린 디오라마 번들(BHOfficeScene version 2)을 오늘 화면 메모에 연결. 기록 docs/status/2026-11-19-cozy-office-merge.md
     bundle = (STATIC / "post" / "office" / "office-post.js").read_text(encoding="utf-8")
     assert bundle.startswith("var BHOfficeScene=") and "window.BHOfficeScene=" in bundle
-    for need in ("setMemoOpen", "onBackground", "onOverview", "onPick", "나를 찾는 사람", "끝낸 일", "전체 보기", "작은 창", "of-btn", "of-tip", "--of-ask", "--of-done", "is-night"):
+    for need in ("setMemoOpen", "onBackground", "onOverview", "onPick", "내 차례", "끝낸 일", "전체 보기", "작은 창", "of-btn", "of-tip", "--of-ask", "--of-done", "is-night"):
         assert need in bundle, need
     for old in ("bh-office-tools", "data-office-live", "ot-bubble", "Office layout", "hello, team"):
         assert old not in bundle, old  # 옛 라인아트 장면의 부품·영어 그림 이름(V4)
@@ -5074,17 +5074,17 @@ def test_cozy_summary_one_place():
     body = home[home.index("function paintSum()"):home.index("function noMemo()")]
     assert "kit.sceneList().forEach(function (s) { n[s.state] = (n[s.state] || 0) + 1; });" in body and "'data-sum': k" in body and "PS.LABEL[k]" in body
     assert "sceneSub.textContent = kit.sceneList().length + '개';" in home and "stageFrame, calmList, sumRow, teamRow);" in home  # 차분 목록 아래에도 같은 줄
-    # 같은 수를 되풀이하던 자리는 없다: 인사 문장 · 덱 머리 숫자 · 숫자 카드 줄 · 「내 세션 N개」
-    for gone in ("po-lede", "네 답을 기다리는 일이 ' +", "따로 셈", "tiles2 po-tiles", "'내 세션 ' + list.length", "L.counts(", "stats.prTile", "stats.weekTile", "po-legend"):
+    # 같은 수를 되풀이하던 자리는 없다: 인사 문장 · 덱 머리 숫자 · 숫자 카드 줄 · 「세션 목록 N개」
+    for gone in ("po-lede", "네 답을 기다리는 일이 ' +", "따로 셈", "tiles2 po-tiles", "'세션 목록 ' + list.length", "L.counts(", "stats.prTile", "stats.weekTile", "po-legend"):
         assert gone not in home, gone
     assert ".po-lede" not in css and ".po-legend" not in css and ".nb-more" not in css
     # 숫자 카드 줄에만 있던 정보는 자리를 옮겼다: 이번 주 산출물 → 최근 산출물 칸, 팀 기록 → 아래 칸들 옆
     assert "HK.recentCard(recentBody, showWeek);" in home and "recentBody.appendChild" in home and "'이번 주에 고객 양식으로 ' + n + '개 내보냈어요'" in home and "h('div', { class: 'po-tiles po-tb' }, stats.tbTile)" in home  # 「보기」 단추가 다시 그리는 칸 밖에 남는다
     assert "fixBox, recent, prSlot, tbSlot, slots.whatsSlot" in home
-    assert "'끝난 세션 ' + ended + '개도 같이 보여요'" in home  # 내 세션 목록이 장면 머리 수보다 긴 까닭만 말한다
+    assert "'끝난 세션 ' + ended + '개도 같이 보여요'" in home  # 세션 목록이 장면 머리 수보다 긴 까닭만 말한다
     # 왼쪽 메뉴 「오늘」 은 숫자 없는 점(오늘 화면에서는 없음), 뜻은 aria-label·title 글로. 알림 수는 알림 단추 한 곳, 말풍선에 +N 없음
     rail = app[app.index("function renderPostRail(d)"):app.index("function syncPostFrame(d)")]
-    assert "nm !== 'home' && (d.todo.length || (d.blocked || []).length) ? '나를 찾는 사람이 있어요' : ''" in rail
+    assert "nm !== 'home' && (d.todo.length || (d.blocked || []).length) ? '내 차례가 있어요' : ''" in rail
     assert "'aria-label': note ? label + ' · ' + note : null, title: note || null" in rail and "text: String(badge)" not in app
     host = app[app.index("function noticeHost()"):app.index("function limitEl()")]
     assert "nb-more" not in host and "'data-count': post ? (n > 99 ? '99+' : String(n)) : null" in host
@@ -5094,14 +5094,14 @@ def test_cozy_summary_one_place():
     assert "(isPostNow() ? '' : ' · 아직 안 풀린 것 ' + st.open)" in (STATIC / "trouble.js").read_text(encoding="utf-8")
     # 작은 창(번들, 사용자 2026-11-19): 옆 목록 없이 큰 장면과 똑같이 — 버튼 넷 + 「여기로 돌려놓기」, 확대 · 축소(Ctrl/Cmd+휠 · 핀치)
     bundle = (STATIC / "post" / "office" / "office-post.js").read_text(encoding="utf-8")
-    for gone in ("지금은 나를 찾는 사람이 없어요.", "지금은 일하는 사람이 없어요."):
+    for gone in ("지금은 내 차례가 없어요.", "지금은 일하는 사람이 없어요."):
         assert gone not in bundle, gone
     assert "여기로 돌려놓기" in bundle and "ctrlKey" in bundle and "metaKey" in bundle and "passive:!1" in bundle.replace(" ", "")
     assert "답을 기다리는 일" not in bundle
 
 
 def test_cozy_ask_order_is_one_rule(tmp_path):
-    # 나를 찾는 사람의 순서는 한 함수(post-logic.js byWait)다: 덱 · 알림이 이것을 쓰고, 장면 번들의 group(list, 'ask') 과 같은 결과를 낸다
+    # 내 차례의 순서는 한 함수(post-logic.js byWait)다: 덱 · 알림이 이것을 쓰고, 장면 번들의 group(list, 'ask') 과 같은 결과를 낸다
     # (t 오름차순 — 모르면 맨 뒤, 같으면 장면 목록 순서, 그래도 같으면 받은 순서). 막힘 · 확인 못 함도 답을 기다리는 일와 섞인다.
     script = tmp_path / "bywait.js"
     script.write_text("""
@@ -5250,7 +5250,7 @@ console.log(JSON.stringify({
     assert "grid-template-rows: 18px 28px;" in css and ".po-kyul .now, :root[data-theme=\"post\"] .po-kyul .now small { background: var(--pri-soft); }" in css
     assert "em::after" not in css.split(".po-kyul", 1)[1].split("/* 상태 칩", 1)[0]
     assert "붉은 도장" not in home
-    # 「내 세션」 줄은 4열 격자(R14): 아바타 28px · 글 · 단계 표 · 상태 칸 100px
+    # 「세션 목록」 줄은 4열 격자(R14): 아바타 28px · 글 · 단계 표 · 상태 칸 100px
     assert ".po-mine .po-ssa { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 100px; column-gap: var(--s-3); align-items: center; }" in css
 
 

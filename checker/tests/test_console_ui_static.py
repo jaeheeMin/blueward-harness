@@ -354,6 +354,9 @@ def test_copy3_workflow_json_broken_is_not_checked():
 def test_copy4_whose_turn():
     assert hit(JS, js_h("text: '내 차례예요.'"), "R-COPY-4")
     assert not hit(JS, js_h("text: '답을 기다려요.'"), "R-COPY-4")
+    # #1093 사용자 결정: 오늘 화면 패널 이름 「내 차례」 와 그 이름을 그대로 쓴 승인된 문구는 예외
+    assert not hit(JS, js_h("text: '내 차례'"), "R-COPY-4")
+    assert not hit(JS, js_h("text: '내 차례가 있어요'"), "R-COPY-4")
 
 
 def test_copy5_em_dash():
