@@ -680,9 +680,37 @@
     } };
   }
   // 세션 줄에 붙일 작은 표(같은 저장소의 다른 폴더 이름, git 저장소 아님, 저장소 확인 못 함). 붙일 게 없으면 null
+  var tagTipEl = null, tagTipTimer = null, tagTipAnchor = null;
+  function hideTagTip() {
+    clearTimeout(tagTipTimer);
+    if (tagTipEl && tagTipEl.parentNode) tagTipEl.parentNode.removeChild(tagTipEl);
+    tagTipEl = null; tagTipAnchor = null;
+  }
+  // 잘린 저장소 칩의 전체 이름(L2): 300ms 뒤, 남색 카드 토큰 바탕 + 크림 글자. 칩 overflow 에 잘리지 않게 body 에 띄운다
+  function showTagTip(el) {
+    hideTagTip();
+    var text = el.getAttribute('title');
+    if (!text) return;
+    var tip = h('span', { class: 'po-tip', role: 'tooltip', text: text });
+    document.body.appendChild(tip);
+    var r = el.getBoundingClientRect(), tr = tip.getBoundingClientRect(), W = window.innerWidth || 0;
+    tip.style.left = Math.max(4, Math.min(r.left, W - tr.width - 4)) + 'px';
+    tip.style.top = (r.bottom + 4) + 'px';
+    tagTipEl = tip; tagTipAnchor = el;
+  }
   function projectTagEl(s, tags) {
     var t = (tags || projectScope().tag)[s.id];
-    return t ? h('small', { class: 'po-ptag po-ptag-' + t.kind, title: t.kind === 'folder' ? '같은 저장소의 다른 폴더 · ' + t.text : t.text, text: t.text }) : null;
+    if (!t) return null;
+    var el = h('small', { class: 'po-ptag po-ptag-' + t.kind, title: t.kind === 'folder' ? '같은 저장소의 다른 폴더 · ' + t.text : t.text, text: t.text });
+    function arm() {
+      hideTagTip();
+      tagTipTimer = setTimeout(function () { if (el.scrollWidth > el.clientWidth + 1) showTagTip(el); }, 300);
+    }
+    el.addEventListener('mouseenter', arm);
+    el.addEventListener('focus', arm);
+    el.addEventListener('mouseleave', hideTagTip);
+    el.addEventListener('blur', hideTagTip);
+    return el;
   }
   // 세션 폴더가 바뀌었을 때만 서버에 다시 묻는다. 못 읽으면 거르지 않고(모든 세션을 보인다) 30초 뒤, 판정 못 한 폴더가 있으면 60초 뒤 다시 묻는다
   function ensureRepos() {
@@ -1401,10 +1429,56 @@
       item('/troubles', '팀 기록', 'lifebuoy', /^trouble/.test(nm), '')
     ]);
   }
+  /* 세션 목록 폭(L1): 기본·최소 280, 최대 480. 끌기 막대(12px 칸)로 바꾸고 브라우저 저장소에 기억한다.
+     접힘(64px)에서는 CSS 가 막대를 숨긴다. ← → 로 16px 씩. */
+  var LIST_W_MIN = 280, LIST_W_MAX = 480;
+  var listW = (function () { try { var v = parseFloat(window.localStorage.getItem('bh-list-w')); return isFinite(v) ? Math.max(LIST_W_MIN, Math.min(LIST_W_MAX, Math.round(v))) : LIST_W_MIN; } catch (e) { return LIST_W_MIN; } })();
+  function applyListW() { if (appEl && appEl.style && appEl.style.setProperty) appEl.style.setProperty('--po-list-w', listW + 'px'); }
+  function setListW(v) {
+    listW = Math.max(LIST_W_MIN, Math.min(LIST_W_MAX, Math.round(v)));
+    applyListW();
+    try { window.localStorage.setItem('bh-list-w', String(listW)); } catch (e) { /* 저장을 못 해도 이번 화면은 그대로 */ }
+    var sp = appEl && appEl.querySelector('.po-split');
+    if (sp) { sp.setAttribute('aria-valuenow', String(listW)); sp.setAttribute('aria-valuemin', String(LIST_W_MIN)); sp.setAttribute('aria-valuemax', String(LIST_W_MAX)); }
+  }
+  var splitEl = null, splitDrag = null;
+  function onSplitMove(e) { if (splitDrag) { setListW(splitDrag.w + (e.clientX - splitDrag.x)); e.preventDefault(); } }
+  function onSplitUp() {
+    if (!splitDrag) return;
+    splitDrag = null;
+    if (splitEl) splitEl.removeAttribute('data-dragging');
+    document.removeEventListener('pointermove', onSplitMove);
+    document.removeEventListener('pointerup', onSplitUp);
+  }
+  function ensureSplit() {
+    if (!splitEl) {
+      splitEl = h('div', { class: 'po-split', role: 'separator', tabindex: '0', 'aria-orientation': 'vertical', 'aria-label': '세션 목록 폭 조절', 'aria-valuemin': String(LIST_W_MIN), 'aria-valuemax': String(LIST_W_MAX), title: '끌어서 목록 폭을 바꿔요' }, h('i'));
+      splitEl.addEventListener('pointerdown', function (e) {
+        if (e.button != null && e.button !== 0) return;
+        splitDrag = { x: e.clientX, w: listW };
+        splitEl.setAttribute('data-dragging', '1');
+        e.preventDefault();
+        document.addEventListener('pointermove', onSplitMove);
+        document.addEventListener('pointerup', onSplitUp);
+      });
+      splitEl.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); setListW(listW - 16); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); setListW(listW + 16); }
+      });
+    }
+    var shell = appEl && appEl.querySelector('.shell');
+    if (shell && splitEl.parentNode !== shell) shell.insertBefore(splitEl, mainEl);
+    setListW(listW);
+  }
   function syncPostFrame(d) {
-    if (!isPostTheme()) { if (railEl && railEl.parentNode) railEl.parentNode.removeChild(railEl); return; }
+    if (!isPostTheme()) {
+      if (railEl && railEl.parentNode) railEl.parentNode.removeChild(railEl);
+      if (splitEl && splitEl.parentNode) splitEl.parentNode.removeChild(splitEl);
+      return;
+    }
     if (!railEl) railEl = h('nav', { class: 'prail', 'aria-label': '주 메뉴' });
     if (railEl.parentNode !== appEl) appEl.insertBefore(railEl, appEl.firstChild);
+    ensureSplit();
     renderPostRail(d);
   }
   /* 테마를 바꿔 화면을 다시 만들 때 입력 상태를 옮긴다. 글 칸(id 가 있는 input·textarea)의 글·커서·포커스·스크롤은 여기서 한꺼번에 보존하고,
@@ -1479,9 +1553,33 @@
     }
     return window.BHPostScene && window.BHPostScene.ctx ? window.BHPostScene.ctx(m) : null;  // 실화면은 theme-post.js 가 먼저 실린다. 가짜 DOM 스모크처럼 안 실린 판에서는 그리지 않는다
   }
+  /* 왼쪽 세션 목록 줄의 기억 표시(L3·L4): 16px 고리 대신 아바타(34×40)를 감싸는 46×52 둥근 네모 고리. 경로·값은 drafts/list-ring.html 의 ring() 그대로.
+     퍼센트를 모르면 고리 없음. 줄 끝 숫자는 글자만(「93%」, 토큰 수만 알면 「기억 12만」). */
+  function listMemText(m) {
+    if (!m || (m.kind !== 'pct' && m.kind !== 'tokens')) return null;
+    var text = m.kind === 'tokens' ? '기억 ' + (m.tokens >= 10000 ? Math.round(m.tokens / 10000) + '만' : '<1만') : m.pct + '%';
+    var el = h('span', { class: 'po-ctx' + (m.level ? ' ' + m.level : ''), role: 'img', 'aria-label': '기억 ' + text, title: m.title }, h('span', { class: 'po-ctx-n', text: text }));
+    return el;
+  }
+  function listAvatar(s, state) {
+    var m = window.BHLogic.memoryOf(s), PS = window.BHPostScene;
+    var av = PS.avatar(s.id, state, { name: sessionTitle(s) });
+    if (m.kind !== 'pct') return h('span', { class: 'po-avw' }, av);
+    var pct = Math.max(0, Math.min(100, m.pct));
+    var wrap = h('span', { class: 'po-avw' + (m.level ? ' ' + m.level : ''), role: 'img', 'aria-label': '기억 ' + pct + '%', title: m.title });
+    var NS = 'http://www.w3.org/2000/svg';
+    function svgEl(tag, attrs) { var n = document.createElementNS(NS, tag); Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); }); return n; }
+    var svg = svgEl('svg', { class: 'po-avring', viewBox: '0 0 46 52', width: '46', height: '52', 'aria-hidden': 'true' });
+    svg.appendChild(svgEl('rect', { class: 'po-avring-tr', x: '1.5', y: '1.5', width: '43', height: '49', rx: '13', fill: 'none', 'stroke-width': '3' }));
+    if (pct > 0) svg.appendChild(svgEl('path', { class: 'po-avring-ar', d: 'M23 1.5 H31.5 A13 13 0 0 1 44.5 14.5 V37.5 A13 13 0 0 1 31.5 50.5 H14.5 A13 13 0 0 1 1.5 37.5 V14.5 A13 13 0 0 1 14.5 1.5 H23', pathLength: '100', fill: 'none', 'stroke-width': '3', 'stroke-linecap': 'round', 'stroke-dasharray': pct + ' 100' }));
+    wrap.appendChild(svg);
+    wrap.appendChild(av);
+    return wrap;
+  }
   var sideMode = null;
   function renderSide() {
     if (!sideEl) return;
+    if (tagTipEl && tagTipAnchor && tagTipAnchor.isConnected === false) hideTagTip();  // 칩이 다시 그려져 사라졌으면 툴팁도 남기지 않는다
     ensureRepos();  // Post: 세션 폴더가 바뀌었으면 저장소 판정을 다시 받는다(#1070)
     ensureReqs();  // Post: 갈래 없는 세션이 앉을 팀의 근거(요구사항 판)를 받는다
     var d = sideData(), col = isCollapsed(), cur = location.pathname;
@@ -1492,7 +1590,7 @@
     if (col) { patchChildren(sideEl, [renderRail(d, cur)]); postSideAfter(cur); return; }  // 달라진 곳만 고친다(이벤트마다 목록을 통째로 다시 만들지 않는다, #793)
 
     var rows = sortedSessions(), L = window.BHLogic;
-    if (isPostTheme() && window.BHPostScene) { patchChildren(sideEl, [postSideList(rows, cur)]); postSideAfter(cur); return; }
+    if (isPostTheme() && window.BHPostScene) { patchChildren(sideEl, [postSideList(rows, cur)]); syncFtabsNow(); postSideAfter(cur); return; }
     var nav = h('nav', { class: 'nav', 'aria-label': '세션 목록' });
     nav.appendChild(h('div', { class: 'sh' }, h('span', { class: 'eb', text: '세션 ' + rows.length }), h('span', { class: 'eb', text: '단계 · 컨텍스트' }), foldBtn(false)));
     var list = h('div', { class: 'nav-list' });
@@ -1523,6 +1621,13 @@
   /* Post 세션 목록: 위에 걸러보기(전체·내 차례·일하는 중·끝남), 행마다 사람 아바타 + 기억 링 + 제목 + 상태 기호·문구 + 단계 막대.
      고른 걸러보기는 이 파일이 쥐고, 누름은 sideEl 한 곳에서 받는다(patchChildren 이 옛 노드의 핸들러를 남기므로 노드마다 핸들러를 달지 않는다). */
   var postFilter = 'all';
+  // L5: 걸러보기 탭이 넘칠 때만 오른쪽 끝을 흐린다(살아 있는 DOM 을 찾아 본다 — 다시 그릴 때 노드가 바뀌어도 어긋나지 않게)
+  function syncFtabsNow() {
+    var sc = sideEl && sideEl.querySelector('.po-ftabs-scroll');
+    if (!sc || !sc.classList) return;
+    var over = sc.scrollWidth > sc.clientWidth + 1;
+    sc.classList.toggle('fade', over && sc.scrollLeft + sc.clientWidth < sc.scrollWidth - 1);
+  }
   /* J6: 고른 프로젝트 밖의 세션을 주소로 열면(다른 프로젝트 세션 링크·알림) 거른 목록에 지금 세션이 없어 어디인지 안 보였다.
      보는 프로젝트(고른 값)는 바꾸지 않고, 지금 세션 한 줄만 목록 맨 위에 「다른 프로젝트 · 이름」 표와 함께 덧붙인다. 걸러보기 숫자에는 안 센다. */
   function postGuest(rows) {
@@ -1539,6 +1644,18 @@
     var tabs = Segmented({ label: '세션 걸러보기', role: 'tablist', legacy: 'po-ftabs', value: postFilter, after: foldBtn(false), options: PL.FILTERS.map(function (f) {
       return { value: f.id, text: (f.short || f.label) + ' ' + cnt[f.id], attrs: { 'data-pf': f.id, 'aria-label': f.label + ' ' + cnt[f.id] } };  // 보이는 글은 짧게(판정 E1 나 — 접힌 목록과 같은 「찾는 사람」), 읽는 이름은 그대로
     }) });
+    // L5: 글자 폭 탭을 가로로 밀어 보고, 넘칠 때만 오른쪽 끝을 흐린다. 접기 단추는 밀리는 칸 밖 오른쪽 끝에 고정.
+    var tabScroll = h('div', { class: 'po-ftabs-scroll' });
+    Array.prototype.slice.call(tabs.querySelectorAll('[role="tab"]')).forEach(function (b) { tabScroll.appendChild(b); });
+    tabs.insertBefore(tabScroll, tabs.firstChild);
+    tabScroll.addEventListener('scroll', syncFtabsNow);
+    function revealSelected() {
+      var sel = tabScroll.querySelector('[role="tab"][aria-selected="true"]');
+      if (sel && sel.scrollIntoView) sel.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    }
+    if (window.requestAnimationFrame) window.requestAnimationFrame(revealSelected); else setTimeout(revealSelected, 0);
+    setTimeout(syncFtabsNow, 80);  // 그려진 뒤 폭이 잡히면 넘침·흐림을 다시 본다
+    if (window.ResizeObserver) new window.ResizeObserver(syncFtabsNow).observe(tabScroll);
     var list = h('div', { class: 'nav-list', role: 'tabpanel' });
     var shown = 0;
     if (guest) { rows = [guest.s].concat(rows); states = [PL.stateOf(guest.s, L)].concat(states); }
@@ -1546,7 +1663,7 @@
       var state = states[i];
       if (!(guest && i === 0) && !PL.filterMatch(postFilter, state)) return;  // 덧붙인 지금 세션 줄은 걸러보기와 상관없이 보인다
       if (!(guest && i === 0)) shown++;
-      var st = sideStatus(s), p = firstPending(s), steps = s.flowId ? L.barSteps(s) : [], mem = memRing(s);
+      var st = sideStatus(s), p = firstPending(s), steps = s.flowId ? L.barSteps(s) : [], mem = listMemText(L.memoryOf(s));
       var onThis = cur === '/s/' + encodeURIComponent(s.id) || (p && cur === '/r/' + encodeURIComponent(p.rid));
       var bar = null;
       if (steps.length) {
@@ -1555,11 +1672,11 @@
           steps.map(function (x) { return h('i', { class: x.state === 'now' ? 'n' : x.state === 'done' || x.state === 'skipped' ? 'd' : '', title: x.name + ' · ' + x.label }); }));
       }
       list.appendChild(link('/s/' + encodeURIComponent(s.id), { class: 'srow po-si po-si-' + state + (s.status === 'ended' ? ' ended' : ''), 'aria-current': onThis ? 'page' : null },
-        PS.avatar(s.id, state, { size: 'sm', name: sessionTitle(s) }),
+        listAvatar(s, state),
         h('span', { class: 'sinfo' },
           h('span', { class: 'n', text: sessionTitle(s) }),
           h('small', { class: 'po-ss', title: st.text, 'data-color-role': state === 'turn' ? turnTone(s) || null : st.tone === 'err' ? 'err' : null }, PS.badge(state, state === 'turn' ? turnTone(s) || null : null), PL.statusText(st.text), projectTagEl(s, tags)),
-          bar || mem ? h('span', { class: 'po-sbar' }, bar, mem) : null)));  // 컨텍스트 링은 진행 막대 오른쪽 끝(R-RING-1: 세션 줄에도)
+          bar || mem ? h('span', { class: 'po-sbar' }, bar, mem) : null)));  // 기억은 아바타를 감싸는 고리(L3), 숫자는 진행 막대 오른쪽 끝(L4)
     });
     if (rows.length === (guest ? 1 : 0) && loadedOnce) list.appendChild(EmptyState({ legacy: 's-empty', text: guest ? '보는 프로젝트에는 아직 세션이 없어요.' : '아직 세션이 없어요. 새 작업을 시작하면 여기에 생겨요.' }));
     else if (rows.length > (guest ? 1 : 0) && !shown) list.appendChild(EmptyState({ legacy: 's-empty', text: '이 걸러보기에 맞는 세션이 없어요.' }));
@@ -1953,8 +2070,11 @@
       var talk = h('section', { class: 'light talk', 'aria-label': 'AI와 대화' }, regions.msgs, regions.after, regions.follow);
       regions.side = h('aside', { class: 'sess-side', 'aria-label': '만든 산출물' }, parts.docs.el);
       page.appendChild(h('div', { class: 'sess-grid' }, talk, regions.side));
-      // 시안 G-16: 대화 판에 막힘(✕)·확인 못 함(?) 카드가 있으면 그 아래 전체 폭으로 "표시 약속" 칸. PR 카드는 따로 늦게 그려지기도 해서 바뀔 때마다 본다.
-      regions.legend = h('div', { 'data-r': 'legend' }); page.appendChild(regions.legend);
+      // 시안 G-16: 대화 판에 막힘(✕)·확인 못 함(?) 카드가 있으면 "표시 약속" 칸. PR 카드는 따로 늦게 그려지기도 해서 바뀔 때마다 본다.
+      // Post(S1)는 대화 판(.po-stream) 안 한 줄이라 .msgs 맨 앞에 둔다. Sauce 는 종전처럼 판 아래 전체 폭 칸.
+      regions.legend = h('div', { 'data-r': 'legend' });
+      if (isPostTheme()) regions.msgs.insertBefore(regions.legend, regions.msgs.firstChild);
+      else page.appendChild(regions.legend);
       syncLegend = function () {
         var has = !!talk.querySelector('.q.blocked, .q.unsure');
         if (has !== !!regions.legend.firstChild) regions.legend.replaceChildren.apply(regions.legend, has ? [ui.legend()] : []);
@@ -2017,7 +2137,6 @@
       regions.pickInsp = function (i) { pick(i, true); insp.scrollIntoView({ block: 'nearest' }); };  // 대화의 PR 메모 단추(J9): 그 탭을 열고 초점을 옮긴다(좁은 화면은 점검 칸이 대화 아래라 그리로 내려간다)
       while (page.firstChild) page.removeChild(page.firstChild);
       page.appendChild(h('div', { class: 'po-sgrid' }, talk, insp));
-      page.appendChild(regions.legend);
     }
     // 자리 안내판: 세션이 바뀐 것(세션·상태·단계·팀)이 있을 때만 다시 만든다(이벤트마다 사람 그림을 다시 만들지 않는다)
     function paintHere(s) {

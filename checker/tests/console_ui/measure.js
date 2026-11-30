@@ -833,9 +833,27 @@ function visual() {
     var ir = i.getBoundingClientRect(), dr = d.getBoundingClientRect();
     out.plIcon.push({ sel: sel(c), slim: c.classList.contains('slim'), off: r1((ir.top + ir.height / 2) - (dr.top + dr.height / 2)) });
   });
-  // 왼쪽 세션 목록(R-RING-1): 줄 수와 그 안의 링 수
+  // 왼쪽 세션 목록(R-RING-1, 2026-11-30 L3·L4): 아바타를 감싸는 46×52 둥근 네모 고리. 옛 16px 고리(.po-ctx-ring)는 없어야 한다
   var sl = document.querySelector('.po-slist .nav-list');
-  out.leftList = sl && vis(sl) ? { rows: sl.querySelectorAll('.srow').length, rings: sl.querySelectorAll('.po-ctx svg').length } : null;
+  out.leftList = sl && vis(sl) ? {
+    rows: sl.querySelectorAll('.srow').length,
+    rings: sl.querySelectorAll('.po-avw svg.po-avring').length,
+    ctxRings: sl.querySelectorAll('.po-ctx-ring').length,
+    items: Array.prototype.map.call(sl.querySelectorAll('.srow.po-si'), function (row) {
+      var wrap = row.querySelector('.po-avw'), av = wrap && wrap.querySelector(':scope > .po-av'), mem = row.querySelector('.po-ctx'), num = mem && mem.querySelector('.po-ctx-n');
+      var svg = wrap && wrap.querySelector('svg.po-avring'), tr = svg && svg.querySelector('.po-avring-tr'), ar = svg && svg.querySelector('.po-avring-ar');
+      var wr = wrap ? wrap.getBoundingClientRect() : null, ar2 = av ? av.getBoundingClientRect() : null, sr = svg ? svg.getBoundingClientRect() : null;
+      return {
+        aria: wrap ? (wrap.getAttribute('aria-label') || '') : '', cls: wrap ? (typeof wrap.className === 'string' ? wrap.className : '') : '',
+        pct: num ? txtOf(num) : (mem ? txtOf(mem) : ''), memHasRing: !!(mem && mem.querySelector('svg')),
+        wrapW: wr ? r1(wr.width) : 0, wrapH: wr ? r1(wr.height) : 0, avW: ar2 ? r1(ar2.width) : 0, avH: ar2 ? r1(ar2.height) : 0,
+        svg: svg ? { w: r1(sr.width), h: r1(sr.height), rx: svg.querySelector('.po-avring-tr') ? svg.querySelector('.po-avring-tr').getAttribute('rx') : '',
+          sw: tr ? r1(parseFloat(getComputedStyle(tr).strokeWidth) || 0) : 0, pathLen: ar ? ar.getAttribute('pathLength') : null,
+          cap: ar ? getComputedStyle(ar).strokeLinecap : '', dash: ar ? ar.getAttribute('stroke-dasharray') : null,
+          track: tr ? fmtc(parse(getComputedStyle(tr).stroke)) : '', arc: ar ? fmtc(parse(getComputedStyle(ar).stroke)) : '' } : null
+      };
+    })
+  } : null;
   // 홈 아래 칸 카드 버튼(R-BTN-7): 카드 바닥과 버튼 바닥 사이(카드 아래 안쪽 여백만큼이어야 한다)
   out.footBtns = [];
   Array.prototype.forEach.call(document.querySelectorAll('.po-foot :is(.fixpr, .po-mini, .tile2)'), function (c) {
@@ -868,6 +886,7 @@ function visual() {
     var r = e.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return;
     var svg = e.querySelector('svg'), numEl = e.querySelector('.po-ctx-n'), svgObj = null, num = null;
+    if (!svg && numEl) return;  // 왼쪽 목록 줄의 숫자만(고리는 아바타를 감싼다 — 따로 잰다)
     if (svg) {
       var sr = svg.getBoundingClientRect(), arc = e.querySelector('.po-ctx-ar'), tr = e.querySelector('.po-ctx-tr'), as = arc ? getComputedStyle(arc) : null;
       svgObj = { w: r1(sr.width), h: r1(sr.height), gap: numEl ? r1(numEl.getBoundingClientRect().left - sr.right) : null,
@@ -1095,7 +1114,10 @@ function extra() {
     if (!vis(b)) return;
     var s = cs(b), r = b.getBoundingClientRect(), kids = Array.prototype.filter.call(b.children, vis);
     var l0 = kids.length ? Math.min.apply(null, kids.map(function (k) { return k.getBoundingClientRect().left; })) : r.left;
+    var inPanel = !!b.closest('.po-ipanel'), cols = (s.gridTemplateColumns || '').trim().split(/\s+/).filter(Boolean);
     out.toolbars.push({ sel: sel(b), display: s.display, wrap: s.flexWrap, jc: s.justifyContent, rg: parseFloat(s.rowGap) || 0, cg: parseFloat(s.columnGap) || 0, dir: s.flexDirection, n: kids.length,
+      inPanel: inPanel, cols: inPanel ? cols.length : 0, widths: inPanel ? kids.map(function (k) { return Math.round(k.getBoundingClientRect().width * 10) / 10; }) : [],
+      heights: inPanel ? kids.map(function (k) { return Math.round(k.getBoundingClientRect().height * 10) / 10; }) : [],
       leftOff: Math.round((l0 - r.left - parseFloat(s.paddingLeft) - parseFloat(s.borderLeftWidth)) * 10) / 10, multi: kids.length > 1 && new Set(kids.map(function (k) { return Math.round(k.getBoundingClientRect().top); })).size > 1 });
   });
   // 누를 수 있는 것의 크기, 의미 없는 요소의 손 모양 커서

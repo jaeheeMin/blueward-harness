@@ -3987,7 +3987,7 @@ def test_post_verify_B2_memo_count_teams_and_session_fixes():
     assert "when: when ? when.replace(/^오늘 /, '') : '', source: w.source || ''," in notice
     # 사이드 목록: 접기 단추 포커스 되돌림, 지금 세션 줄을 목록 창 안으로, 걸러보기 탭 방향키·roving tabindex, 글자 아바타에 이름을 넘김
     assert "function postSideAfter(cur)" in app and "sideMode = col; sideShownFor = '';" in app and "foldRefocus" in app and "function onPostFilterKey(e)" in app and "sideEl.addEventListener('keydown', onPostFilterKey);" in app
-    assert "legacy: 'po-ftabs', value: postFilter" in app and "{ size: 'sm', name: sessionTitle(s) }" in app
+    assert "legacy: 'po-ftabs', value: postFilter" in app and "PS.avatar(s.id, state, { name: sessionTitle(s) })" in app and "class: 'po-avring'" in app  # L3: 왼쪽 목록 아바타는 34×40, 고리는 아바타를 감싼다
     # 요청 화면: 도장 튕김이 다시 그리기로 끊기지 않게(STAMP_ANIM_MS 안에는 still 이 아니고, 지난 시간만큼 앞당겨 이어서), 여기서 답하지 않은 요청은 체크 없이
     assert "still: st.shown && Date.now() - st.at.getTime() >= STAMP_ANIM_MS" in app
     sess = (STATIC / "post-session.js").read_text(encoding="utf-8")
@@ -4415,9 +4415,9 @@ def test_post_regress_sweep_fixes():
     assert "if (isPostTheme() && window.BHPostScene) {" in rail
     assert "window.BHPostLogic.filterMatch('turn', window.BHPostLogic.stateOf(s, window.BHLogic))" in rail and "n = turnRows.length;" in rail
     assert "countHref = d.todo.length ? d.todo[0].href : '/'" in rail and "link(countHref, { class: 'rail-count'" in rail
-    # 판정 E1 나: 걸러보기 네 칸 같은 폭, 보이는 글 「찾는 사람」, 읽는 이름 그대로, 지금 보는 세션은 실선
+    # 판정 E1 나·L5: 걸러보기는 글자 폭 탭을 가로로 밀어 보고(넘칠 때만 오른쪽 끝 흐림), 접기 단추는 밀리는 칸 밖 오른쪽 끝에 고정. 보이는 글 「찾는 사람」, 읽는 이름 그대로, 지금 보는 세션은 실선
     _css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
-    assert "grid-template-columns: repeat(4, minmax(0, 1fr)) var(--s-8)" in _css and '.srow[aria-current="page"] { border-color: var(--btn-edge); border-style: solid;' in _css
+    assert ".po-ftabs-scroll { display: flex;" in _css and "overflow-x: auto;" in _css and ".po-ftabs .fold-btn { flex: none;" in _css and '.srow[aria-current="page"] { border-color: var(--btn-edge); border-style: solid;' in _css
     assert "text: (f.short || f.label) + ' ' + cnt[f.id], attrs: { 'data-pf': f.id, 'aria-label': f.label + ' ' + cnt[f.id] }" in (STATIC / "app.js").read_text(encoding="utf-8")
     assert "railShort = '찾는 사람'" in rail and "text: railShort || railName, 'aria-hidden': 'true'" in rail  # 판정 C2: 좁은 칸 보이는 글만 한 줄로, 읽는 이름은 그대로
     assert rail.index("var n = d.todo.length") < rail.index("if (isPostTheme()")  # Sauce 는 요청 수 그대로
