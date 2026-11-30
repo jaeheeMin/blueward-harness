@@ -142,13 +142,21 @@ MUT_JS = r"""
 (function () {
   if (!window.__bhMut) {
     window.__bhMutN = 0;
+    window.__bhMutLast = [];
     new MutationObserver(function (list) {
       for (var i = 0; i < list.length; i++) {
         var ns = [list[i].addedNodes, list[i].removedNodes], hit = false;
         for (var j = 0; j < ns.length && !hit; j++)
           for (var k = 0; k < ns[j].length; k++)
             if (ns[j][k].nodeType === 1) { hit = true; break; }
-        if (hit) window.__bhMutN++;
+        if (hit) {
+          window.__bhMutN++;
+          // 검사 불능일 때 무엇이 다시 그려졌는지 보이게 마지막 몇 건을 남긴다(#1090)
+          var t = list[i].target, d = function (n) { return n.nodeType === 1 ? n.tagName.toLowerCase() + (n.className && typeof n.className === 'string' ? '.' + n.className.trim().split(/\s+/).slice(0, 2).join('.') : '') : '#' + n.nodeType; };
+          var a = list[i].addedNodes[0], rm = list[i].removedNodes[0];
+          window.__bhMutLast.push(d(t) + (a ? ' +' + d(a) : '') + (rm ? ' -' + d(rm) : ''));
+          if (window.__bhMutLast.length > 5) window.__bhMutLast.shift();
+        }
       }
     }).observe(document.documentElement, {childList: true, subtree: true});
     window.__bhMut = 1;
@@ -156,6 +164,31 @@ MUT_JS = r"""
   return window.__bhMutN;
 })()
 """
+
+# 화면의 정기 갱신(app.js 의 15초 tick 이 홈을 통째로 다시 그린다, PR 상태 1분 재조회 등)을 수집하는 동안만 멈춘다(#1090).
+# 수집 한 번이 느린 러너(Windows CI 에서 시도당 약 37초)에서는 15초 tick 을 매번 맞아 네 번 다 "다시 그려짐" 으로 끝났다.
+# 페이지 스크립트보다 먼저 setInterval 을 감싸 두고(Page.addScriptToEvaluateOnNewDocument), 멈춘 동안에는 그 차례를 건너뛴다
+# (다음 차례에 다시 돈다). setTimeout · requestAnimationFrame · 이벤트는 건드리지 않는다 — 화면이 아직 그려지는 중이면 그 변경이
+# 그대로 잡혀 다시 재야 한다(멈추면 반쯤 그려진 화면을 굳힌 채 재게 된다).
+# CDP 가상 시간(Emulation.setVirtualTimePolicy)은 풀 때 시계가 앞으로 내달려 쓰지 않는다.
+HOLD_JS = r"""
+(function () {
+  if (window.__bhHold) return;
+  var held = false, si = window.setInterval;
+  window.setInterval = function (fn, ms) {
+    if (typeof fn !== 'function') return si.apply(window, arguments);
+    var a = Array.prototype.slice.call(arguments, 2);
+    return si.call(window, function () { if (!held) fn.apply(window, a); }, ms);
+  };
+  window.__bhHold = function (on) { held = !!on; return held; };
+})();
+"""
+
+
+def install_timer_hold(br) -> None:
+    """이후 여는 모든 문서에 HOLD_JS 를 먼저 심는다. 브라우저를 연 직후, 첫 goto 전에 부른다."""
+    br.call("Page.addScriptToEvaluateOnNewDocument", source=HOLD_JS)
+
 
 _MISSING = object()  # CSS.forcePseudoState 성공 응답도 빈 dict 라, 사라진 노드와 구분하려고 따로 둔다
 
@@ -212,7 +245,20 @@ def collect_states(br, attempts: int = 4) -> tuple[dict[str, list[dict]], int]:
     br.evaluate("(function(){var s=document.createElement('style');s.textContent="
                 "'*,*::before,*::after{transition:none!important;animation:none!important}';"
                 "document.head.appendChild(s);})()")
+    # 웹 글꼴(Pretendard)이 늦게 오면 글 폭이 바뀌어도 DOM 변경으로는 안 잡힌다. 다 받을 때까지 기다린다.
+    br.evaluate("document.fonts ? document.fonts.ready.then(function () { return 1; }) : 1")
+    tried = []
+    # 정기 갱신을 멈춘다. HOLD_JS 가 없는 문서(install_timer_hold 전에 연 화면)면 아무것도 안 하고 재시도에 맡긴다.
+    br.evaluate("window.__bhHold && window.__bhHold(true)")
+    try:
+        return _collect_attempts(br, attempts, tried)
+    finally:
+        br.evaluate("window.__bhHold && window.__bhHold(false)")
+
+
+def _collect_attempts(br, attempts: int, tried: list[str]) -> tuple[dict[str, list[dict]], int]:
     for attempt in range(1, attempts + 1):
+        started = time.monotonic()
         c0 = br.evaluate(MUT_JS)
         out = {"base": br.evaluate(COLLECT_JS)}
         missing = 0
@@ -225,11 +271,14 @@ def collect_states(br, attempts: int = 4) -> tuple[dict[str, list[dict]], int]:
                 out[state] = br.evaluate(COLLECT_JS)
             finally:
                 missing += _force(br, nodes, [])
-        if br.evaluate(MUT_JS) == c0 and missing == 0:
+        changed = br.evaluate(MUT_JS) - c0
+        if changed == 0 and missing == 0:
             return out, attempt
+        last = br.evaluate("(window.__bhMutLast || []).join(' | ')")
+        tried.append(f"{attempt}회 변경 {changed} · 사라진 노드 {missing} · {time.monotonic() - started:.1f}s · {last}")
         time.sleep(0.5)
     raise RuntimeError("검사 못 함: 화면이 수집 중에 계속 다시 그려져 올림 · 누름 · 초점 상태를 강제하지 못했다"
-                       f"(시도 {attempts}번)")
+                       f"(시도 {attempts}번: " + " / ".join(tried) + ")")
 
 
 def set_theme(br, mode: str) -> None:

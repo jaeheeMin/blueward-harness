@@ -90,6 +90,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # 아래 python3 가 한글을 stdout·stderr 로 낼 때 OS 기본 인코딩(Windows 는 cp1252) 대신 UTF-8 을 쓰게 한다(#1090).
+          export PYTHONUTF8=1
 
           out="${GITHUB_OUTPUT:-/dev/null}"
           pj="plugins/harness/.claude-plugin/plugin.json"

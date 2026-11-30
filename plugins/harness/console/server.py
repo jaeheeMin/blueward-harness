@@ -2767,6 +2767,9 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = platform_compat.current_os() != "windows"  # Windows 의 SO_REUSEADDR 은 같은 포트를 두 번 열게 한다
+    # 기본 대기열 5 는 브라우저가 페이지의 css·js 24개를 한꺼번에 요청할 때 넘친다. Linux·macOS 는 넘친 접속을
+    # 기다리게 두지만 Windows 는 바로 거절해, 스크립트가 못 불려 화면이 비었다(#1090).
+    request_queue_size = 128
 
 
 def make_server(app: App, port: int | None = None) -> Server:
