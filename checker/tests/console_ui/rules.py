@@ -1353,8 +1353,10 @@ LEFT_RING_SCREENS = {"X-post-insp-ctx"}  # 컨텍스트 92% 세션을 연 화면
 def x_ring_1_left(ms) -> list[Hit]:
     """왼쪽 세션 목록 줄의 기억 고리는 아바타(34×40)를 감싸는 46×52 둥근 네모다(R-RING-1, 2026-11-30 L3·L4).
 
-    16px 고리(.po-ctx-ring)는 없어야 하고, %를 아는 줄마다 고리가 정확히 하나여야 한다. 퍼센트를 모르는 줄은 고리가 없다.
-    문턱 색(80% 넘음 --c-warning-line, 90% 이상 --c-danger-line)과 바탕(--track)을 토큰 값과 견준다.
+    줄에는 숫자(.po-ctx)를 두지 않고, %를 아는 줄마다 고리가 정확히 하나여야 한다.
+    %를 아는 줄의 아바타 칸 설명은 「기억 N% · …」 로 시작하고, 토큰만 아는 줄은 고리 없이 이름 「기억 12만」 과
+    「창 크기를 몰라서」 설명을, 모르는 줄은 이름·설명이 없어야 한다. 문턱 색(80% 넘음 --c-warning-line,
+    90% 이상 --c-danger-line)과 바탕(--track)을 토큰 값과 견준다.
     """
     out = []
     for theme, width, screen, m in ms:
@@ -1369,15 +1371,28 @@ def x_ring_1_left(ms) -> list[Hit]:
         track_tok = "--c-neutral-hover" if theme == "post-dark" else "--c-neutral-active"
         for it in ll.get("items") or []:
             bad = []
+            aria = it.get("aria") or ""
+            title = it.get("title") or ""
             pct_m = re.match(r"^(\d{1,3})%$", it.get("pct") or "")
             pct = int(pct_m.group(1)) if pct_m else None
-            if ll.get("ctxRings"):
-                bad.append(f"옛 16px 고리 {ll['ctxRings']}개")
-            if it.get("memHasRing"):
-                bad.append("줄 끝 숫자에 16px 고리")
+            if ll.get("ctx") or it.get("ctx"):
+                bad.append("줄 끝 숫자(.po-ctx)")
             if pct is None:
+                tok_m = re.match(r"^기억 (\d+만|<1만)$", aria)
                 if it.get("svg"):
-                    bad.append(f"퍼센트를 모르는 줄({it.get('pct') or '빈 글'})에 고리")
+                    bad.append(f"퍼센트를 모르는 줄({aria or '이름 없음'})에 고리")
+                if tok_m:
+                    if it.get("role") != "img":
+                        bad.append(f"토큰만 아는 줄 role '{it.get('role') or '없음'}' (img)")
+                    if "창 크기를 몰라서" not in title:
+                        bad.append(f"토큰만 아는 줄 설명 '{title or '없음'}' (창 크기를 몰라서 …)")
+                else:
+                    if aria:
+                        bad.append(f"퍼센트를 모르는 줄에 이름 '{aria}'")
+                    if title:
+                        bad.append(f"퍼센트를 모르는 줄에 설명 '{title}'")
+                for x in bad:
+                    out.append(Hit(theme, width, screen, "R-RING-1", ".po-avw", x, f"아바타 '{aria or '이름 없음'}': {x}"))
                 continue
             svg = it.get("svg")
             if not svg:
@@ -1399,8 +1414,10 @@ def x_ring_1_left(ms) -> list[Hit]:
             got_level = "hot" if "hot" in (it.get("cls") or "").split() else ("warn" if "warn" in (it.get("cls") or "").split() else "")
             if got_level != want_level:
                 bad.append(f"문턱 class '{got_level or '없음'}' ({pct}% -> {want_level or '없음'})")
-            if it.get("aria") != "기억 " + it.get("pct", ""):
-                bad.append(f"이름 '{it.get('aria') or '없음'}' (기억 {it.get('pct')})")
+            if aria != "기억 " + it.get("pct", ""):
+                bad.append(f"이름 '{aria or '없음'}' (기억 {it.get('pct')})")
+            if not title.startswith("기억 " + it.get("pct", "") + " · "):
+                bad.append(f"설명 '{title or '없음'}' (기억 {it.get('pct')} · 세션 이름)")
             if abs(it.get("avW", 0) - 34) > 0.6 or abs(it.get("avH", 0) - 40) > 0.6:
                 bad.append(f"아바타 {it.get('avW', 0):g}x{it.get('avH', 0):g} (34x40)")
             arc_tok = RING_LEVELS[want_level][0]

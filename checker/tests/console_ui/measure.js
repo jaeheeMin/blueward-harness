@@ -833,19 +833,21 @@ function visual() {
     var ir = i.getBoundingClientRect(), dr = d.getBoundingClientRect();
     out.plIcon.push({ sel: sel(c), slim: c.classList.contains('slim'), off: r1((ir.top + ir.height / 2) - (dr.top + dr.height / 2)) });
   });
-  // 왼쪽 세션 목록(R-RING-1, 2026-11-30 L3·L4): 아바타를 감싸는 46×52 둥근 네모 고리. 옛 16px 고리(.po-ctx-ring)는 없어야 한다
+  // 왼쪽 세션 목록(R-RING-1, 2026-11-30 L3·L4): 아바타를 감싸는 46×52 둥근 네모 고리. 줄 끝 숫자(.po-ctx)는 없어야 한다
   var sl = document.querySelector('.po-slist .nav-list');
   out.leftList = sl && vis(sl) ? {
     rows: sl.querySelectorAll('.srow').length,
     rings: sl.querySelectorAll('.po-avw svg.po-avring').length,
-    ctxRings: sl.querySelectorAll('.po-ctx-ring').length,
+    ctx: sl.querySelectorAll('.po-ctx').length,
     items: Array.prototype.map.call(sl.querySelectorAll('.srow.po-si'), function (row) {
-      var wrap = row.querySelector('.po-avw'), av = wrap && wrap.querySelector(':scope > .po-av'), mem = row.querySelector('.po-ctx'), num = mem && mem.querySelector('.po-ctx-n');
+      var wrap = row.querySelector('.po-avw'), av = wrap && wrap.querySelector(':scope > .po-av'), aria = wrap ? (wrap.getAttribute('aria-label') || '') : '';
+      var pm = /^기억 (\d{1,3})%$/.exec(aria);
       var svg = wrap && wrap.querySelector('svg.po-avring'), tr = svg && svg.querySelector('.po-avring-tr'), ar = svg && svg.querySelector('.po-avring-ar');
       var wr = wrap ? wrap.getBoundingClientRect() : null, ar2 = av ? av.getBoundingClientRect() : null, sr = svg ? svg.getBoundingClientRect() : null;
       return {
-        aria: wrap ? (wrap.getAttribute('aria-label') || '') : '', cls: wrap ? (typeof wrap.className === 'string' ? wrap.className : '') : '',
-        pct: num ? txtOf(num) : (mem ? txtOf(mem) : ''), memHasRing: !!(mem && mem.querySelector('svg')),
+        aria: aria, title: wrap ? (wrap.getAttribute('title') || '') : '', role: wrap ? (wrap.getAttribute('role') || '') : '',
+        cls: wrap ? (typeof wrap.className === 'string' ? wrap.className : '') : '',
+        pct: pm ? pm[1] + '%' : '', ctx: !!(row.querySelector('.po-ctx')),
         wrapW: wr ? r1(wr.width) : 0, wrapH: wr ? r1(wr.height) : 0, avW: ar2 ? r1(ar2.width) : 0, avH: ar2 ? r1(ar2.height) : 0,
         svg: svg ? { w: r1(sr.width), h: r1(sr.height), rx: svg.querySelector('.po-avring-tr') ? svg.querySelector('.po-avring-tr').getAttribute('rx') : '',
           sw: tr ? r1(parseFloat(getComputedStyle(tr).strokeWidth) || 0) : 0, pathLen: ar ? ar.getAttribute('pathLength') : null,

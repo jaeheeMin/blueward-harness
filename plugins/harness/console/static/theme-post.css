@@ -617,21 +617,20 @@
 :root[data-theme="post"] .po-si .bar i.d { background: var(--done-fill); }
 :root[data-theme="post"] .po-si .po-sbar { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
 :root[data-theme="post"] .po-si .po-sbar > .bar { flex: 1 1 auto; min-width: 0; }
-:root[data-theme="post"] .po-si .po-sbar > .po-ctx { flex: none; margin-left: auto; }
 :root[data-theme="post"] .po-slist .snew { border-color: var(--bd); }
 
 :root[data-theme="post"] .po-sess { max-width: var(--w-wide); margin: 0; }
 :root[data-theme="post"] .po-sgrid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--s-5); align-items: start; }
 :root[data-theme="post"] .po-sgrid > * { min-width: 0; }
 /* S2: 판 안쪽 여백 20px 24px 하나, 덩어리 사이 gap 16 하나. 영역마다 붙던 위·아래·좌우 padding 을 걷는다 */
-:root[data-theme="post"] .po-stream { gap: var(--s-4); padding: var(--s-5) var(--s-6); border-radius: var(--rc); background: var(--paper); }
+:root[data-theme="post"] .po-stream { --st-y: var(--s-5); --st-x: var(--s-6); gap: var(--s-4); padding: var(--st-y) var(--st-x); border-radius: var(--rc); background: var(--paper); }
 :root[data-theme="post"] .po-stream > .msgs, :root[data-theme="post"] .po-stream > .acts,
 :root[data-theme="post"] .po-stream > [data-r="folder"], :root[data-theme="post"] .po-stream > [data-r="subs"],
 :root[data-theme="post"] .po-stream > [data-r="notices"], :root[data-theme="post"] .po-stream > [data-r="memtop"] { padding: 0; }
 :root[data-theme="post"] .po-stream > [data-r]:empty { display: none; }  /* 빈 칸이 격자 간격을 한 번 더 먹지 않게 */
 :root[data-theme="post"] .po-stream [data-r="notices"] .banner, :root[data-theme="post"] .po-stream [data-r="memtop"] .banner { margin: 0; }
 :root[data-theme="post"] .po-stream [data-r="notices"] .banner + .banner { margin-top: var(--s-4); }
-:root[data-theme="post"] .po-stream > .followbox { margin: 0; padding: 0; border-top: var(--line-w) solid var(--line); border-radius: 0; background: var(--paper); }
+:root[data-theme="post"] .po-stream > .followbox { margin: 0 calc(-1 * var(--st-x)) calc(-1 * var(--st-y)); padding: var(--s-4) var(--st-x); border-top: var(--line-w) solid var(--line); border-radius: 0 0 var(--rc) var(--rc); background: var(--paper); }
 :root[data-theme="post"] .po-stream .comp { border: var(--line-w) solid var(--bd); border-radius: var(--r-md); background: var(--field); }
 /* 표시 약속 범례(S1): 대화 판 안 한 줄. 아이콘 16px + 이름 12/600 --text + 풀이 12 --muted, 항목 사이 16px, 넘치면 줄바꿈 */
 :root[data-theme="post"] .po-stream [data-r="legend"]:empty { display: none; }  /* 막힘 · 확인 못 함이 없으면 빈 칸이 .msgs gap 16 을 한 번 더 만든다 */
@@ -640,7 +639,7 @@
 :root[data-theme="post"] .po-marks b { font-weight: var(--t-label-weight); color: var(--text); }
 :root[data-theme="post"] .po-marks .po-st { width: 16px; height: 16px; }
 :root[data-theme="post"] .po-marks .po-st > svg { width: 16px; height: 16px; }
-:root[data-theme="post"] .po-sh { display: flex; align-items: flex-start; gap: var(--s-5); padding: 0; border-bottom: var(--line-w) solid var(--line); }
+:root[data-theme="post"] .po-sh { display: flex; align-items: flex-start; gap: var(--s-5); margin: calc(-1 * var(--st-y)) calc(-1 * var(--st-x)) calc(var(--s-5) - var(--s-4)); padding: var(--s-6) var(--st-x) var(--s-5); border-bottom: var(--line-w) solid var(--line); }
 :root[data-theme="post"] .po-sh-main { flex: 1 1 0; min-width: 0; display: grid; gap: var(--s-4); }
 :root[data-theme="post"] .po-sh .titlecol { min-width: 0; }
 :root[data-theme="post"] .po-sh [data-r="stages"]:not(:empty) { margin-top: var(--s-3); }
@@ -704,6 +703,12 @@
 :root[data-theme="post"] .po-ipanel .sess-side { max-width: none; flex: none; }
 :root[data-theme="post"] .po-ipanel .sess-side[hidden] { display: none; }
 :root[data-theme="post"] .po-ipanel .sess-side .docs-list { background: var(--surface); }
+/* 산출물 탭 문서 줄도 산출물 화면 줄과 같은 모양(모서리 · 안쪽 여백 · 이름/정보 두 줄). 고른 줄 남색 채움은 공용 선택 표시 그대로 */
+:root[data-theme="post"] .po-ipanel .sess-side .docs-list .drow { width: 100%; margin: 0; padding: var(--s-2) var(--s-3); border: 0; border-radius: var(--r-md); }
+:root[data-theme="post"] .po-ipanel .sess-side .docs-list .drow .dn { display: flex; flex-direction: column; min-width: 0; }
+:root[data-theme="post"] .po-ipanel .sess-side .docs-list .drow .dl { min-width: 0; }
+:root[data-theme="post"] .po-ipanel .sess-side .docs-list .drow .dn small { display: block; min-width: 0; overflow-wrap: anywhere; }
+:root[data-theme="post"] .po-ipanel .sess-side .docs-list .drow .chip2 { flex: none; margin-left: auto; }
 :root[data-theme="post"] .po-ipanel [data-r="files"] section { margin-top: var(--s-3); }
 :root[data-theme="post"] .po-ipanel > [data-r]:empty { display: none; }  /* 빈 칸(바뀐 파일 없음 등)이 격자 간격을 한 번 더 먹어 기술 탭 첫 칸만 제목에서 24 떨어졌다 */
 :root[data-theme="post"] .po-ipanel > .po-ih + * > :first-child { margin-top: 0 !important; }  /* 탭 제목 바로 아래 첫 칸은 다른 탭처럼 격자 간격(12)만(바뀐 파일 칸의 위 여백이 더해지지 않게) */
@@ -803,14 +808,13 @@
   :root[data-theme="post"] #app > .shell > .side { padding-top: var(--s-4); }
   :root[data-theme="post"] .po-sgrid, :root[data-theme="post"] .po-rgrid { grid-template-columns: minmax(0, 1fr); }
   :root[data-theme="post"] .po-insp, :root[data-theme="post"] .po-rside { position: static; max-height: none; overflow: visible; }
-  :root[data-theme="post"] .po-sh { gap: var(--s-3); padding: var(--s-4); }
+  :root[data-theme="post"] .po-stream { --st-y: var(--s-4); --st-x: var(--s-4); }
+  :root[data-theme="post"] .po-sh { gap: var(--s-3); margin-bottom: 0; padding: var(--s-4); }
   :root[data-theme="post"] .po-here { width: 112px; }
   :root[data-theme="post"] .po-here .po-av.lg { width: 64px; height: 76px; border-radius: var(--r-lg) var(--r-lg) var(--r-md) var(--r-md); }
   :root[data-theme="post"] .po-here .po-av.lg img { width: 68px; }
   :root[data-theme="post"] .po-here .po-av.lg.is-kid img { width: 94px; top: calc(-1 * calc(var(--s-8) + var(--s-1))); }
-  :root[data-theme="post"] .po-stream > .msgs { padding: var(--s-4); }
   :root[data-theme="post"] .po-stream > .followbox { padding: var(--s-3) var(--s-4) var(--s-4); }
-  :root[data-theme="post"] .po-stream > [data-r="notices"], :root[data-theme="post"] .po-stream > [data-r="memtop"], :root[data-theme="post"] .po-stream > [data-r="folder"], :root[data-theme="post"] .po-stream > [data-r="subs"], :root[data-theme="post"] .po-stream > .acts { padding-left: var(--s-4); padding-right: var(--s-4); }
   :root[data-theme="post"] .po-focus { padding: var(--s-5) var(--s-4); }
   :root[data-theme="post"] .po-seal { right: var(--s-3); top: var(--s-3); }
   :root[data-theme="post"] .po-info { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: var(--s-2) var(--s-4); }  /* 안내판 옆 좁은 칸에서도 두 열 */

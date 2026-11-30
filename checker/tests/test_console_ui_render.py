@@ -1831,17 +1831,22 @@ def test_ring_1_left_session_list_avatar_ring():
     TOK = {"--c-primary-fill": "#24304A", "--c-warning-line": "#9C7220", "--c-danger-line": "#B4513F",
            "--c-neutral-active": "#DDD2BE", "--c-neutral-hover": "#2D364B"}
 
-    def item(pct, cls="", svg=True, arc="--c-primary-fill", dash=None, rx="13", w=46, h=52, sw=3, cap="round", pl="100"):
+    def item(pct, cls="", svg=True, arc="--c-primary-fill", dash=None, rx="13", w=46, h=52, sw=3, cap="round", pl="100", title=None, role="img", aria=None):
         s = None
         if svg:
             n = int(pct[:-1]) if re.match(r"^\d+%$", pct) else 0
             s = {"w": w, "h": h, "rx": rx, "sw": sw, "pathLen": pl, "cap": cap,
                  "dash": dash if dash is not None else (f"{n} 100" if n > 0 else None),
                  "track": TOK["--c-neutral-active"] if re.match(r"^\d+%$", pct) else "", "arc": TOK[arc]}
-        return {"aria": "기억 " + pct if re.match(r"^\d+%$", pct) else "", "cls": cls, "pct": pct, "memHasRing": False, "avW": 34, "avH": 40, "svg": s}
+        return {"aria": aria if aria is not None else ("기억 " + pct if re.match(r"^\d+%$", pct) else ""),
+                "title": title if title is not None else ("기억 " + pct + " · 세션" if re.match(r"^\d+%$", pct) else ""),
+                "role": role, "cls": cls, "pct": pct, "ctx": False, "avW": 34, "avH": 40, "svg": s}
 
-    def ms(items, theme="post-light", width=1440, screen="X-post-insp-ctx"):
-        ll = {"rows": len(items), "rings": sum(1 for i in items if i["svg"]), "ctxRings": 0, "items": items}
+    def token(aria="기억 12만", title="창 크기를 몰라서 %는 확인 못 함 · 12만 토큰 사용", role="img"):
+        return {"aria": aria, "title": title, "role": role, "cls": "", "pct": "", "ctx": False, "avW": 34, "avH": 40, "svg": None}
+
+    def ms(items, theme="post-light", width=1440, screen="X-post-insp-ctx", ctx=0):
+        ll = {"rows": len(items), "rings": sum(1 for i in items if i["svg"]), "ctx": ctx, "items": items}
         return [(theme, width, screen, _m(visual={"leftList": ll, "tokens": TOK}))]
 
     assert rules.x_ring_1_left(ms([item("31%")])) == []
@@ -1854,9 +1859,15 @@ def test_ring_1_left_session_list_avatar_ring():
     assert rules.x_ring_1_left(ms([item("31%", w=16, h=16, sw=2.5, rx="7", pl=None)]))  # 옛 16px 고리
     assert rules.x_ring_1_left(ms([item("31%", dash="12 100")]))  # 찬 만큼이 퍼센트와 다름
     assert rules.x_ring_1_left(ms([item("31%", rx="13")], theme="post-dark"))  # 어둡게 바탕 고리는 --c-neutral-hover
-    # 토큰 수만 아는 줄·퍼센트를 모르는 줄은 고리 없음
-    assert rules.x_ring_1_left(ms([{"pct": "기억 12만", "svg": None, "memHasRing": False, "cls": "", "aria": "", "avW": 34, "avH": 40}])) == []
-    assert rules.x_ring_1_left(ms([{"pct": "?", "svg": None, "memHasRing": False, "cls": "", "aria": "", "avW": 34, "avH": 40}])) == []
+    assert rules.x_ring_1_left(ms([item("31%", title="기억 31%")]))  # 설명이 「기억 N% · 」 로 시작하지 않음
+    assert rules.x_ring_1_left(ms([item("31%")], ctx=1))  # 줄 끝 숫자(.po-ctx)가 남음
+    # 토큰 수만 아는 줄은 고리 없이 이름 「기억 12만」 과 「창 크기를 몰라서」 설명, 모르는 줄은 이름·설명 없음
+    assert rules.x_ring_1_left(ms([token()])) == []
+    assert rules.x_ring_1_left(ms([token(title="기억 12만")]))  # 설명에 창 크기 문구 없음
+    assert rules.x_ring_1_left(ms([token(role="")]))  # role img 아님
+    assert rules.x_ring_1_left(ms([{"aria": "", "title": "", "role": "", "cls": "", "pct": "", "ctx": False, "avW": 34, "avH": 40, "svg": None}])) == []
+    assert rules.x_ring_1_left(ms([{"aria": "기억 31%", "title": "기억 31% · 세션", "role": "img", "cls": "", "pct": "", "ctx": False, "avW": 34, "avH": 40, "svg": None}]))  # 이름만 있고 고리 없음
+    assert rules.x_ring_1_left(ms([{"aria": "", "title": "기억 93% · 세션", "role": "", "cls": "", "pct": "", "ctx": False, "avW": 34, "avH": 40, "svg": None}]))  # 모르는 줄에 설명
     assert rules.x_ring_1_left([("post-light", 1440, "X-post-insp-ctx", _m(visual={"leftList": None}))])  # 넓은 화면에서 목록을 못 재면 통과하지 않는다
     assert rules.x_ring_1_left([("post-light", 768, "X-post-insp-ctx", _m(visual={"leftList": None}))]) == []
     assert rules.x_ring_1_left(ms([item("31%")], screen="G-11")) == []

@@ -170,12 +170,13 @@ def test_L2_chip_max_width_removed_and_truncated_tooltip(demo):
 def _left_ring(br):
     return _js(br, _rect(None) + """
       var rows=[].map.call(document.querySelectorAll('.po-slist .srow.po-si'),function(row){
-        var w=row.querySelector('.po-avw'), s=w&&w.querySelector('svg.po-avring'), tr=s&&s.querySelector('.po-avring-tr'), ar=s&&s.querySelector('.po-avring-ar'), av=w&&w.querySelector(':scope > .po-av'), mem=row.querySelector('.po-ctx'), num=mem&&mem.querySelector('.po-ctx-n');
+        var w=row.querySelector('.po-avw'), s=w&&w.querySelector('svg.po-avring'), tr=s&&s.querySelector('.po-avring-tr'), ar=s&&s.querySelector('.po-avring-ar'), av=w&&w.querySelector(':scope > .po-av'), ctx=row.querySelector('.po-ctx');
         return {title:(row.querySelector('.n')||{}).textContent, cls:w?w.className:null, aria:w?w.getAttribute('aria-label'):null,
+          wrapTitle:w?w.getAttribute('title'):null, role:w?w.getAttribute('role'):null, ctx:!!ctx,
           ring:s?{w:r(s).w,h:r(s).h,sw:parseFloat(getComputedStyle(tr).strokeWidth),rx:tr.getAttribute('rx'),cap:getComputedStyle(ar).strokeLinecap,pl:ar.getAttribute('pathLength'),dash:ar.getAttribute('stroke-dasharray'),track:getComputedStyle(tr).stroke,arc:getComputedStyle(ar).stroke}:null,
-          av:av?r(av):null, mem:num?num.textContent:(mem?mem.textContent:null), memRing:!!(mem&&mem.querySelector('svg'))};
+          av:av?r(av):null};
       });
-      return {rows:rows, ctxRings:document.querySelectorAll('.po-slist .po-ctx-ring').length};
+      return {rows:rows, ctx:document.querySelectorAll('.po-slist .po-ctx').length};
     """)
 
 
@@ -183,12 +184,13 @@ def test_L3_L4_left_list_avatar_ring(demo):
     br = demo["br"]
     _open(demo, "/s/d2", width=1440, side="0", mode="light")
     out = _left_ring(br)
-    assert out["ctxRings"] == 0
-    rows = {r["title"]: r for r in out["rows"]}
+    assert out["ctx"] == 0  # 목록 줄에는 사용량 숫자가 없다(2026-11-30 사용자 결정)
+    assert all(r["ctx"] is False for r in out["rows"])
     by_pct = {}
     for r in out["rows"]:
-        if r["mem"] and re.fullmatch(r"\d{1,3}%", r["mem"]):
-            by_pct[int(r["mem"][:-1])] = r
+        m = re.fullmatch(r"기억 (\d{1,3})%", r["aria"] or "")
+        if m:
+            by_pct[int(m.group(1))] = r
     assert {31, 85, 93} <= set(by_pct), f"퍼센트를 아는 줄을 못 찾음: {sorted(by_pct)}"
     for pct, level, arc in ((31, "", "rgb(36, 48, 74)"), (85, "warn", "rgb(156, 114, 32)"), (93, "hot", "rgb(180, 81, 63)")):
         r = by_pct[pct]
@@ -198,24 +200,29 @@ def test_L3_L4_left_list_avatar_ring(demo):
         assert r["ring"]["track"] == "rgb(221, 210, 190)"  # --c-neutral-active(--track)
         assert r["ring"]["arc"] == arc
         assert r["aria"] == f"기억 {pct}%"
+        assert (r["wrapTitle"] or "").startswith(f"기억 {pct}% · ")  # 마우스를 올리면 사용량이 뜬다
         cls = (r["cls"] or "").split()
         if level:
             assert level in cls
         else:
             assert "warn" not in cls and "hot" not in cls
         assert r["av"]["w"] == 34 and r["av"]["h"] == 40
-        assert r["memRing"] is False  # 줄 끝 숫자에 16px 고리는 없다
-    # 퍼센트를 모르는 줄: 토큰 수만 알면 「기억 12만」, 완전히 모르면 없다. 둘 다 고리 없음
-    for title, r in rows.items():
-        if not (r["mem"] and re.fullmatch(r"\d{1,3}%", r["mem"])):
-            assert r["ring"] is None, title
-            if r["mem"]:
-                assert re.fullmatch(r"기억 (\d+만|<1만)", r["mem"]), r["mem"]
+    # 토큰 수만 아는 줄: 고리 없이 이름 「기억 12만」, 설명에 「창 크기를 몰라서」. 완전히 모르는 줄은 이름·설명·고리 없음
+    tokens = [r for r in out["rows"] if re.fullmatch(r"기억 (\d+만|<1만)", r["aria"] or "")]
+    assert tokens, "토큰 수만 아는 줄을 못 찾음"
+    for r in tokens:
+        assert r["ring"] is None, r["aria"]
+        assert r["role"] == "img" and "창 크기를 몰라서" in (r["wrapTitle"] or "")
+    known = {id(r) for r in list(by_pct.values()) + tokens}
+    for r in out["rows"]:
+        if id(r) in known:
+            continue
+        assert not r["aria"] and not r["wrapTitle"] and r["ring"] is None, r["title"]
 
     # 어둡게: 바탕 고리는 --c-neutral-hover, 90% 이상 찬 고리는 --c-danger-line(어둡게)
     _open(demo, "/s/d2", width=1440, side="0", mode="dark")
     dark = _left_ring(br)
-    d93 = [r for r in dark["rows"] if r["mem"] == "93%"][0]
+    d93 = [r for r in dark["rows"] if r["aria"] == "기억 93%"][0]
     assert d93["ring"]["track"] == "rgb(45, 54, 75)"  # --c-neutral-hover(어둡게 --track)
     assert d93["ring"]["arc"] == "rgb(196, 112, 95)"  # --c-danger-line(어둡게)
 
@@ -304,7 +311,7 @@ def test_S2_board_clump_gap_is_16(demo):
       var clumps=[];
       function push(c){var s=getComputedStyle(c),b=c.getBoundingClientRect();if(s.display==='none'||b.height<=0)return;clumps.push(b);}
       function msgsKids(m){[].forEach.call(m.children,function(c){if(getComputedStyle(c).display==='contents'){[].forEach.call(c.children,push);}else push(c);});}
-      [].forEach.call(document.querySelectorAll('.po-stream > *'),function(c){if(c.classList.contains('msgs'))msgsKids(c);else push(c);});
+      [].forEach.call(document.querySelectorAll('.po-stream > *'),function(c){if(c.classList.contains('msgs'))msgsKids(c);else if(!c.classList.contains('po-sh'))push(c);});  // 머리와 첫 덩어리 사이 20 은 S6 이 잰다
       clumps.sort(function(a,b){return a.top-b.top;});
       var gaps=[];for(var i=1;i<clumps.length;i++){if(clumps[i].top>=clumps[i-1].bottom-0.5)gaps.push(Math.round(clumps[i].top-clumps[i-1].bottom));}
       var stream=document.querySelector('.po-stream'), msgs=document.querySelector('.po-stream .msgs');
@@ -320,8 +327,9 @@ def test_S2_board_clump_gap_is_16(demo):
     assert out["n"] >= 4
     for g in out["gaps"]:
         assert abs(g - 16) <= 1, out["gaps"]
-    for k in ("actsPad", "followPad", "folderPad", "noticesPad"):
+    for k in ("actsPad", "folderPad", "noticesPad"):
         assert out[k] and out[k].split()[0] == "0px", (k, out[k])  # 영역별 위·아래 padding 을 걷었다
+    assert out["followPad"] == "16px 16px", out["followPad"]  # 입력칸 칸은 구분선 위아래 16
 
 
 # ---------------------------------------------------------------- S3
@@ -385,6 +393,61 @@ def test_S5_tools_are_two_equal_columns(demo):
     assert out["tools"][-1]["l"] == out["tools"][0]["l"]  # 마지막(홀수 번째)은 왼쪽 칸
 
 
+# ---------------------------------------------------------------- S6 대화 판 구분선
+def _stream_divider(br):
+    return _js(br, _rect(None) + """
+      var st=document.querySelector('.po-stream'); if(!st)return {none:true};
+      var sh=st.querySelector('.po-sh'), fb=st.querySelector('.followbox'), comp=fb&&fb.querySelector('.comp');
+      var nx=sh&&sh.nextElementSibling; while(nx&&getComputedStyle(nx).display==='none')nx=nx.nextElementSibling;
+      return {st:r(st), sh:sh?r(sh):null, fb:fb?r(fb):null, comp:comp?r(comp):null,
+        gapAfter:sh&&nx?Math.round(nx.getBoundingClientRect().top-sh.getBoundingClientRect().bottom):null,
+        compBelow:comp?Math.round(comp.getBoundingClientRect().top-fb.getBoundingClientRect().top):null};
+    """)
+
+
+def test_S6_board_dividers_span_card_width(demo):
+    br = demo["br"]
+    for path in ("/s/d1", "/s/d4"):
+        _open(demo, path, width=1440, side="0")
+        out = _stream_divider(br)
+        assert not out.get("none"), path
+        assert abs(out["sh"]["l"] - out["st"]["l"]) <= 1 and abs(out["st"]["r"] - out["sh"]["r"]) <= 1, (path, out)  # 머리 구분선이 카드 폭 끝까지
+        assert abs(out["fb"]["l"] - out["st"]["l"]) <= 1 and abs(out["st"]["r"] - out["fb"]["r"]) <= 1, (path, out)  # 입력칸 구분선도 끝까지
+        assert abs(out["gapAfter"] - 20) <= 1, (path, out)  # 머리 선 아래 첫 덩어리까지 20
+        assert abs(out["compBelow"] - 16) <= 1, (path, out)  # 입력칸은 구분선 아래 16(테두리 1 포함 17)
+    _open(demo, "/s/d4", width=760, side="0")
+    narrow = _stream_divider(br)
+    assert abs(narrow["sh"]["l"] - narrow["st"]["l"]) <= 1 and abs(narrow["st"]["r"] - narrow["sh"]["r"]) <= 1, narrow
+    assert abs(narrow["fb"]["l"] - narrow["st"]["l"]) <= 1 and abs(narrow["st"]["r"] - narrow["fb"]["r"]) <= 1, narrow
+    assert abs(narrow["gapAfter"] - 16) <= 1, narrow  # 좁은 화면 머리 선 아래 16
+
+
+# ---------------------------------------------------------------- S7 오른쪽 탭 문서 줄
+def test_S7_side_docs_row_matches_docs_page(demo):
+    br = demo["br"]
+    _open(demo, "/s/d1", width=1440, side="0")
+    out = _js(br, _rect(None) + """
+      var list=document.querySelector('.po-ipanel .sess-side .docs-list'); if(!list)return {none:true};
+      var rows=[].filter.call(list.querySelectorAll('.drow'),function(x){return x.getAttribute('aria-pressed')==='true';});
+      var row=rows[0]; if(!row)return {pressed:0};
+      var s=getComputedStyle(row), ls=getComputedStyle(list);
+      var b=row.querySelector('.dn b'), sm=row.querySelector('.dn small'), chip=row.querySelector('.chip2');
+      return {pressed:rows.length, st:getComputedStyle(document.documentElement).getPropertyValue('--r-md').trim(),
+        rad:s.borderTopLeftRadius, pad:s.padding, r:r(row), list:r(list), listPadL:parseFloat(ls.paddingLeft), listPadR:parseFloat(ls.paddingRight),
+        b:b?r(b):null, sm:sm?r(sm):null, smOver:sm?sm.scrollWidth>sm.clientWidth+1:null, smWrap:sm?getComputedStyle(sm).overflowWrap:null,
+        chip:chip?r(chip):null, color:s.color, smColor:sm?getComputedStyle(sm).color:null};
+    """)
+    assert not out.get("none") and out.get("pressed"), out
+    assert out["rad"] == out["st"] == "10px"  # 모서리 = --r-md
+    assert out["pad"] == "8px 12px"  # 산출물 화면 줄과 같은 안쪽 여백
+    assert abs(out["r"]["l"] - (out["list"]["l"] + out["listPadL"])) <= 1, out
+    assert abs(out["r"]["r"] - (out["list"]["r"] - out["listPadR"])) <= 1, out
+    assert out["sm"] and out["b"] and out["sm"]["t"] >= out["b"]["b"] - 1, out  # 정보는 파일 이름 아래
+    assert out["smOver"] is False or out["smWrap"] in ("anywhere", "break-word"), out  # 잘리지 않거나 줄바꿈 허용
+    assert out["smColor"] == out["color"], out  # 고른 줄 남색 위에서도 읽힌다
+    assert out["chip"] and abs(out["chip"]["r"] - (out["r"]["r"] - 12)) <= 1, out  # 칩은 줄 오른쪽 끝
+
+
 # ---------------------------------------------------------------- A1·A2
 def _docs(demo):
     br = demo["br"]
@@ -440,15 +503,16 @@ def test_A3_one_line_input_is_48(demo):
 
 
 # ---------------------------------------------------------------- 판정 함수 단위 시험(브라우저 없이)
-def test_left_ring_rule_flags_old_16px_ring():
+def test_left_ring_rule_flags_number_left_on_row():
     from checker.tests.console_ui import rules
 
     tok = {"--c-primary-fill": "#24304A", "--c-warning-line": "#9C7220", "--c-danger-line": "#B4513F", "--c-neutral-active": "#DDD2BE"}
-    item = {"pct": "31%", "cls": "", "aria": "기억 31%", "avW": 34, "avH": 40, "memHasRing": False,
+    item = {"pct": "31%", "cls": "", "aria": "기억 31%", "title": "기억 31% · 세션", "role": "img", "ctx": False,
+            "avW": 34, "avH": 40,
             "svg": {"w": 46, "h": 52, "rx": "13", "sw": 3, "pathLen": "100", "cap": "round", "dash": "31 100", "track": "#DDD2BE", "arc": "#24304A"}}
-    m = {"visual": {"leftList": {"rows": 1, "rings": 1, "ctxRings": 1, "items": [item]}, "tokens": tok}}
+    m = {"visual": {"leftList": {"rows": 1, "rings": 1, "ctx": 1, "items": [item]}, "tokens": tok}}
     hits = rules.x_ring_1_left([("post-light", 1440, "X-post-insp-ctx", m)])
-    assert hits and any("16px" in h.value for h in hits)
+    assert hits and any(".po-ctx" in h.value for h in hits)
 
 
 # ---------------------------------------------------------------- 검토 지적 반영(S1·L2·L1)

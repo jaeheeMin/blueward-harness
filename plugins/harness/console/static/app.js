@@ -1576,19 +1576,17 @@
     return window.BHPostScene && window.BHPostScene.ctx ? window.BHPostScene.ctx(m) : null;  // 실화면은 theme-post.js 가 먼저 실린다. 가짜 DOM 스모크처럼 안 실린 판에서는 그리지 않는다
   }
   /* 왼쪽 세션 목록 줄의 기억 표시(L3·L4): 16px 고리 대신 아바타(34×40)를 감싸는 46×52 둥근 네모 고리. 경로·값은 drafts/list-ring.html 의 ring() 그대로.
-     퍼센트를 모르면 고리 없음. 줄 끝 숫자는 글자만(「93%」, 토큰 수만 알면 「기억 12만」). */
-  function listMemText(m) {
-    if (!m || (m.kind !== 'pct' && m.kind !== 'tokens')) return null;
-    var text = m.kind === 'tokens' ? '기억 ' + (m.tokens >= 10000 ? Math.round(m.tokens / 10000) + '만' : '<1만') : m.pct + '%';
-    var el = h('span', { class: 'po-ctx' + (m.level ? ' ' + m.level : ''), role: 'img', 'aria-label': '기억 ' + text, title: m.title }, h('span', { class: 'po-ctx-n', text: text }));
-    return el;
-  }
+     줄에는 숫자를 두지 않고 마우스를 올리면 사용량이 뜬다(2026-11-30 사용자 결정). 퍼센트를 모르면 고리 없음. */
   function listAvatar(s, state) {
     var m = window.BHLogic.memoryOf(s), PS = window.BHPostScene;
     var av = PS.avatar(s.id, state, { name: sessionTitle(s) });
+    if (m.kind === 'tokens') {
+      var tokens = m.tokens >= 10000 ? Math.round(m.tokens / 10000) + '만' : '<1만';
+      return h('span', { class: 'po-avw', role: 'img', 'aria-label': '기억 ' + tokens, title: m.title }, av);
+    }
     if (m.kind !== 'pct') return h('span', { class: 'po-avw' }, av);
     var pct = Math.max(0, Math.min(100, m.pct));
-    var wrap = h('span', { class: 'po-avw' + (m.level ? ' ' + m.level : ''), role: 'img', 'aria-label': '기억 ' + pct + '%', title: m.title });
+    var wrap = h('span', { class: 'po-avw' + (m.level ? ' ' + m.level : ''), role: 'img', 'aria-label': '기억 ' + pct + '%', title: '기억 ' + pct + '% · ' + m.title });
     var NS = 'http://www.w3.org/2000/svg';
     function svgEl(tag, attrs) { var n = document.createElementNS(NS, tag); Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); }); return n; }
     var svg = svgEl('svg', { class: 'po-avring', viewBox: '0 0 46 52', width: '46', height: '52', 'aria-hidden': 'true' });
@@ -1685,7 +1683,7 @@
       var state = states[i];
       if (!(guest && i === 0) && !PL.filterMatch(postFilter, state)) return;  // 덧붙인 지금 세션 줄은 걸러보기와 상관없이 보인다
       if (!(guest && i === 0)) shown++;
-      var st = sideStatus(s), p = firstPending(s), steps = s.flowId ? L.barSteps(s) : [], mem = listMemText(L.memoryOf(s));
+      var st = sideStatus(s), p = firstPending(s), steps = s.flowId ? L.barSteps(s) : [];
       var onThis = cur === '/s/' + encodeURIComponent(s.id) || (p && cur === '/r/' + encodeURIComponent(p.rid));
       var bar = null;
       if (steps.length) {
@@ -1698,7 +1696,7 @@
         h('span', { class: 'sinfo' },
           h('span', { class: 'n', text: sessionTitle(s) }),
           h('small', { class: 'po-ss', title: st.text, 'data-color-role': state === 'turn' ? turnTone(s) || null : st.tone === 'err' ? 'err' : null }, PS.badge(state, state === 'turn' ? turnTone(s) || null : null), PL.statusText(st.text), projectTagEl(s, tags)),
-          bar || mem ? h('span', { class: 'po-sbar' }, bar, mem) : null)));  // 기억은 아바타를 감싸는 고리(L3), 숫자는 진행 막대 오른쪽 끝(L4)
+          bar ? h('span', { class: 'po-sbar' }, bar) : null)));  // 기억 사용량은 아바타를 감싸는 고리와 마우스를 올렸을 때의 설명(L3·L4, 2026-11-30 사용자 결정)
     });
     if (rows.length === (guest ? 1 : 0) && loadedOnce) list.appendChild(EmptyState({ legacy: 's-empty', text: guest ? '보는 프로젝트에는 아직 세션이 없어요.' : '아직 세션이 없어요. 새 작업을 시작하면 여기에 생겨요.' }));
     else if (rows.length > (guest ? 1 : 0) && !shown) list.appendChild(EmptyState({ legacy: 's-empty', text: '이 걸러보기에 맞는 세션이 없어요.' }));
