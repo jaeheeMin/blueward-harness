@@ -103,7 +103,7 @@ def x_pipeline(api):
 
 def x_post_mem(api):
     scr.g11(api)
-    root = lib.WORK / "proj-g11"  # 「내 세션」 은 고른 프로젝트의 세션만 보이므로 G-11 의 내 프로젝트 폴더에 더한다(문턱 셋과 여러 줄 시작선을 함께 잰다)
+    root = lib.WORK / "proj-g11"  # 「세션 목록」 은 고른 프로젝트의 세션만 보이므로 G-11 의 내 프로젝트 폴더에 더한다(문턱 셋과 여러 줄 시작선을 함께 잰다)
     hook_flow_session(api, "h4", root, "출고 지시서 인쇄", "srs", "srs", None, "작업 중", tokens=920_000, stop=False)
     hook_flow_session(api, "h5", root, "입고 검수 기록", "srs", "srs", None, "작업 중", tokens=850_000, stop=False)
     return "/"
@@ -120,7 +120,7 @@ def x_post_mine_pr(api):
     scr.g11(api)
     root = lib.WORK / "proj-g11"
     prs = json.loads(lib.GH_STATE.read_text(encoding="utf-8"))["prs"]
-    set_gh(prs + [pr(12, "docs/4-srs-purchase-order", "OPEN", "SRS: 출고 지시서 인쇄", LOGIN, ["docs/ssot/SRS.md"], "pass")])  # 「내 세션」 셋째 줄 PR 글자(R-STEPS-1)를 재려면 내 프로젝트 브랜치에 PR 이 있어야 한다
+    set_gh(prs + [pr(12, "docs/4-srs-purchase-order", "OPEN", "SRS: 출고 지시서 인쇄", LOGIN, ["docs/ssot/SRS.md"], "pass")])  # 「세션 목록」 셋째 줄 PR 글자(R-STEPS-1)를 재려면 내 프로젝트 브랜치에 PR 이 있어야 한다
     hook_flow_session(api, "h6", root, "출고 지시서 인쇄", "srs", "srs", None, "작업 중", tokens=420_000, stop=False)
     cmd, url = "gh pr create --fill", "https://github.com/example/proj/pull/12"  # 세션 PR 은 이 세션이 만든 PR 만 붙는다(hooks_api PR_CREATE)
     api.event("h6", str(root), "PreToolUse", tool_name="Bash", tool_input={"command": cmd})
@@ -210,7 +210,7 @@ def _all() -> dict[str, dict]:
     out["X-post-mem"] = _entry("G-11 홈의 내 프로젝트에 컨텍스트 92% · 85% 세션을 더함(링 빨강 · 노랑, 여러 줄 정렬)", x_post_mem, SCREEN_CONFIG.get("G-11", {}), {"only_post": True})
     out["X-post-insp-ctx"] = _entry("세션 점검의 「컨텍스트」 탭(컨텍스트 92% 세션, 링 빨강)", x_post_insp_ctx,
                                     {"clicks": ["#po-tab-2"], "ready": "#po-pan-2:not([hidden]) .po-ctx"}, {"only_post": True})
-    out["X-post-mine-pr"] = _entry("G-11 홈의 내 프로젝트에 PR #12(검사 통과)가 있는 세션을 더함(「내 세션」 셋째 줄 PR 글자)", x_post_mine_pr,
+    out["X-post-mine-pr"] = _entry("G-11 홈의 내 프로젝트에 PR #12(검사 통과)가 있는 세션을 더함(「세션 목록」 셋째 줄 PR 글자)", x_post_mine_pr,
                                   {"ready": "ul.po-mine [data-session=h6] .po-prt, ul.po-mine [data-session=h6] .prchip"}, {"only_post": True})
     out["X-post-pipeline-ring"] = _entry("파이프라인 카드에 세션 링(컨텍스트 42%, 개발 칸 카드)", x_post_pipeline_ring,
                                         {"ready": ".po-pl-sess .po-ctx"}, {"only_post": True})

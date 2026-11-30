@@ -103,10 +103,10 @@
 
   /* ---------- 세션·요청 화면(B단계): 목록 걸러보기 · 자리 안내 · 정보 줄 · 도장 글자 ---------- */
 
-  /* 세션 목록 위의 걸러보기. 나를 찾는 사람 = 답 기다림·막힘·확인 못 함(시안은 한 묶음으로 센다), 일하는 중 = 일하는 중·승인 기다림. 쉬는 중은 "전체" 에만 있다.
-     이 묶음(세션 수)은 장면 버튼·덱 머리 「나를 찾는 사람」 과 같은 사람들이라 같은 이름이다(문구 6회차 — 전에는 「할 일」).
+  /* 세션 목록 위의 걸러보기. 내 차례 = 답 기다림·막힘·확인 못 함(시안은 한 묶음으로 센다), 일하는 중 = 일하는 중·승인 기다림. 쉬는 중은 "전체" 에만 있다.
+     이 묶음(세션 수)은 장면 버튼·덱 머리 「내 차례」 와 같은 사람들이라 같은 이름이다(문구 6회차 — 전에는 「할 일」).
      띠·알림 설정의 「답 기다림 N건」 은 답할 요청 건수(막힘·확인 못 함 빼고)라 다른 이름이다. */
-  var FILTERS = [{ id: 'all', label: '전체' }, { id: 'turn', label: '나를 찾는 사람', short: '찾는 사람' }, { id: 'run', label: '일하는 중' }, { id: 'done', label: '끝남' }];
+  var FILTERS = [{ id: 'all', label: '전체' }, { id: 'turn', label: '내 차례', short: '내 차례' }, { id: 'run', label: '일하는 중' }, { id: 'done', label: '끝남' }];
   var FILTER_OF = { turn: 'turn', blocked: 'turn', unk: 'turn', run: 'run', wait: 'run', done: 'done' };
   function filterMatch(f, state) { return f === 'all' || FILTER_OF[state] === f; }
   function filterCounts(states) {
@@ -114,7 +114,7 @@
     states.forEach(function (st) { if (FILTER_OF[st]) c[FILTER_OF[st]]++; });
     return c;
   }
-  /* 나를 찾는 사람(내 차례 · 막힘 · 확인 못 함)의 순서. 오늘 화면의 덱(post-home.js deckItems) · 알림(app.js buildNotices) · 장면 번들(office-post.js group(list, 'ask'))이 같은 순서다:
+  /* 내 차례(답 기다림 · 막힘 · 확인 못 함)의 순서. 오늘 화면의 덱(post-home.js deckItems) · 알림(app.js buildNotices) · 장면 번들(office-post.js group(list, 'ask'))이 같은 순서다:
      가장 오래 기다린 사람부터(t 오름차순 — 숫자나 날짜 글, 모르면 맨 뒤), 같으면 장면 목록 순서(seat), 그래도 같으면 받은 순서. rows: [{ t, seat, … }] → 새 배열. */
   function waitTime(t) { return typeof t === 'number' ? t : t ? Date.parse(t) || Infinity : Infinity; }
   function byWait(rows) {

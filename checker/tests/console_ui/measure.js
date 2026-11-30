@@ -806,7 +806,7 @@ function visual() {
     }).filter(Boolean);
     out.steps.push({ sel: sel(e), colKey: colKey, left: r1(r.left), radius: r1(parseFloat(s.borderTopLeftRadius) || 0), borderW: r1(parseFloat(s.borderTopWidth) || 0), cells: cells, tableBg: colorOr(e, 'backgroundColor') });
   });
-  // 「내 세션」 줄(R-STEPS-1 의 아바타 열 · 셋째 줄): 아바타 열 폭, 사람 그림 크기, 셋째 줄 높이 · 넘침, 셋째 줄 PR 이 칩인지 글자인지
+  // 「세션 목록」 줄(R-STEPS-1 의 아바타 열 · 셋째 줄): 아바타 열 폭, 사람 그림 크기, 셋째 줄 높이 · 넘침, 셋째 줄 PR 이 칩인지 글자인지
   out.mine = [];
   Array.prototype.forEach.call(document.querySelectorAll('ul.po-mine > li > .po-ssa'), function (a) {
     if (!vis(a)) return;

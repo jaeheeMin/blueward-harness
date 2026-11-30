@@ -188,7 +188,7 @@
 :root[data-theme="post"] .prail-item:hover { color: var(--text); background: var(--soft); }
 :root[data-theme="post"] .prail-item[aria-current="page"] { color: var(--text); background: var(--paper); outline: var(--line-w) solid var(--bd); outline-offset: calc(-1 * var(--line-w)); }
 :root[data-theme="post"] .prail-item[aria-current="page"] svg { color: var(--accent); }
-/* 「오늘」 의 점: 나를 찾는 사람이 있다는 것만 알린다(숫자는 위쪽 알림 단추와 오늘 화면의 장면에 한 곳씩). 뜻은 그 메뉴의 aria-label·title 글이 전한다 */
+/* 「오늘」 의 점: 내 차례가 있다는 것만 알린다(숫자는 위쪽 알림 단추와 오늘 화면의 장면에 한 곳씩). 뜻은 그 메뉴의 aria-label·title 글이 전한다 */
 :root[data-theme="post"] .prail-badge { position: absolute; top: var(--s-1); left: calc(50% + var(--s-2)); display: grid; place-items: center; box-sizing: border-box; min-width: 16px; height: 16px; border-radius: var(--r-pill); background: var(--ask-fill); color: var(--on-ask); font: var(--t-label-weight) var(--t-label-size)/var(--t-label-lh) var(--font); font-style: normal; }
 
 :root[data-theme="post"] .ptop-proj { display: flex; align-items: baseline; gap: var(--s-2); min-width: 0; white-space: nowrap; }
@@ -273,7 +273,7 @@
 :root[data-theme="post"] .po-av-done { background: var(--av-done-bg); border-bottom: 3px solid var(--av-done-edge); }
 :root[data-theme="post"] .po-av .po-av-b { animation: po-wave .7s steps(1) infinite; }
 :root[data-theme="post"] .po-av.sm { width: 30px; height: 36px; }
-:root[data-theme="post"] .po-mine .po-av.sm { width: 28px; height: 34px; }  /* 「내 세션」 아바타 열 28px(R14). 다른 곳의 작은 그림은 30×36 그대로 */
+:root[data-theme="post"] .po-mine .po-av.sm { width: 28px; height: 34px; }  /* 「세션 목록」 아바타 열 28px(R14). 다른 곳의 작은 그림은 30×36 그대로 */
 :root[data-theme="post"] .po-av.sm img { width: 82px; top: calc(-1 * calc(var(--s-6) + var(--s-1))); }
 :root[data-theme="post"] .po-av.lg { width: 88px; height: 104px; border-radius: var(--r-lg) var(--r-lg) var(--r-md) var(--r-md); }
 :root[data-theme="post"] .po-av.lg img { width: 92px; top: 0; }
@@ -338,7 +338,7 @@
 :root[data-theme="post"] .po-stage.is-office { aspect-ratio: 2.4 / 1; overflow: hidden; }
 :root[data-theme="post"] .po-stage.is-office .bh-office { height: 100%; }
 @media (max-width: 768px) { :root[data-theme="post"] .po-stage.is-office { aspect-ratio: 1.6 / 1; } }
-/* 장면의 색 역할(--of-*)을 Cozy Office 역할 토큰에 잇는다(기록 docs/status/2026-11-19-cozy-office-merge.md): 나를 찾는 사람(「?」 말풍선 · 숫자 배지) = 알림 파랑,
+/* 장면의 색 역할(--of-*)을 Cozy Office 역할 토큰에 잇는다(기록 docs/status/2026-11-19-cozy-office-merge.md): 내 차례(「?」 말풍선 · 숫자 배지) = 알림 파랑,
    끝낸 일(「✓」 · 숫자 배지) = 성공 초록, 초점 고리 = --focus, 버튼 = 콘솔 버튼 말씨(--btn-*). 토큰이 어두운 모드에서 스스로 바뀌니 밤 장면(.bh-office.is-night)도 이 한 줄이 덮는다.
    눌린 버튼(--of-on) · 흐린 버튼(--of-off*) · 작은 창 목록(--of-soft · --of-dark*)은 번들 값 그대로다(작은 창에는 이 스타일시트가 닿지 않아 번들이 같은 값을 기본으로 갖고 있다). */
 :root[data-theme="post"] .bh-office { --of-text: var(--text); --of-sub: var(--muted); --of-paper: var(--btn-face); --of-line: var(--btn-edge); --of-shadow: var(--btn-drop); --of-hover: var(--btn-lift);
@@ -1927,7 +1927,7 @@
   background: var(--brand); box-shadow: 0 0 0 3px var(--paper), 0 0 0 4.5px var(--brand);  /* ui-allow R-SHAPE-1: 로고 테두리 대신 0-spread 링 */
 }
 
-/* 홈 「내 세션」: 누르는 카드가 아니라 이동 줄. 두 열 세로 구분선 한 줄, 줄 사이 가로 구분선 */
+/* 홈 「세션 목록」: 누르는 카드가 아니라 이동 줄. 두 열 세로 구분선 한 줄, 줄 사이 가로 구분선 */
 :root[data-theme="post"]:root[data-theme="post"] ul.po-mine { columns: 2; column-gap: 0; column-rule: 1px solid var(--line); }
 :root[data-theme="post"]:root[data-theme="post"] .po-ssa { border: 0; border-radius: 0; background: transparent; }
 :root[data-theme="post"]:root[data-theme="post"] .po-ssa:hover { border-color: transparent; background: var(--soft); }

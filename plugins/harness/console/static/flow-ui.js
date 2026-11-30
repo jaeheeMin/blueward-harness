@@ -1483,7 +1483,7 @@
       return { prTile: prTile, weekTile: weekTile, tbTile: tbTile, showPr: showPr, showWeek: showWeek, load: function () { loadTrouble(0); },
         refresh: function () { if (scopeKey() !== tbKey) loadTrouble(0); } };  // 고른 프로젝트가 바뀌었을 때만 다시 센다
     }
-    /* 홈의 "내 세션" 표와 "검토 요청(PR)" 칸. Sauce 홈과 Post 홈(post-home.js)이 같은 데이터·같은 칸을 쓴다. */
+    /* 홈의 "세션 목록" 표와 "검토 요청(PR)" 칸. Sauce 홈과 Post 홈(post-home.js)이 같은 데이터·같은 칸을 쓴다. */
     function homeTable(list) {
         var head = h('tr', null, ['작업', '단계', '번호', '컨텍스트', '상태'].map(function (t) { return h('th', { scope: 'col', text: t }); }));
         var rows = list.map(function (s) {
@@ -1511,7 +1511,7 @@
             })()),
             h('td', { 'data-l': '상태' }, chip));
         });
-        return h('section', { class: 'light tablebox' }, h('h2', { text: '내 세션' }),
+        return h('section', { class: 'light tablebox' }, h('h2', { text: '세션 목록' }),
           h('table', { class: 'list' }, h('thead', null, head), h('tbody', null, rows)));
     }
     function homePrBox(list, approvals) {

@@ -1384,10 +1384,10 @@
   }
   function renderPostRail(d) {
     var rows = sortedSessions(), work = rows[0] ? '/s/' + encodeURIComponent(rows[0].id) : '/new', nm = route.name;
-    /* 「오늘」 의 표시는 숫자 없는 점이다: 오늘 화면에 나를 찾는 사람(내 차례 · 막힘 · 확인 못 함 — 덱에 카드가 있다)이 있다는 것만 알린다.
+    /* 「오늘」 의 표시는 숫자 없는 점이다: 오늘 화면에 내 차례(답 기다림 · 막힘 · 확인 못 함 — 덱에 카드가 있다)가 있다는 것만 알린다.
        몇 건인지는 위쪽 알림 단추(알림 수)와 오늘 화면의 장면(상태별 수) 한 곳씩에만 있다 — 전에는 여기 숫자(내 차례 건수)가 알림 단추 숫자와 달라 보였다.
        오늘 화면을 보는 동안은 화면이 직접 말하니 점도 두지 않는다. 뜻은 색이 아니라 aria-label·title 의 글로 전한다. */
-    var calls = nm !== 'home' && (d.todo.length || (d.blocked || []).length) ? '나를 찾는 사람이 있어요' : '';
+    var calls = nm !== 'home' && (d.todo.length || (d.blocked || []).length) ? '내 차례가 있어요' : '';
     function item(href, label, ic, on, note) {
       return link(href, { class: 'prail-item', 'aria-current': on ? 'page' : null, 'aria-label': note ? label + ' · ' + note : null, title: note || null }, icon(ic, 22), h('span', { text: label }), note ? h('i', { class: 'prail-badge', 'data-ui': 'badge', 'aria-hidden': 'true' }) : null);
     }
@@ -1537,7 +1537,7 @@
     var states = rows.map(function (s) { return PL.stateOf(s, L); }), cnt = PL.filterCounts(states), tags = projectScope().tag;
     if (guest) { tags = Object.assign({}, tags); tags[guest.s.id] = guest.tag; }
     var tabs = Segmented({ label: '세션 걸러보기', role: 'tablist', legacy: 'po-ftabs', value: postFilter, after: foldBtn(false), options: PL.FILTERS.map(function (f) {
-      return { value: f.id, text: (f.short || f.label) + ' ' + cnt[f.id], attrs: { 'data-pf': f.id, 'aria-label': f.label + ' ' + cnt[f.id] } };  // 보이는 글은 짧게(판정 E1 나 — 접힌 목록과 같은 「찾는 사람」), 읽는 이름은 그대로
+      return { value: f.id, text: (f.short || f.label) + ' ' + cnt[f.id], attrs: { 'data-pf': f.id, 'aria-label': f.label + ' ' + cnt[f.id] } };  // 보이는 글은 short 가 있으면 그것(판정 E1 나 — 접힌 목록과 같은 「내 차례」), 읽는 이름은 그대로
     }) });
     var list = h('div', { class: 'nav-list', role: 'tabpanel' });
     var shown = 0;
@@ -1605,7 +1605,7 @@
     var n = d.todo.length, rows = sortedSessions(), countHref = d.todo.length ? d.todo[0].href : '/', guest = null;
     var railName = '답을 기다리는 일', railUnit = '건', railShort = '';  // Sauce: d.todo(답을 기다리는 일 건수)
     if (isPostTheme() && window.BHPostScene) {
-      railName = '나를 찾는 사람'; railUnit = '명'; railShort = '찾는 사람';  // 좁은 칸(64px)에 보이는 글만 줄인다 — 두 줄로 접혔다(판정 C2). 읽어 주는 이름 · 풀이는 그대로  // Post: 걸러보기 「나를 찾는 사람」(세션 수 — 답 기다림 + 막힘 + 확인 못 함)과 같은 수 — 접으면 숫자가 바뀌지 않게
+      railName = '내 차례'; railUnit = '명'; railShort = '내 차례';  // 좁은 칸(64px)에도 같은 이름을 쓴다  // Post: 걸러보기 「내 차례」(세션 수 — 답 기다림 + 막힘 + 확인 못 함)와 같은 수 — 접으면 숫자가 바뀌지 않게
       var turnRows = rows.filter(function (s) { return window.BHPostLogic.filterMatch('turn', window.BHPostLogic.stateOf(s, window.BHLogic)); });
       n = turnRows.length;
       if (!d.todo.length && turnRows.length) countHref = '/s/' + encodeURIComponent(turnRows[0].id);
@@ -1703,7 +1703,7 @@
     return PS.attach(host, Object.assign({ list: sceneList, onNavigate: function (href) { go(href); } }, extra || {}), O || null);
   }
   var postScene = null;  // Post 테마 장면 제어(theme-post.js). 홈을 떠나면 destroy 한다(세션·요청 화면의 Post 배치는 sessionView·requestView 안)
-  /* Post 의 오늘 화면(post-home.js). 틀(레일·위쪽 줄)은 renderSide 가 맡고 여기는 본문만 그린다. 장면은 "지금 세션들" 패널 안에 붙는다. */
+  /* Post 의 오늘 화면(post-home.js). 틀(레일·위쪽 줄)은 renderSide 가 맡고 여기는 본문만 그린다. 장면은 "사무실" 패널 안에 붙는다. */
   var postHome = null;
   function postHomeView(root) {
     if (!postHome) postHome = window.BHPostHome.create({ h: h, clear: clear, link: link, linkButton: linkButton, L: window.BHLogic, home: ui.homeKit, questionCards: questionCards, kindOf: kindOf, isPlan: isPlan, turnTone: turnTone,
@@ -1711,7 +1711,7 @@
       loaded: function () { return loadedOnce && (repos.tried || !isPostTheme()); }, conn: function () { return conn.state; }, stateBox: stateBox, loadingBox: loadingBox });  // 저장소 판정 전에는 거르기 전 숫자를 그리지 않는다(#1070)
     var sceneHost = h('div', { class: 'po-stage', 'data-ui': 'illust', hidden: true });
     var hv = null;
-    // 장면에서 사람·「나를 찾는 사람」·「끝낸 일」 을 누르면 세션으로 가지 않고 그 사람의 메모(post-home.js onPick), 메모의 링크로 간다. onPick 을 주면 번들은 onNavigate 를 작은 창 목록의 「가서 …」 버튼에서만 부른다(그때는 바로 세션으로)
+    // 장면에서 사람·「내 차례」·「끝낸 일」 을 누르면 세션으로 가지 않고 그 사람의 메모(post-home.js onPick), 메모의 링크로 간다. onPick 을 주면 번들은 onNavigate 를 작은 창 목록의 「가서 …」 버튼에서만 부른다(그때는 바로 세션으로)
     postScene = attachScene(sceneHost, { onFocus: function (f) { if (hv && hv.onFocus) hv.onFocus(f); },
       onPick: function (id, via) { if (hv && hv.onPick) hv.onPick(id, via); },
       onBackground: function () { if (hv && hv.onBackground) hv.onBackground(); },

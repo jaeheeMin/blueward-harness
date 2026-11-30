@@ -1,5 +1,5 @@
 /* Post(Cozy Office) 테마의 오늘(홈) 화면. Sauce 홈(flow-ui.js homeView)과 같은 데이터·같은 칸(승인 기다리는 PR·최근 산출물·고쳐야 할 내 PR·프로젝트 준비)을 쓰고,
-   모양만 시안대로 다시 짠다: 인사 → "지금 세션들"(장면 + 그 아래 정리) → "나를 찾는 사람" 덱 → 내 세션 → 아래 칸들.
+   모양만 시안대로 다시 짠다: 인사 → "사무실"(장면 + 그 아래 정리) → "내 차례" 덱 → 세션 목록 → 아래 칸들.
    한 정보는 한 자리에만 둔다(요약 정리, 2026-11-19): 세션 수는 장면 머리, 상태별 수는 장면 아래 정리 줄(범례에 숫자를 붙였다), 몇 번째인지는 장면 버튼 —
    인사 문장·덱 머리·숫자 칸 줄·메모 머리에 같은 숫자를 되풀이하지 않는다. 덱 카드 순서는 장면이 사람을 돌아보는 순서와 같다(deckItems).
    장면 칸(#1056, 시안 C "현장 메모"): 사무실 장면이 테두리·둥근 모서리 틀 안에 폭 전체로 보이고, 그 위에 내 차례 메모가 뜬다(장면이 알려 준 좌표 옆).
@@ -11,7 +11,7 @@
   var UI = window.UI;
 
   var DAYS = ['일', '월', '화', '수', '목', '금', '토'];
-  /* 장면 아래 정리 줄에 서는 상태 순서: 나를 찾는 사람(내 차례·막힘·확인 못 함 — 장면 버튼 「나를 찾는 사람」 이 세는 묶음) → 일하는 중·승인 기다림 → 끝·쉬는 중. 일곱 수를 더하면 장면 머리의 세션 수다 */
+  /* 장면 아래 정리 줄에 서는 상태 순서: 내 차례(답 기다림·막힘·확인 못 함 — 장면 버튼 「내 차례」 가 세는 묶음) → 일하는 중·승인 기다림 → 끝·쉬는 중. 일곱 수를 더하면 장면 머리의 세션 수다 */
   var SUM = ['turn', 'blocked', 'unk', 'run', 'wait', 'done', 'idle'];
   /* 사무실 장면(office-post.js) 아래 팀 요약. 갈래(flowId) → 팀 표는 post-logic.js 에 있다(세션 화면 안내판과 같은 표). 갈래가 없거나 팀이 없는 갈래의 세션은 끝에 "팀 없음" 으로 따로 센다(paintTeams). */
   var TEAMS = window.BHPostLogic.TEAMS, teamOf = window.BHPostLogic.teamOf;
@@ -42,9 +42,9 @@
 
     function stMark(kind, tone) { return PS.badge(kind, tone || null); }
 
-    /* 덱에 올릴 카드: 나를 찾는 사람 — 내 차례·막힘·확인 못 함. PR 검사가 실패한 세션(고쳐야 함)도 내 차례라 카드로 올린다("고쳐야 할 내 PR" 칸은 따로 그대로 있다).
+    /* 덱에 올릴 카드: 내 차례 — 답 기다림·막힘·확인 못 함. PR 검사가 실패한 세션(고쳐야 함)도 내 차례라 카드로 올린다("고쳐야 할 내 PR" 칸은 따로 그대로 있다).
        순서는 장면과 같다: 가장 오래 기다린 사람부터, 막힘·확인 못 함도 같이 섞어(번들 group(list, 'ask') — t 오름차순, 같으면 장면 목록 순서).
-       그래서 덱 맨 위 카드 = 장면이 스스로 고른 사람 = 메모의 사람이고, J·K 와 장면 버튼 「나를 찾는 사람」 이 같은 차례로 돈다(전에는 내 차례 다음에 막힘이라 메모와 덱 맨 위가 달랐다). */
+       그래서 덱 맨 위 카드 = 장면이 스스로 고른 사람 = 메모의 사람이고, J·K 와 장면 버튼 「내 차례」 가 같은 차례로 돈다(전에는 내 차례 다음에 막힘이라 메모와 덱 맨 위가 달랐다). */
     function deckItems(list) {
       var turn = [], bad = [];
       list.forEach(function (s) {
@@ -163,7 +163,7 @@
         }));
     }
 
-    /* 내 세션(시안 section.panel.cols + ul.ss): 두 단(1100px 이하 한 단). 줄 전체가 그 세션 링크. 줄 순서는 Sauce 홈 표와 같은 목록이다.
+    /* 세션 목록(시안 section.panel.cols + ul.ss): 두 단(1100px 이하 한 단). 줄 전체가 그 세션 링크. 줄 순서는 Sauce 홈 표와 같은 목록이다.
        둘째 줄은 팀 이름, 갈래는 있어도 팀이 없으면 갈래 이름, 갈래가 없으면 "정해진 갈래 없음"(Sauce 표의 둘째 줄과 같은 글). */
     function sessionsPanel(list) {
       var maxN = 0, rows, ended = list.filter(function (s) { return s.status === 'ended'; }).length;
@@ -178,8 +178,8 @@
           rowChip(s, st)));
       });
       return h('section', { class: 'light po-panel po-cols', 'aria-labelledby': 'po-ss-h' },
-        // 세션 수는 장면 머리 한 곳에만 있다("지금 세션들 N개" — 끝난 세션은 장면에 없다). 여기는 그 수와 달라지는 까닭(끝난 세션)만 말한다
-        h('div', { class: 'po-ph' }, h('h2', { id: 'po-ss-h', text: '내 세션' }), ended ? h('span', { class: 'po-sub', 'data-ended': String(ended), text: '끝난 세션 ' + ended + '개도 같이 보여요' }) : null),
+        // 세션 수는 장면 머리 한 곳에만 있다("사무실 N개" — 끝난 세션은 장면에 없다). 여기는 그 수와 달라지는 까닭(끝난 세션)만 말한다
+        h('div', { class: 'po-ph' }, h('h2', { id: 'po-ss-h', text: '세션 목록' }), ended ? h('span', { class: 'po-sub', 'data-ended': String(ended), text: '끝난 세션 ' + ended + '개도 같이 보여요' }) : null),
         h('ul', { class: 'po-mine' }, rows));
     }
 
@@ -208,15 +208,15 @@
 
       var helloSlot = h('div', { class: 'po-hello' });
       var sceneSub = h('span', { class: 'po-sub' });
-      var calmList = h('ul', { class: 'po-maplist', 'aria-label': '지금 세션들' });  // 차분(fx=0)일 때 장면 대신 보이는 세션 목록(시안 mapFallback)
+      var calmList = h('ul', { class: 'po-maplist', 'aria-label': '사무실' });  // 차분(fx=0)일 때 장면 대신 보이는 세션 목록(시안 mapFallback)
       var teamRow = h('ul', { class: 'po-teams', 'aria-label': '팀별 세션 수', hidden: true });  // 사무실 장면이 있을 때만(옛 요약 줄 자리)
       var sumRow = h('ul', { class: 'po-sum', 'aria-label': '상태별 세션 수' });  // 장면 아래 정리 줄: 상태 기호 + 이름 + 수(범례를 겸한다). 차분 목록 아래에도 같은 줄이 있다
-      var memo = h('div', { class: 'po-memo', role: 'group', 'aria-label': '나를 찾는 사람 메모', hidden: true });  // 장면 위에 띄우는 나를 찾는 사람 메모(시안 .memo — 덱 맨 위와 같은 사람)
+      var memo = h('div', { class: 'po-memo', role: 'group', 'aria-label': '내 차례 메모', hidden: true });  // 장면 위에 띄우는 내 차례 메모(시안 .memo — 덱 맨 위와 같은 사람)
       var memoLive = h('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite', 'data-memo-live': '1' });  // 메모가 바뀌면 읽기 프로그램에 알린다(메모 자신은 hidden 이 되기도 하고 다시 그려져 알림이 안 간다)
       var memoSaid = '';
       var stageFrame = h('div', { class: 'po-stagew' }, slots.sceneHost, memo, memoLive);  // 사무실 장면이 보이면 테두리·둥근 모서리 틀(시안 .stage), 메모는 이 틀 안에서 뜬다
       var scenePanel = h('section', { class: 'light po-panel po-scenep', 'aria-labelledby': 'po-scene-h' },
-        h('header', { class: 'po-ph' }, h('h2', { id: 'po-scene-h', text: '지금 세션들' }), sceneSub),
+        h('header', { class: 'po-ph' }, h('h2', { id: 'po-scene-h', text: '사무실' }), sceneSub),
         stageFrame, calmList, sumRow, teamRow);
       var deckSlot = h('div');
       var restSlot = h('div', { class: 'po-rest' });
@@ -379,7 +379,7 @@
         setPick(foc.id); paintDeck(); paintMemo();
       }
 
-      /* 메모 머리의 첫 글: 덱 카드와 같은 종류 이름(질문·승인·계획·확인·고쳐야 함·막힘·확인 못 함). 몇 번째인지(1/6)는 장면 버튼 「나를 찾는 사람」 한 곳에만 있다 —
+      /* 메모 머리의 첫 글: 덱 카드와 같은 종류 이름(질문·승인·계획·확인·고쳐야 함·막힘·확인 못 함). 몇 번째인지(1/6)는 장면 버튼 「내 차례」 한 곳에만 있다 —
          전에는 여기 「내 차례 1/4」(건수)와 버튼 「1/6」(사람)이 나란히 다른 수를 보였다. 방금 답해 도장이 남은 카드는 「처리됨」. */
       function memoKind(it) { return it.kind === 'turn' && !it.n ? '처리됨' : kindLabel(it); }
 
@@ -417,7 +417,7 @@
         syncFocus(pickId ? pickId : lead ? null : next);
         if (ps) personMemo(ps);
         if (!it) { if (!ps) placeMemo(); announceMemo(); if (ps) focusIn(fi); reconcile(); return; }
-        memo.setAttribute('aria-label', '나를 찾는 사람 메모');
+        memo.setAttribute('aria-label', '내 차례 메모');
         var s = it.s, name = s.title || HK.folderName(s) || '이름 없는 세션', team = teamOf(PL.teamFlowOf(s)), a = cardAct(it, false);
         var from = it.pend && it.pend.r ? (it.pend.r.createdAt || it.pend.r.createdAtMs) : (it.t || s.updatedAt), w = kit.waited(from);
         var head = [memoKind(it), team, w];
@@ -447,7 +447,7 @@
       function narrowNow() { return (typeof matchMedia === 'function' && matchMedia(NARROW).matches) || stageFrame.clientWidth < UNDER_W; }
       function memoHidden() { return !memoId || over || shutId === memoId; }
       /* 메모 닫기(승인된 동작 시안): Esc · 빈 바닥 클릭 · 메모의 ×. 장면의 줌·조명은 그대로 두고 메모만 접는다. 끌기로는 닫히지 않는다(메모는 그 사람을 따라간다).
-         그 사람을 누르거나 「나를 찾는 사람」·「끝낸 일」 버튼, J·K 로 다시 열린다. 초점이 메모 안에 있었으면 장면의 버튼으로 옮긴다(다시 여는 버튼). */
+         그 사람을 누르거나 「내 차례」·「끝낸 일」 버튼, J·K 로 다시 열린다. 초점이 메모 안에 있었으면 장면의 버튼으로 옮긴다(다시 여는 버튼). */
       function closeMemo() {
         if (memo.hidden || !memoId || memo.style.visibility === 'hidden' || !memo.getClientRects().length) return false;  // 안 보이는 메모(자리를 기다리는 중 · 장면이 작은 창에 가 있음)는 닫을 것이 없다
         var had = memo.contains(memo.ownerDocument.activeElement);
@@ -465,13 +465,13 @@
         memo.className = 'po-memo po-memo-' + st; memo.removeAttribute('data-color-role');
         memo.setAttribute('aria-label', '세션 메모');
         memo.appendChild(h('div', { class: 'po-memo-h' }, stMark(st), h('span', { class: 'po-memo-kind', text: [PS.LABEL[st], teamOf(PL.teamFlowOf(s)), w].filter(Boolean).join(' · ') }),
-          items.length ? UI.Button({ variant: 'secondary', size: 'sm', legacy: 'po-link po-memo-next', attrs: { 'aria-label': '나를 찾는 사람 메모로 돌아가기' }, text: '나를 찾는 사람 보기', onClick: function () { pickTop(topId, true); } }) : null, closeBtn()));
+          items.length ? UI.Button({ variant: 'secondary', size: 'sm', legacy: 'po-link po-memo-next', attrs: { 'aria-label': '내 차례 메모로 돌아가기' }, text: '내 차례 보기', onClick: function () { pickTop(topId, true); } }) : null, closeBtn()));
         memo.appendChild(h('p', { class: 'po-memo-q', text: PERSON_LINE[st] || PS.LABEL[st] || '' }));
         memo.appendChild(h('p', { class: 'po-memo-s', text: name, title: name }));
         memo.appendChild(UI.ButtonGroup({ legacy: 'po-memo-acts', children: [kit.linkButton('/s/' + encodeURIComponent(s.id), { variant: 'primary', legacy: 'pill acc', text: '가서 확인하기' })] }));
         placeMemo();
       }
-      /* 장면에서 사람(via 'person')이나 「나를 찾는 사람」('ask')·「끝낸 일」('done') 버튼을 눌렀다(번들 onPick — 장면은 이미 그 사람을 보고 있다):
+      /* 장면에서 사람(via 'person')이나 「내 차례」('ask')·「끝낸 일」('done') 버튼을 눌렀다(번들 onPick — 장면은 이미 그 사람을 보고 있다):
          세션으로 바로 가지 않고 그 사람의 메모를 띄운다. 메모의 링크로 세션에 간다. 덱에 있는 세션이면 덱 맨 위도 그 카드로 돌린다.
          작은 창에서 눌러도 번들이 같이 부르고, 메모는 그 창 안에 뜬다(onFocus 의 f.win). */
       function onPick(id) {
@@ -492,11 +492,11 @@
         var mark = focusMark();
         clear(deckSlot);
         if (!items.some(function (it) { return it.id === topId; })) topId = items[0] ? items[0].id : null;
-        // 머리에는 숫자를 두지 않는다: 몇 명인지는 장면 아래 정리 줄(상태별)과 장면 버튼 「나를 찾는 사람 N」 이 말한다. 이름은 그 버튼과 같다(같은 사람들, 같은 순서)
-        var head = h('header', { class: 'po-ph' }, h('h2', { text: '나를 찾는 사람' }),
+        // 머리에는 숫자를 두지 않는다: 몇 명인지는 장면 아래 정리 줄(상태별)과 장면 버튼 「내 차례 N」 이 말한다. 이름은 그 버튼과 같다(같은 사람들, 같은 순서)
+        var head = h('header', { class: 'po-ph' }, h('h2', { text: '내 차례' }),
           items.length > 1 ? h('span', { class: 'po-hint', text: 'J · K 이전 · 다음' }) : null);
         var stack = h('div', { class: 'po-stack' });
-        if (!items.length) stack.appendChild(UI.EmptyState({ legacy: 'quiet', text: '지금은 나를 찾는 사람이 없어요.' }));
+        if (!items.length) stack.appendChild(UI.EmptyState({ legacy: 'quiet', text: '지금은 내 차례가 없어요.' }));
         items.forEach(function (it) {
           var s = it.s, top = it.id === topId, name = s.title || HK.folderName(s) || '이름 없는 세션';
           var st = PS.stateOf(s, L), href = '/s/' + encodeURIComponent(s.id);
@@ -511,7 +511,7 @@
             onClick: function () { pickTop(it.id); }, onKeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickTop(it.id); } } };
           stack.appendChild(h('article', Object.assign({ class: 'po-dc po-dc-' + it.kind + (top ? ' is-top' : ''), 'data-color-role': toneOf(it) }, attrs, pick), hd, top ? cardBody(it) : null));
         });
-        deckSlot.appendChild(h('section', { class: 'light po-panel po-deck', 'aria-label': '나를 찾는 사람' }, head, stack));
+        deckSlot.appendChild(h('section', { class: 'light po-panel po-deck', 'aria-label': '내 차례' }, head, stack));
         focusBack(mark);
       }
 
@@ -599,7 +599,7 @@
         paintMemo();
         if (stats.refresh) stats.refresh();  // 고른 프로젝트가 바뀌었으면 팀 기록 수를 다시 센다(J11)
         // 숫자 칸 줄은 없앴다: 내 차례·AI가 일하는 중은 장면 아래 정리 줄에, 승인 기다리는 PR 은 검토 요청(PR) 칸의 줄들이, 이번 주 산출물은 최근 산출물 칸에, 팀 기록은 아래 칸들 옆에(tbSlot)
-        restSlot.appendChild(sessionsPanel(list));  // 내 세션 두 단 목록(글자 아바타·결재란·상태 칩). Sauce 홈은 표(HK.homeTable) 그대로
+        restSlot.appendChild(sessionsPanel(list));  // 세션 목록 두 단 목록(글자 아바타·결재란·상태 칩). Sauce 홈은 표(HK.homeTable) 그대로
         if (slots.whatsSlot.parentNode !== foot) foot.appendChild(slots.whatsSlot);  // 세션이 없던 동안 restSlot 으로 옮겨 갔으면 되돌린다
         restSlot.appendChild(foot);
         restSlot.appendChild(projects);

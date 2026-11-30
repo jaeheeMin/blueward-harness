@@ -700,7 +700,7 @@ def r_steps_1(m) -> list[V]:
             if r.get("t3Chips"):
                 bad.append(f"셋째 줄 칩 {r['t3Chips']}개 (PR 은 글자)")
         for x in bad:
-            out.append(V("R-STEPS-1", r["sel"], x, f"내 세션 줄 '{r['sel']}': {x}"))
+            out.append(V("R-STEPS-1", r["sel"], x, f"세션 목록 줄 '{r['sel']}': {x}"))
     return out
 
 
@@ -708,14 +708,14 @@ MINE_PR_SCREENS = {"X-post-mine-pr"}
 
 
 def x_steps_1(ms) -> list[Hit]:
-    """「내 세션」 PR 이 있는 화면에는 사람 그림과 PR 글자가 있는 줄이 재져야 한다(R-STEPS-1 판정이 빈 모집단으로 통과하지 않게)."""
+    """「세션 목록」 PR 이 있는 화면에는 사람 그림과 PR 글자가 있는 줄이 재져야 한다(R-STEPS-1 판정이 빈 모집단으로 통과하지 않게)."""
     out = []
     for theme, width, screen, m in ms:
         if theme not in ("post-light", "post-dark") or screen not in MINE_PR_SCREENS:
             continue
         rows = (m.get("visual") or {}).get("mine") or []
         if not [r for r in rows if r.get("avKind") == "pic" and r.get("t3Pr")]:
-            out.append(Hit(theme, width, screen, "R-STEPS-1", "ul.po-mine", f"잰 줄 {len(rows)}개", "사람 그림과 셋째 줄 PR 글자가 함께 있는 「내 세션」 줄이 0개(아바타 · 셋째 줄 판정이 잰 것이 없음)"))
+            out.append(Hit(theme, width, screen, "R-STEPS-1", "ul.po-mine", f"잰 줄 {len(rows)}개", "사람 그림과 셋째 줄 PR 글자가 함께 있는 「세션 목록」 줄이 0개(아바타 · 셋째 줄 판정이 잰 것이 없음)"))
     return out
 
 

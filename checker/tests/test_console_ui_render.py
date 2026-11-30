@@ -1599,7 +1599,7 @@ def test_v3_select_settings_swrow_unit():
 
 
 def test_navrow_po_ssa_assignment_unit():
-    """kinds.json 배정: 홈 「내 세션」 줄 a.po-ssa 는 이동 줄(theme-post.css:1894-1895 — 선 0 · 모서리 0 · 바탕 투명, 올리면 --soft)."""
+    """kinds.json 배정: 홈 「세션 목록」 줄 a.po-ssa 는 이동 줄(theme-post.css:1894-1895 — 선 0 · 모서리 0 · 바탕 투명, 올리면 --soft)."""
     from checker.tests.console_ui.kinds import kind_of
     assert kind_of("a", "po-ssa", "a.po-ssa") == "navrow"
     assert kind_of("a", "rec", "a.rec") == "cardlink"
