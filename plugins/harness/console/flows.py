@@ -365,13 +365,38 @@ def phase_of(s: dict) -> str:
     return ""
 
 
+# ---- 플로우 없는 세션의 결재란 ----
+# 터미널에서 바로 연 세션처럼 플로우가 없는 세션도 쓰기 · 푸시하기 · 승인·머지 세 칸을 깔고, 이 세션의 git·PR 상태로 도장을 찍는다.
+# 칸 상태: done 끝 · now 지금 · wait 아직 · skipped 머지하지 않고 닫힘 · unknown 확인 못 함(PR 을 만들었는데 상태를 못 읽음).
+PLAIN_STEPS = (("write", "쓰기", "쓰기"), ("deliver", "푸시하고 PR 만들기", "푸시하기"), ("merge", "승인받고 머지 기다리기", "승인·머지"))
+
+
+def plain_steps(s: dict) -> list[dict]:
+    """플로우가 없는 세션의 결재란 세 칸. 근거는 이 세션이 gh pr create 로 만든 PR(prCreated)과 그 PR 상태(plainPr),
+    마지막으로 읽은 커밋 안 된 변경(changedFiles)과 올리지 않은 커밋 수(ahead)다. 브랜치로 찾은 남의 PR 은 쓰지 않는다(#1027 D-1)."""
+    states = ["wait", "wait", "wait"]
+    made = re.search(r"/pull/(\d+)", str(s.get("prCreated") or ""))
+    if made:
+        pr = s.get("plainPr") if isinstance(s.get("plainPr"), dict) else None
+        same = pr is not None and str(pr.get("number")) == made.group(1)
+        st = str(pr.get("state") or "").upper() if same else ""
+        states = ["done", "done", {"MERGED": "done", "CLOSED": "skipped", "OPEN": "now"}.get(st, "unknown")]
+    elif s.get("changedFiles"):
+        states[0] = "now"
+    elif isinstance(s.get("ahead"), int) and s["ahead"] > 0:
+        states[0], states[1] = "done", "now"
+    elif not s.get("ended"):
+        states[0] = "now"
+    return [{"id": i, "name": name, "short": short, "state": state} for (i, name, short), state in zip(PLAIN_STEPS, states)]
+
+
 def public_fields(s: dict, data: dict | None = None) -> dict:
     """화면용 갈래 상태. `data`(현재 갈래 정의)를 주면 같은 갈래·단계 id 의 이름·설명을 현재 값으로 내보낸다
     (개편 전에 저장된 세션의 옛 이름이 남지 않게). 정의에서 못 찾으면 저장된 값 그대로다. 저장 상태는 바꾸지 않는다."""
     state = s.get("flowState")
     if not state:
         return {"flowId": None, "flowName": "", "flowReason": "", "stepIndex": 0, "flowSteps": [], "flowFinished": False,
-                "flowUnknown": [], "flowPr": None, "nextFlow": None, "upcomingFlow": None}
+                "flowUnknown": [], "flowPr": None, "nextFlow": None, "upcomingFlow": None, "plainSteps": plain_steps(s)}
     keep = ("id", "name", "kind", "skill", "helperSkill", "hint", "short", "onlyIf", "state", "reason")
     flow = flow_def(data, state["id"]) if data else None
     current_steps = {x.get("id"): x for x in (flow or {}).get("steps", []) if isinstance(x, dict)}
@@ -389,7 +414,7 @@ def public_fields(s: dict, data: dict | None = None) -> dict:
     return {"flowId": state["id"], "flowName": flow_name, "flowReason": state["reason"], "stepIndex": state["stepIndex"],
             "flowSteps": [view(st) for st in state["steps"]], "flowFinished": bool(state["finished"]),
             "flowUnknown": list(state["unknown"]), "flowPr": state.get("pr"), "nextFlow": state.get("next"),
-            "upcomingFlow": None if state["finished"] else state.get("upcoming")}
+            "upcomingFlow": None if state["finished"] else state.get("upcoming"), "plainSteps": []}
 
 
 # ---- 다음 갈래 ----

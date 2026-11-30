@@ -394,9 +394,25 @@ class App:
             s["turn"] = {"skill": info["skill"], "unknown": info["unknown"]}
             if info["isRepo"]:
                 s["changedFiles"] = info["changedFiles"]
+                s["ahead"] = int(info.get("ahead") or 0)  # 올리지 않은 커밋 수(플로우 없는 세션의 결재란 「푸시하기」 칸)
             s["branchTouch"] = pipeline.branch_touch(info.get("branchFiles")) if info["isRepo"] else None  # 커밋한 뒤 푸시 전에도 바꾼 곳을 안다(Cozy Office 팀 배정)
         self.advance_flow(s, info)
+        self.read_plain_pr(s)
         self.store.touch(s)
+
+    def read_plain_pr(self, s: dict, root: str | None = None) -> bool:
+        """플로우 없는 세션이 gh pr create 로 만든 PR 의 상태를 읽어 plainPr 에 둔다(결재란 「승인·머지」 칸). 못 읽으면 전 값을 그대로 둔다.
+        값을 새로 읽었으면 True."""
+        made = re.search(r"/pull/(\d+)", str(s.get("prCreated") or ""))
+        if s.get("flowState") or not made or not s.get("cwd"):
+            return False
+        got = gitstate.pr_status(self.run, root or s["cwd"], "", int(made.group(1)))
+        if got["state"] != "ok" or not got["pr"]:
+            self.pr_list_failed(root or s["cwd"], got["reason"] or f"PR #{made.group(1)} 를 찾지 못했어요.")
+            return False
+        with self.store.lock:
+            s["plainPr"] = {"number": got["pr"]["number"], "state": got["pr"]["state"], "url": got["pr"].get("url", "")}
+        return True
 
     # ---- 갈래(플러그인의 workflow.json) ----
     def load_flows(self, path) -> tuple[dict | None, str]:
@@ -675,10 +691,12 @@ class App:
     def refresh_open_prs(self) -> int:
         """지켜볼 세션마다 PR 상태를 다시 읽는다(검사 결과·병합·닫힘이 화면에 저절로 반영되게). 다시 판정한 세션 수(PR 값을 실제로 읽어 맞춘 끝난 세션 포함).
         돌고 있는 세션은 갈래를 다시 판정하고(브랜치·변경 포함), 끝난 세션은 저장소 단위로 한꺼번에 읽은 PR 값만 맞춘다(#1059)."""
-        live, ended = [], []
+        live, ended, plain = [], [], []
         with self.store.lock:
             for s in self.store.sessions.values():
                 state = s.get("flowState")
+                if s.get("cwd") and not state and s.get("prCreated") and str((s.get("plainPr") or {}).get("state") or "").upper() in ("OPEN", ""):
+                    plain.append(s)  # 플로우 없는 세션이 만든 PR: 승인·머지 칸이 끝나지 않았으면 다시 읽는다
                 if not s.get("cwd") or not state:
                     continue
                 if not s.get("ended"):
@@ -689,7 +707,15 @@ class App:
                     ended.append(s)  # 마지막으로 본 PR 이 열려 있던 끝난 세션: 그 뒤 GitHub 에서 닫히거나 합쳐졌을 수 있다
         for s in live:
             self.refresh_git_now(s)  # 브랜치(이슈 번호)·변경도 함께 다시 읽는다 — 턴 중간에는 훅이 브랜치를 갱신하지 않는다(실사용 시험: 새 이슈 #37 이 #35 로 보임)
-        return len(live) + self.refresh_ended_prs(ended)
+        read = 0
+        plain.sort(key=lambda x: float(x.get("plainPrAt") or 0))  # 오래 안 읽은 세션부터. 한 주기에 읽는 수를 제한하고 남은 세션은 다음 주기에 읽는다
+        for s in plain[:MAX_PR_LOOKUPS]:
+            with self.store.lock:
+                s["plainPrAt"] = self.clock()
+            if self.read_plain_pr(s):
+                self.store.touch(s)
+                read += 1
+        return len(live) + self.refresh_ended_prs(ended) + read
 
     def pr_list_failed(self, root: str, reason: str) -> None:
         """PR 을 읽지 못했다. 기존 값은 그대로 두고(확인 못 함을 통과·닫힘으로 바꾸지 않는다) 사유만 stderr 에 남긴다."""

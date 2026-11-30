@@ -1970,7 +1970,12 @@
 }
 
 /* 홈 「세션 목록」: 누르는 카드가 아니라 이동 줄. 두 열 세로 구분선 한 줄, 줄 사이 가로 구분선 */
-:root[data-theme="post"]:root[data-theme="post"] ul.po-mine { columns: 2; column-gap: 0; column-rule: 1px solid var(--line); }
+/* 두 열 격자: 줄 높이를 목록 전체에서 같게(grid-auto-rows 1fr) 해 왼쪽·오른쪽 줄이 같은 높이에서 나란히 선다. 세로 구분선은 왼쪽 열 줄의 오른쪽 선 */
+:root[data-theme="post"]:root[data-theme="post"] ul.po-mine { columns: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+:root[data-theme="post"]:root[data-theme="post"] ul.po-mine > li { display: flex; min-width: 0; }
+:root[data-theme="post"]:root[data-theme="post"] ul.po-mine > li > .po-ssa { flex: 1; min-width: 0; }
+:root[data-theme="post"]:root[data-theme="post"] ul.po-mine > li:nth-child(odd) { border-right: var(--line-w) solid var(--line); }
+:root[data-theme="post"]:root[data-theme="post"] ul.po-mine > li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
 :root[data-theme="post"]:root[data-theme="post"] .po-ssa { border: 0; border-radius: 0; background: transparent; }
 :root[data-theme="post"]:root[data-theme="post"] .po-ssa:hover { border-color: transparent; background: var(--soft); }
 :root[data-theme="post"]:root[data-theme="post"] .po-mine .po-stc { flex: none; width: auto; }
@@ -1987,7 +1992,9 @@
 :root[data-theme="post"]:root[data-theme="post"] .po-mine .po-stc-err { height: auto; min-height: 24px; white-space: normal; }
 :root[data-theme="post"] .po-rt .t3 .po-sep { flex: none; width: 1px; height: 10px; background: var(--line); }
 @media (max-width: 1024px) {
-  :root[data-theme="post"]:root[data-theme="post"] ul.po-mine { columns: 1; }
+  :root[data-theme="post"]:root[data-theme="post"] ul.po-mine { grid-template-columns: minmax(0, 1fr); }
+  :root[data-theme="post"]:root[data-theme="post"] ul.po-mine > li:nth-child(odd) { border-right: 0; }
+  :root[data-theme="post"]:root[data-theme="post"] ul.po-mine > li:nth-last-child(2):nth-child(odd) { border-bottom: var(--line-w) solid var(--line); }
 }
 @media (max-width: 768px) {
   :root[data-theme="post"]:root[data-theme="post"] .po-mine .po-ssa { grid-template-columns: 28px minmax(0, 1fr) auto; }

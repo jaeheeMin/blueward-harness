@@ -117,6 +117,16 @@ const cases = {
     assert.deepStrictEqual(fin.map(x => x.state), ['done', 'skipped', 'done']);
     assert.deepStrictEqual(L.barSteps({}), []);
   },
+  plain_steps() {
+    // 플로우 없는 세션도 기본 세 칸(서버 plainSteps)을 그린다. 플로우가 있으면 그 단계가 먼저다
+    const plain = [{ id: 'write', name: '쓰기', short: '쓰기', state: 'done' }, { id: 'deliver', name: '푸시하고 PR 만들기', short: '푸시하기', state: 'done' }, { id: 'merge', name: '승인받고 머지 기다리기', short: '승인·머지', state: 'unknown' }];
+    const got = L.stepsOf({ plainSteps: plain });
+    assert.deepStrictEqual(got.map(x => x.state), ['done', 'done', 'unknown']);
+    assert.deepStrictEqual(got.map(x => L.stepShort(x)), ['쓰기', '푸시하기', '승인·머지']);
+    assert.strictEqual(got[2].label, '확인 못 함');
+    assert.deepStrictEqual(L.stepsOf({ flowId: 'f', stepIndex: 0, flowSteps: steps('active'), plainSteps: plain }).map(x => x.state), ['now']);
+    assert.deepStrictEqual(L.stepsOf({}), []);
+  },
   next_action_one_button() {
     const base = { flowId: 'f', canSend: true, status: 'idle' };
     const at = (i, steps_) => Object.assign({}, base, { stepIndex: i, flowSteps: steps_ });
@@ -1519,7 +1529,7 @@ def test_post_home_field_memo_layout():
     for keep in ("paintDeck()", "po-sum", "po-teams"):
         assert keep in home
     # 세션 목록(#1065): Post 는 두 단 목록, 위쪽 띠·strip 은 없다. Sauce 표는 그대로
-    for need in ("sessionsPanel(list)", "po-mine", "po-kyul", "po-stc", "PS.avatar(s.id, st, { size: 'sm', name: name })", "L.barSteps(s)", "L.stepShort(", "'정해진 플로우 없음'", "text: '세션 목록' }"):
+    for need in ("sessionsPanel(list)", "po-mine", "po-kyul", "po-stc", "PS.avatar(s.id, st, { size: 'sm', name: name })", "L.stepsOf(s)", "L.stepShort(", "'정해진 플로우 없음'", "text: '세션 목록' }"):
         assert need in home
     assert "appendChild(HK.homeTable(" not in home and "po-strip" not in home and "표로 보기" not in home
     # 칩 글은 상태 이름 한 벌(PS.LABEL = 번들 LABEL)을 쓴다 — 칩만 따로 두던 ST_TEXT(「내 차례」·「끝남」 …)는 없앴다

@@ -1618,7 +1618,7 @@
     rows.forEach(function (s) {
       var st = sideStatus(s), p = firstPending(s);
       var onThis = cur === '/s/' + encodeURIComponent(s.id) || (p && cur === '/r/' + encodeURIComponent(p.rid));
-      var steps = s.flowId && L ? L.barSteps(s) : [];
+      var steps = L ? L.stepsOf(s) : [];
       var bar = null;
       if (steps.length) {
         var now = steps.filter(function (x) { return x.state === 'now'; })[0];
@@ -1683,7 +1683,7 @@
       var state = states[i];
       if (!(guest && i === 0) && !PL.filterMatch(postFilter, state)) return;  // 덧붙인 지금 세션 줄은 걸러보기와 상관없이 보인다
       if (!(guest && i === 0)) shown++;
-      var st = sideStatus(s), p = firstPending(s), steps = s.flowId ? L.barSteps(s) : [];
+      var st = sideStatus(s), p = firstPending(s), steps = L.stepsOf(s);
       var onThis = cur === '/s/' + encodeURIComponent(s.id) || (p && cur === '/r/' + encodeURIComponent(p.rid));
       var bar = null;
       if (steps.length) {
@@ -2482,7 +2482,7 @@
       return s.turnSkill === 'deliver' && s.phase !== 'approval' && s.status !== 'running' && !(s.pendingRequestIds || []).length;
     }
     function paintStages(s) {
-      var bar = s.flowId && (s.flowSteps || []).length && (post || stagesShown(s)) ? ui.stepBar(s, true) : null;  // Post: 순서 알약이 머리에 늘 있다
+      var bar = (s.flowId ? (s.flowSteps || []).length && (post || stagesShown(s)) : post && window.BHLogic.stepsOf(s).length) ? ui.stepBar(s, true) : null;  // Post: 순서 알약이 머리에 늘 있다(플로우 없는 세션은 기본 세 칸)
       if (bar && post && window.BHLogic.blockOf(s)) {  // 막힘·확인 못 함은 지금 알약이 ✕ / ?
         var cannot = window.BHLogic.blockOf(s).kind === 'cannot_check', nowLi = bar.querySelector('.step.now .snm');
         if (nowLi) { bar.querySelector('.step.now').classList.add(cannot ? 'unk' : 'is-blocked'); nowLi.textContent = (cannot ? '? ' : '✕ ') + nowLi.textContent; }

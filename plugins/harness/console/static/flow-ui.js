@@ -129,13 +129,13 @@
 
     /* ---------- 순서 막대 ---------- */
     function stepBar(s, big) {
-      var steps = L.barSteps(s);
+      var steps = L.stepsOf(s);  // 플로우가 없는 세션은 git·PR 상태로 찍은 기본 세 칸
       return h('ol', { class: 'stepbar' + (big ? ' big' : ''), 'aria-label': '진행 순서' }, steps.map(function (st) {
         // 큰 순서 알약(세션 제목 아래, 시안 G-09·12)은 짧은 이름. 전체 이름은 title 로(이유가 있으면 이유와 함께).
         var full = big && L.stepShort(st) !== st.name ? st.name : '';
-        return h('li', { class: 'step ' + st.state, 'aria-current': st.state === 'now' ? 'step' : null, title: [full, st.reason].filter(Boolean).join(' · ') || null },
+        return h('li', { class: 'step ' + (st.state === 'unknown' ? 'wait unk' : st.state), 'aria-current': st.state === 'now' ? 'step' : null, title: [full, st.reason].filter(Boolean).join(' · ') || null },
           big ? null : h('span', { class: 'dot', 'aria-hidden': 'true' }),
-          h('span', { class: 'snm', text: (big && st.state === 'done' ? '✓ ' : '') + (big ? L.stepShort(st) : st.name) }),
+          h('span', { class: 'snm', text: (big && st.state === 'done' ? '✓ ' : big && st.state === 'unknown' ? '? ' : '') + (big ? L.stepShort(st) : st.name) }),
           h('span', { class: 'slb sr-only', text: st.label }));
       }));
     }
@@ -1363,7 +1363,7 @@
       return h('div', { class: 'tile2' + (cls ? ' ' + cls : '') }, h('span', { class: 'eb', text: label }), h('data', { class: 'v', text: value }));
     }
     function tbar(s) {
-      var steps = s.flowId ? L.barSteps(s) : [];
+      var steps = L.stepsOf(s);
       if (!steps.length) return h('span', { class: 'none', text: '–' });
       return h('ol', { class: 'tbar', 'aria-label': '진행 순서' }, steps.map(function (st) {
         return h('li', { class: st.state, 'aria-current': st.state === 'now' ? 'step' : null, title: st.name + ' · ' + st.label },

@@ -149,16 +149,18 @@
 
     /* 결재란(단계 표, 시안 .kyul): 칸은 그 세션 갈래의 실제 단계(BHLogic.barSteps — 홈 표의 단계 막대와 같은 값)이고 이름은 짧은 이름(stepShort).
        칸마다 상태 아이콘 하나(studio 디자인 3 R13): 끝남 · 건너뜀, 지금 칸은 일하는 중 — 세션이 막힘 · 확인 못 함이면 지금 칸이 그 아이콘이고 색 바탕은 깔지 않는다.
-       갈래가 없으면 칸이 없고 자리만 비운다(줄 정렬이 흔들리지 않게 자리 폭은 목록에서 가장 긴 결재란에 맞춘다). */
+       갈래가 없는 세션은 기본 세 칸(쓰기 · 푸시하기 · 승인·머지, BHLogic.stepsOf)을 git·PR 상태로 찍는다. 자리 폭은 목록에서 가장 긴 결재란에 맞춘다. */
     var KYUL_CELL = 64;  // 칸 하나의 폭(px). 갈래 단계의 짧은 이름은 여섯 글자 이하(workflow.json)
     var KYUL_NOW = { unk: ['unk', 'unk', ' · 확인 못 함'], blocked: ['is-blocked', 'blocked', ' · 막힘'] };
     function kyul(steps, st) {
       if (!steps.length) return null;
       var now = steps.filter(function (x) { return x.state === 'now'; })[0], fin = steps.every(function (x) { return x.state === 'done' || x.state === 'skipped'; });
       var bad = KYUL_NOW[st] || ['now', 'run', ''];
-      return h('span', { class: 'po-kyul', role: 'img', 'aria-label': '결재란: ' + (fin ? '모든 단계 끝' : now ? L.stepShort(now) + ' 단계' + bad[2] : '단계 확인 못 함') },
+      var unk = steps.filter(function (x) { return x.state === 'unknown'; })[0];
+      var said = fin ? '모든 단계 끝' : now ? L.stepShort(now) + ' 단계' + bad[2] : unk ? L.stepShort(unk) + ' 확인 못 함' : '아직 시작한 단계 없음';
+      return h('span', { class: 'po-kyul', role: 'img', 'aria-label': '결재란: ' + said },
         steps.map(function (x) {
-          var c = x.state === 'done' ? ['done', 'done'] : x.state === 'skipped' ? ['skip', 'skipped'] : x.state === 'now' ? bad : ['', ''];
+          var c = x.state === 'done' ? ['done', 'done'] : x.state === 'skipped' ? ['skip', 'skipped'] : x.state === 'now' ? bad : x.state === 'unknown' ? ['unk', 'unk'] : ['', ''];
           return h('span', { class: c[0] || null, title: x.name }, h('small', { text: L.stepShort(x) }), h('em', null, c[1] ? PS.badge(c[1]) : null));
         }));
     }
@@ -167,7 +169,7 @@
        둘째 줄은 팀 이름, 갈래는 있어도 팀이 없으면 갈래 이름, 갈래가 없으면 "정해진 갈래 없음"(Sauce 표의 둘째 줄과 같은 글). */
     function sessionsPanel(list) {
       var maxN = 0, rows, ended = list.filter(function (s) { return s.status === 'ended'; }).length;
-      var all = list.map(function (s) { var steps = s.flowId ? L.barSteps(s) : []; if (steps.length > maxN) maxN = steps.length; return { s: s, steps: steps }; });
+      var all = list.map(function (s) { var steps = L.stepsOf(s); if (steps.length > maxN) maxN = steps.length; return { s: s, steps: steps }; });
       rows = all.map(function (x) {
         var s = x.s, st = PS.stateOf(s, L), name = s.title || HK.folderName(s) || '이름 없는 세션';
         var sub = teamOf(PL.teamFlowOf(s)) || (s.flowId ? (s.flowName || s.flowId) : '정해진 플로우 없음');

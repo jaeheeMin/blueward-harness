@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  var BAR_LABEL = { done: '끝', now: '지금', wait: '대기', skipped: '건너뜀' };
+  var BAR_LABEL = { done: '끝', now: '지금', wait: '대기', skipped: '건너뜀', unknown: '확인 못 함' };
   // 도구 순서와 서버 데이터를 못 받았을 때의 기본값(플러그인 workflow.json 의 tools 중 늘 보이는 것과 같은 순서)
   var DEFAULT_TOOLS = [
     { id: 'version', name: '설치된 버전 보기', kind: 'skill', skill: 'version' },
@@ -118,6 +118,15 @@
       return { index: i, id: st.id, name: st.name || st.id || '', kind: st.kind, skill: st.skill || '', state: state, label: BAR_LABEL[state], reason: st.reason || '', short: st.short || '' };
     });
   }
+  /* 플로우 없는 세션의 결재란(서버 flows.plain_steps): 쓰기 · 푸시하기 · 승인·머지 세 칸을 이 세션의 git·PR 상태로 찍는다. barSteps 와 같은 모양이다. */
+  function plainSteps(s) {
+    return arr(s && s.plainSteps).map(function (st, i) {
+      var state = BAR_LABEL[st && st.state] ? st.state : 'unknown';
+      return { index: i, id: st.id, name: st.name || st.id || '', kind: '', skill: '', state: state, label: BAR_LABEL[state], reason: '', short: st.short || '' };
+    });
+  }
+  // 결재란·진행 막대에 쓰는 칸: 플로우가 있으면 그 단계, 없으면 git·PR 상태로 찍은 기본 세 칸
+  function stepsOf(s) { return s && s.flowId ? barSteps(s) : plainSteps(s); }
   function currentStep(s) {
     var steps = arr(s && s.flowSteps);
     return s && !s.flowFinished && typeof s.stepIndex === 'number' ? steps[s.stepIndex] || null : null;
@@ -766,7 +775,7 @@
     devReadyView: devReadyView, kindHint: kindHint, devBlock: devBlock, kindConflict: kindConflict,
     memoryOf: memoryOf, issueOf: issueOf, reqIds: reqIds, progressOf: progressOf, sessionStrip: sessionStrip, shortStepName: shortStepName, stepShort: stepShort, prLines: prLines, checksFailed: checksFailed, phaseSide: phaseSide, finishedBand: finishedBand, phaseLine: phaseLine, nextFirst: nextFirst, nextShort: nextShort, nextBase: nextBase, ASK_TEXT: ASK_TEXT, hasBatchim: hasBatchim, prMerged: prMerged,
     BAR_LABEL: BAR_LABEL, DEFAULT_TOOLS: DEFAULT_TOOLS, groupOf: groupOf, turnItems: turnItems, sessionRank: sessionRank, sessionOrder: sessionOrder, NO_TURN_TEXT: NO_TURN_TEXT, blockOf: blockOf, counts: counts, summaryText: summaryText,
-    barSteps: barSteps, currentStep: currentStep, orderText: orderText, nextAction: nextAction, skipReasonError: skipReasonError,
+    barSteps: barSteps, plainSteps: plainSteps, stepsOf: stepsOf, currentStep: currentStep, orderText: orderText, nextAction: nextAction, skipReasonError: skipReasonError,
     NO_FLOW_ID: NO_FLOW_ID, nextOptions: nextOptions, jobOutcome: jobOutcome, visibleTools: visibleTools, projectNotice: projectNotice,
     formsNotice: formsNotice, FORMS_MISSING_SHORT: FORMS_MISSING_SHORT, FORMS_MISSING_TEXT: FORMS_MISSING_TEXT,
     plainReason: plainReason, stripBypass: stripBypass, BYPASS_PATTERNS: BYPASS_PATTERNS, plainAction: plainAction, hideSkillLine: hideSkillLine, reloadStrip: reloadStrip, reloadResult: reloadResult,
