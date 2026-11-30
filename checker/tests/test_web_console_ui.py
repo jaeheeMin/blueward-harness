@@ -1305,6 +1305,65 @@ const cases = {
     fire(input, 'change', { target: { files: [file('b.webp', 'image/webp')], value: 'x' } }); assert.strictEqual(c.count(), 3);
     assert.strictEqual(A.typeOf({ name: 'scan.PDF', type: '' }), 'application/pdf');  // 형식이 비어 오면 확장자로
     return tick();
+  },
+  async dom_post_parity_round2() {
+    // 데모 대 실제 렌더링 맞추기 2회차(2026-12-01): Cozy Office 에서 데이터 조건 때문에 데모와 다른 부품이 그려지던 분기
+    window.BH = { getTheme: () => 'post' };
+    const plain = [{ id: 'write', name: '쓰기', short: '쓰기', state: 'now' }, { id: 'deliver', name: '푸시하고 PR 만들기', short: '푸시하기', state: 'wait' },
+      { id: 'merge', name: '승인받고 머지 기다리기', short: '승인·머지', state: 'wait' }];
+    // ① 플로우 없는 세션: 900px 넘는 일 고르기 격자 대신 갈래 세션과 같은 다음 단계 칸. [일 고르기] 로 격자를 펼친다
+    const { kit } = makeKit({ 'GET /api/flows': { flows: [{ id: 'srs', name: '요구사항', steps: [], exposure: { visible: true } }] } });
+    const panel = loadUI(kit).flowPanel({ compact: true });
+    panel.update({ id: 's1', cwd: '/w', status: 'idle', canSend: true, plainSteps: plain }); await tick(); await tick();
+    const box = find(panel.el, e => e.attrs['data-plain-next'])[0];
+    assert.ok(box && box.attrs['class'] === 'nextstep ask' && box.textContent.includes('답 기다림') && box.textContent.includes('지금 할 일 · 쓰기'), box && box.textContent);
+    assert.strictEqual(find(panel.el, e => e.attrs['data-flow']).length, 0);
+    const pick = find(panel.el, e => e.attrs['data-plain-pick'])[0];
+    assert.strictEqual(pick.attrs['aria-expanded'], 'false');
+    pick.click(); await tick(); await tick();
+    assert.deepStrictEqual(find(panel.el, e => e.attrs['data-flow']).map(e => e.attrs['data-flow']), ['srs']);
+    assert.strictEqual(find(panel.el, e => e.attrs['data-plain-pick'])[0].attrs['aria-expanded'], 'true');
+    panel.update({ id: 's1', cwd: '/w', status: 'running', canSend: true, plainSteps: plain.map(x => Object.assign({}, x, { state: 'done' })) });
+    const box2 = find(panel.el, e => e.attrs['data-plain-next'])[0];
+    assert.ok(box2.textContent.includes('다음 단계 · AI 가 끝나면') && box2.textContent.includes('이 일은 끝났어요'));
+    panel.destroy();
+    // ② 정보 줄: 단계 · AI 진행 칸을 결재란의 기본 세 칸으로(갈래 세션은 그대로)
+    delete require.cache[require.resolve(path.join(dir, 'post-logic.js'))];
+    const PLm = require(path.join(dir, 'post-logic.js'));
+    const cells = [{ id: 'step', label: '단계', tone: '', value: '정해진 플로우 없음' }, { id: 'issue', label: '작업 기록', tone: '', value: '이슈 #994' }];
+    assert.deepStrictEqual(PLm.plainCells(cells, { plainSteps: plain }, L).map(c => [c.id, c.value]), [['step', '쓰기'], ['issue', '이슈 #994'], ['progress', '0%']]);
+    const fin = PLm.plainCells(cells, { plainSteps: plain.map(x => Object.assign({}, x, { state: 'done' })) }, L);
+    assert.deepStrictEqual(fin.map(c => [c.id, c.value]), [['step', '3 / 3 끝'], ['issue', '이슈 #994']]);
+    assert.strictEqual(PLm.plainCells(cells, { plainSteps: plain.map(x => Object.assign({}, x, { state: 'wait' })) }, L)[0].value, '–');  // 다 대기면 지어내지 않는다
+    const unk = PLm.plainCells(cells, { plainSteps: [Object.assign({}, plain[0], { state: 'done' }), Object.assign({}, plain[1], { state: 'done' }), Object.assign({}, plain[2], { state: 'unknown' })] }, L);
+    assert.deepStrictEqual([unk[0].value, unk[0].tone, unk[2].value], ['확인 못 함', 'u', '확인 못 함']);
+    assert.strictEqual(PLm.plainCells(cells, { flowId: 'srs', plainSteps: plain }, L), cells);
+    // ③ 홈 아래 칸: 지운 폴더(서버 403)는 확인 못 함 카드로 그리지 않고 뺀다. 못 읽은 폴더 줄은 고칠 PR 카드 안 한 줄(카드가 둘로 갈라지지 않는다)
+    const gone = Object.assign(new Error('고른 작업 폴더가 아니에요.'), { status: 403 });
+    const mine = { state: 'ok', items: [{ number: 5, title: '고칠 것', url: 'https://github.com/o/r/pull/5', checks: 'fail' }] };
+    const hs = [{ id: 'a', cwd: '/gone', repo: '' }, { id: 'b', cwd: '/p1', repo: 'r1' }, { id: 'c', cwd: '/p2', repo: 'r2' }];
+    const byCwd = (ok1, ok2) => (b, url) => url.includes('gone') ? Promise.reject(gone) : url.includes('p1') ? ok1 : ok2;
+    const { kit: hk } = makeKit({ 'GET /api/my-prs': byCwd(mine, { state: 'unknown', reason: 'gh 로그인 안 됨' }), 'GET /api/flows': byCwd({ flows: [] }, { flows: [] }) }, hs);
+    const HK = loadUI(hk).homeKit, fixBox = h('div'), projBox = h('div');
+    HK.fixCard(fixBox); HK.projectCard(projBox);
+    for (let i = 0; i < 6; i++) await tick();
+    const cards = find(fixBox, e => (e.attrs['class'] || '').split(' ').indexOf('fixpr') >= 0);
+    assert.deepStrictEqual(cards.map(c => c.attrs['data-fix-pr']), ['5']);
+    assert.ok(cards[0].textContent.includes('확인 못 함 · p2: gh 로그인 안 됨') && !fixBox.textContent.includes('gone') && !fixBox.textContent.includes('고른 작업 폴더'), fixBox.textContent);
+    assert.strictEqual(find(projBox, e => e.attrs['data-project-card'] === 'unknown').length, 0);
+    // ④ 파이프라인: 요구사항이 없는 저장소뿐이어도 다섯 칸 판은 그대로(칸만 빈다), 그 저장소는 「넣지 않은 폴더」 에 다시 적지 않는다
+    delete require.cache[require.resolve(path.join(dir, 'post-pipeline.js'))];
+    const PPm = require(path.join(dir, 'post-pipeline.js'));
+    const pSess = [{ id: 'p', cwd: '/r1', updatedAt: 2 }, { id: 'q', cwd: '/r2', updatedAt: 1 }];
+    const { kit: pk } = makeKit({ 'GET /api/folders/last': {}, 'GET /api/pipeline': (b, url) => ({ state: 'no', repo: url.includes('r1') ? { key: 'k1', name: 'r1' } : { key: 'k2', name: 'r2' } }) });
+    const proot = h('div');
+    const pv = PPm.create(Object.assign({}, pk, { L: L, PL: { stateOf: () => 'idle' }, sessions: () => pSess, home: () => '/r1' })).view(proot);
+    for (let i = 0; i < 6; i++) await tick();
+    const board = find(proot, e => (e.attrs['class'] || '').includes('po-pl-none'))[0];
+    assert.ok(board && board.attrs['data-repo'] === 'r1' && find(board, e => e.attrs['data-lane']).length === 5, proot.textContent);
+    assert.ok(!proot.textContent.includes('보일 요구사항이 없어요') && proot.textContent.includes('파이프라인에 넣지 않은 폴더 1곳') && proot.textContent.includes('r2 · '));
+    pv.destroy();
+    delete window.BH;
   }
 };
 
@@ -4914,7 +4973,7 @@ def test_cozy_office_design_g1_to_g10(tmp_path):
     # G3: 요청 수와 시각은 한 묶음, 좁은 폭 카드 머리는 격자(열기는 둘째 줄)
     assert ".po-dc-h { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; }" in css and ".po-dc-wait + .po-dc-wait" not in css
     # G4: 단계 칸은 짧은 이름(전체 이름은 title), 칸은 열 맞춘 격자
-    assert "PL.infoRow(PL.teamCells(cells, s, PL.stationOf(s, window.BHLogic)), cs ? window.BHLogic.stepShort(cs) : '')" in app and ".po-info { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));" in css
+    assert "PL.infoRow(PL.teamCells(PL.plainCells(cells, s, window.BHLogic), s, PL.stationOf(s, window.BHLogic)), cs ? window.BHLogic.stepShort(cs) : '')" in app and ".po-info { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));" in css
     # G5·G6: 처음 화면 세 단계는 좁은 폭에서 한 줄씩, 폴더 이름은 두 줄까지
     assert ".num3 { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }" in css and ".folder-opt.proj .pn b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;" in css
     # G7: 처리 알림 실패 줄만 실패색
@@ -5070,7 +5129,7 @@ def test_cozy_teams3_order_basis_stage_desk_and_lane():
     body = home[home.index("function paintTeams()"):home.index("function draw()")]
     assert "PL.atDesk(s.state)" in body and "카페·리뷰 룸·완료에 " in body
     app = (STATIC / "app.js").read_text(encoding="utf-8")
-    assert "PL.teamCells(cells, s, PL.stationOf(s, window.BHLogic))" in app
+    assert "PL.teamCells(PL.plainCells(cells, s, window.BHLogic), s, PL.stationOf(s, window.BHLogic))" in app
     body = app[app.index("function ensureReqs()"):app.index("function onProjectPick(e)")]
     assert "key = cwd + '|' + br" in body and "reqs.at[key] = got && got.loading" in body and "reqs.br" not in body  # 같은 폴더에 브랜치가 다른 세션이 있어도 번갈아 묻지 않게(리뷰 반영)
 

@@ -2517,7 +2517,7 @@
         var cs = window.BHLogic.currentStep(s);
         var full = cs ? String(cs.name || '') : '';  // 단계 칸은 위 단계 알약과 같은 짧은 이름(긴 이름이면 칸이 두 줄로 접혔다), 전체 이름(알약 title 과 같은 st.name)은 title
         var PL = window.BHPostLogic;  // 콘솔 갈래가 없는 세션은 안내판과 같은 팀 근거의 단계·번호(9회차 ①)
-        regions.strip.replaceChildren(h('dl', { class: 'po-info', role: 'list', 'aria-label': '진행 정보' }, PL.infoRow(PL.teamCells(cells, s, PL.stationOf(s, window.BHLogic)), cs ? window.BHLogic.stepShort(cs) : '').map(function (c) {
+        regions.strip.replaceChildren(h('dl', { class: 'po-info', role: 'list', 'aria-label': '진행 정보' }, PL.infoRow(PL.teamCells(PL.plainCells(cells, s, window.BHLogic), s, PL.stationOf(s, window.BHLogic)), cs ? window.BHLogic.stepShort(cs) : '').map(function (c) {
           return h('div', { role: 'listitem', 'data-cell': c.id, title: c.id === 'step' && full && full !== c.value ? full : c.title || null }, h('dt', { text: c.label }), h('dd', { class: c.tone, text: c.value }));
         })));
         return;

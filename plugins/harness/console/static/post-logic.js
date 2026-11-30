@@ -252,6 +252,25 @@
   }
   function teamFlowOf(s) { return teamBasisOf(s).flow; }
 
+  /* 플로우 없는 세션의 정보 줄 단계 · AI 진행: 머리의 결재란과 같은 기본 세 칸(L.stepsOf — 서버 flows.plain_steps, git · PR 상태로 찍음)으로
+     갈래 세션처럼 지금 칸의 짧은 이름과 끝난 칸 비율을 둔다(전에는 「정해진 플로우 없음」 한 칸뿐이라 데모 세션 화면과 칸이 달랐다).
+     cells 는 BHLogic.sessionStrip 의 칸들. 갈래가 있거나 기본 칸이 없으면 그대로 돌려준다. 못 읽은 칸이 있으면 진행은 지어내지 않고 「확인 못 함」 */
+  function plainCells(cells, s, L) {
+    if (!s || s.flowId || !L || !L.stepsOf) return cells;
+    var steps = L.stepsOf(s);
+    if (!steps.length) return cells;
+    var now = steps.filter(function (x) { return x.state === 'now'; })[0];
+    var done = steps.filter(function (x) { return x.state === 'done' || x.state === 'skipped'; }).length, fin = done === steps.length;
+    var unk = steps.some(function (x) { return x.state === 'unknown'; });
+    var why = '정해진 플로우가 없는 세션이라 git · PR 상태로 찍은 칸이에요.';
+    // 지금 칸이 없으면: 못 읽은 칸이 있을 때만 확인 못 함, 다 대기(끝난 세션이 아무것도 안 바꿨다 등)면 지어내지 않고 「–」
+    var step = { id: 'step', label: '단계', tone: fin || now ? 'g' : unk ? 'u' : '', value: fin ? steps.length + ' / ' + steps.length + ' 끝' : now ? L.stepShort(now) : unk ? '확인 못 함' : '–', title: why };
+    var out = (cells || []).map(function (c) { return c.id === 'step' ? step : c; });
+    if (!fin) out.push(unk ? { id: 'progress', label: 'AI 진행', tone: 'u', value: '확인 못 함', title: why }
+      : { id: 'progress', label: 'AI 진행', tone: '', value: Math.round(100 * done / steps.length) + '%', title: '순서 ' + steps.length + '단계 중 ' + done + '단계가 끝난 기준이에요(AI 가 직접 알려 준 값이 아니에요).' });
+    return out;
+  }
+
   /* 정보 칸(9회차 ①): 콘솔 갈래가 없는 세션은 단계 칸이 「정해진 갈래 없음」, 번호 칸이 비어 안내판의 팀과 달라 보였다.
      팀을 정한 근거가 있으면 단계 칸은 안내판과 같은 단계 이름(풀이는 title), 요구사항·개발 번호 칸은 그 근거의 번호. 근거가 없으면 칸을 그대로 둔다. */
   function teamCells(cells, s, k) {
@@ -326,7 +345,7 @@
     return { gate: g, place: place };
   }
 
-  var api = { TEAMS: TEAMS, teamOf: teamOf, teamFlowOf: teamFlowOf, teamBasisOf: teamBasisOf, teamCells: teamCells, stageName: stageName, atDesk: atDesk, reqFlowOf: reqFlowOf, reqBasisOf: reqBasisOf, useReqs: useReqs, SKILL_TEAM_FLOW: SKILL_TEAM_FLOW, turnLine: turnLine, turnVerb: turnVerb, projectView: projectView, FILTERS: FILTERS, byWait: byWait, filterMatch: filterMatch, filterCounts: filterCounts, statusText: statusText, hereTitle: hereTitle, seatName: seatName, infoRow: infoRow, INSP: INSP,
+  var api = { TEAMS: TEAMS, teamOf: teamOf, teamFlowOf: teamFlowOf, teamBasisOf: teamBasisOf, teamCells: teamCells, plainCells: plainCells, stageName: stageName, atDesk: atDesk, reqFlowOf: reqFlowOf, reqBasisOf: reqBasisOf, useReqs: useReqs, SKILL_TEAM_FLOW: SKILL_TEAM_FLOW, turnLine: turnLine, turnVerb: turnVerb, projectView: projectView, FILTERS: FILTERS, byWait: byWait, filterMatch: filterMatch, filterCounts: filterCounts, statusText: statusText, hereTitle: hereTitle, seatName: seatName, infoRow: infoRow, INSP: INSP,
     clerkLine: clerkLine, sealOf: sealOf, stampedLine: stampedLine, sealSub: sealSub, sealDesk: sealDesk, WHO: WHO, STATES: STATES, LABEL: LABEL, GLYPH: GLYPH, ICON: ICON, iconOf: iconOf, glyphOf: glyphOf, STATION: STATION, personOf: personOf, stateOf: stateOf, useOpenIds: useOpenIds, stationOf: stationOf, poseOf: poseOf, toneOf: toneOf, memoGate: memoGate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BHPostLogic = api;

@@ -700,6 +700,10 @@
 :root[data-theme="post"] h2.po-ih, :root[data-theme="post"] .light h2.po-ih { margin: 0; font-size: var(--t-heading-size); font-weight: var(--t-subheading-weight); color: var(--lightink); line-height: var(--t-heading-lh); }
 :root[data-theme="post"] .po-ipanel .docs > h2.eb { display: none; }  /* 탭 제목(.po-ih)이 이미 "만든 산출물" — 한 번만 */
 :root[data-theme="post"] .po-ipanel .empty,:root[data-theme="post"] .po-rside .empty { margin: 0; font-size: var(--t-body-size); color: var(--lmuted); line-height: var(--t-body-lh); }
+/* 카드 안 빈 상태(오늘 아래 칸 · 세션 점검 탭 · 파이프라인 판)는 칠한 상자가 아니라 카드의 줄 글 한 줄이다 — 내용이 있을 때 줄(.srow2)이 서는 자리에 같은 모양으로 선다.
+   EmptyState 상자 모양(ui.css)이 11-20 컴포넌트 전환 때 이 칸들에 들어와 카드 안에 회색 상자가 생겼다. 글 역할은 그대로 빈 상태(본문 14 · 힌트색, UI_RULES R-TYPE) */
+:root[data-theme="post"] .po-foot .ui-empty, :root[data-theme="post"] .po-ipanel .ui-empty, :root[data-theme="post"] .po-pl .ui-empty { padding: 0; border-radius: 0; background: none; color: var(--c-text-muted); }
+:root[data-theme="post"] .flowpanel [data-plain-next] + .flowpick { margin-top: var(--s-3); }  /* 플로우 없는 세션의 다음 단계 칸 아래 펼친 일 고르기(대화 판 안 다른 칸과 같은 12px) */
 :root[data-theme="post"] .po-ipanel .sess-side { max-width: none; flex: none; }
 :root[data-theme="post"] .po-ipanel .sess-side[hidden] { display: none; }
 :root[data-theme="post"] .po-ipanel .sess-side .docs-list { background: var(--surface); }

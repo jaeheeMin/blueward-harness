@@ -94,6 +94,29 @@
     }
     function docsMiss(s, e) { return e && e.gone ? { session: s, files: [], gone: true } : { session: s, files: [], unknown: true, failed: e }; }
     function goneNote(n) { return n + '개 세션은 작업 폴더가 없어져서(지운 폴더 등) 문서를 읽지 못했어요. 그 세션의 문서는 목록에 없어요.'; }
+    /* 홈 칸(승인할 PR · 고쳐야 할 내 PR · 프로젝트 준비)이 물을 작업 폴더: 세션 폴더를 저장소마다 하나씩 MAX_APPROVAL_FOLDERS 개까지.
+       Cozy Office 는 서버가 403(아는 작업 폴더가 아님)으로 답한 폴더를 '확인 못 함' 카드로 그리지 않고 뺀다 — 서버는 있는 세션 폴더를 늘 아는 폴더로 치니
+       세션 폴더의 403 은 폴더가 지워진 것이다(산출물 칸의 goneNote · 파이프라인의 「작업 폴더가 지워져서」 와 같은 판정). 뺀 자리는 다음 폴더가 채운다.
+       GONE_RECHECK_MS 가 지나면 다시 묻는다(같은 경로에 폴더를 다시 만들었을 수 있다). Sauce 는 종전대로 확인 못 함 줄을 그린다 */
+    var goneCwds = {};
+    function homeCwds() {
+      var cwds = [], seen = {}, now = Date.now(), skip = postTheme();
+      sessionList().forEach(function (s) {
+        var key = s.repo || L.normPath(s.cwd);
+        if (s.cwd && skip && goneCwds[s.cwd] && now - goneCwds[s.cwd] < GONE_RECHECK_MS) return;
+        if (s.cwd && !seen[key] && cwds.length < MAX_APPROVAL_FOLDERS) { seen[key] = 1; cwds.push(s.cwd); }
+      });
+      return cwds;
+    }
+    /* 폴더별 응답 rs 에서 지워진 폴더(403)를 기억하고 뺀 [{ cwd, r }] 을 돌려준다. 하나라도 뺐으면 gone = true(부른 쪽이 다음 폴더로 다시 읽는다) */
+    function liveResults(cwds, rs) {
+      var out = [], gone = false;
+      rs.forEach(function (r, i) {
+        if (postTheme() && r && !r.ok && r.error && r.error.status === 403) { goneCwds[cwds[i]] = Date.now(); gone = true; return; }
+        out.push({ cwd: cwds[i], r: r });
+      });
+      return { list: out, gone: gone };
+    }
     function folderName(s) { return kit.baseName(s.cwd) || '폴더 확인 못 함'; }
 
     /* 대화상자: 확인·취소. body 는 노드 목록, validate 는 오류 글을 돌려준다. 키보드 약속은 UI.Dialog 가 맡는다(R-DIALOG-1). */
@@ -289,7 +312,7 @@
     function flowPanel(opts) {
       var compact = !!(opts && opts.compact);
       var el = h('section', { class: 'flowpanel' + (compact ? ' compact' : ''), 'aria-label': '진행 순서' });
-      var st = { busy: false, msg: '', picker: null, pickerCwd: null, job: '', later: {}, stay: {}, editFirst: false, skipHold: {} };
+      var st = { busy: false, msg: '', picker: null, pickerCwd: null, job: '', later: {}, stay: {}, editFirst: false, skipHold: {}, pickOpen: {} };
       var last = null, alive = true, pollTimer = null;
 
       function ensurePicker(s) {
@@ -392,6 +415,21 @@
           });
           box.appendChild(grid);
         }
+        el.appendChild(box);
+      }
+
+      /* Cozy Office: 플로우 없는 세션도 갈래 세션의 다음 단계 칸(nextstep)과 같은 칸을 둔다. 지금 할 일은 머리 결재란의 기본 세 칸(L.stepsOf)에서 읽고,
+         일 고르기 격자(drawPicker)는 [일 고르기] 로 펼친다 — 전에는 900px 넘는 격자가 늘 떠서 데모 세션 화면과 섹션이 달랐다. Sauce 는 격자 그대로 */
+      function drawPlainNext(s) {
+        var steps = L.stepsOf(s), now = steps.filter(function (x) { return x.state === 'now'; })[0];
+        var fin = steps.length > 0 && steps.every(function (x) { return x.state === 'done' || x.state === 'skipped'; });
+        var busyNow = s.status === 'running' || s.status === 'starting', open = !!st.pickOpen[s.id];
+        var box = h('div', { class: 'nextstep ask', 'data-plain-next': '1' });
+        box.appendChild(h('span', { class: 'eb', text: busyNow ? '다음 단계 · AI 가 끝나면' : '답 기다림' }));  // 갈래 세션의 drawAction 과 같은 눈썹
+        box.appendChild(UI.Title({ text: fin ? '이 일은 끝났어요' : now ? '지금 할 일 · ' + L.stepShort(now) : '정해진 플로우 없이 하는 일이에요' }));
+        box.appendChild(h('p', { class: 'sub', text: '정해진 플로우가 없는 세션이에요. 일을 고르면 그 순서대로만 진행해요.' }));
+        box.appendChild(ButtonGroup({ legacy: 'acts', children: [Button({ variant: 'secondary', legacy: 'pill line', attrs: { 'aria-expanded': String(open), 'data-plain-pick': '1' }, text: '일 고르기',
+          onClick: function () { st.pickOpen[s.id] = !open; draw(); } })] }));
         el.appendChild(box);
       }
 
@@ -527,6 +565,7 @@
         if (!s.flowId) {
           if (hold) drawHold(s, hold); else if (apiHold) drawApiHold(s, apiHold);
           else if (s.status === 'ended' && s.canSend === false) el.appendChild(h('p', { class: 'note-muted', 'data-flow-ended': '1', text: '끝난 세션이라 일을 새로 고를 수 없어요. 새 작업에서 시작해 주세요.' }));  // 끝난 세션에 갈래를 붙여도 이어 갈 수 없다
+          else if (postTheme()) { drawPlainNext(s); if (st.pickOpen[s.id]) { ensurePicker(s); drawPicker(s); } }
           else { ensurePicker(s); drawPicker(s); }
         } else {
           if (!compact) {
@@ -1171,18 +1210,16 @@
 
     /* ---------- 홈 ---------- */
     function approvalCard(box, onMerged) {
-      var cwds = [], seenRepo = {};
-      sessionList().forEach(function (s) {
-        var key = s.repo || L.normPath(s.cwd);
-        if (s.cwd && !seenRepo[key] && cwds.length < MAX_APPROVAL_FOLDERS) { seenRepo[key] = 1; cwds.push(s.cwd); }
-      });
+      var cwds = homeCwds();
       var sig = cwds.join('|');
       if (box.dataset.sig === sig && box.dataset.ready) return;
       box.dataset.sig = sig;
       Promise.all(cwds.map(approvalsFor)).then(function (rs) {
         if (box.dataset.sig !== sig || !box.isConnected) return;
+        var live = liveResults(cwds, rs);
+        if (live.gone && homeCwds().join('|') !== sig) { approvalCard(box, onMerged); if (box.dataset.ready) return; }  // 지운 폴더를 빼고 다음 폴더로 다시 읽는다(앞에 그린 칸은 그대로 둔다)
         box.dataset.ready = '1';
-        var merged = L.mergeApprovals(rs.map(function (r) { return r.ok ? r.data : null; }));
+        var merged = L.mergeApprovals(live.list.map(function (x) { return x.r.ok ? x.r.data : null; }));
         clear(box);
         if (onMerged) onMerged(merged);
         var compact = !!box.dataset.compact;  // 홈 "검토 요청(PR)" 칸 안(시안 G-11): 머리 없이 줄만
@@ -1210,11 +1247,7 @@
     // 못 읽은 폴더는 없는 것으로 치지 않고 "? 확인 못 함" 줄로 알린다. 고치라고 하기는 그 PR 의 세션이 있고 보낼 수 있으면 그 세션에, 아니면 새 작업 입력칸에 문장을 넣어 간다.
     var FIX_ROWS = 3;
     function fixCard(box) {
-      var cwds = [], seenRepo = {};
-      sessionList().forEach(function (s) {
-        var key = s.repo || L.normPath(s.cwd);
-        if (s.cwd && !seenRepo[key] && cwds.length < MAX_APPROVAL_FOLDERS) { seenRepo[key] = 1; cwds.push(s.cwd); }
-      });
+      var cwds = homeCwds();
       var sig = cwds.join('|');
       function target(it) {
         return sessionList().filter(function (s) {
@@ -1227,6 +1260,8 @@
         clear(box);
         if (!d) return;
         var fails = d.items, shown = fails.slice(0, FIX_ROWS);
+        // Cozy Office: 고칠 PR 카드가 있으면 못 읽은 폴더는 둘째 카드로 가르지 않고 첫 카드 안 한 줄(unknown Notice)로 둔다 — 아래 칸 줄의 카드 하나가 한 칸이다
+        var unkLine = postTheme() && d.unknown.length && shown.length ? UI.Notice({ role: 'unknown', legacy: 'fix-unk', text: '확인 못 함 · ' + d.unknown.join(' / ') }) : null;
         shown.forEach(function (it, i) {
           var url = kit.safeHttp(it.url), s = target(it), msg = h('span', { class: 'quiet', role: 'status', hidden: true });
           var label = '#' + it.number + ' ' + (it.title || '') + ' · 검사 실패';
@@ -1239,10 +1274,10 @@
           box.appendChild(h('div', { class: 'fixpr', 'data-fix-pr': String(it.number) },
             h('div', { class: 'ft' }, h('span', { class: 'eb', role: 'heading', 'aria-level': '2', text: '고쳐야 할 내 PR' + (i === 0 ? ' ' + fails.length + '건' : '') }), h('br'),
               h('b', null, url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text: label }) : label)),
-            msg, btn));
+            i === 0 ? unkLine : null, msg, btn));
         });
         if (fails.length > shown.length) box.appendChild(h('span', { class: 'quiet', text: '고쳐야 할 PR 이 ' + (fails.length - shown.length) + '건 더 있어요.' }));
-        if (d.unknown.length) {
+        if (d.unknown.length && !unkLine) {
           box.appendChild(h('div', { class: 'fixpr unk', 'data-fix-pr': 'unknown' },
             h('div', { class: 'ft' }, h('span', { class: 'eb', role: 'heading', 'aria-level': '2', text: '고쳐야 할 내 PR' }), h('br'),
               h('b', { text: '? 확인 못 함 · ' + d.unknown.join(' / ') }))));
@@ -1252,10 +1287,12 @@
       box.dataset.sig = sig;
       Promise.all(cwds.map(myPrsFor)).then(function (rs) {
         if (box.dataset.sig !== sig || !box.isConnected) return;
+        var live = liveResults(cwds, rs);
+        if (live.gone && homeCwds().join('|') !== sig) { fixCard(box); if (box.dataset.ready) return; }  // 지운 폴더를 빼고 다음 폴더로 다시 읽는다
         box.dataset.ready = '1';
         var items = [], seen = {}, unknown = [];
-        rs.forEach(function (r, i) {
-          var name = kit.baseName(cwds[i]) || cwds[i], d = r.ok ? r.data : null;
+        live.list.forEach(function (x) {
+          var r = x.r, name = kit.baseName(x.cwd) || x.cwd, d = r.ok ? r.data : null;
           if (!d) { unknown.push(name + ': ' + failText(r.error, '내 PR 목록')); return; }
           if (d.state === 'unknown') { unknown.push(name + ': ' + (d.reason || '내 PR 목록을 읽지 못했어요')); return; }
           (d.items || []).forEach(function (it) { if (it && it.checks === 'fail' && !seen[it.url || it.number]) { seen[it.url || it.number] = 1; items.push(it); } });
@@ -1268,21 +1305,19 @@
 
     // 프로젝트 준비 안내: 세션이 있는 폴더 중 templates/·rules/ 가 없는 곳을 알린다. 읽지 못한 폴더는 숨기지 않고 '확인 못 함' 으로 적는다.
     function projectCard(box) {
-      var cwds = [], seen = {};
-      sessionList().forEach(function (s) {
-        var key = s.repo || L.normPath(s.cwd);
-        if (s.cwd && !seen[key] && cwds.length < MAX_APPROVAL_FOLDERS) { seen[key] = 1; cwds.push(s.cwd); }
-      });
+      var cwds = homeCwds();
       var sig = cwds.join('|');
       if (box.dataset.sig === sig && box.dataset.ready) return;
       box.dataset.sig = sig;
       Promise.all(cwds.map(flowsFor)).then(function (rs) {
         if (box.dataset.sig !== sig || !box.isConnected) return;
+        var live = liveResults(cwds, rs);
+        if (live.gone && homeCwds().join('|') !== sig) { projectCard(box); if (box.dataset.ready) return; }  // 지운 폴더를 빼고 다음 폴더로 다시 읽는다
         box.dataset.ready = '1';
         clear(box);
         var lines = [], unk = [];
-        rs.forEach(function (r, i) {
-          var name = kit.baseName(cwds[i]) || cwds[i];
+        live.list.forEach(function (x) {
+          var r = x.r, name = kit.baseName(x.cwd) || x.cwd;
           if (!r.ok) { unk.push(name + ': 프로젝트 준비 여부를 확인하지 못했어요 - ' + failText(r.error)); return; }
           var pn = L.projectNotice(r.data);
           if (pn) lines.push(name + ': ' + pn.text);
