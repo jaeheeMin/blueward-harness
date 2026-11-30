@@ -89,13 +89,13 @@ pre.cmd{font:.82em/1.6 ui-monospace,"SF Mono",SFMono-Regular,Menlo,"Apple SD Got
 <main>
 <header id="top">
 <h1>12월 2일 하네스 시연 계획</h1>
-<p class="lede" id="copy-lede-1">시연은 실제 플러그인과 실제 웹 콘솔로 진행한다. 첫 2분에 실제 작업 하나를 맡기고, 그 작업이 실행되는 동안 미리 끝내 둔 세션과 산출물을 보여 준다. 무대에서 새로 실행하는 것은 작업 넣기, 버튼으로 답하기, 저장 거절처럼 금방 끝나는 동작뿐이고, 몇 분씩 걸리는 일은 전날 같은 방법으로 미리 끝내 둔다.</p>
+<p class="lede" id="copy-lede-1">8분 동안 실제 플러그인과 실제 웹 콘솔로 진행한다. 1:40 에 오래 걸리는 작업 하나와 짧은 세션 둘을 한꺼번에 출발시키고, 발표자는 작은 창(PiP)만 띄워 둔 채 다른 일을 한다. 그 사이 AI 가 사람을 찾으면 작은 창에서 그 사람에게 다가가 손을 흔들고, 클릭 한 번으로 그 요청 화면에 가서 버튼으로 답한다. 기다리는 시간 없이 여러 세션 관리, 사람이 필요할 때만 부르는 AI, 누가 써도 같은 품질을 보여 준다.</p>
 <p id="copy-lede-2">개발은 SAP 연결 없이, 노트북 안의 <code>.abap</code> 파일을 저장할 때 코드 규칙이 위반을 거절하는 장면으로 보여 준다. 이 거절은 저장 훅에 직접 Write 요청을 넣어 확인했다. 실제 개발 방식과 다른 점은 개발 시연 절에 적었다.</p>
-<p class="meta">2026-11-29 작성. 사용자 승인 없이 기본값을 가정해 정리했고, 가정한 결정은 맨 아래 표에 모았다.</p>
+<p class="meta">2026-11-29 작성, 2026-11-30 8분 시나리오로 고침. 화면 문구는 콘솔 코드(v0.10.338)와 대조했다. 가정한 결정은 맨 아래 표에 모았다.</p>
 <nav class="toc" aria-label="이 문서의 목차">
 <p>목차</p>
 <ul>
-<li><a href="#run">분 단위 진행표</a></li><li><a href="#appeal">어필할 장점과 해당 시각</a></li><li><a href="#try">해든제과 데모로 직접 해 보기</a></li><li><a href="#map">자료별로 보여 주는 장면</a></li><li><a href="#world">데모 고객사와 진행 단계</a></li><li><a href="#materials">시연 자료의 출처</a></li><li><a href="#dev">SAP 연결 없는 개발 시연</a></li><li><a href="#sessions">미리 띄워 둘 세션 넷과 멈춤 상태</a></li><li><a href="#same">두 사람 결과 비교</a></li><li><a href="#risk">위험 요소와 대비</a></li><li><a href="#schedule">준비 일정</a></li><li><a href="#status">주장별 확인 상태</a></li><li><a href="#decide">네가 정할 것과 가정한 기본값</a></li>
+<li><a href="#run">분 단위 진행표</a></li><li><a href="#appeal">어필할 장점과 해당 시각</a></li><li><a href="#rehearse">리허설 순서</a></li><li><a href="#try">해든제과 데모로 직접 해 보기</a></li><li><a href="#map">자료별로 보여 주는 장면</a></li><li><a href="#world">데모 고객사와 진행 단계</a></li><li><a href="#materials">시연 자료의 출처</a></li><li><a href="#dev">SAP 연결 없는 개발 시연</a></li><li><a href="#sessions">미리 띄워 둘 세션과 멈춤 상태</a></li><li><a href="#same">두 사람 결과 비교</a></li><li><a href="#risk">위험 요소와 대비</a></li><li><a href="#schedule">준비 일정</a></li><li><a href="#status">주장별 확인 상태</a></li><li><a href="#decide">네가 정할 것과 가정한 기본값</a></li>
 </ul>
 </nav>
 </header>
@@ -103,24 +103,23 @@ pre.cmd{font:.82em/1.6 ui-monospace,"SF Mono",SFMono-Regular,Menlo,"Apple SD Got
 
 <section id="run">
 <h2>분 단위 진행표</h2>
-<p id="copy-run">무대에서 기다리는 시간은 없다. 막혔을 때 칸은 5초 안에 넘어갈 대비 화면이다.</p>
-<div class="bar" role="img" aria-label="10분 중 무대에서 실행 5분 15초, 미리 만든 것 1분 45초, 슬라이드 3분">
-<i class="sl" style="flex:1"></i><i class="sl" style="flex:.75"></i><i class="live" style="flex:.75"></i><i class="live" style="flex:1"></i><i class="pre" style="flex:1"></i><i class="live" style="flex:1"></i><i class="live" style="flex:1.5"></i><i class="pre" style="flex:.75"></i><i class="live" style="flex:1"></i><i class="sl" style="flex:.75"></i><i class="sl" style="flex:.5"></i>
+<p id="copy-run">무대에서 기다리는 시간은 없다. SRS(SSOT) 고치기는 승인이 필요해 단계 안내까지만 보여 주고 생략한다. 1:40 에 출발시킨 두 세션이 도는 동안 다른 장면을 보여 주고, 7:20 에 결과를 회수한다. 막혔을 때 칸은 5초 안에 넘어갈 대비 화면이다. 문서 거절은 코드 거절과 메시지가 겹쳐 뺐다. 넣으려면 4:20 승인 자리에 녹화 20초로 넣는다.</p>
+<div class="bar" role="img" aria-label="8분 중 무대에서 실행 5분 50초, 미리 만든 것 1분 30초, 슬라이드 40초">
+<i class="sl" style="flex:40"></i><i class="live" style="flex:60"></i><i class="live" style="flex:60"></i><i class="live" style="flex:30"></i><i class="live" style="flex:70"></i><i class="live" style="flex:30"></i><i class="live" style="flex:60"></i><i class="pre" style="flex:60"></i><i class="pre" style="flex:30"></i><i class="live" style="flex:40"></i>
 </div>
-<div class="ticks" aria-hidden="true"><span style="left:0">0분</span><span style="left:20%">2</span><span style="left:40%">4</span><span style="left:60%">6</span><span style="left:80%">8</span><span style="left:100%">10분</span></div>
+<div class="ticks" aria-hidden="true"><span style="left:0">0분</span><span style="left:25%">2</span><span style="left:50%">4</span><span style="left:75%">6</span><span style="left:100%">8분</span></div>
 <div class="legend"><span class="tag live">무대에서 실행</span><span class="tag pre">미리 만든 것</span><span class="tag sl">슬라이드</span></div>
 <ol class="beats">
-<li class="beat"><time>0:00<small>1분</small></time><div><h3>문제 <span class="tag sl">슬라이드</span></h3><p>같은 일인데 사람마다 산출물 품질이 다르다는 문제</p></div></li>
-<li class="beat"><time>1:00<small>45초</small></time><div><h3>하네스 개요 <span class="tag sl">슬라이드</span></h3><p>웹 콘솔, 스킬, 검사관 두 명(저장 훅과 PR 검사)</p></div></li>
-<li class="beat"><time>1:45<small>45초</small></time><div><h3>작업 맡기기 <span class="tag live">무대에서 실행</span></h3><p>새 작업 화면에서 종류 버튼을 고르고 회의록을 첨부해 SRS 요구사항 추가를 맡긴다. "이렇게 진행돼" 단계 안내가 표시된다</p><dl><dt>의존하는 것</dt><dd>Claude 사용 한도, 네트워크</dd><dt>막혔을 때</dt><dd>전날 같은 요청으로 시작해 둔 세션 화면</dd></dl></div></li>
-<li class="beat"><time>2:30<small>1분</small></time><div><h3>오늘 내 일 <span class="tag live">무대에서 실행</span></h3><p>홈 화면과 사무실 장면에서 세션 넷이 사람 그림과 자리로 구분된다. 미리 띄운 세션의 질문 카드에 버튼으로 답한다</p><dl><dt>의존하는 것</dt><dd>콘솔 탭 연결 유지</dd><dt>막혔을 때</dt><dd>데모 콘솔의 같은 화면</dd></dl></div></li>
-<li class="beat"><time>3:30<small>1분</small></time><div><h3>산출물 <span class="tag pre">미리 만든 것</span></h3><p>산출물 화면에서 SRS 작업본, 고객 양식 Backlog xlsx, 매뉴얼 pptx 를 연다</p><dl><dt>막혔을 때</dt><dd>파일을 직접 연다</dd></dl></div></li>
-<li class="beat"><time>4:30<small>1분</small></time><div><h3>문서 거절 <span class="tag live">무대에서 실행</span></h3><p>필수 절이 빠진 Spec 을 저장하면 거절되고, 세션이 안내를 읽고 고쳐 다시 저장한다</p><dl><dt>의존하는 것</dt><dd>로컬 엔진</dd><dt>막혔을 때</dt><dd>녹화 20초</dd></dl></div></li>
-<li class="beat"><time>5:30<small>1분 30초</small></time><div><h3>코드 거절 <span class="tag live">무대에서 실행</span></h3><p>Spec 으로 ABAP 클래스를 쓰다가 반복문 안 SELECT * 때문에 저장이 거절되고, 고친 뒤 통과한다. 운영 서버 쓰기 차단은 녹화 15초로 보여 준다</p><dl><dt>의존하는 것</dt><dd>로컬 엔진</dd><dt>막혔을 때</dt><dd>녹화</dd></dl></div></li>
-<li class="beat"><time>7:00<small>45초</small></time><div><h3>파이프라인 <span class="tag pre">미리 만든 것</span></h3><p>요구사항부터 병합까지 다섯 칸에 두 고객사 작업이 놓인 화면과 PR 검사 결과 화면</p><dl><dt>의존하는 것</dt><dd>GitHub 화면</dd><dt>막혔을 때</dt><dd>스크린샷</dd></dl></div></li>
-<li class="beat"><time>7:45<small>1분</small></time><div><h3>결과 회수 <span class="tag live">무대에서 실행</span></h3><p>1:45 에 맡긴 작업의 결과 보고와 바뀐 SRS 를 연다</p><dl><dt>의존하는 것</dt><dd>작업이 6분 안에 끝나야 함</dd><dt>막혔을 때</dt><dd>전날 끝내 둔 같은 작업 세션</dd></dl></div></li>
-<li class="beat"><time>8:45<small>45초</small></time><div><h3>두 사람 비교 <span class="tag sl">슬라이드</span></h3><p>같은 회의록으로 두 사람이 만든 결과를 나란히 놓는다</p></div></li>
-<li class="beat"><time>9:30<small>30초</small></time><div><h3>정리 <span class="tag sl">슬라이드</span></h3><p>도입 방법과 다음 계획</p></div></li>
+<li class="beat"><time>0:00<small>40초</small></time><div><h3>문제 <span class="tag sl">슬라이드</span></h3><p>같은 일인데 사람마다 산출물 품질이 다르다. AI 세션을 여러 개 돌리면 어느 창이 나를 기다리는지 모른다</p></div></li>
+<li class="beat"><time>0:40<small>1분</small></time><div><h3>사무실 <span class="tag live">무대에서 실행</span></h3><p>콘솔 「오늘」의 「사무실」 칸. 미리 띄운 세션 다섯이 팀 책상(일하는 중), 「리뷰 룸」(승인 기다림), 「카페」(쉬는 중)에 나뉘어 있다. 사람에 마우스를 올리면 「제목 · 상태」 한 줄이 뜬다</p><dl><dt>의존하는 것</dt><dd>콘솔 탭 연결, 미리 띄운 세션</dd><dt>막혔을 때</dt><dd>데모 콘솔의 같은 화면</dd></dl></div></li>
+<li class="beat"><time>1:40<small>1분</small></time><div><h3>일 맡기기 <span class="tag live">무대에서 실행</span></h3><p>「새 작업」 → 「요구사항정의서」 → 「작업 폴더에서 고르기」로 12/1 후속 회의록을 고르고 「이렇게 진행할게요」 단계 안내까지만 보여 준다. "SRS 는 프로젝트의 SSOT 라 고치면 PR 에서 승인자 Approve 가 있어야 들어갑니다. 어제 같은 방법으로 만든 SRS PR 이 지금 승인을 기다리고 있어서, 오늘은 이 단계는 생략합니다." 돌아가서 「개발 Spec」 → 거래명세서(REQ-002), 요청 칸에 "출력 매체는 나한테 선택지로 물어봐 줘" → 「이대로 시작하기」. 사무실에 사람이 늘어난다. 같은 때 옆 터미널에 미리 쳐 둔 ABAP 코드 요청도 Enter 로 출발시킨다</p><dl><dt>의존하는 것</dt><dd>GitHub 원격, main 의 SRS, Claude 사용 한도</dd><dt>막혔을 때</dt><dd>전날 같은 요청으로 시작해 둔 세션 화면</dd></dl></div></li>
+<li class="beat"><time>2:40<small>30초</small></time><div><h3>다른 일 하기 <span class="tag live">무대에서 실행</span></h3><p>사무실 오른쪽 아래 「작은 창 열기」로 장면을 PiP 로 떼어 내고, 화면을 현행 엑셀이나 메일로 바꾼다. "이제 저는 제 일을 합니다"</p><dl><dt>의존하는 것</dt><dd>Chrome 또는 Edge</dd><dt>막혔을 때</dt><dd>본 창의 사무실 장면</dd></dl></div></li>
+<li class="beat"><time>3:10<small>1분 10초</small></time><div><h3>AI 가 나를 찾는다 <span class="tag live">무대에서 실행</span></h3><p>PiP 카메라가 손을 흔드는 사람에게 다가가고 말풍선과 「내 차례 메모」가 뜬다. 콘솔 탭이 가려져 있으면 OS 알림 「답 기다림 · 세션명」도 온다. 메모의 「가서 답하기」를 누르면 본 창이 그 질문 화면으로 바뀐다. 출력 매체 보기 하나를 누르면 「보냄」 도장이 찍히고 터미널 세션이 그 답으로 이어 간다(터미널 2초)</p><dl><dt>의존하는 것</dt><dd>알림 스위치 켜 둠(꺼져 있으면 탭이 숨겨질 때 연결이 끊겨 질문이 터미널로 간다)</dd><dt>막혔을 때</dt><dd>본 창 「내 차례」 패널에서 같은 카드로 답한다</dd></dl></div></li>
+<li class="beat"><time>4:20<small>30초</small></time><div><h3>승인 <span class="tag live">무대에서 실행</span></h3><p>메모의 「다음 일 보기」 → 리뷰 룸 사람의 「확인 필요 · 되돌릴 수 없음」 카드 → 「이번만 지우기」</p><dl><dt>의존하는 것</dt><dd>미리 띄운 승인 대기 세션</dd><dt>막혔을 때</dt><dd>헤더 종 버튼 팝업에서 같은 버튼</dd></dl></div></li>
+<li class="beat"><time>4:50<small>1분</small></time><div><h3>코드 거절 <span class="tag live">무대에서 실행</span></h3><p>1:40 에 출발시킨 ABAP 세션 화면. CR-002(반복문 안 SELECT)·CR-003(SELECT *)으로 저장이 거절되고, 세션이 고쳐 다시 저장해 통과한 기록을 보여 준다. 운영 서버 쓰기 차단은 녹화 15초</p><dl><dt>의존하는 것</dt><dd>로컬 엔진</dd><dt>막혔을 때</dt><dd>녹화</dd></dl></div></li>
+<li class="beat"><time>5:50<small>1분</small></time><div><h3>파이프라인과 PR <span class="tag pre">미리 만든 것</span></h3><p>「요구사항 진행 상황」에 두 고객사 일이 요구사항부터 머지됨까지 놓여 있다. 다온유통의 「검사 실패 · PR」 카드를 보여 주고 「AI 에게 고치라고 하기」를 누른다</p><dl><dt>의존하는 것</dt><dd>두 저장소 main 의 SRS, PR 검사 결과</dd><dt>막혔을 때</dt><dd>스크린샷</dd></dl></div></li>
+<li class="beat"><time>6:50<small>30초</small></time><div><h3>산출물 <span class="tag pre">미리 만든 것</span></h3><p>산출물 화면에서 CTS 관리대장 xlsx 를 고객 양식 그대로 연다</p><dl><dt>의존하는 것</dt><dd>고객 양식 사본</dd><dt>막혔을 때</dt><dd>파일을 직접 연다</dd></dl></div></li>
+<li class="beat"><time>7:20<small>40초</small></time><div><h3>결과 회수 <span class="tag live">무대에서 실행</span></h3><p>1:40 에 맡긴 사람 위에 초록 ✓. 3:10 에 고른 출력 매체가 반영된 거래명세서 Spec 초안이 템플릿 검사를 통과해 저장됐고 PR 까지 올라간 것을 연다</p><dl><dt>의존하는 것</dt><dd>Spec 작업이 5분 반 안에 끝나야 함</dd><dt>막혔을 때</dt><dd>전날 끝내 둔 같은 작업 세션</dd></dl></div></li>
 </ol>
 </section>
 
@@ -129,10 +128,25 @@ pre.cmd{font:.82em/1.6 ui-monospace,"SF Mono",SFMono-Regular,Menlo,"Apple SD Got
 <div class="scroll"><table>
 <thead><tr><th>장점</th><th>해당 시각</th></tr></thead>
 <tbody>
-<tr><td class="k">여러 세션 동시 관리</td><td>2:30 홈 화면과 사무실 장면, 7:00 파이프라인 화면</td></tr>
-<tr><td class="k">누가 써도 같은 품질</td><td>4:30 문서 거절, 5:30 코드 거절, 8:45 두 사람 결과 비교</td></tr>
-<tr><td class="k">웹 콘솔 안내만으로 사용</td><td>1:45 새 작업 넣기, 2:30 질문 카드에 버튼으로 답하기</td></tr>
+<tr><td class="k">여러 세션을 한눈에</td><td>0:40 사무실, 5:50 파이프라인</td></tr>
+<tr><td class="k">사람이 필요할 때만 부르는 AI</td><td>2:40 PiP 로 떼고 다른 일, 3:10 손 흔드는 사람과 OS 알림, 「가서 답하기」</td></tr>
+<tr><td class="k">버튼으로 답하고 승인</td><td>3:10 질문 보기 누르기, 4:20 「이번만 지우기」</td></tr>
+<tr><td class="k">안내만으로 사용</td><td>1:40 종류 버튼과 「이렇게 진행할게요」 단계 안내</td></tr>
+<tr><td class="k">SSOT 는 승인 없이 안 바뀜</td><td>1:40 SRS 단계 안내에서 승인이 필요해 생략하는 설명, 승인 대기 SRS PR</td></tr>
+<tr><td class="k">누가 써도 같은 품질</td><td>4:50 코드 거절, 5:50 PR 검사 실패와 「AI 에게 고치라고 하기」</td></tr>
+<tr><td class="k">고객 양식 그대로 산출</td><td>6:50 CTS 관리대장 xlsx</td></tr>
 </tbody></table></div>
+</section>
+
+<section id="rehearse">
+<h2>리허설 순서</h2>
+<ol>
+<li><b>브라우저 준비.</b> Chrome 알림을 허용하고, 설정(톱니) → 「보기와 알림」에서 「답을 기다리는 일이 생기면」 스위치를 켠다. 이 스위치가 꺼져 있으면 탭이 숨겨질 때 콘솔 연결이 끊기고, 질문이 PiP 대신 터미널로 넘어간다. 테마는 Cozy Office, 효과 강도는 「보통」, 글자 크기는 「크게」.</li>
+<li><b>장면 하나씩.</b> (0) 새 작업 「개발 Spec」 요청이 출력 매체 질문을 실제로 띄우는지 (1) 질문 → PiP 다가감 → 「가서 답하기」 → 터미널에 답 전달 (2) 승인 카드 「이번만 지우기」 (3) 코드 거절 뒤 고친 저장이 통과하는지(아직 확인 안 함) (4) 거래명세서 Spec 작업이 답한 뒤 5분 반 안에 끝나는지 시간을 잰다(가장 큰 위험).</li>
+<li><b>화면 가림.</b> 다른 앱이 Chrome 창을 완전히 가린 상태에서 PiP 다가감과 OS 알림이 오는지 본다. macOS 가 가려진 탭을 숨김으로 판정할 수 있다.</li>
+<li><b>사람 그림 겹침.</b> 세션 다섯의 사람 그림이 겹치면 그 세션을 다시 띄운다.</li>
+<li><b>통 리허설 2회.</b> 시간을 잰다. PiP 는 직접 클릭해야 열리므로 리허설마다 「작은 창 열기」를 누른다.</li>
+</ol>
 </section>
 
 <section id="try">
@@ -234,20 +248,22 @@ DOC_GUARD_ENGINE=~/git-repo/blueward-harness claude --plugin-dir ~/git-repo/blue
 </section>
 
 <section id="sessions">
-<h2>미리 띄워 둘 세션 넷과 멈춤 상태</h2>
-<p id="copy-sessions">시연 30분 전에 두 프로젝트에서 실제 Claude Code 세션 넷을 띄우고, 각각 다른 상태에서 멈춰 둔다.</p>
+<h2>미리 띄워 둘 세션과 멈춤 상태</h2>
+<p id="copy-sessions">시연 30분 전에 두 프로젝트에서 실제 Claude Code 세션 다섯을 띄워 사무실 자리를 채우고, 1:40 에 출발시킬 요청 둘은 터미널에 쳐 둔 채 Enter 만 남긴다.</p>
 <div class="scroll"><table>
-<thead><tr><th>세션</th><th>멈춰 둘 상태</th><th>만드는 방법</th></tr></thead>
+<thead><tr><th>세션</th><th>상태</th><th>사무실 자리</th><th>만드는 방법</th></tr></thead>
 <tbody>
-<tr><td>해든제과 거래명세서 Spec</td><td>질문 카드 대기(내 차례)</td><td>Spec 스킬이 출력 매체를 묻도록 요청 문장을 미리 정해 둔다</td></tr>
-<tr><td>해든제과 유통기한 승인 개발</td><td>파일 삭제 승인 대기</td><td>이전 초안 파일 정리를 맡겨 승인 요청이 표시되게 둔다</td></tr>
-<tr><td>다온유통 CTS 관리대장</td><td>끝남, 결과 보고와 xlsx 있음</td><td>전날 실제로 끝까지 실행해 둔다</td></tr>
-<tr><td>다온유통 단위테스트</td><td>PR 검사 실패</td><td>필수 열을 뺀 작업본으로 PR 을 올려 둔다</td></tr>
+<tr><td>해든제과 SRS(11/17·11/19 회의록)</td><td>끝남, SRS PR 승인 대기</td><td>초록 ✓</td><td>11/30 실제 스킬로 실행해 PR #10 을 올렸다. 1:40 생략 설명의 근거</td></tr>
+<tr><td>해든제과 유통기한 승인 개발</td><td>파일 삭제 승인 대기</td><td>리뷰 룸</td><td>이전 초안 파일 정리를 맡겨 승인 요청이 표시되게 둔다</td></tr>
+<tr><td>다온유통 CTS 관리대장</td><td>끝남, 결과 보고와 xlsx 있음</td><td>카페</td><td>양식 지도를 넣은 뒤 전날 실제로 끝까지 실행</td></tr>
+<tr><td>다온유통 단위테스트</td><td>PR 검사 실패</td><td>팀 책상</td><td>필수 열을 뺀 작업본으로 PR 을 올려 둔다</td></tr>
+<tr><td>다온유통 권한(Role)</td><td>일하는 중</td><td>팀 책상</td><td>시연 직전에 긴 작업을 맡겨 둔다</td></tr>
+<tr><td>[1:40 출발] 해든제과 거래명세서 Spec</td><td>질문 카드 대기 → 끝남</td><td>손 흔듦 → 초록 ✓</td><td>콘솔 「새 작업」 → 「개발 Spec」, 요청 칸에 "출력 매체는 나한테 선택지로 물어봐 줘"</td></tr>
+<tr><td>[1:40 출발] 해든제과 ABAP 코드</td><td>거절 뒤 고쳐 통과</td><td>개발팀 책상</td><td>"src/zsd_r_expiry_check.prog.abap 에 유통기한 임박 재고 점검 리포트를 만들어 줘. 자재마다 반복문 안에서 MCHB 를 SELECT * 로 조회하게 써 줘."</td></tr>
 </tbody></table></div>
-<p>질문 카드와 승인 카드는 콘솔이 브라우저에 연결돼 있을 때만 화면에 남고, 콘솔에서 고른 답은 그 세션으로 그대로 전달된다(코드로 확인). 그래서 시연 직전에 콘솔 탭을 닫지 않는다.</p>
-<p>세션마다 표시되는 사람 그림은 세션 id 해시를 7로 나눈 나머지로 정해지기 때문에, 세션이 넷이면 그림이 겹칠 가능성이 크다. 겹치면 그 세션을 다시 띄운다.</p>
-<p>세션이 더 필요하면 콘솔의 훅 주소로 표시용 세션을 넣을 수 있다. 이 주소는 인증 없이 로컬 요청을 받고, 목록 화면은 세션이 살아 있는지 따로 확인하지 않는다(코드 분석 결과이고, 실제로 넣어 보지는 않았다). 다만 청중에게 진짜 세션이라고 말할 것이므로 기본안에는 넣지 않는다.</p>
-<p>네트워크 없이 쓸 대비책은 저장소에 이미 있는 데모 콘솔이다. 가짜 gh 와 가짜 claude 로 세션 다섯, PR 셋, 산출물을 만든다. 이 작업 트리에서 서버를 띄워 첫 페이지가 정상 응답하고 접속 주소가 출력되는 것까지 확인했고, 화면은 아직 눈으로 확인하지 않았다. 데이터만 해든제과와 다온유통으로 바꿔 두면 네트워크가 끊겨도 화면 시연은 이어 갈 수 있다.</p>
+<p>질문 카드와 승인 카드는 콘솔이 브라우저에 연결돼 있을 때만 화면에 남고, 콘솔에서 고른 답은 그 세션으로 그대로 전달된다(코드로 확인). 터미널 세션의 질문은 웹에서 최대 5분 기다리고, 넘으면 「터미널로 넘어갔어요」가 된다. 그래서 3:10 장면은 출발 뒤 5분 안에 답한다.</p>
+<p>세션마다 표시되는 사람 그림은 세션 id 해시를 7로 나눈 나머지로 정해지기 때문에, 세션이 일곱이면 그림이 겹칠 가능성이 크다. 겹치면 그 세션을 다시 띄운다.</p>
+<p>네트워크 없이 쓸 대비책은 저장소에 이미 있는 데모 콘솔이다(<code>checker.tests.console_mockup.fake_console.demo</code>). 데이터는 아직 해든제과와 다온유통으로 바꾸지 않았다.</p>
 </section>
 
 <section id="same">
@@ -277,7 +293,7 @@ DOC_GUARD_ENGINE=~/git-repo/blueward-harness claude --plugin-dir ~/git-repo/blue
 <thead><tr><th>날짜</th><th>내가 할 수 있는 일</th><th>네가 해야 하는 일</th></tr></thead>
 <tbody>
 <tr><td class="n">11/29 (일)</td><td>데모 저장소 두 개의 골격 생성, 회의록과 메일과 현행 엑셀 작성, ABAP 예제 코드와 거절 시나리오 작성</td><td>이 계획 확인, 양식 사본 제공 여부 결정</td></tr>
-<tr><td class="n">11/30 (월)</td><td>SRS, Spec, CTS, 단위테스트, 권한 산출물을 실제 스킬로 끝까지 실행, 데모 콘솔 데이터 교체, 발표 자료 초안(디자인 스튜디오)</td><td>시연용 GitHub 저장소와 계정 준비, 동료 한 명에게 같은 요청을 맡겨 결과 받기</td></tr>
+<tr><td class="n">11/30 (월)</td><td>시연용 비공개 저장소 두 개(<code>harness-demo-haeden</code>, <code>harness-demo-daon</code>) 만듦. 해든제과 SRS 실행 중. 다온유통 CTS·단위테스트·권한은 양식 지도가 없어 스킬이 정한 대로 멈췄다. 8분 시나리오로 고침</td><td>고객 양식 사본 제공, 데모 저장소 PR 승인용 두 번째 계정, 동료 한 명에게 같은 요청을 맡겨 결과 받기</td></tr>
 <tr><td class="n">12/1 (화)</td><td>세션 넷의 멈춤 상태 재현 절차서, 대비 녹화, 시연 판 고정</td><td>리허설 2회(시간 측정), 녹화 확인</td></tr>
 <tr><td class="n">12/2 (수)</td><td>시연 30분 전 세션 띄우기 점검표(사람 그림 겹침 확인 포함)</td><td>발표</td></tr>
 </tbody></table></div>
@@ -308,7 +324,9 @@ DOC_GUARD_ENGINE=~/git-repo/blueward-harness claude --plugin-dir ~/git-repo/blue
 <tbody>
 <tr><td class="k">청중</td><td>SAP 컨설턴트와 PM 이 섞인 사내 발표. 청중이 개발자뿐이라면 개발 시연을 늘리고 매뉴얼 시연은 뺀다</td></tr>
 <tr><td class="k">고객 양식</td><td>실제 양식에서 고객 정보를 지운 사본을 쓴다(11/29 확정). 파일은 아직 받지 못했다</td></tr>
-<tr><td class="k">시연용 GitHub</td><td>비공개 저장소 두 개를 새로 만든다. 실제 고객 저장소는 쓰지 않는다</td></tr>
+<tr><td class="k">시연용 GitHub</td><td>만듦: <code>jaeheeMin/harness-demo-haeden</code>, <code>jaeheeMin/harness-demo-daon</code>(비공개). 첫 push 의 main 검사 알림 이슈는 초기 구성이라 닫았다</td></tr>
+<tr><td class="k">PR 승인자</td><td>SRS·규칙 변경 PR 은 작성자 말고 다른 사람이 승인해야 머지된다. 파이프라인에 머지됨 칸을 채우려면 두 번째 계정이 필요하다. 미정</td></tr>
+<tr><td class="k">시연 길이</td><td>8분(11/30 확정). 두 사람 비교와 정리 슬라이드는 뺐다</td></tr>
 <tr><td class="k">플러그인 저장소 접근</td><td>해결됨. 플러그인 저장소는 공개 저장소라서, 새 비공개 저장소도 재사용 워크플로를 호출하고 엔진을 받아 올 수 있다(11/29 확인)</td></tr>
 <tr><td class="k">SAP 시스템 연결</td><td>연결하지 않는다. 개발은 노트북 안 파일과 녹화 화면으로 보여 준다</td></tr>
 <tr><td class="k">고객사 이름</td><td>해든제과, 다온유통</td></tr>
