@@ -718,11 +718,27 @@
 :root[data-theme="post"] .po-ipanel > .po-ih + * > :first-child { margin-top: 0 !important; }  /* 탭 제목 바로 아래 첫 칸은 다른 탭처럼 격자 간격(12)만(바뀐 파일 칸의 위 여백이 더해지지 않게) */
 :root[data-theme="post"] .po-ipanel .mt-32, :root[data-theme="post"] .po-ipanel .mt-40, :root[data-theme="post"] .po-ipanel .mt-64 { margin-top: var(--s-3) !important; }  /* app.css 의 .mt-* 가 !important 라 같이 써야 이긴다(기술·기록 탭 위 빈 칸) */
 :root[data-theme="post"] .po-ipanel [data-r="log"] > section > h2.label { display: none; }  /* 탭 제목(.po-ih)이 이미 "이 세션에서 일어난 일" — 한 번만 */
-:root[data-theme="post"] .po-ipanel [data-r="tech"] .tech { margin: 0; border-top: 0; }
-:root[data-theme="post"] .po-ipanel [data-r="tech"] dl.kv { margin: 0; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s-2) var(--s-4); }
-:root[data-theme="post"] .po-ipanel [data-r="tech"] dl.kv dt { white-space: nowrap; }
-:root[data-theme="post"] .po-ipanel [data-r="tech"] dl.kv dd { overflow-wrap: anywhere; }
-:root[data-theme="post"] .po-ipanel [data-r="tools"] { margin-top: var(--s-1); }
+/* 기술 탭(C-SESS-4 · 8, 2026-12-01 가독성): 묶음 넷(바뀐 파일 · 세션 · 위치 · 도구), 묶음 이름 14/600, 묶음 사이 24(탭 격자 12 + 위 여백 12).
+   항목은 라벨 위(12/600 힌트색) · 값 아래(4), 항목 사이 12. 값은 경로 · ID 13 고정폭, 말은 14/400. 긴 경로는 「/」 뒤(wbr)에서만 줄을 바꾼다 */
+:root[data-theme="post"] .po-ipanel [data-r="tech"] .tech { display: grid; gap: var(--s-6); margin: 0; border-top: 0; }
+:root[data-theme="post"] .po-ipanel [data-r="tech"] .tech:empty { display: none; }
+:root[data-theme="post"] .po-ipanel [data-r="files"] .po-tg + .po-tg { margin-top: var(--s-6); }
+:root[data-theme="post"] .po-ipanel [data-r="files"]:not(:empty) + [data-r="tech"] { margin-top: var(--s-3); }
+:root[data-theme="post"] .po-ipanel .po-tg-h { margin: 0 0 var(--s-3); font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); color: var(--lightink); line-height: var(--t-subheading-lh); }
+:root[data-theme="post"] .po-ipanel .po-tg-h.po-tg-tools { margin: var(--s-3) 0 0; }  /* 위 묶음과 24(격자 12 + 12), 아래 버튼 격자와는 탭 격자 간격(12) 하나 */
+:root[data-theme="post"] .po-ipanel .po-tkv { display: grid; gap: var(--s-3); margin: 0; }
+:root[data-theme="post"] .po-ipanel .po-tkv dt { font-size: var(--t-label-size); font-weight: var(--t-label-weight); color: var(--lmuted); line-height: var(--t-label-lh); }
+:root[data-theme="post"] .po-ipanel .po-tkv dd { margin: var(--s-1) 0 0; font-size: var(--t-body-size); font-weight: var(--t-body-weight); color: var(--lightink); line-height: var(--t-body-lh); white-space: pre-line; overflow-wrap: break-word; }
+:root[data-theme="post"] .po-ipanel .po-tkv dd.m, :root[data-theme="post"] .po-ipanel .po-tfiles .po-path { font-family: var(--code); font-size: var(--t-code-size); font-weight: var(--t-code-weight); letter-spacing: 0; line-height: var(--t-code-lh); word-break: keep-all; overflow-wrap: break-word; }
+:root[data-theme="post"] .po-ipanel .po-nw { white-space: nowrap; }  /* 경로 한 마디(「/」 사이)는 끊지 않는다. 너무 긴 마디는 app.js 가 감싸지 않아 칸 밖으로 넘치지 않는다 */
+:root[data-theme="post"] .po-ipanel .po-tkv dd.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }  /* 현재 동작: 두 줄까지, 넘치면 말줄임 + title */
+:root[data-theme="post"] .po-ipanel .po-tfiles { display: grid; gap: var(--s-1); margin: 0; padding: 0; list-style: none; }
+:root[data-theme="post"] .po-ipanel .po-tfiles li { display: flex; align-items: baseline; gap: var(--s-2); min-width: 0; color: var(--lightink); }
+:root[data-theme="post"] .po-ipanel .po-tfiles .po-path { flex: 1 1 auto; min-width: 0; }
+:root[data-theme="post"] .po-ipanel .po-tfiles .d { flex: none; font-family: var(--code); font-size: var(--t-caption-size); color: var(--lmuted); letter-spacing: 0; line-height: var(--t-caption-lh); }
+:root[data-theme="post"] .po-ipanel > [data-r="perm"]:not(:has([data-perm]:not([hidden]))) { display: none; }  /* 터미널 세션은 권한 고르개가 없다: 빈 칸이 격자 간격을 한 번 더 먹지 않게 */
+:root[data-theme="post"] .po-ipanel [data-r="tools"] { margin-top: 0; }
+:root[data-theme="post"] .po-ipanel [data-r="tools"] > .toolsrow { margin-top: 0; }  /* 「도구」 이름 아래 12(탭 격자 간격) 하나 */
 :root[data-theme="post"] .po-ipanel [data-r="tools"] .tools-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
 :root[data-theme="post"]:root[data-theme="post"] .po-ipanel [data-r="tools"] .tools-list .tool { width: 100%; padding: 0 var(--s-2); justify-content: center; }  /* ui.css 의 .ui-btn[data-size=sm] 좌우 12 를 이기려 이 자리만 우선순위를 올린다 */
 :root[data-theme="post"] .po-ipanel .prcard { margin: 0; }
@@ -1382,7 +1398,7 @@
 :root[data-theme="post"] .po-ml-blocked small { color: var(--st-fail-ink); }
 :root[data-theme="post"] .po-ml-unk small { color: var(--st-unk-ink); }
 
-/* 산출물: 형식 배지 · 둘째 줄 · 오른쪽 칸(판 이력 · 문서 검사 · 할 수 있는 일) */
+/* 산출물: 형식 배지 · 둘째 줄 · 상세 머리 둘째 줄(오른쪽 정보 칸은 두지 않는다, C-ART-3) */
 :root[data-theme="post"] .docs-page .drow { justify-content: flex-start; }
 :root[data-theme="post"] .docs-page .drow .chip2 { margin-left: auto; }
 :root[data-theme="post"] .ext { display: inline-grid; place-items: center; flex: none; width: 44px; height: 22px; padding: 0 var(--s-1); border-radius: var(--r-sm); font: var(--t-label-weight) var(--t-label-size)/var(--t-label-lh) var(--font); letter-spacing: 0; background: var(--surface); color: var(--sec); }
@@ -1391,17 +1407,18 @@
 :root[data-theme="post"] .ext-docx { background: #2B579A; color: #EAF1FF; } /* ui-allow R-TOKEN-1: 파일 형식 고유색(Excel·PowerPoint·Word 표시색) */
 :root[data-theme="post"] .ext-md { background: #2F4F7F; color: #EAF1FF; } /* ui-allow R-TOKEN-1: 파일 형식 고유색(Excel·PowerPoint·Word 표시색) */
 :root[data-theme="post"] .docs-page .drow .dn small { font-size: var(--t-caption-size); color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; line-height: var(--t-caption-lh); }
-:root[data-theme="post"] .docs-page .dmeta { flex: 1 1 240px; max-width: 280px; display: grid; gap: var(--s-5); align-content: start; }
-:root[data-theme="post"] .dm-sec { display: grid; gap: var(--s-2); }
-:root[data-theme="post"] .dmeta h3 { margin: 0; font-size: var(--t-label-size); font-weight: var(--t-label-weight); color: var(--muted); line-height: var(--t-label-lh); }
-:root[data-theme="post"] .dmeta .vers { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
-:root[data-theme="post"] .dmeta .vers li { display: grid; gap: var(--s-1); padding: var(--s-2) var(--s-3); border: var(--line-w) solid var(--bd); border-radius: var(--r-md); background: var(--paper); }
-:root[data-theme="post"] .dmeta .vers li[aria-current="true"] { border-color: var(--accent); }
-:root[data-theme="post"] .dmeta .vers b { font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); color: var(--text); line-height: var(--t-subheading-lh); }
-:root[data-theme="post"] .dmeta .vers span { font-size: var(--t-caption-size); color: var(--muted); line-height: var(--t-caption-lh); }
-:root[data-theme="post"] .dmeta .dchk { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
-:root[data-theme="post"] .dmeta .dchk li { display: flex; align-items: center; gap: var(--s-2); font-size: var(--t-body-size); color: var(--sec); line-height: var(--t-body-lh); }
-:root[data-theme="post"] .dmeta .toolrow { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+:root[data-theme="post"] .docs-page .dprev > .dhead h2 { font-weight: var(--t-subheading-weight); }  /* C-ART-4: 파일 이름 16/600(카드 제목) */
+:root[data-theme="post"] .docs-page .dhead.dh2 { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t a" "m m"; align-items: center; gap: var(--s-1) var(--s-2); }  /* C-ART-4: 첫 줄 이름 · 칩 · 버튼, 둘째 줄 검사 결과(4 아래) */
+:root[data-theme="post"] .docs-page .dh2 .dh-t { grid-area: t; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-width: 0; }
+:root[data-theme="post"] .docs-page .dh2 .dh-acts[data-ui] { grid-area: a; flex-wrap: nowrap; margin: 0; }  /* 버튼 그룹 기본 위 여백(8)을 빼고 첫 줄 가운데에 */
+:root[data-theme="post"] .docs-page .dhmeta { grid-area: m; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); margin: 0; font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); color: var(--muted); line-height: var(--t-caption-lh); }
+@media (max-width: 768px) {  /* 좁은 화면: 이름 → 검사 결과 → 버튼 차례(버튼이 이름과 검사 결과 사이에 끼지 않게) */
+  :root[data-theme="post"] .docs-page .dhead.dh2 { grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "m" "a"; }
+  :root[data-theme="post"] .docs-page .dh2 .dh-acts[data-ui] { margin-top: var(--s-2); }
+}
+:root[data-theme="post"] .docs-page .dhmeta .dh-chk.warn { color: var(--c-warning-fg); }  /* 빈 칸 있음: 체크 없이 경고 글(C-ART-5) */
+:root[data-theme="post"] .docs-page .dhmeta .po-st, :root[data-theme="post"] .docs-page .dhmeta .po-st svg { width: 16px; height: 16px; }  /* C-ART-4: 끝남 아이콘 16px */
+:root[data-theme="post"] .docs-page .dprev > .dh2 + * { margin-top: var(--s-3); }  /* 머리 덩어리와 미리보기 사이 24(판 간격 12 + 12) */
 
 /* 어두운 모드: 역할 색의 글자(--ask · --warn · --err · --ok · --unk)는 어두운 판 위에서 4.5:1 이 되도록 밝게 하고,
    흰 글자가 올라가는 채움(--x-fill)은 밝을 때와 같게 둔다(알림 채움만 흰 글자 대비에 맞춰 조금 밝다). 주 색(--pri)은 남색 바탕에서 안 보이니 크림으로 뒤집고 그 위 글자를 어둡게 한다.

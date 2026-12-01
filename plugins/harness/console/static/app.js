@@ -2154,7 +2154,7 @@
         sec('PR 검사', [regions.check]),
         sec('컨텍스트와 한도', [regions.memInfo, regions.memory]),
         sec('이 세션에서 일어난 일', [regions.log]),
-        sec('기술 정보', [regions.files, regions.tech, regions.perm, regions.tools])
+        sec('기술 정보', [regions.files, regions.tech, h('h3', { class: 'po-tg-h po-tg-tools', text: '도구' }), regions.perm, regions.tools])  // 넷째 묶음 「도구」(C-SESS-4)
       ];
       var panels = bodies.map(function (b, i) { return h('section', { class: 'light po-ipanel', role: 'tabpanel', id: 'po-pan-' + i, 'aria-labelledby': 'po-tab-' + i, hidden: i !== inspTab }, b); });
       function pick(i, focus) {
@@ -2927,13 +2927,19 @@
     function paintFiles(s) {
       var out = [];
       var prs = (s.prLinks || []).map(function (p) { return typeof p === 'string' ? { url: p } : p; }).filter(function (p) { return p && p.url; });
-      if (prs.length) out.push(h('section', { class: 'mt-40' }, h('h2', { class: 'label', text: 'PR' }),
+      if (prs.length) out.push(h('section', post ? { class: 'po-tg', 'data-tg': 'pr' } : { class: 'mt-40' }, post ? h('h3', { class: 'po-tg-h', text: 'PR' }) : h('h2', { class: 'label', text: 'PR' }),
         h('ul', { class: 'plain-list' }, prs.map(function (p) {
           var u = safeHttp(p.url);
           return h('li', null, u ? h('a', { href: u, target: '_blank', rel: 'noopener noreferrer', text: p.title || p.url }) : h('span', { text: p.title || p.url }), p.number ? h('span', { class: 'd', text: '#' + p.number }) : null);
         }))));
       var files = (s.changedFiles || []).map(function (f) { return typeof f === 'string' ? { path: f } : f; }).filter(function (f) { return f && f.path; });
-      if (files.length) out.push(h('section', { class: 'mt-40' }, h('h2', { class: 'label', text: '바뀐 파일 ' + files.length + '개' }),
+      // Post 기술 탭(C-SESS-4 · 8): 묶음 「바뀐 파일 N개」. 줄마다 구분선 없이 13px 고정폭, 항목 사이 4px, 긴 경로는 「/」 뒤에서만 줄을 바꾼다
+      if (files.length && post) out.push(h('section', { class: 'po-tg', 'data-tg': 'files' }, h('h3', { class: 'po-tg-h', text: '바뀐 파일 ' + files.length + '개' }),
+        h('ul', { class: 'po-tfiles' }, files.map(function (f) {
+          var delta = f.added != null || f.deleted != null ? '+' + (f.added || 0) + ' −' + (f.deleted || 0) : (f.delta || f.status || '');
+          return h('li', null, h('span', { class: 'po-path', title: f.path }, slashBreaks(f.path, true)), delta ? h('span', { class: 'd', text: delta }) : null);
+        }))));
+      else if (files.length) out.push(h('section', { class: 'mt-40' }, h('h2', { class: 'label', text: '바뀐 파일 ' + files.length + '개' }),
         h('ul', { class: 'plain-list' }, files.map(function (f) {
           var delta = f.added != null || f.deleted != null ? '+' + (f.added || 0) + ' −' + (f.deleted || 0) : (f.delta || f.status || '');
           return h('li', null, h('span', { class: 'mono wrap-any', text: f.path }), delta ? h('span', { class: 'd', text: delta }) : null);
@@ -2961,9 +2967,45 @@
       return '';
     }
 
+    /* 경로 글자를 「/」 뒤에서만 줄을 바꾸게(C-SESS-8): 「/」 마다 뒤에 줄바꿈 자리(wbr)를 둔다. path 면 「/」 사이 한 마디를 안 끊기게 감싼다
+       (브라우저는 「-」 뒤에서도 끊는다). 칸보다 긴 마디(40자 넘음)는 감싸지 않아 칸 밖으로 넘치지 않고 그 안에서 줄을 바꾼다 */
+    function slashBreaks(text, path) {
+      var parts = String(text).split('/'), out = [];
+      parts.forEach(function (p, i) {
+        var seg = p + (i < parts.length - 1 ? '/' : '');
+        if (seg) out.push(path && seg.length <= 40 ? h('span', { class: 'po-nw', text: seg }) : seg);
+        if (i < parts.length - 1) out.push(h('wbr'));
+      });
+      return out;
+    }
+    // Post 기술 탭(C-SESS-4 · 8): 묶음 「세션」 · 「위치」, 항목은 라벨 위 · 값 아래. 경로 · ID 는 고정폭(m), 말은 본문
+    function techGroup(key, title, rows) {
+      rows = rows.filter(function (r) { return r[1]; });
+      if (!rows.length) return null;
+      return h('section', { class: 'po-tg', 'data-tg': key }, h('h3', { class: 'po-tg-h', text: title }),
+        h('dl', { class: 'po-tkv' }, rows.map(function (r) {
+          var o = r[2] || {}, val = String(r[1]);
+          return h('div', null, h('dt', { text: r[0] }),
+            h('dd', { class: [o.mono ? 'm' : '', o.clamp ? 'clamp' : ''].filter(Boolean).join(' ') || null, title: o.clamp ? val : null }, o.mono ? slashBreaks(val, o.path) : val));
+        })));
+    }
+    function paintTechPost(s, subs) {
+      var PL = window.BHPostLogic, st = PL ? PL.LABEL[PL.stateOf(s, window.BHLogic)] : '';  // 상태 이름은 목록 · 머리 칩과 같은 말(idle → 쉬는 중)
+      var M = { mono: true }, P = { mono: true, path: true };
+      regions.tech.replaceChildren(h('div', { class: 'tech po-tech' },
+        techGroup('session', '세션', [
+          ['상태', st], ['실행 방식', s.managed ? '콘솔이 띄운 세션' : '터미널 세션'],
+          ['모델', modelLine(s).replace(/^모델: /, '').replace(/ · 에포트: /, ' · 에포트 '), M], ['권한 모드', s.permissionMode, M],
+          ['서브에이전트', subs.length ? subs.join('\n') : '돌고 있는 서브에이전트 없음'], ['연결 도구(MCP)', mcpTechLine(s.mcp)]]),
+        techGroup('place', '위치', [
+          ['저장소', s.repo, P], ['브랜치', s.branch, P], ['작업 폴더', s.cwd, P],
+          ['현재 동작', s.currentAction, { mono: true, clamp: true }], ['세션 ID', s.id, M]])));
+    }
+
     function paintTech(s) {
       var open = regions.tech.querySelector('details') ? regions.tech.querySelector('details').open : false;
       var subs = (s.subagents || []).map(function (a) { return typeof a === 'string' ? a : [a.model || a.name || a.type, a.task || a.description || a.state || a.status].filter(Boolean).join(' · '); });
+      if (post) { paintTechPost(s, subs); return; }
       var rows = [
         ['저장소', [s.repo, s.branch].filter(Boolean).join(' / ')],
         ['작업 폴더', s.cwd], ['현재 동작', s.currentAction], ['현재 스킬', s.currentSkill], ['상태', s.status],

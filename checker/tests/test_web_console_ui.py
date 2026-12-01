@@ -1780,7 +1780,7 @@ def test_post_outputs_tab_lists_each_file_once():
     # #1037: 산출물 탭은 양식 파일 목록(docs 칸)과 빈 안내만 둔다. "바뀐 파일" 목록(regions.files)은 기술 탭에만 있다.
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     assert "sec('만든 산출물', [regions.side, regions.noDocs])" in app
-    assert "sec('기술 정보', [regions.files, regions.tech, regions.perm, regions.tools])" in app
+    assert "sec('기술 정보', [regions.files, regions.tech, h('h3', { class: 'po-tg-h po-tg-tools', text: '도구' }), regions.perm, regions.tools])" in app  # C-SESS-4: 넷째 묶음 「도구」 이름
     assert "regions.files" not in re.search(r"sec\('만든 산출물'[^\n]*", app).group(0).split("//")[0]
     ui = (STATIC / "flow-ui.js").read_text(encoding="utf-8")
     assert ".filter(L.isFormOutput)" in ui and "아직 고객 양식으로 내보낸 산출물이 없어" in ui
