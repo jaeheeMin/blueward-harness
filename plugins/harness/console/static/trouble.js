@@ -134,15 +134,16 @@
           return;
         }
         var ok = d.projects.filter(function (p) { return p.ok; }), bad = d.projects.filter(function (p) { return !p.ok; });
-        var st = d.stats;
-        page.appendChild(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '문제·해결 기록' }), h('h1', { text: '팀이 겪은 문제와 푼 방법' }),
-          h('span', { class: 'line', text: d.loading && !d.projects.length ? '읽는 중이에요' : '프로젝트 ' + ok.length + '곳 · 기록 ' + st.total + '건' + (isPostNow() ? '' : ' · 아직 안 풀린 것 ' + st.open) +  // Post: 안 풀린 수는 바로 아래 「아직 안 풀림」 칸 한 곳에만
+        var st = d.stats, post = isPostNow();
+        // Post(C-TRB-1): 눈썹 글 없이 제목 「문제 해결 기록」 + 한 줄. Sauce 는 main 의 머리 그대로(R-SAUCE-1)
+        page.appendChild(h('div', { class: 'ptitle' }, post ? null : h('span', { class: 'eb', text: '문제·해결 기록' }), h('h1', { text: post ? '문제 해결 기록' : '팀이 겪은 문제와 푼 방법' }),
+          h('span', { class: 'line', text: d.loading && !d.projects.length ? '읽는 중이에요' : '프로젝트 ' + ok.length + '곳 · 기록 ' + st.total + '건' + (isPostNow() ? '' : ' · 아직 안 풀린 것 ' + st.open) +  // Post: 안 풀린 수는 바로 아래 「안 풀림」 칸 한 곳에만
             (st.truncated && st.truncated.length ? ' (최근 ' + st.limit + '건만 읽은 곳 있음)' : '') })));
         page.appendChild(h('div', { class: 'strip' },
           h('div', null, h('span', { class: 'eb', text: '이번 달 기록' }), h('data', { class: 'x', text: String(st.month) })),
-          h('div', null, h('span', { class: 'eb', text: '아직 안 풀림' }), h('data', { class: 'x' + (st.open ? ' w' : ''), text: String(st.open) })),
+          h('div', null, h('span', { class: 'eb', text: post ? '안 풀림' : '아직 안 풀림' }), h('data', { class: 'x' + (st.open ? ' w' : ''), text: String(st.open) })),
           h('div', null, h('span', { class: 'eb', text: '해결됨' }), h('data', { class: 'x', text: String(st.solved) })),
-          h('div', null, h('span', { class: 'eb', text: '많이 겪은 단계' }), h('data', { class: 'x', text: st.topStage || '-' }))));
+          h('div', null, h('span', { class: 'eb', text: post ? '자주 막히는 단계' : '많이 겪은 단계' }), h('data', { class: 'x', text: st.topStage || '-' }))));
         var light = h('section', { class: 'light tb-light' });
         var seg = UI.Segmented({ label: '상태', legacy: 'seg', value: filter.status, onChange: function (v) { filter.status = v; reload(false); },
           options: [['all', '전체'], ['open', '아직'], ['solved', '해결됨']].map(function (o) { return { value: o[0], text: o[1] }; }) });
@@ -183,7 +184,7 @@
         page.appendChild(light);
       }
       reload(false);
-      return { title: function () { return '문제·해결 기록'; }, destroy: function () { state.dead = true; clearTimeout(state.timer); } };
+      return { title: function () { return isPostNow() ? '문제 해결 기록' : '문제·해결 기록'; }, destroy: function () { state.dead = true; clearTimeout(state.timer); } };
     }
 
     /* ---------- G-21 한 건 ---------- */
@@ -530,8 +531,36 @@
         n.textContent = '올리면 ' + (proj ? proj.name : '') + ' 이슈로 남고 팀원 모두 볼 수 있어요.' +
           (hits.some(function (x) { return !x.unknown; }) ? ' 비밀번호 줄을 지우면 올릴 수 있어요.' : '');
       }
+      // Post(C-TRB-2): 미리보기는 작성 칸과 같은 순서 · 같은 이름(FORM_ROWS)으로 값을 보인다. 빈 칸은 「(비어 있음)」
+      var FORM_ROWS = [['repo', '프로젝트'], ['pr', '관련 PR'], ['stage', '단계'], ['title', '제목'], ['symptom', '증상'], ['cause', '원인'], ['solved', '상태'], ['solution', '해결 방법']];
+      function previewList() {
+        var EMPTY = '(비어 있음)', firstLine = lines('symptom')[0] || '', more = lines('symptom').length > 1 || firstLine.length > 60;
+        var val = {
+          repo: projName(f.repo) || EMPTY,
+          pr: f.pr.trim() ? '#' + f.pr.replace('#', '').trim() : '없음',
+          stage: f.stage || EMPTY,
+          title: PREFIX + (f.title.trim() || EMPTY),
+          symptom: firstLine.trim() ? firstLine.slice(0, 60) + (more ? '…' : '') : EMPTY,
+          cause: f.cause.trim() || EMPTY,
+          solved: f.solved ? '해결됨' : '아직 안 풀림',
+          solution: f.solution.trim() || EMPTY
+        };
+        return h('dl', { class: 'tb-pvlist' }, FORM_ROWS.map(function (r) {
+          return h('div', { class: 'tb-pvrow' }, h('dt', { text: r[1] }), h('dd', { class: r[0] === 'symptom' && firstLine.trim() ? 'mono' : null, text: val[r[0]] }));
+        }));
+      }
+      // Post(C-TRB-3): 폼 한 줄 = 라벨 칸(이름 + 아래 힌트) · 입력 칸
+      function formRow(label, hint, content) {
+        return h('div', { class: 'tb-frow' }, h('div', { class: 'tb-flabel' }, h('span', { class: 'tb-fname', text: label }), hint ? h('small', { class: 'tb-fhint', text: hint }) : null), h('div', { class: 'tb-fval' }, content));
+      }
+      // Post(C-TRB-2): 작성 · 미리보기 카드의 같은 틀(머리 줄 48 · 몸 · 아래 줄)
+      function card(cls, name, headExtra, body, foot) {
+        return h('section', { class: 'tb-card ' + cls, 'aria-label': name }, h('div', { class: 'tb-chead' }, h('h2', { class: 'tb-cname', text: name }), headExtra),
+          h('div', { class: 'tb-cbody' }, body), foot ? h('div', { class: 'tb-cfoot' }, foot) : null);
+      }
       function drawPreview() {
         var s = slots.preview; if (!s) return; clear(s);
+        if (isPostNow()) { s.appendChild(previewList()); return; }
         var firstLine = lines('symptom')[0] || '', more = lines('symptom').length > 1 || firstLine.length > 60;
         var parts = [h('h2', { class: 'tb-ph', text: PREFIX + (f.title || '(제목)') }),
           h('span', { text: [f.pr.trim() ? 'PR #' + f.pr.replace('#', '').trim() : 'PR 없음', '단계 ' + (f.stage || '-'), '상태 ' + (f.solved ? '해결됨' : '아직 안 풀림')].join(' · ') }),
@@ -578,6 +607,7 @@
           page.appendChild(h('section', { class: 'light' }, UI.EmptyState({ legacy: 'tb-empty', text: 'GitHub 저장소를 읽은 프로젝트가 없어서 지금은 올릴 수 없어요. 목록에서 확인하지 못한 이유를 봐 주세요.' }), linkButton('/troubles', { variant: 'secondary', legacy: 'linkbtn', text: '목록으로' })));
           return;
         }
+        if (isPostNow()) { drawPost(); return; }
         page.appendChild(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '새 기록' }), h('h1', { text: '어떤 문제였어요?' })));
         var light = h('section', { class: 'light tb-light' });
         if (aiSource) light.appendChild(h('div', { class: 'ask tb-ai' }, h('span', { class: 'eb', text: 'AI 초안' }), h('span', { class: 'tb-grow', text: "세션 '" + aiSource + "' 대화로 AI 가 미리 채웠어요. 틀린 곳만 고쳐 주세요." })));
@@ -605,11 +635,7 @@
         slots.why = h('span', { class: 'tb-note125', role: 'status' });
         light.appendChild(h('div', { class: 'tb-actions' }, slots.why, UI.ButtonGroup({ children: [
           UI.Button({ variant: 'secondary', legacy: 'pill line tb-quiet', text: '취소하기', onClick: function () { go('/troubles'); } }),
-          UI.Button({ variant: 'secondary', legacy: 'pill line', text: '임시 저장하기', onClick: function () {
-            if (hits.some(function (x) { return !x.unknown; })) { err = { kind: 'save', text: '비밀번호·키처럼 보이는 글이 있어 저장하지 않았어요. 그 줄을 지우고 저장해 주세요.' }; drawErr(); return; }
-            var ok = store(DRAFT_KEY, JSON.stringify(f));
-            if (ok) go('/troubles'); else { err = { kind: 'save', text: '이 브라우저에서는 저장할 수 없어서 임시 저장을 못 했어요.' }; drawErr(); }
-          } }),
+          UI.Button({ variant: 'secondary', legacy: 'pill line', text: '임시 저장하기', onClick: saveDraft }),
           submitBtn] })));
         slots.note = h('span', { class: 'tb-note125' });
         light.appendChild(slots.note);
@@ -619,6 +645,52 @@
         if (draftNote) light.appendChild(h('span', { class: 'tb-note125', text: draftNote }));
         page.appendChild(light);
         drawPrChip(); drawMirror(); drawBad(); drawSimilar(); drawPreview(); drawSubmit(); drawErr();
+      }
+      // Post(C-TRB-1~4): 제목 「새 기록」, 작성 카드(왼쪽) · 미리보기 카드(오른쪽 280px)를 나란히. 버튼 줄은 작성 카드 맨 아래, 올리면 안내는 미리보기 카드 맨 아래
+      function drawPost() {
+        page.appendChild(h('div', { class: 'ptitle' }, h('h1', { text: '새 기록' })));
+        var light = h('section', { class: 'light tb-light' });
+        if (aiSource) light.appendChild(h('div', { class: 'ask tb-ai' }, h('span', { class: 'eb', text: 'AI 초안' }), h('span', { class: 'tb-grow', text: "세션 '" + aiSource + "' 대화로 AI 가 미리 채웠어요. 틀린 곳만 고쳐 주세요." })));
+        var prIn = h('input', { class: 'tb-fld tb-pr', value: f.pr, 'aria-label': '관련 PR 번호', inputmode: 'numeric' });
+        prIn.addEventListener('input', function () { f.pr = prIn.value; checkPr(); drawPreview(); drawSubmit(); });
+        var titleIn = h('input', { class: 'tb-fld', value: f.title, 'aria-label': '제목' });
+        titleIn.addEventListener('input', function () { setField('title', maskInput(titleIn)); });
+        var mirror = slot('mirror', 'tb-mirror'), symTa = textarea('symptom', 3, 'mono tb-symta');
+        symTa.addEventListener('input', drawMirror);
+        var form = h('div', { class: 'tb-form' },
+          formRow('프로젝트', '', radios(projects.map(function (p) { return { value: p.slug, text: p.name }; }), f.repo, function (v) { f.repo = v; draw(); checkPr(); findSimilar(); })),
+          formRow('관련 PR', '', h('span', { class: 'tb-prline' }, prIn, slot('prchip'))),
+          formRow('단계', '', radios(STAGES.map(function (s) { return { value: s, text: s }; }), f.stage, function (v) { f.stage = v; draw(); })),
+          formRow('제목', '', titleIn),
+          formRow('증상', '오류 문구를 붙여 넣어 주세요', h('div', { class: 'tb-symwrap' }, mirror, symTa)),
+          formRow('원인', '모르면 비워 두세요', textarea('cause', 2)),
+          formRow('상태', '', radios([{ value: 'yes', text: '해결됐어요' }, { value: 'no', text: '아직이에요. 후보만 있어요' }], f.solved ? 'yes' : 'no', function (v) { f.solved = v === 'yes'; draw(); })),
+          formRow('해결 방법', '또는 후보', textarea('solution', 2)));
+        var notes = h('div', { class: 'tb-notes' });
+        slots.mask = h('span', { class: 'tb-note125 tb-masknote', role: 'status', text: maskNote });
+        notes.appendChild(slots.mask);
+        if (savedNote) notes.appendChild(h('span', { class: 'tb-note125', text: savedNote }));
+        if (draftNote) notes.appendChild(h('span', { class: 'tb-note125', text: draftNote }));
+        var submitBtn = UI.Button({ variant: 'primary', size: 'sm', legacy: 'pill acc tb-submit', text: 'GitHub 에 올리기', onClick: submit });
+        slots.submit = submitBtn;
+        slots.why = h('p', { class: 'tb-why', role: 'status' });
+        var write = card('tb-write', '작성', null, [form, notes], [slots.why, UI.ButtonGroup({ legacy: 'tb-btns', children: [
+          UI.Button({ variant: 'secondary', size: 'sm', legacy: 'pill line', text: '취소하기', onClick: function () { go('/troubles'); } }),
+          UI.Button({ variant: 'secondary', size: 'sm', legacy: 'pill line', text: '임시 저장하기', onClick: saveDraft }),
+          submitBtn] })]);
+        slots.preview = h('div', { class: 'tb-pv' });
+        slots.note = h('p', { class: 'tb-pvnote' });
+        var preview = card('tb-preview', '미리보기', h('span', { class: 'tag ok', text: 'type:trouble' }), slots.preview, slots.note);
+        var left = h('div', { class: 'tb-col' }, write, slot('bad'), slot('err'));
+        var right = h('div', { class: 'tb-col tb-col280' }, preview, slot('similar'));
+        light.appendChild(h('div', { class: 'tb-two' }, left, right));
+        page.appendChild(light);
+        drawPrChip(); drawMirror(); drawBad(); drawSimilar(); drawPreview(); drawSubmit(); drawErr();
+      }
+      function saveDraft() {
+        if (hits.some(function (x) { return !x.unknown; })) { err = { kind: 'save', text: '비밀번호·키처럼 보이는 글이 있어 저장하지 않았어요. 그 줄을 지우고 저장해 주세요.' }; drawErr(); return; }
+        var ok = store(DRAFT_KEY, JSON.stringify(f));
+        if (ok) go('/troubles'); else { err = { kind: 'save', text: '이 브라우저에서는 저장할 수 없어서 임시 저장을 못 했어요.' }; drawErr(); }
       }
       var PREFIX = '[기록] ';
       boot();
