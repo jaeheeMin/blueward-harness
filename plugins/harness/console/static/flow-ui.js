@@ -628,6 +628,52 @@
     }
 
     /* ---------- 만든 문서 칸 ---------- */
+    /* 엑셀 시트 한 장을 표로. 서버(docfiles._read_sheet)가 준 열 너비(widths, 엑셀 글자 수)·병합(merges [행, 열, 행 수, 열 수])·굵은 칸(bold)을 따른다.
+       열 너비는 비율로 카드 폭을 채우고, 원래 폭(글자 수 × SHEET_PX + 칸 여백 차이 SHEET_PAD)이 카드보다 넓으면 표가 그 폭을 지켜 .sheet-wrap 안에서만 가로로 밀린다.
+       병합이 아닌 칸의 글은 엑셀처럼 오른쪽 빈 칸으로 넘쳐 보이게 그 빈 칸까지 합친다. 값은 글자로만 넣는다(textContent). */
+    var SHEET_PX = 7.5, SHEET_PAD = 16, SHEET_MIN_COL = 24;
+    function sheetTable(sheet, rows, header) {
+      var widths = kit.listOf(sheet, 'widths').map(function (w) { var n = Number(w); return isFinite(n) && n > 0 ? n : 0; });
+      var ncol = widths.length;
+      rows.forEach(function (r) { if (Array.isArray(r) && r.length > ncol) ncol = r.length; });
+      var nrow = rows.length, span = {}, covered = {}, bold = {};
+      kit.listOf(sheet, 'merges').forEach(function (m) {
+        if (!Array.isArray(m) || m.length < 4) return;
+        var r = m[0] | 0, c = m[1] | 0, rs = Math.min(m[2] | 0, nrow - r), cs = Math.min(m[3] | 0, ncol - c);
+        if (r < 0 || c < 0 || rs < 1 || cs < 1 || (rs === 1 && cs === 1) || covered[r + ',' + c] || span[r + ',' + c]) return;
+        for (var i = r; i < r + rs; i++) for (var j = c; j < c + cs; j++) if (i !== r || j !== c) covered[i + ',' + j] = true;
+        span[r + ',' + c] = [rs, cs];
+      });
+      kit.listOf(sheet, 'bold').forEach(function (b) { if (Array.isArray(b)) bold[(b[0] | 0) + ',' + (b[1] | 0)] = true; });
+      var table = h('table', { class: 'sheet' + (widths.length ? ' sheet-fit' : '') });
+      if (widths.length) {
+        var px = [], total = 0;
+        for (var k = 0; k < ncol; k++) { var w = Math.max(SHEET_MIN_COL, (k < widths.length ? widths[k] : 8.43) * SHEET_PX + SHEET_PAD); px.push(w); total += w; }
+        var cg = h('colgroup');
+        px.forEach(function (w) { var col = h('col'); col.style.width = (w / total * 100).toFixed(3) + '%'; cg.appendChild(col); });
+        table.appendChild(cg);
+        table.style.minWidth = Math.round(total) + 'px';
+      }
+      var body = h('tbody');
+      rows.forEach(function (r, ri) {
+        var cells = Array.isArray(r) ? r : [r], tr = h('tr'), filled = false;
+        var text = function (c) { var v = cells[c]; return v == null ? '' : String(v); };
+        for (var c = 0; c < ncol; c++) {
+          var key = ri + ',' + c;
+          if (covered[key]) continue;
+          var t = text(c), sp = span[key], cs = sp ? sp[1] : 1;
+          if (!sp && t && widths.length) while (c + cs < ncol && !text(c + cs) && !covered[ri + ',' + (c + cs)] && !span[ri + ',' + (c + cs)]) cs++;
+          var cell = h(header && ri === 0 ? 'th' : 'td', { text: t, class: bold[key] ? 'sheet-b' : null, colspan: cs > 1 ? cs : null, rowspan: sp && sp[0] > 1 ? sp[0] : null });
+          if (t.trim()) filled = true;
+          tr.appendChild(cell);
+          c += cs - 1;
+        }
+        if (!filled && !Object.keys(span).some(function (k2) { var a = k2.split(','), sp2 = span[k2]; return (a[0] | 0) < ri && (a[0] | 0) + sp2[0] > ri; })) tr.className = 'sheet-gap';
+        body.appendChild(tr);
+      });
+      table.appendChild(body);
+      return table;
+    }
     /* 미리보기 한 장: 세션 화면의 문서 칸과 산출물 화면이 같이 쓴다. ctx = { sheet, name, setSheet(i) } */
     function renderPreview(p, ctx) {
       var box = h('div', { class: 'preview' });
@@ -640,10 +686,7 @@
           if (!ctx.header || p.sheets.length > 1) box.appendChild(UI.Segmented({ label: '시트', role: 'tablist', legacy: 'sheet-tabs', optionLegacy: 'chip', value: idx, onChange: function (v) { ctx.setSheet(v); },
             options: p.sheets.map(function (sh, i) { return { value: i, text: sh.name || ('시트 ' + (i + 1)) }; }) }));
           var rows = kit.listOf(p.sheets[idx], 'rows');
-          var table = h('table', { class: 'sheet' }, h('tbody', null, rows.map(function (r) {
-            return h('tr', null, (Array.isArray(r) ? r : [r]).map(function (c) { return h(ctx.header && r === rows[0] ? 'th' : 'td', { text: c == null ? '' : String(c) }); }));
-          })));
-          box.appendChild(h('div', { class: 'md-table sheet-wrap' }, table));
+          box.appendChild(h('div', { class: 'md-table sheet-wrap' }, sheetTable(p.sheets[idx], rows, !!ctx.header)));
           if (!rows.length) box.appendChild(UI.EmptyState({ legacy: 'note-muted', text: '이 시트는 비어 있어요.' }));
         }
       } else if (p.kind === 'slides') {

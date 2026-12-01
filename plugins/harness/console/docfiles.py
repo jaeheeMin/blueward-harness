@@ -392,45 +392,174 @@ def _cell_value(c, shared: list[str], dates: dict[int, str] | None = None, is190
     return raw
 
 
+def _bold_styles(zf: zipfile.ZipFile) -> set[int]:
+    """굵은 글꼴을 쓰는 셀 서식 번호(cellXfs 의 순서). 글꼴(fonts) 안의 <b/> 만 본다(dxfs 의 조건부 서식 글꼴은 뺀다)."""
+    if "xl/styles.xml" not in zf.namelist():
+        return set()
+    bold_fonts: list[bool] = []
+    xfs: list[int] = []
+    where = ""
+    with open_part(zf, "xl/styles.xml") as fh:
+        for event, el in ET.iterparse(fh, events=("start", "end")):
+            name = local(el.tag)
+            if event == "start":
+                if name in ("fonts", "cellXfs"):
+                    where = name
+                continue
+            if name in ("fonts", "cellXfs"):
+                where = ""
+            elif where == "fonts" and name == "font":
+                b = next((ch for ch in el if local(ch.tag) == "b"), None)
+                bold_fonts.append(b is not None and (b.get("val") or "1").lower() not in ("0", "false"))
+                el.clear()
+            elif where == "cellXfs" and name == "xf":
+                try:
+                    xfs.append(int(el.get("fontId") or "0"))
+                except ValueError:
+                    xfs.append(0)
+                el.clear()
+    return {i for i, f in enumerate(xfs) if 0 <= f < len(bold_fonts) and bold_fonts[f]}
+
+
+def _cell_ref(ref: str) -> tuple[int, int]:
+    """'B7' -> (행 6, 열 1). 읽을 수 없으면 (-1, -1)."""
+    m = re.fullmatch(r"\$?([A-Za-z]{1,3})\$?(\d{1,7})", (ref or "").strip())
+    if not m:
+        return -1, -1
+    return int(m.group(2)) - 1, _col_index(m.group(1))
+
+
+DEFAULT_COL_WIDTH = 8.43   # 엑셀 기본 열 너비(글자 수)
+MAX_COL_WIDTH = 255.0
+MAX_MERGES = 2000
+MAX_BOLD = 4000
+
+
 def _read_sheet(zf: zipfile.ZipFile, path: str, shared: list[str], dates: dict[int, str] | None = None,
-                is1904: bool = False) -> tuple[list[list[str]], bool]:
-    rows: list[list[str]] = []
+                is1904: bool = False, bold_xfs: set[int] | None = None) -> dict:
+    """시트 하나를 미리보기용으로 읽는다. 값은 글자로만 내고, 엑셀 화면처럼 보이게 셀 병합·열 너비·굵은 글씨만 더한다.
+
+    - 행·열은 엑셀 위치(r 속성) 그대로 놓는다(빈 줄도 자리를 지킨다).
+    - 앞·뒤의 빈 행과 앞·뒤의 빈 열은 잘라 낸다. 서식만 있고 값이 없는 셀은 빈 셀이다.
+      값이 있는 셀에서 시작하는 병합은 그 끝까지 범위에 넣는다(병합 글이 잘리지 않게).
+    - 상한: 값이 있는 첫 행부터 MAX_ROWS 행, 열은 MAX_COLS 열(그 밖에 값이 있으면 truncated).
+    """
+    cells: dict[tuple[int, int], str] = {}
+    bold: set[tuple[int, int]] = set()
+    merges: list[tuple[int, int, int, int]] = []
+    widths: dict[int, float] = {}
+    default_w = None
+    base_w = None
     truncated = False
+    first_row = None
+    next_row = 0
     with open_part(zf, path) as fh:
         for _, el in ET.iterparse(fh, events=("end",)):
-            if local(el.tag) != "row":
-                continue
-            if len(rows) >= MAX_ROWS:
-                truncated = True
-                break
-            row: list[str] = []
-            for c in el:
-                if local(c.tag) != "c":
+            name = local(el.tag)
+            if name == "row":
+                try:
+                    r = int(el.get("r") or "") - 1
+                except ValueError:
+                    r = next_row
+                if r < 0:
+                    r = next_row
+                next_row = r + 1
+                if first_row is not None and r - first_row >= MAX_ROWS:
+                    truncated = truncated or any(_cell_value(c, shared).strip() for c in el if local(c.tag) == "c")
+                    el.clear()
                     continue
-                idx = _col_index(c.get("r") or "")
-                idx = idx if idx >= 0 else len(row)
-                if idx >= MAX_COLS:
-                    truncated = True
-                    continue
-                row.extend([""] * (idx + 1 - len(row)))
-                row[idx] = _cell_value(c, shared, dates, is1904)
-            rows.append(row)
-            el.clear()
-    return rows, truncated
+                col = 0
+                for c in el:
+                    if local(c.tag) != "c":
+                        continue
+                    idx = _col_index(c.get("r") or "")
+                    idx = idx if idx >= 0 else col
+                    col = idx + 1
+                    value = _cell_value(c, shared, dates, is1904)
+                    if not value.strip():
+                        continue
+                    if idx >= MAX_COLS:
+                        truncated = True
+                        continue
+                    if first_row is None:
+                        first_row = r
+                    cells[(r, idx)] = value
+                    if bold_xfs and len(bold) < MAX_BOLD:
+                        try:
+                            if int(c.get("s") or "0") in bold_xfs:
+                                bold.add((r, idx))
+                        except ValueError:
+                            pass
+                el.clear()
+            elif name == "col":
+                try:
+                    lo, hi = int(el.get("min") or "0") - 1, int(el.get("max") or "0") - 1
+                    w = float(el.get("width") or "nan")
+                except ValueError:
+                    lo, hi, w = -1, -1, float("nan")
+                if 0 <= lo <= hi and w == w:
+                    for i in range(lo, min(hi, MAX_COLS - 1) + 1):
+                        widths[i] = max(0.0, min(w, MAX_COL_WIDTH))
+                el.clear()
+            elif name == "sheetFormatPr":
+                try:
+                    default_w = float(el.get("defaultColWidth")) if el.get("defaultColWidth") else None
+                    base_w = float(el.get("baseColWidth")) if el.get("baseColWidth") else None
+                except ValueError:
+                    pass
+            elif name == "mergeCell":
+                if len(merges) < MAX_MERGES:
+                    a, _, b = (el.get("ref") or "").partition(":")
+                    (r0, c0), (r1, c1) = _cell_ref(a), _cell_ref(b or a)
+                    if min(r0, c0, r1, c1) >= 0:
+                        r0, r1 = min(r0, r1), max(r0, r1)
+                        c0, c1 = min(c0, c1), max(c0, c1)
+                        if (r1 > r0 or c1 > c0):
+                            merges.append((r0, c0, r1, c1))
+                el.clear()
+            elif name == "sheetData":
+                el.clear()
+    if not cells:
+        return {"rows": [], "truncated": truncated, "widths": [], "merges": [], "bold": []}
+    last_allowed = first_row + MAX_ROWS - 1
+    rows_used = [r for r, _ in cells]
+    cols_used = [c for _, c in cells]
+    top, bottom, left, right = min(rows_used), max(rows_used), min(cols_used), max(cols_used)
+    kept = []
+    for r0, c0, r1, c1 in merges:
+        if (r0, c0) not in cells or r0 > last_allowed:   # 값이 있는 셀에서 시작한 병합만 칸을 합친다(빈 병합은 그냥 빈 칸)
+            continue
+        r1, c1 = min(r1, last_allowed), min(c1, MAX_COLS - 1)
+        bottom, right = max(bottom, r1), max(right, c1)
+        kept.append((r0, c0, r1, c1))
+    rows: list[list[str]] = []
+    for r in range(top, bottom + 1):
+        row = [cells.get((r, c), "") for c in range(left, right + 1)]
+        while row and row[-1] == "":
+            row.pop()
+        rows.append(row)
+    fallback = default_w if default_w is not None else (base_w + 0.43 if base_w is not None else DEFAULT_COL_WIDTH)
+    col_widths = [round(widths.get(c, fallback), 2) for c in range(left, right + 1)]
+    return {
+        "rows": rows,
+        "truncated": truncated,
+        "widths": col_widths,
+        "merges": [[r0 - top, c0 - left, r1 - r0 + 1, c1 - c0 + 1] for r0, c0, r1, c1 in kept],
+        "bold": sorted([r - top, c - left] for r, c in bold),
+    }
 
 
 def read_xlsx(full: str) -> dict:
     try:
         with open_zip(full) as zf:
             shared = _shared_strings(zf)
-            dates, is1904 = _date_styles(zf), _is_1904(zf)
+            dates, is1904, bold_xfs = _date_styles(zf), _is_1904(zf), _bold_styles(zf)
             sheets = []
             for name, path in _sheet_targets(zf):
                 if path not in zf.namelist():
                     sheets.append({"name": name, "rows": [], "truncated": False, "error": "시트 파일을 찾지 못했어요."})
                     continue
-                rows, truncated = _read_sheet(zf, path, shared, dates, is1904)
-                sheets.append({"name": name, "rows": rows, "truncated": truncated})
+                sheets.append({"name": name, **_read_sheet(zf, path, shared, dates, is1904, bold_xfs)})
     except (zipfile.BadZipFile, ET.ParseError, OSError, ValueError) as e:
         raise PreviewError(unreadable("엑셀", e))
     return {"kind": "table", "sheets": sheets}

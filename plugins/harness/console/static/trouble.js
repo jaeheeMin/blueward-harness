@@ -258,8 +258,12 @@
         });
       }
       function summaryRow(label, content) {
+        // Cozy Office(2026-12-02 사용자 지시, 팀 기록 상세 규칙 적용): 라벨(12/600 muted) 위 · 값 아래 한 단, 설정 화면의 .po-kv 와 같은 부품
+        if (isPostNow()) return h('div', { class: 'po-kv' }, h('span', { class: 'po-kv-k', text: label }), content);
         return h('div', { class: 'set tb-set96' }, h('span', { class: 'tb-lm', text: label }), content || h('span', { class: 'tb-lm', text: '' }));
       }
+      // 카드 이름: Cozy Office 는 카드 제목 h2(16/600, R-TYPE-3), Sauce 는 종전 눈썹 글
+      function cardHead(text) { return isPostNow() ? h('h2', { class: 'po-tb-h', text: text }) : h('span', { class: 'eb', text: text }); }
       function draw(d) {
         var key = focusKey(page), then = after;
         after = '';
@@ -278,8 +282,18 @@
       function drawNow(d) {
         title = '기록 #' + d.number + ' ' + M(d.title);
         clear(page);
+        var cozy = isPostNow();
         var meta = h('div', { class: 'tb-meta' }, chip(d.solved));
-        if (d.prNumber) meta.appendChild(UI.Chip({ role: 'neutral', text: 'PR #' + d.prNumber + (d.prTitle ? ' ' + d.prTitle : ''), legacy: 'tag tb-dk' }));
+        if (d.prNumber) {
+          var prText = 'PR #' + d.prNumber + (d.prTitle ? ' ' + d.prTitle : '');
+          var prChip = UI.Chip({ role: 'neutral', text: prText, legacy: 'tag tb-dk', attrs: cozy ? { title: prText } : null });
+          if (cozy) {  // 긴 PR 제목은 칩 안에서 말줄임(칩 높이 · 글자는 다른 칩과 같고, 전체 글은 툴팁)
+            var last = prChip.lastChild;
+            prChip.replaceChild(h('span', { class: 'po-tb-trunc', text: last.textContent }), last);
+            prChip.classList.add('po-tb-prchip');
+          }
+          meta.appendChild(prChip);
+        }
         meta.appendChild(UI.Chip({ role: 'neutral', text: '단계 ' + (d.stage || '-'), legacy: 'tag tb-dk' }));
         meta.appendChild(h('span', { class: 'tb-by', text: d.author + ' · ' + dateText(d.createdAt) }));
         page.appendChild(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '기록 번호 #' + d.number + ' · 프로젝트 ' + d.project }), h('h1', { text: M(d.title) }), meta));
@@ -289,13 +303,16 @@
           left.appendChild(h('div', { class: 'tb-bad', role: 'status' }, chipOf('fail', '! 일부만 됐어요', 'tagx fail'), h('span', { text: carry.warnings.join(' · ') })));
           carry.warnings = [];
         }
-        left.appendChild(h('div', { class: 'lt' }, h('span', { class: 'eb', text: '요약' }),
-          summaryRow('증상', h('span', { class: 'mono tb-sym', text: M(d.symptom) || '(적지 않았어요)' })),
-          summaryRow('원인', h('span', { text: M(d.cause) || '아직 몰라요' })),
-          summaryRow('해결 방법', d.solution ? h('span', { text: M(d.solution) }) :
-            h('span', { class: 'tb-lm', text: "아직 없어요. 아래 후보에서 '이걸로 해결하기' 를 누르면 여기 채워져요" }))));
-        var hist = h('div', { class: 'lt' }, h('span', { class: 'eb', text: '이력' }));
+        var rows = [
+          summaryRow('증상', cozy ? (d.symptom ? h('pre', { class: 'po-tb-code', text: M(d.symptom) }) : h('span', { class: 'po-kv-v', text: '(적지 않았어요)' }))
+            : h('span', { class: 'mono tb-sym', text: M(d.symptom) || '(적지 않았어요)' })),
+          summaryRow('원인', h('span', { class: cozy ? 'po-kv-v' : null, text: M(d.cause) || '아직 몰라요' })),
+          summaryRow('해결 방법', d.solution ? h('span', { class: cozy ? 'po-kv-v' : null, text: M(d.solution) }) :
+            h('span', { class: cozy ? 'po-tb-none' : 'tb-lm', text: "아직 없어요. 아래 후보에서 '이걸로 해결하기' 를 누르면 여기 채워져요" }))];
+        left.appendChild(h('div', { class: 'lt' }, cardHead('요약'), cozy ? h('div', { class: 'po-kvlist' }, rows) : rows));
+        var hist = h('div', { class: 'lt' }, cardHead('이력'));
         d.history.forEach(function (c) {
+          if (cozy) { hist.appendChild(postHistRow(c)); return; }
           var k = KIND[c.kind] || KIND.note, text = h('span');
           if (k.tag) { text.appendChild(chipOf(k.cls, k.tag, 'tagx ' + k.cls)); text.appendChild(h('br')); }
           text.appendChild(document.createTextNode(M(c.text)));
@@ -309,19 +326,40 @@
           hist.appendChild(h('div', { class: 'tl' }, h('span', null, h('b', { text: dateText(c.createdAt) }), h('small', { text: c.author })), h('i', { class: 'tb-dot ' + k.dot }), text));
         });
         left.appendChild(hist);
+        // Cozy Office 이력 한 줄: [날짜 · 쓴 사람] [점] [종류 칩 · 글 · 버튼] 세 칸 격자, 세 칸의 첫 줄 가운데가 한 선
+        function postHistRow(c) {
+          var k = KIND[c.kind] || KIND.note, body = h('div', { class: 'po-tl-body' });
+          if (k.tag) body.appendChild(h('div', { class: 'po-tl-kind' }, chipOf(k.cls, k.tag, 'tagx ' + k.cls)));
+          body.appendChild(h('p', { class: 'po-tl-text', text: M(c.text) }));
+          if (c.kind === 'candidate' && !d.solved) {
+            body.appendChild(UI.ButtonGroup({ legacy: 'acts', children: [UI.Button({ variant: 'primary', size: 'sm', legacy: 'pill dark tb-small', text: '이걸로 해결하기', disabled: compose.busy, onClick: function (ev) {
+              compose.busy = true; compose.note = '';
+              after = 'resolve:' + [].indexOf.call(page.querySelectorAll('button.tb-small'), ev.currentTarget);
+              post('/api/trouble/resolve', { repo: repo, number: Number(number), commentId: c.id }).then(afterWrite, failed);
+            } })] }));
+          }
+          return h('div', { class: 'po-tl' }, h('div', { class: 'po-tl-when' }, h('span', { class: 'po-tl-date', text: dateText(c.createdAt) }), h('span', { class: 'po-tl-who', text: c.author })),
+            h('i', { class: 'po-tl-dot tb-dot ' + k.dot, 'aria-hidden': 'true' }), body);
+        }
 
         var kinds = [['try', '시도해 봤어요'], ['candidate', '해결 후보'], ['solved', '해결됐어요']];
         var ta = h('textarea', { class: 'tb-fld', rows: 3, placeholder: '무엇을 해 봤는지, 어떻게 됐는지 적어 주세요. 비밀번호·키는 빼고요.', value: compose.text, 'aria-label': '내 이야기' });
-        var send = UI.Button({ variant: 'primary', legacy: 'pill dark', text: '올리기' });
+        var send = UI.Button({ variant: 'primary', size: cozy ? 'sm' : null, legacy: 'pill dark', text: '올리기' });
         var kindName = (kinds.filter(function (o) { return o[0] === compose.kind; })[0] || kinds[1])[1];
-        var hint = h('span', { class: 'tb-lm tb-hint', role: 'status', text: compose.note || "'" + kindName + "' 로 올라가요. 다르면 위에서 골라 주세요." });
-        var opts = h('span', { class: 'qo' }, kinds.map(function (o) {
-          return pickBtn(compose.kind === o[0], o[1], 'qopt', function () { compose.text = ta.value; compose.kind = o[0]; draw(d); });
-        }));
+        // Cozy Office: 비어 있어 [올리기] 가 꺼져 있으면 왜 꺼졌는지 힌트가 말한다(R-BTN-2 비활성 색은 그대로)
+        function hintText() { return compose.note || "'" + kindName + "' 로 올라가요." + (cozy && !ta.value.trim() ? ' 내용을 적으면 올릴 수 있어요.' : ' 다르면 위에서 골라 주세요.'); }
+        var hint = h(cozy ? 'p' : 'span', { class: cozy ? 'po-tb-hint' : 'tb-lm tb-hint', role: 'status' });
+        var opts = cozy ? UI.Segmented({ label: '올릴 종류', legacy: 'seg po-tb-kind', value: compose.kind,
+          onChange: function (v) { compose.text = ta.value; compose.kind = v; draw(d); },
+          options: kinds.map(function (o) { return { value: o[0], text: o[1] }; }) })
+          : h('span', { class: 'qo' }, kinds.map(function (o) {
+            return pickBtn(compose.kind === o[0], o[1], 'qopt', function () { compose.text = ta.value; compose.kind = o[0]; draw(d); });
+          }));
         function sync() {
           var m = M(ta.value);
-          if (m !== ta.value) { ta.value = m; compose.note = MASK_NOTE; hint.textContent = MASK_NOTE; }
-          compose.text = ta.value; send.disabled = compose.busy || !ta.value.trim(); }
+          if (m !== ta.value) { ta.value = m; compose.note = MASK_NOTE; }
+          compose.text = ta.value; send.disabled = compose.busy || !ta.value.trim();
+          if (hint.textContent !== hintText()) hint.textContent = hintText(); }
         ta.addEventListener('input', sync);
         send.addEventListener('click', function () {
           sync(); if (send.disabled) return;
@@ -330,13 +368,24 @@
           send.disabled = true;
         });
         sync();
-        left.appendChild(h('div', { class: 'lt' }, h('span', { class: 'eb', text: '내 이야기 더하기' }), opts, ta,
-          h('div', { class: 'tb-end' }, hint, send)));
+        // Cozy Office: 종류 고르기(Segmented) → 글 칸 → 힌트(칸 바로 아래 8, C-SESS-7) → 버튼 줄 오른쪽 끝(위 내용과 16, R-BTN-3)
+        if (cozy) left.appendChild(h('div', { class: 'lt po-tb-compose' }, cardHead('내 이야기 더하기'), opts, h('div', { class: 'po-tb-field' }, ta, hint),
+          UI.ButtonGroup({ legacy: 'po-tb-acts', children: [send] })));
+        else left.appendChild(h('div', { class: 'lt' }, cardHead('내 이야기 더하기'), opts, ta, h('div', { class: 'tb-end' }, hint, send)));
 
         var pr = d.pr;
-        var prCard = h('div', { class: 'lt' }, h('span', { class: 'eb', text: '관련 PR' }));
-        if (!d.prNumber) prCard.appendChild(UI.EmptyState({ legacy: 'tb-lm', inline: true, text: '이 기록에는 PR 이 없어요' }));
-        else if (pr && pr.state === 'ok') {
+        var prCard = h('div', { class: 'lt' + (cozy ? ' po-tb-pr' : '') }, cardHead('관련 PR'));
+        if (!d.prNumber) prCard.appendChild(UI.EmptyState({ legacy: cozy ? null : 'tb-lm', inline: true, text: '이 기록에는 PR 이 없어요' }));
+        else if (cozy && pr && pr.state === 'ok') {  // 라벨 위 · 값 아래(.po-kv), 상자 없이. 버튼은 보조 sm 으로 카드 맨 아래 오른쪽 끝
+          var checksText = pr.checks === 'pass' ? '모두 통과' : pr.checks === 'pending' ? '검사 중' : pr.checks === 'none' ? '없음' : (pr.failed || 1) + '개 실패';
+          var stRole = pr.label === '머지됨' ? 'success' : pr.label === '검사 실패' ? 'danger' : pr.label === '검사 중' ? 'warning' : 'neutral';
+          prCard.appendChild(h('p', { class: 'po-tb-prname', text: '#' + pr.number + ' ' + pr.title }));
+          prCard.appendChild(h('div', { class: 'po-kvlist' },
+            h('div', { class: 'po-kv' }, h('span', { class: 'po-kv-k', text: '상태' }), h('span', { class: 'po-tb-kvchip' }, UI.Chip({ role: stRole, text: pr.label }))),
+            h('div', { class: 'po-kv' }, h('span', { class: 'po-kv-k', text: '검사' }), h('span', { class: 'po-kv-v' + (pr.checks === 'fail' ? ' po-tb-fail' : ''), text: checksText }))));
+          var pu = kit.safeHttp(pr.url);
+          if (pu) prCard.appendChild(UI.ButtonGroup({ legacy: 'po-tb-acts', children: [UI.Button({ href: pu, variant: 'secondary', size: 'sm', legacy: 'po-tb-propen', attrs: { target: '_blank', rel: 'noopener noreferrer' }, text: 'PR 열기' })] }));
+        } else if (pr && pr.state === 'ok') {
           prCard.appendChild(h('b', { class: 'tb-b6', text: '#' + pr.number + ' ' + pr.title }));
           prCard.appendChild(h('div', { class: 'tb-row' }, h('span', { text: '상태' }), h('span', { class: pr.label === '머지됨' ? 'tag ok' : 'tag', text: pr.label })));
           var cx = h('span', { text: pr.checks === 'pass' ? '모두 통과' : pr.checks === 'pending' ? '검사 중' : pr.checks === 'none' ? '없음' : (pr.failed || 1) + '개 실패' });
@@ -353,9 +402,9 @@
           prCard.appendChild(h('span', { class: 'tb-lm', text: pr ? pr.reason : '' }));
         }
         right.appendChild(prCard);
-        var sim = h('div', { class: 'lt' }, h('span', { class: 'eb', text: '비슷한 기록' }));
+        var sim = h('div', { class: 'lt' }, cardHead('비슷한 기록'));
         if (d.similarOk === false) sim.appendChild(UI.Notice({ role: 'unknown', inline: true, children: [h('span', { class: 'tb-unk-t', text: '? ' }), h('span', { class: 'tb-lm', text: '비슷한 기록을 확인하지 못했어요. 목록을 읽지 못했어요' })] }));
-        else if (!d.similar.length) sim.appendChild(h('span', { class: 'tb-lm', text: '비슷한 기록이 아직 없어요' }));
+        else if (!d.similar.length) sim.appendChild(cozy ? UI.EmptyState({ inline: true, text: '비슷한 기록이 아직 없어요' }) : h('span', { class: 'tb-lm', text: '비슷한 기록이 아직 없어요' }));
         d.similar.forEach(function (s) {
           sim.appendChild(link(itemHref(s.repo, s.number), { class: 'tb-row tb-simrow' }, h('span', { text: '#' + s.number + ' ' + M(s.title) }), chip(s.solved)));
         });

@@ -1331,6 +1331,12 @@
 :root[data-theme="post"] .dsheet table.sheet td, :root[data-theme="post"] .dsheet table.sheet th { padding: 10px var(--s-4); border: 0; border-bottom: 1px solid var(--bd2); text-align: left; font-size: var(--t-code-size); line-height: var(--t-code-lh); } /* ui-allow R-SPACE-1: 규칙표 A1 셀 여백 10px 16px */
 :root[data-theme="post"] .dsheet table.sheet tr:last-child > * { border-bottom: 0; }
 :root[data-theme="post"] .dsheet table.sheet th { font-weight: var(--t-label-weight); }
+/* 엑셀 미리보기(sheet-fit): 서버가 준 열 너비 비율(colgroup)로 카드 폭을 채운다. 원래 폭이 더 넓으면 JS 가 준 min-width 로 .sheet-wrap 안에서 가로로 밀린다.
+   병합·넘침으로 합친 칸은 colspan 이라 글이 한 열에 갇히지 않는다. 셀 안 줄바꿈(Alt+Enter)은 그대로 보이고(앞뒤 빈칸은 접는다), 낱말이 칸보다 길 때만 쪼갠다 */
+:root[data-theme="post"] table.sheet.sheet-fit { table-layout: fixed; width: 100%; }
+:root[data-theme="post"] table.sheet.sheet-fit td, :root[data-theme="post"] table.sheet.sheet-fit th { white-space: pre-line; overflow-wrap: break-word; word-break: normal; }
+:root[data-theme="post"] table.sheet td.sheet-b { font-weight: var(--t-label-weight); }
+:root[data-theme="post"] table.sheet tr.sheet-gap > td { padding-top: 0; padding-bottom: 0; height: var(--s-3); }
 /* 표 위 라벨과 표 사이 8px, 표와 입력칸 사이 24px(A2) */
 :root[data-theme="post"] .dres > .eb + .dsheet { margin-top: calc(-1 * var(--s-2)); }
 :root[data-theme="post"] .dres > .dsheet + .dask { margin-top: var(--s-2); }
@@ -2364,3 +2370,40 @@
 :root[data-theme="post"] .po-set .limits-confirm > [data-ui="button-group"][data-ui] { margin-top: var(--s-1); }  /* gap 12 + 4 = 위 내용과 16(R-BTN-3) */
 :root[data-theme="post"] .po-set .limits-confirm .lcmd > span { font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); }
 :root[data-theme="post"] .po-set .limits-confirm .lcmd > code { font-size: var(--t-code-size); line-height: var(--t-code-lh); }
+
+/* ===== 팀 기록 한 건(/troubles/…/N) Cozy Office 규칙 적용(2026-12-02 사용자 지시(팀 기록 상세 규칙 적용)). trouble.js 가 Post 에서만 이 class 들을 그린다 =====
+   카드 이름 h2 16/600(R-TYPE-3) · 이름과 내용 12 · 요약 칸은 라벨 위 · 값 아래(.po-kv, 설정 화면과 같은 부품) · 증상은 코드 블록(라틴은 고정폭, 한글은 본문 글꼴이라 자간이 벌어지지 않는다) */
+:root[data-theme="post"] .tb-page .lt > .po-tb-h { margin: 0; font-size: var(--t-heading-size); font-weight: var(--t-subheading-weight); line-height: var(--t-heading-lh); color: var(--c-text); }
+:root[data-theme="post"] .tb-page .po-tb-code { box-sizing: border-box; width: 100%; margin: 0; padding: var(--s-3) var(--s-4); border-radius: var(--r-md); background: var(--c-panel); color: var(--c-text);
+  font-family: 'JetBrains Mono', var(--font); font-size: var(--t-code-size); font-weight: var(--t-code-weight); line-height: var(--t-code-lh); letter-spacing: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+:root[data-theme="post"] .tb-page .po-kv-v { white-space: pre-wrap; }
+:root[data-theme="post"] .tb-page .po-tb-none { font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); line-height: var(--t-caption-lh); color: var(--c-text-muted); }
+/* 이력: [날짜 · 쓴 사람 64] [점 8] [글] 세 칸 격자, 칸 사이 12, 줄 사이 구분선 1px + 위아래 12. 세 칸 첫 줄의 세로 가운데가 한 선(점 · 날짜 · 첫 줄 차 ≤ 1px) */
+:root[data-theme="post"] .tb-page .po-tl { display: grid; grid-template-columns: 64px 8px minmax(0, 1fr); column-gap: var(--s-3); align-items: start; padding: var(--s-3) 0; border-top: 1px solid var(--c-line); }
+:root[data-theme="post"] .tb-page .po-tb-h + .po-tl { padding-top: 0; border-top: 0; }
+:root[data-theme="post"] .tb-page .po-tl:last-child { padding-bottom: 0; }
+:root[data-theme="post"] .tb-page .po-tl-when { display: flex; flex-direction: column; gap: var(--s-1); padding-top: var(--s-1); min-width: 0; }
+:root[data-theme="post"] .tb-page .po-tl-date { font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); color: var(--c-text); }
+:root[data-theme="post"] .tb-page .po-tl-who { font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); line-height: var(--t-caption-lh); color: var(--c-text-muted); overflow-wrap: anywhere; }
+:root[data-theme="post"] .tb-page .po-tl-dot { display: block; width: 8px; height: 8px; margin-top: var(--s-2); border-radius: var(--r-pill); }
+:root[data-theme="post"] .tb-page .po-tl-body { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-1); min-width: 0; }
+:root[data-theme="post"] .tb-page .po-tl-kind { display: flex; }
+:root[data-theme="post"] .tb-page .po-tl-text { margin: 0; font-size: var(--t-body-size); font-weight: var(--t-body-weight); line-height: var(--t-body-lh); color: var(--c-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+:root[data-theme="post"] .tb-page .po-tl-body > [data-ui="button-group"][data-ui] { margin-top: var(--s-3); }  /* gap 4 + 12 = 위 글과 16(R-BTN-3) */
+/* 내 이야기 더하기: 종류(Segmented) → 글 칸 → 힌트(칸 바로 아래 8, 같은 시작선, C-SESS-7) → 버튼 줄 오른쪽 끝(위 힌트와 16) */
+:root[data-theme="post"] .tb-page .po-tb-compose > .po-tb-kind { align-self: flex-start; }
+:root[data-theme="post"] .tb-page .po-tb-field { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+:root[data-theme="post"] .tb-page .po-tb-field > textarea.tb-fld { display: block; box-sizing: border-box; width: 100%; height: auto; min-height: 80px; padding: var(--s-2) var(--s-3); resize: vertical;
+  font-size: var(--t-body-size); font-weight: var(--t-body-weight); line-height: var(--t-body-lh); }
+:root[data-theme="post"] .tb-page .po-tb-hint { margin: 0; font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); line-height: var(--t-caption-lh); color: var(--c-text-muted); }
+:root[data-theme="post"] .tb-page .lt > .po-tb-acts[data-ui="button-group"][data-ui] { margin-top: var(--s-1); }  /* 카드 row-gap 12 + 4 = 위 내용과 16(R-BTN-3) */
+/* 관련 PR: PR 이름(항목 이름 14/600) → 상태 · 검사(라벨 위 · 값 아래, 상자 없음) → [PR 열기] 보조 sm 오른쪽 끝 */
+:root[data-theme="post"] .tb-page .po-tb-prname { margin: 0; font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); color: var(--c-text); overflow-wrap: anywhere; }
+:root[data-theme="post"] .tb-page .po-tb-kvchip { display: flex; }
+:root[data-theme="post"] .tb-page .po-kv-v.po-tb-fail { color: var(--c-danger-fg); }
+:root[data-theme="post"] .tb-page .lt > .ui-empty { padding: 0; border-radius: 0; background: none; color: var(--c-text-muted); }
+/* 머리 칩: 모두 24px 알약, 긴 PR 제목은 칩 안에서 말줄임(전체 글은 title) */
+:root[data-theme="post"] .tb-page .tb-meta .po-tb-prchip { max-width: min(420px, 100%); min-width: 0; }
+:root[data-theme="post"] .tb-page .po-tb-prchip > .po-tb-trunc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 좁은 화면: 오른쪽 칸이 아래로 내려오면 왼쪽 카드와 같은 폭(오른쪽 끝선 하나, R-LAYOUT-7) */
+@media (max-width: 768px) { :root[data-theme="post"] .tb-page .tb-split > .tb-right { max-width: none; } }

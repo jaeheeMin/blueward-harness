@@ -513,6 +513,12 @@
       var sh = sheets[i];
       if (sh.error || sh.truncated) return { known: false, reason: '표가 커서 일부만 읽었어요.' };
       var rows = arr(sh.rows), cell = function (r, c) { var v = r && r[c]; return v == null ? '' : String(v).trim(); };
+      // 병합(merges [행, 열, 행 수, 열 수])에 덮인 칸은 왼쪽 위 칸의 일부라 따로 세지 않는다(병합 칸을 빈 칸으로 세던 것)
+      var covered = {};
+      arr(sh.merges).forEach(function (m) {
+        if (!Array.isArray(m) || m.length < 4) return;
+        for (var i = m[0] | 0; i < (m[0] | 0) + (m[2] | 0) && i < rows.length; i++) for (var j = m[1] | 0; j < (m[1] | 0) + (m[3] | 0) && j < 200; j++) if (i !== (m[0] | 0) || j !== (m[1] | 0)) covered[i + ',' + j] = true;
+      });
       var hi = -1;
       for (var r0 = 0; r0 < rows.length && hi < 0; r0++) if (arr(rows[r0]).some(function (v) { return v != null && String(v).trim(); })) hi = r0;
       if (hi < 0) continue;
@@ -521,6 +527,7 @@
       for (var r = hi + 1; r < rows.length; r++) {
         if (!arr(rows[r]).some(function (v) { return v != null && String(v).trim(); })) continue;
         cols.forEach(function (c) {
+          if (covered[r + ',' + c]) return;
           total++;
           if (cell(rows[r], c)) filled++;
           else { var n = cell(rows[hi], c); if (!blanks[n]) { blanks[n] = 1; order.push(n); } }
