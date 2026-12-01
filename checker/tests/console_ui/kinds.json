@@ -147,6 +147,7 @@
     {"kind": "chip", "tag": "span(::before)?$", "need": ["po-stc"], "bad": [], "path": null},
     {"kind": "mark", "tag": "(i|span|b|em|small)(::before|::after)?$", "need": [], "bad": [], "path": null},
     {"kind": "mark", "tag": "li$", "need": ["step"], "bad": [], "path": null},
+    {"kind": "frame", "tag": "button::before$", "need": ["nb-x"], "bad": [], "path": null},
     {"kind": "mark", "tag": "a::after$", "need": [], "bad": [], "path": null},
     {"kind": "mark", "tag": "summary::before$", "need": [], "bad": [], "path": null},
     {"kind": "card", "tag": "(section|aside|article|div|details|figure|form|li)$", "need": [], "bad": [], "path": null},

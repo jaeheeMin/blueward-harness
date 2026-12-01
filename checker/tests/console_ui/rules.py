@@ -634,7 +634,7 @@ def x_badge_1(ms) -> list[Hit]:
 
 
 # ---------------------------------------------------------------- 단계 표·컨텍스트 링·노랑 띠(studio 디자인 3)
-RING_SCREENS = {"G-11", "X-post-rich", "X-post-calm", "X-post-mem", "X-post-insp-ctx", "X-post-pipeline-ring"}  # X-pipeline 은 카드가 없는 화면이라 링 자리가 없다
+RING_SCREENS = {"G-11", "X-post-rich", "X-post-calm", "X-post-mem", "X-post-pipeline-ring"}  # X-pipeline 은 카드가 없는 화면이라 링 자리가 없다. 세션 점검 컨텍스트 탭(X-post-insp-ctx)은 링 대신 막대다(C-CTX-4, 2026-12-01)
 # 문턱 class -> (찬 고리 토큰, 숫자 색 토큰, 숫자 굵기)
 RING_LEVELS = {"": ("--c-primary-fill", "--c-text-muted", 400), "warn": ("--c-warning-line", "--c-warning-fg", 600), "hot": ("--c-danger-line", "--c-danger-fg", 600)}
 

@@ -2152,7 +2152,7 @@
       var bodies = [
         sec('만든 산출물', [regions.side, regions.noDocs]),  // 바뀐 파일 목록(regions.files)은 기술 탭에 둔다(같은 파일이 두 번 나오지 않게, #1037)
         sec('PR 검사', [regions.check]),
-        sec('컨텍스트와 한도', [regions.memInfo, regions.memory]),
+        sec('이 세션의 기억', [regions.memInfo, regions.memory]),  // C-CTX-4: 이 탭은 이 세션의 기억만. 계정 주간 한도는 헤더(postLimits)에만 둔다
         sec('이 세션에서 일어난 일', [regions.log]),
         sec('기술 정보', [regions.files, regions.tech, regions.perm, regions.tools])
       ];
@@ -2177,20 +2177,27 @@
       postSig = sig;
       regions.here.replaceChildren(window.BHPostSession.here(s.id, state, k, flow));
     }
-    // 점검 탭 "검사"(이 세션의 PR 검사)와 "기억"(기억 링 · 토큰 · 한도). 요약해서 계속하기는 paintMemory 가 같은 자리에 둔다.
+    // 점검 탭 "검사"(이 세션의 PR 검사)와 "컨텍스트"(이 세션의 기억, C-CTX-4). 요약해서 계속하기는 paintMemory 가 같은 자리에 둔다.
+    // 숫자 「14%」 + 「사용」, 막대 하나(문턱 색은 C-CTX-3: 80% 넘음 warn, 90% 이상 hot), 「14만 / 100만 토큰 (컨텍스트 창)」, 문턱 안내 한 줄. 계정 한도는 두지 않는다(헤더에만).
+    function memWan(n) { return n >= 10000 ? Math.round(n / 10000) + '만' : n < 1 ? '0' : '<1만'; }
     function paintInsp(s) {
       if (!post || !regions.check) return;
       var L = window.BHLogic, card = ui.prCard(s);
       regions.check.replaceChildren.apply(regions.check, [card || UI.EmptyState({ legacy: 'empty', text: '이 세션에 연결된 PR 이 없어요.' })]);
-      var mem = L.memoryOf(s), win = s.context && s.context.window;
-      var words = mem.kind === 'unknown' ? '확인 못 함' : mem.words;
-      var sub = mem.kind === 'pct' && win ? '컨텍스트 창 ' + (win >= 10000 ? Math.round(win / 10000) + '만' : win) + ' 중' : mem.kind === 'unknown' ? mem.title : '창 크기 확인 못 함';
-      var lv = window.BHNotice ? window.BHNotice.limitView(limits.windows, Date.now(), limits.failed) : null;
-      var meters = lv && !lv.unknown ? lv.chips.map(function (c) {
-        return h('div', { class: 'po-meter' + (c.tone ? ' ' + c.tone : '') + (c.stale ? ' stale' : ''), title: c.title },
-          h('span', { text: c.name + ' 한도' }), h('span', { class: 'ptop-bar' + (c.pct == null ? ' unk' : '') }, c.pct == null ? null : h('i', { style: 'width:' + Math.min(100, c.pct) + '%' })), h('b', { text: c.pct == null ? '?' : c.pct + '%' }));
-      }) : [h('p', { class: 'note-muted', text: lv ? lv.text : '한도 확인 못 함' })];
-      regions.memInfo.replaceChildren(h('div', { class: 'po-mem' }, memRing(s), h('div', null, h('b', { text: words }), h('small', { text: sub }))), h('div', { class: 'po-meters' }, meters));
+      var mem = L.memoryOf(s), win = s.context && s.context.window, kids;
+      if (mem.kind === 'pct') {
+        var pct = Math.max(0, Math.min(100, mem.pct));
+        kids = [h('div', { class: 'po-mem-big' }, h('b', { text: pct + '%' }), h('span', { text: '사용' })),
+          h('div', { class: 'po-mem-bar', role: 'img', 'aria-label': '기억 ' + pct + '%', title: mem.title }, pct > 0 ? h('i', { style: 'width:' + pct + '%' }) : null),
+          h('p', { class: 'po-mem-cap', text: memWan(mem.tokens) + (win ? ' / ' + memWan(win) : '') + ' 토큰 (컨텍스트 창)' }),
+          h('p', { class: 'po-mem-cap po-mem-note', text: '80%를 넘으면 노란색으로 바뀌고, 요약해서 이어 가기를 권해요.' })];
+      } else if (mem.kind === 'tokens') {
+        kids = [h('div', { class: 'po-mem-big' }, h('b', { text: memWan(mem.tokens) }), h('span', { text: '토큰 사용' })),
+          h('p', { class: 'po-mem-cap', text: '컨텍스트 창 크기를 몰라서 %는 확인 못 함' })];
+      } else {
+        kids = [h('div', { class: 'po-mem-big' }, h('b', { text: '확인 못 함' })), h('p', { class: 'po-mem-cap', text: mem.title })];
+      }
+      regions.memInfo.replaceChildren(h('div', { class: 'po-mem' + (mem.level ? ' ' + mem.level : '') }, kids));
     }
 
     /* J9: Cozy Office 는 PR 카드 전체를 점검 탭 「검사」 에만 둔다(대화와 검사 탭에 같은 카드가 두 번 나왔다). 대화에는 PR 이름과 지금 상태 한 줄 + 검사 탭으로 가는 단추.
@@ -2567,8 +2574,9 @@
       box.hidden = !s.managed;
       if (!s.managed) return;
       var last = s.compact && s.compact.state === 'failed' ? ' · 지난번 요약은 실패했어요' : s.compact && s.compact.state === 'done' ? ' · 방금 요약했어요' : '';
+      var said = post ? last.replace(/^ · /, '') : (mem.kind === 'unknown' ? '컨텍스트 사용량은 확인 못 함' : mem.kind === 'pct' ? mem.pct + '% 사용(' + mem.words + ')' : mem.words + ' 사용') + last;  // Post 는 위 「이 세션의 기억」 칸에 숫자·토큰이 이미 있다(C-CTX-4: 각 1번)
       box.replaceChildren(h('section', { class: 'mt-32', 'data-memory-panel': '1' }, h('span', { class: 'label', text: '컨텍스트 요약' }),
-        h('p', { class: 'note-muted', text: (mem.kind === 'unknown' ? '컨텍스트 사용량은 확인 못 함' : mem.kind === 'pct' ? mem.pct + '% 사용(' + mem.words + ')' : mem.words + ' 사용') + last }),
+        said ? h('p', { class: 'note-muted', text: said }) : null,
         compactButton(s, 'pill line sm', 'panel'), compactSay(s, 'panel')));
     }
 
