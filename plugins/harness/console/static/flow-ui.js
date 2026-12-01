@@ -906,9 +906,12 @@
         var cells = cellsOf(f), kind = !cells ? '' : cells.pending ? 'pending' : !cells.known ? 'unk' : cells.empty ? 'empty' : 'done';
         var line = h('p', { class: 'dhmeta', 'data-check': kind || null });
         if (kind === 'done' || kind === 'unk') line.appendChild(window.BHPostScene.badge(kind));
-        if (cells) line.appendChild(h('span', { class: 'dh-chk' + (kind === 'empty' ? ' warn' : ''), text: cellsText(cells) }));
+        // 검사 결과와 크기 · 시각은 한 글 줄로 잇는다. 따로 flex 칸이면 칸 사이 8px 가 「 · 」 앞에 더 붙어 간격이 어긋난다
         var rest = sizeWhen(f).join(' · ');
-        if (rest) line.appendChild(h('span', { text: (cells ? '· ' : '') + rest }));
+        var txt = h('span', { class: 'dh-txt' });
+        if (cells) txt.appendChild(h('span', { class: 'dh-chk' + (kind === 'empty' ? ' warn' : ''), text: cellsText(cells) }));
+        if (rest) txt.appendChild(document.createTextNode((cells ? ' · ' : '') + rest));
+        if (txt.childNodes.length) line.appendChild(txt);
         return line;
       }
 
