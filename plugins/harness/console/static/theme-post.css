@@ -847,6 +847,8 @@
 :root[data-theme="post"] .po-mem.warn .po-mem-bar i { background: var(--c-warning-line); }
 :root[data-theme="post"] .po-mem.hot .po-mem-big b { color: var(--c-danger-fg); }
 :root[data-theme="post"] .po-mem.hot .po-mem-bar i { background: var(--c-danger-line); }
+:root[data-theme="post"] .po-ipanel .po-mem-act { display: grid; justify-items: start; gap: var(--s-2); margin-top: var(--s-1); }  /* 요약 버튼(C-CARD-2): 위 문턱 안내와 16(격자 12 + 4), 맨 아래 왼쪽 32px 보조 버튼. 결과 한 줄은 버튼 아래 8 */
+:root[data-theme="post"] .po-ipanel .po-mem-act .po-mem-cap { margin: 0; }
 
 /* 대화 판 안 카드 */
 :root[data-theme="post"] .po-stream .ai > .eb { color: var(--lmuted); }

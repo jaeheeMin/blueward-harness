@@ -2202,7 +2202,7 @@
   function sessionView(root) {
     var id = route.id, detail = null, errored = null, fetching = false, timer = null;
     var COPY_FAIL = '복사하지 못했어요. 위 문구를 직접 골라 복사해 주세요.';  // 막힘 카드 복사 실패(실패 줄만 is-err)
-    var memDismissed = {}, regions = {}, parts = {}, syncLegend = function () {}, placeLegend = function () {}, followVal = '', followNote = '', followErr = false, compactNote = '', compactErr = false, compactFrom = '', compactAt = 0, reportOpen = false, logAll = false, built = false, interruptAsk = false, rw = null, permBusy = false, permNote = '', sent = [], compactSending = false;
+    var memDismissed = {}, termCopyNote = {}, regions = {}, parts = {}, syncLegend = function () {}, placeLegend = function () {}, followVal = '', followNote = '', followErr = false, compactNote = '', compactErr = false, compactFrom = '', compactAt = 0, reportOpen = false, logAll = false, built = false, interruptAsk = false, rw = null, permBusy = false, permNote = '', sent = [], compactSending = false;
     var contInfo = {};  // 쉬는 터미널 세션 이어 가기(#867): 세션별 {state, why, checked, loading, busy, error, text}
     var srsCache = {};  // 작업 폴더별 SRS Status 응답(설정·표준 갈래 세션의 "SRS 상태" 칸)
     var chatAll = false, chatOpen = {}, chatKey = null;  // 앞 대화를 펼쳤는지 · 긴 AI 말을 펼친 것(시각별) · 마지막으로 그린 대화 모양(새 항목 감지)
@@ -2737,9 +2737,9 @@
 
     // 기억 요약(#863): 일하는 중·요약 중에는 누를 수 없다. 서버도 한 번 더 막는다.
     // from: 누른 자리('banner' 기억 배너 · 'panel' 기억 칸). Post 는 결과 한 줄을 누른 자리 바로 아래에 둔다(입력칸 아래는 기억 탭에서 멀다). Sauce 는 전처럼 입력칸 아래.
-    function compactButton(s, cls, from) {
+    function compactButton(s, cls, from, size) {
       var squeezing = !!(s.compact && s.compact.state === 'running'), busy = s.status === 'running' || s.status === 'starting' || (s.pendingRequestIds || []).length > 0;
-      return Button({ variant: 'secondary', legacy: cls, disabled: squeezing || busy || compactSending, text: squeezing ? '요약하는 중…' : '요약해서 계속하기',
+      return Button({ variant: 'secondary', size: size, legacy: cls, disabled: squeezing || busy || compactSending, text: squeezing ? '요약하는 중…' : '요약해서 계속하기',
         attrs: { 'data-compact': '1', title: squeezing ? '컨텍스트를 요약하는 중이에요.' : busy ? '일하는 중에는 요약할 수 없어요. 끝난 뒤에 눌러 주세요.' : '앞 대화를 짧게 줄여서 이 세션을 이어 가요.' },
         onClick: function () {
           if (squeezing || busy || compactSending) return;
@@ -2762,10 +2762,30 @@
       var box = regions.memory;
       if (!box) return;
       var mem = window.BHLogic.memoryOf(s);
+      // Post 터미널 세션: 콘솔이 /compact 를 보낼 수 없다(서버도 409). 버튼이 없어 막막하지 않게, 터미널에 칠 명령을 복사하는 버튼과 안내 한 줄을 둔다
+      if (post && !s.managed) {
+        box.hidden = s.status === 'ended';
+        if (box.hidden) return;
+        var copied = termCopyNote[s.id];
+        box.replaceChildren(h('section', { class: 'po-mem-act', 'data-memory-panel': '1', 'data-memory-terminal': '1' },
+          h('p', { class: 'po-mem-cap', text: '터미널에서 연 세션이라 여기서 바로 요약할 수 없어요. 터미널에 /compact 를 입력해 주세요.' }),
+          Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', text: '/compact 복사', attrs: { 'data-compact-copy': '1', title: '터미널에 붙여 넣을 요약 명령을 복사해요.' },
+            onClick: function () {
+              var done = function (ok) { termCopyNote[s.id] = ok ? { t: '복사했어요. 터미널에 붙여 넣고 Enter 를 눌러 주세요.', err: false } : { t: COPY_FAIL, err: true }; paintMemory(cur()); };
+              try { navigator.clipboard.writeText('/compact').then(function () { done(true); }, function () { done(false); }); } catch (e) { done(false); }
+            } }),
+          copied ? h('p', { class: 'note-accent' + (copied.err ? ' is-err' : ''), role: 'status', 'data-compact-note': 'copy', text: copied.t }) : null));
+        return;
+      }
       box.hidden = !s.managed;
       if (!s.managed) return;
       var last = s.compact && s.compact.state === 'failed' ? ' · 지난번 요약은 실패했어요' : s.compact && s.compact.state === 'done' ? ' · 방금 요약했어요' : '';
       var said = post ? last.replace(/^ · /, '') : (mem.kind === 'unknown' ? '컨텍스트 사용량은 확인 못 함' : mem.kind === 'pct' ? mem.pct + '% 사용(' + mem.words + ')' : mem.words + ' 사용') + last;  // Post 는 위 「이 세션의 기억」 칸에 숫자·토큰이 이미 있다(C-CTX-4: 각 1번)
+      if (post) {  // C-CARD-2: 카드 버튼은 맨 아래 왼쪽 32px 보조 버튼. 위 「이 세션의 기억」 이 이미 제목이라 「컨텍스트 요약」 라벨은 두지 않는다(라벨과 버튼이 한 줄에 붙던 것)
+        box.replaceChildren(h('section', { class: 'po-mem-act', 'data-memory-panel': '1' },
+          said ? h('p', { class: 'po-mem-cap', text: said }) : null, compactButton(s, 'pill line sm', 'panel', 'sm'), compactSay(s, 'panel')));
+        return;
+      }
       box.replaceChildren(h('section', { class: 'mt-32', 'data-memory-panel': '1' }, h('span', { class: 'label', text: '컨텍스트 요약' }),
         said ? h('p', { class: 'note-muted', text: said }) : null,
         compactButton(s, 'pill line sm', 'panel'), compactSay(s, 'panel')));
