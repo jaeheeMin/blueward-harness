@@ -39,6 +39,8 @@
     {"kind": "state", "tag": ".*", "need": ["po-dc-blocked"], "bad": [], "path": null},
     {"kind": "frame", "tag": ".*", "need": ["po-pl-lane"], "bad": [], "path": null},
     {"kind": "frame", "tag": ".*", "need": ["followbox"], "bad": [], "path": null},
+    {"kind": "frame", "tag": ".*", "need": ["po-below"], "bad": [], "path": null},
+    {"kind": "label", "tag": "code$", "need": [], "bad": [], "path": "\\.md( >|$)"},
     {"kind": "frame", "tag": ".*", "need": ["srow2"], "bad": [], "path": null},
     {"kind": "frame", "tag": "div$", "need": ["lt"], "bad": [], "path": null},
     {"kind": "frame", "tag": "li$", "need": [], "bad": [], "path": "po-mine > li"},

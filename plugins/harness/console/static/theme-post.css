@@ -638,6 +638,61 @@
 :root[data-theme="post"] .po-marks > span { display: inline-flex; align-items: center; gap: var(--s-1); }
 :root[data-theme="post"] .po-marks b { font-weight: var(--t-label-weight); color: var(--text); }
 :root[data-theme="post"] .po-marks .po-st { width: 16px; height: 16px; }
+
+/* ---------- 12-01 가독성 3: 세션 대화 (C-CHAT-1~4) ----------
+   AI 답 · 하네스 안내 한 줄 최대 640(--w-narrow), 내 말풍선 78%. 라벨 「AI · 06:49」 12/600 muted · 본문과 4. 같은 분에 이어진 AI 칸은 라벨 없음(app.js chatList).
+   문단 · 목록 앞뒤 12, 항목 사이 8, 들여쓰기 20. 인라인 코드 13 고정폭 · 바탕 neutral-soft · 좌우 4 · 줄 높이를 늘리지 않는다 */
+:root[data-theme="post"]:root[data-theme="post"] .po-stream .msgs .ai { max-width: var(--w-narrow); }
+:root[data-theme="post"]:root[data-theme="post"] .po-stream .msgs .me { max-width: 78%; }
+:root[data-theme="post"]:root[data-theme="post"] .po-stream .ai > .eb { display: block; margin: 0 0 var(--s-1); font-family: var(--font); font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); letter-spacing: 0; text-transform: none; color: var(--c-text-muted); }
+:root[data-theme="post"]:root[data-theme="post"] .po-stream .ai .md > * { margin-top: 0; }
+:root[data-theme="post"]:root[data-theme="post"] .po-stream .ai .md > * + * { margin-top: var(--s-3); }
+:root[data-theme="post"]:root[data-theme="post"] .po-stream .ai .md ul, :root[data-theme="post"]:root[data-theme="post"] .po-stream .ai .md ol { padding-left: var(--s-5); }
+:root[data-theme="post"]:root[data-theme="post"] .po-stream .ai .md li + li { margin-top: var(--s-2); }
+:root[data-theme="post"]:root[data-theme="post"] .po-stream .ai .md :not(pre) > code { padding: 0 var(--s-1); border-radius: var(--r-sm); background: var(--c-neutral-soft); color: var(--c-text); font-family: var(--code); font-size: var(--t-code-size); font-weight: var(--t-code-weight); line-height: var(--t-code-lh); }
+/* 하네스 안내(콘솔 · 훅이 넣은 글): AI 답과 다른 모양. 정보 아이콘 16 + 「하네스 안내」 12/600, 본문 14/400 text-2, 바탕 panel, 선 없음, 안쪽 12 16, 모서리 10 */
+:root[data-theme="post"]:root[data-theme="post"] .po-stream .chat-note { align-self: stretch; box-sizing: border-box; max-width: var(--w-narrow); padding: var(--s-3) var(--s-4); border: 0; border-radius: var(--r-md); background: var(--c-panel); color: var(--c-text-2); font-size: var(--t-body-size); font-weight: var(--t-body-weight); line-height: var(--t-body-lh); }
+:root[data-theme="post"]:root[data-theme="post"] .po-stream .chat-note .hn-name { display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-1); color: var(--c-info-fg); font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); }
+:root[data-theme="post"]:root[data-theme="post"] .po-stream .chat-note .hn-ic { flex: none; width: 16px; height: 16px; }
+:root[data-theme="post"] .chat-note .hn-ic-bg { fill: var(--c-info-fill); }
+:root[data-theme="post"] .chat-note .hn-ic-fg { fill: var(--c-info-on); }
+:root[data-theme="post"]:root[data-theme="post"] .po-stream .chat-note[data-note-tone="bad"] .hn-body { color: var(--c-danger-fg); }  /* 실패 안내는 본문만 오류색(굵기는 본문 그대로) */
+
+/* ---------- 12-01 가독성 4: 대화 아래 묶음 (C-SESS-5~7, C-COPY-6) ----------
+   남색 카드 · 경고 띠 · 입력칸 · 이어 가기 패널을 세로 한 줄로, 사이 16 하나. 구분선은 대화 기록과 묶음 사이 1px 하나.
+   상자는 안쪽 16 20, 제목 16/600, 설명 12/400, 버튼은 상자 맨 아래 오른쪽(32, 주 버튼 맨 오른쪽). 힌트는 대상 바로 아래 8, 대상 시작선에서 */
+:root[data-theme="post"]:root[data-theme="post"] .po-stream > .po-below { display: flex; flex-direction: column; gap: var(--s-4); margin: 0 calc(-1 * var(--st-x)) calc(-1 * var(--st-y)); padding: var(--s-4) var(--st-x) var(--st-y); border-top: 1px solid var(--line); border-radius: 0 0 var(--rc) var(--rc); }
+:root[data-theme="post"]:root[data-theme="post"] .po-stream > .po-below:not(:has(> .flowpanel:not(:empty))):not(:has(> [data-r="folder"] > :not([hidden]))):not(:has(> [data-r="subs"]:not(:empty))):not(:has(> [data-r="after"]:not([hidden]))):not(:has(> .followbox:not([hidden]))) { display: none; }  /* 묶음에 보일 것이 없으면 구분선도 없다 */
+:root[data-theme="post"]:root[data-theme="post"] .po-below > .flowpanel:empty { display: none; }
+:root[data-theme="post"]:root[data-theme="post"] .po-below > [data-r="folder"]:not(:has(> :not([hidden]))) { display: none; }
+:root[data-theme="post"]:root[data-theme="post"] .po-below > [data-r="subs"]:empty { display: none; }
+:root[data-theme="post"]:root[data-theme="post"] .po-below > [hidden] { display: none; }
+:root[data-theme="post"]:root[data-theme="post"] .po-below > * { margin: 0; padding: 0; }
+:root[data-theme="post"]:root[data-theme="post"] .po-below > .flowpanel { display: flex; flex-direction: column; gap: var(--s-4); }
+:root[data-theme="post"]:root[data-theme="post"] .po-below > .flowpanel > * { margin: 0; }
+:root[data-theme="post"]:root[data-theme="post"] .po-below > [data-r="after"] { justify-content: flex-end; }
+/* 묶음 안 상자 셋: 남색 카드 · 경고 띠 · 이어 가기 패널 */
+:root[data-theme="post"]:root[data-theme="post"] .po-below .nextstep.ask, :root[data-theme="post"]:root[data-theme="post"] .po-below .folder-notice, :root[data-theme="post"]:root[data-theme="post"] .po-below .contbox { display: flex; flex-direction: column; align-items: stretch; gap: 0; row-gap: 0; margin: 0; padding: var(--s-4) var(--s-5); }
+:root[data-theme="post"]:root[data-theme="post"] .po-below .nextstep.ask { border: 0; }
+:root[data-theme="post"]:root[data-theme="post"] .po-below .nextstep.ask > [data-ui="button-group"], :root[data-theme="post"]:root[data-theme="post"] .po-below .folder-notice > [data-ui="button-group"], :root[data-theme="post"]:root[data-theme="post"] .po-below .contbox > [data-ui="button-group"] { justify-content: flex-end; margin: var(--s-4) 0 0; }
+:root[data-theme="post"]:root[data-theme="post"] .po-below .nextstep.ask > .eb { margin: 0 0 var(--s-1); font-family: var(--font); font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); letter-spacing: 0; text-transform: none; }
+:root[data-theme="post"]:root[data-theme="post"] .po-below .nextstep.ask > h2, :root[data-theme="post"]:root[data-theme="post"] .po-below .nextstep.ask > h3, :root[data-theme="post"]:root[data-theme="post"] .po-below .nextstep.ask > b { margin: 0; font-size: var(--t-heading-size); font-weight: var(--t-subheading-weight); line-height: var(--t-heading-lh); }
+:root[data-theme="post"]:root[data-theme="post"] .po-below .nextstep.ask > .sub { margin: var(--s-1) 0 0; font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); line-height: var(--t-caption-lh); }
+:root[data-theme="post"]:root[data-theme="post"] .po-below .folder-notice { border-radius: var(--r-md); font-size: var(--t-body-size); line-height: var(--t-body-lh); }
+:root[data-theme="post"]:root[data-theme="post"] .po-below .folder-notice > p { margin: 0; }
+:root[data-theme="post"]:root[data-theme="post"] .po-below .folder-notice > p + p { margin-top: var(--s-2); font-size: var(--t-caption-size); line-height: var(--t-caption-lh); }
+/* 입력칸과 그 아래 힌트(8), 그 아래 이어 가기 패널(16) */
+:root[data-theme="post"]:root[data-theme="post"] .po-below > .followbox { display: flex; flex-direction: column; }
+:root[data-theme="post"]:root[data-theme="post"] .po-below > .followbox > p { margin: var(--s-2) 0 0; padding: 0; font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); line-height: var(--t-caption-lh); }
+:root[data-theme="post"]:root[data-theme="post"] .po-below > .followbox > p[hidden], :root[data-theme="post"]:root[data-theme="post"] .po-below > .followbox > p:empty { display: none; }
+:root[data-theme="post"]:root[data-theme="post"] .po-below > .followbox > .contbox { margin-top: var(--s-4); }
+:root[data-theme="post"]:root[data-theme="post"] .po-below .contbox > .cont-h { margin: 0; font-size: var(--t-heading-size); font-weight: var(--t-subheading-weight); line-height: var(--t-heading-lh); color: var(--c-text); }
+:root[data-theme="post"]:root[data-theme="post"] .po-below .contbox > [data-cont-state] { margin: var(--s-1) 0 0; font-size: var(--t-caption-size); line-height: var(--t-caption-lh); }
+:root[data-theme="post"]:root[data-theme="post"] .po-below .contbox > .cont-in { margin: var(--s-3) 0 0; }
+:root[data-theme="post"]:root[data-theme="post"] .po-below .contbox > [data-cont-hint] { margin: var(--s-2) 0 0; font-size: var(--t-caption-size); line-height: var(--t-caption-lh); }
+:root[data-theme="post"]:root[data-theme="post"] .po-below .followbox > .contbox.contbox > [data-ui="button-group"] { margin-top: var(--s-3); }  /* 시안: 힌트 아래 12 */
+:root[data-theme="post"]:root[data-theme="post"] .po-below .contbox > [data-cont-error] { margin: var(--s-2) 0 0; }
+:root[data-theme="post"]:root[data-theme="post"] .po-below .contbox > [data-cont-error][hidden] { display: none; }
 :root[data-theme="post"] .po-marks .po-st > svg { width: 16px; height: 16px; }
 :root[data-theme="post"] .po-sh { display: flex; align-items: flex-start; gap: var(--s-5); margin: calc(-1 * var(--st-y)) calc(-1 * var(--st-x)) calc(var(--s-5) - var(--s-4)); padding: var(--s-6) var(--st-x) var(--s-5); border-bottom: var(--line-w) solid var(--line); }
 :root[data-theme="post"] .po-sh-main { flex: 1 1 0; min-width: 0; display: grid; gap: var(--s-4); }
