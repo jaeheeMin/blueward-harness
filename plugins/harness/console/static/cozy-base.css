@@ -1282,6 +1282,43 @@
 :where(:root[data-theme="post"]) .tb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
 :where(:root[data-theme="post"]) .pill.line.tb-quiet { border-color: transparent; }
 :where(:root[data-theme="post"]) .tb-note125 { font-size: var(--t-caption-size); color: var(--lmuted); line-height: var(--t-caption-lh); }
+/* 새 기록(C-TRB-2~4, 2026-12-01 가독성 8번 A): 작성 카드(왼쪽) · 미리보기 카드(오른쪽 280px)를 나란히, 두 카드는 같은 틀.
+   틀: 선 1.5px · 모서리 14 · 머리 줄 48(이름 14/600 + 아래 선 1.5px) · 안쪽 여백 20 24 · 윗선 같은 높이. 버튼 줄은 작성 카드 맨 아래(위에 1px 선) */
+:root[data-theme="post"] .tb-two { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--s-5); align-items: start; }
+:root[data-theme="post"] .tb-two > .tb-col { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+:root[data-theme="post"] .tb-two > .tb-col > div:empty { display: none; }
+:root[data-theme="post"] .tb-two .tb-card { display: flex; flex-direction: column; min-width: 0; margin: 0; border: var(--line-w) solid var(--c-neutral-line); border-radius: var(--r-lg); background: var(--c-card); color: var(--c-text); box-shadow: none; }
+:root[data-theme="post"] .tb-two .tb-chead { display: flex; align-items: center; gap: var(--s-2); min-height: var(--s-12); padding: 0 var(--s-6); border-bottom: var(--line-w) solid var(--c-line); }
+:root[data-theme="post"] .tb-two .tb-card .tb-cname { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); letter-spacing: 0; color: var(--c-text); }
+:root[data-theme="post"] .tb-two .tb-chead .tag { flex: none; }
+:root[data-theme="post"] .tb-two .tb-cbody { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-5) var(--s-6); min-width: 0; }
+:root[data-theme="post"] .tb-two .tb-cfoot { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-2); padding: var(--s-5) var(--s-6); border-top: 1px solid var(--c-line); }
+:root[data-theme="post"] .tb-two .tb-cfoot .tb-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); }
+:root[data-theme="post"] .tb-two .tb-why, :root[data-theme="post"] .tb-two .tb-pvnote { margin: 0; font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); line-height: var(--t-caption-lh); color: var(--c-text-muted); overflow-wrap: anywhere; }
+:root[data-theme="post"] .tb-two .tb-why:empty { display: none; }
+/* 폼 줄(C-TRB-3): 라벨 칸 120px(힌트는 라벨 아래 12/400 muted), 입력칸 시작선 하나, 줄 사이 1px 선 + 위아래 12px */
+:root[data-theme="post"] .tb-two .tb-form { display: flex; flex-direction: column; margin: calc(-1 * var(--s-3)) 0; }
+:root[data-theme="post"] .tb-two .tb-frow { display: grid; grid-template-columns: 120px minmax(0, 1fr); column-gap: var(--s-4); row-gap: var(--s-1); align-items: start; padding: var(--s-3) 0; border-top: 1px solid var(--c-line); }
+:root[data-theme="post"] .tb-two .tb-frow:first-child { border-top: 0; }
+:root[data-theme="post"] .tb-two .tb-flabel { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; padding-top: var(--s-2); }
+:root[data-theme="post"] .tb-two .tb-fname { font-size: var(--t-body-size); font-weight: var(--t-body-weight); line-height: var(--t-body-lh); color: var(--c-text); }
+:root[data-theme="post"] .tb-two .tb-fhint { font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); line-height: var(--t-caption-lh); color: var(--c-text-muted); }
+:root[data-theme="post"] .tb-two .tb-fval { min-width: 0; }
+:root[data-theme="post"] .tb-two .tb-fval > .qo { display: flex; flex-wrap: wrap; gap: var(--s-2); min-height: var(--s-10); align-items: center; }
+:root[data-theme="post"] .tb-two .tb-notes { display: flex; flex-direction: column; gap: var(--s-1); }
+:root[data-theme="post"] .tb-two .tb-notes:not(:has(:not(:empty))) { display: none; }
+:root[data-theme="post"] .tb-two .tb-notes > :empty { display: none; }
+/* 미리보기(C-TRB-2): 작성 칸과 같은 순서 · 같은 이름. 이름 12/600 muted, 값 14/400 */
+:root[data-theme="post"] .tb-two .tb-pvlist { display: flex; flex-direction: column; gap: var(--s-3); margin: 0; }
+:root[data-theme="post"] .tb-two .tb-pvrow { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
+:root[data-theme="post"] .tb-two .tb-pvrow dt { margin: 0; font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); color: var(--c-text-muted); }
+:root[data-theme="post"] .tb-two .tb-pvrow dd { margin: 0; font-size: var(--t-body-size); font-weight: var(--t-body-weight); line-height: var(--t-body-lh); color: var(--c-text); overflow-wrap: anywhere; white-space: pre-wrap; }
+:root[data-theme="post"] .tb-two .tb-pvrow dd.mono { font-family: var(--code); font-size: var(--t-code-size); line-height: var(--t-code-lh); }
+@container shell (max-width: 900px) { :root[data-theme="post"] .tb-two { grid-template-columns: minmax(0, 1fr); } }
+@container shell (max-width: 560px) {
+  :root[data-theme="post"] .tb-two .tb-frow { grid-template-columns: minmax(0, 1fr); }
+  :root[data-theme="post"] .tb-two .tb-flabel { padding-top: 0; }
+}
 @media (max-width: 768px) {
   :where(:root[data-theme="post"]) .rec { grid-template-columns: 84px minmax(0, 1fr); }
   :where(:root[data-theme="post"]) .rec .cnt { grid-column: 2; }

@@ -114,7 +114,7 @@ for _g in ("G-04", "G-05", "G-06", "G-09", "G-10", "G-12", "G-13", "G-15"):
 
 # 기록 화면 셋(G-20~22).
 SCREEN_CONFIG["G-20"] = {"expect": [NAV_5,
-    {"sel": ".main h1", "text": "팀이 겪은 문제와 푼 방법", "why": "시안 G-20 제목"},
+    {"sel": ".main h1", "text": "문제 해결 기록", "why": "G-20 제목(2026-12-01 가독성 8번 C-TRB-1)"},
     {"sel": ".strip", "text": "이번 달 기록", "why": "숫자 띠 첫 칸"},
     {"sel": ".light", "text": "ATC 검사에서 운송이 막힘(금지 API)", "why": "목록 맨 위 기록(가짜 gh 이슈)"},
     {"sel": ".light", "text": "확인 못 함", "why": "못 읽은 저장소(cloud-b)는 보라 '? 확인 못 함' 줄"},
@@ -126,10 +126,10 @@ SCREEN_CONFIG["G-21"] = {"expect": [NAV_5,
     {"sel": ".light", "text": "내 이야기 더하기", "why": "댓글 입력 구역"},
     {"sel": ".light", "text": "비슷한 기록", "why": "비슷한 기록 구역"}]}
 SCREEN_CONFIG["G-22"] = {
-    # 시안 .paper 는 콘솔에서 .tb-paper(GitHub 에 올라갈 모양 미리보기)다.
-    "elements": {"paper": {"console": ".tb-paper"}},
+    # 시안 .paper 는 콘솔에서 미리보기 카드다(Cozy Office 는 .tb-preview, 2026-12-01 가독성 8번 C-TRB-2. Sauce 는 .tb-paper 그대로).
+    "elements": {"paper": {"console": ".tb-preview, .tb-paper"}},
     "expect": [NAV_5,
-    {"sel": ".main h1", "text": "어떤 문제였어요?", "why": "G-22 제목"},
+    {"sel": ".main h1", "text": "새 기록", "why": "G-22 제목(2026-12-01 가독성 8번 C-TRB-1)"},
     {"sel": ".ask", "text": "AI 초안", "why": "AI 초안 줄"},
     {"sel": ".light", "text": "비밀번호·키처럼 보이는 글이 있어", "why": "비밀 줄 빨간 표시"},
     {"sel": ".light button", "text": "GitHub 에 올리기", "why": "올리기 단추(비밀 줄이 있으면 잠김)"},
