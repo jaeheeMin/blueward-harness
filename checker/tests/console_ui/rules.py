@@ -1180,7 +1180,9 @@ def r_state_2(m) -> list[V]:
         parent = pr.get("os") not in (None, "none", "hidden") and _px(pr.get("ow", "0")) > 0 or pr.get("bs") not in (None, "none")
         if ring and _px(s["ow"]) < 2:
             out.append(V("R-STATE-2", cur["sel"], f"outline {s['ow']}", f"포커스 고리 두께 2px 미만 '{cur['text'][:12]}'"))
-        if not (ring or shadow or other or parent):
+        # 입력칸 예외(2026-12-01 사용자 결정 「입력칸만 남색 테두리」): 겹친 입력칸의 안쪽 칸은 바깥 상자 테두리가 primary 선이 되는 것이 포커스 표시다
+        box = bool(cur.get("boxNavy"))
+        if not (ring or shadow or other or parent or box):
             out.append(V("R-STATE-2", cur["sel"], "고리 없음", f"Tab 으로 닿는데 포커스 표시가 없음 '{cur['text'][:12]}'"))
     return out
 

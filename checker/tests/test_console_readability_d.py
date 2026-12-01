@@ -209,3 +209,39 @@ def test_C_TRB_2_frame_source_uses_line_w_tokens():
     head = next(ln for ln in css.splitlines() if ln.startswith(':root[data-theme="post"] .tb-two .tb-chead {'))
     assert "border: var(--line-w) solid" in card and "border-radius: var(--r-lg)" in card
     assert "border-bottom: var(--line-w) solid" in head and "min-height: var(--s-12)" in head
+
+
+# ---------------------------------------------------------------- 입력칸 초점(2026-12-01 사용자 결정 「입력칸만 남색 테두리」)
+@pytest.mark.parametrize("mode", MODES)
+def test_input_focus_is_navy_border_without_outer_ring(demo, mode):
+    """팀 기록 새 기록 칸과 세션 입력칸: 초점이면 바깥 outline 없이 테두리(겹친 칸은 바깥 상자) 색 = --c-primary-line, 두께 그대로. 버튼은 바깥 고리 그대로."""
+    br = demo["br"]
+    br.call("Emulation.setFocusEmulationEnabled", enabled=True)  # 헤드리스 창은 포커스가 없어 :focus 가 안 걸린다
+    probe = ("function want(){var i=document.createElement('i');i.style.cssText='position:absolute;border:1px solid var(--c-primary-line)';document.body.appendChild(i);"
+             "var c=getComputedStyle(i).borderTopColor;i.remove();return c;}")
+    check = probe + """
+      function look(el, box){var b0=getComputedStyle(box).borderTopWidth, c0=getComputedStyle(box).borderTopColor, h0=box.getBoundingClientRect().height; el.focus();
+        var s=getComputedStyle(el), bs=getComputedStyle(box); var o={os:s.outlineStyle, bos:bs.outlineStyle, bc:bs.borderTopColor, c0:c0, want:want(),
+          bw:bs.borderTopWidth, b0:b0, dh:Math.round(box.getBoundingClientRect().height-h0), active:document.activeElement===el}; el.blur(); return o;}
+    """
+    _open(demo, "/troubles/new", mode=mode)
+    got = _js(br, check + """
+      var out=[].map.call(document.querySelectorAll('.tb-write input.tb-fld, .tb-write textarea.tb-fld'),function(e){return look(e,e);});
+      var b=document.querySelector('.tb-write .tb-cfoot button'); b.focus(); var bo=getComputedStyle(b).outlineStyle; b.blur();
+      return {fields:out, btn:bo};
+    """)
+    assert len(got["fields"]) == 5  # 관련 PR · 제목 · 증상 · 원인 · 해결 방법
+    for f in got["fields"]:
+        assert f["active"] and f["os"] == "none" and f["bc"] == f["want"] and f["bc"] != f["c0"], f
+        assert f["bw"] == f["b0"] and f["dh"] == 0, f
+    assert got["btn"] == "solid"  # 버튼은 R-STATE-2 바깥 고리 그대로
+
+    _open(demo, "/s/d4", mode=mode)  # 데모에서 입력칸이 열려 있는 세션(d1~d3 은 잠김)
+    ses = _js(br, check + """
+      var el=[].filter.call(document.querySelectorAll('[data-ui="field-box"] textarea:not([disabled]), [data-ui="field-box"] input:not([disabled])'),function(e){
+        var b=e.getBoundingClientRect(); return b.width>40&&b.height>8&&getComputedStyle(e).visibility!=='hidden';})[0];
+      if(!el) return null; return look(el, el.closest('[data-ui="field-box"]'));
+    """)
+    assert ses, "세션 화면에 입력칸이 없음"
+    assert ses["active"] and ses["os"] == "none" and ses["bos"] == "none" and ses["bc"] == ses["want"] and ses["bc"] != ses["c0"], ses
+    assert ses["bw"] == ses["b0"] and ses["dh"] == 0, ses
