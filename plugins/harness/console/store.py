@@ -34,6 +34,9 @@ CHAT_LIMIT = 200  # 세션마다 남기는 대화 항목 수
 LAUNCH_KEYS = ("starting", "managed_alive", "modelChoice", "effortChoice", "permissionChoice", "forkedFrom", "startChecks")
 CHAT_TEXT_LIMIT = 8000  # 항목 하나의 글자 수
 SUBSCRIBER_MAXSIZE = 1000
+REMOVED_KEEP_SECONDS = 600.0  # 목록에서 지운 세션을 되돌릴 수 있게 들고 있는 시간(화면의 되돌리기는 6초지만, 새로 고침·재시작에도 남게 넉넉히)
+REMOVED_LIMIT = 100
+REMOVE_BLOCKED = "멈춘 뒤 지울 수 있어요"
 TERMINAL_IDLE_SECONDS = 600.0  # 터미널 세션은 이만큼 신호가 없으면 쉬는 상태로 본다(Esc 로 끊으면 Stop 이 오지 않는다)
 REPLACE_RETRIES = 5
 REPLACE_RETRY_DELAY = 0.05
@@ -412,6 +415,7 @@ class Store:
         self.aliases: dict[str, str] = {}
         self.requests: dict[str, Request] = {}
         self.folders: list[str] = []
+        self.removed: dict[str, dict] = {}  # 목록에서 지운 세션 id -> {"session", "index", "at"}. 되돌리기·다시 활동하면 돌아온다
         self.flow_data: dict | None = None  # 서버가 읽어 둔 갈래 정의. 화면에는 현재 이름·설명으로 내보낸다
         self.subscribers: list[Subscriber] = []
         self._dirty = False
@@ -457,6 +461,18 @@ class Store:
                     s["title"] = mask_secrets(str(s["title"]))  # 옛 버전이 가리지 않고 저장한 제목(#1018)
                 self.sessions[s["id"]] = s
         self.folders = [p for p in data.get("folders", []) if isinstance(p, str)]
+        now = self.clock()
+        for e in data.get("removed", []) if isinstance(data.get("removed"), list) else []:
+            s = e.get("session") if isinstance(e, dict) else None
+            if not isinstance(s, dict) or not isinstance(s.get("id"), str) or s["id"] in self.sessions:
+                continue
+            at = e.get("at") if isinstance(e.get("at"), (int, float)) else 0.0
+            if now - at > REMOVED_KEEP_SECONDS:
+                continue
+            s["turn_running"] = False
+            s["managed_alive"] = False
+            s.setdefault("chat", [])
+            self.removed[s["id"]] = {"session": s, "index": int(e.get("index") or 0), "at": at}
 
     def save(self, force: bool = False) -> None:
         """직렬화는 잠금 안에서 끝내고(다른 스레드가 세션을 바꾸는 중에 읽지 않는다), 파일 쓰기는 잠금 밖에서 한다.
@@ -471,8 +487,12 @@ class Store:
                     return
                 self._dirty = False
                 self._last_save = now
+                self._prune_removed()
                 text = json.dumps({"sessions": [{k: v for k, v in s.items() if k != "managed_alive"} for s in self.sessions.values()],
-                                   "folders": self.folders}, ensure_ascii=False, default=str)
+                                   "folders": self.folders,
+                                   "removed": [{"at": e["at"], "index": e["index"],
+                                                "session": {k: v for k, v in e["session"].items() if k != "managed_alive"}}
+                                               for e in self.removed.values()]}, ensure_ascii=False, default=str)
                 self._seq += 1
                 seq = self._seq
             self._write(text, seq)
@@ -551,6 +571,10 @@ class Store:
         with self.lock:
             sid = self.resolve_id(sid)
             s = self.sessions.get(sid)
+            if s is None and sid in self.removed:
+                # 목록에서 지운 세션에 훅 이벤트가 다시 왔다. 지운 뒤에도 실제로 다시 움직인 세션이니 지운 것을 무르고 그대로 되살린다
+                # (새 빈 세션으로 만들면 대화·로그를 잃는다). 지우기는 콘솔 목록에서만 빼는 일이라 이 판단이 사용자의 뜻과 어긋나지 않는다.
+                s = self._restore_locked(sid)
             if s is None:
                 now = self.clock()
                 self._make_room()
@@ -591,6 +615,64 @@ class Store:
         for s in pool[:over]:
             self.sessions.pop(s["id"], None)
             self.publish("removed", {"kind": "session", "id": s["id"]})
+
+    # ---- 목록에서 지우기(2026-12-01 세션 지우기 시안 C) ----
+    # 콘솔 목록(sessions.json)에서만 뺀다. Claude 대화 기록 파일·git 브랜치·저장소 파일은 건드리지 않는다.
+    def remove_reason(self, s: dict) -> str:
+        """지울 수 없으면 그 이유(화면에 그대로 보인다), 지울 수 있으면 "". 일하는 중·시작하는 중·답을 기다리는 요청이 있는 세션,
+        콘솔이 띄운 프로세스가 살아 있는 세션은 지우지 않는다(_make_room 과 같은 기준)."""
+        with self.lock:
+            if any(r.session_id == s["id"] and r.status == "pending" for r in self.requests.values()):
+                return REMOVE_BLOCKED
+            if s.get("starting") or s.get("managed_alive") or turn_running(self, s):
+                return REMOVE_BLOCKED
+            return ""
+
+    def remove(self, sid: str) -> tuple[dict | None, str]:
+        """(지운 세션, 이유). 없는 세션이면 (None, ""), 지울 수 없으면 (None, 이유)."""
+        with self.lock:
+            sid = self.resolve_id(sid)
+            s = self.sessions.get(sid)
+            if s is None:
+                return None, ""
+            why = self.remove_reason(s)
+            if why:
+                return None, why
+            index = list(self.sessions).index(sid)
+            self.sessions.pop(sid)
+            self.removed.pop(sid, None)
+            self.removed[sid] = {"session": s, "index": index, "at": self.clock()}
+            self._prune_removed()
+        self.save(force=True)
+        self.publish("removed", {"kind": "session", "id": sid})
+        return s, ""
+
+    def restore(self, sid: str) -> dict | None:
+        """지운 세션을 같은 자리·같은 데이터로 되살린다. 들고 있지 않으면 None."""
+        with self.lock:
+            s = self._restore_locked(self.resolve_id(sid))
+        if s is None:
+            return None
+        self.save(force=True)
+        self.publish("session", {"id": s["id"]})
+        return s
+
+    def _restore_locked(self, sid: str) -> dict | None:
+        e = self.removed.pop(sid, None)
+        if e is None or sid in self.sessions:
+            return self.sessions.get(sid)
+        items = list(self.sessions.items())
+        items.insert(max(0, min(e["index"], len(items))), (sid, e["session"]))
+        self.sessions.clear()
+        self.sessions.update(items)
+        return e["session"]
+
+    def _prune_removed(self) -> None:
+        now = self.clock()
+        for sid in [k for k, e in self.removed.items() if now - e["at"] > REMOVED_KEEP_SECONDS]:
+            self.removed.pop(sid, None)
+        while len(self.removed) > REMOVED_LIMIT:
+            self.removed.pop(next(iter(self.removed)))
 
     def set_title(self, s: dict, title: str, rank: int) -> None:
         title = mask_secrets(" ".join(str(title).split()))[:60]  # 비밀값은 저장 전에 가린다(#1018). 가린 뒤 자르니 값이 반쯤 남지 않는다
@@ -1049,6 +1131,7 @@ def public_session(store: Store, s: dict, skills: list[str], include_chat: bool 
             "flow": flow, "turnSkill": turn_skill, "turnUnknown": bool(s["turn"].get("unknown")),
             "askedInText": asks, "lastBlock": last_block, "phase": phase,
             "pendingRequestIds": pending, "canSend": ok, "cannotSendReason": why,
+            "removeBlockedReason": store.remove_reason(s),  # 목록에서 지울 수 없으면 그 이유(""면 지울 수 있음)
             "bypassPermissions": s["permissionMode"] == "bypassPermissions",
             "pluginVersions": [dict(p) for p in s.get("pluginVersions") or []],
             "mcp": mcp_view(s),

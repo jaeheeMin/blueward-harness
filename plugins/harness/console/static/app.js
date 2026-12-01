@@ -1610,7 +1610,7 @@
     if (col) { patchChildren(sideEl, [renderRail(d, cur)]); postSideAfter(cur); return; }  // 달라진 곳만 고친다(이벤트마다 목록을 통째로 다시 만들지 않는다, #793)
 
     var rows = sortedSessions(), L = window.BHLogic;
-    if (isPostTheme() && window.BHPostScene) { patchChildren(sideEl, [postSideList(rows, cur)]); syncFtabsNow(); postSideAfter(cur); return; }
+    if (isPostTheme() && window.BHPostScene) { patchChildren(sideEl, [postSideList(rows, cur)]); syncTidyChecks(); syncFtabsNow(); postSideAfter(cur); return; }
     var nav = h('nav', { class: 'nav', 'aria-label': '세션 목록' });
     nav.appendChild(h('div', { class: 'sh' }, h('span', { class: 'eb', text: '세션 ' + rows.length }), h('span', { class: 'eb', text: '단계 · 컨텍스트' }), foldBtn(false)));
     var list = h('div', { class: 'nav-list' });
@@ -1677,12 +1677,13 @@
     setTimeout(syncFtabsNow, 80);  // 그려진 뒤 폭이 잡히면 넘침·흐림을 다시 본다
     if (window.ResizeObserver) new window.ResizeObserver(syncFtabsNow).observe(tabScroll);
     var list = h('div', { class: 'nav-list', role: 'tabpanel' });
-    var shown = 0;
+    var shown = 0, endedShown = 0;
     if (guest) { rows = [guest.s].concat(rows); states = [PL.stateOf(guest.s, L)].concat(states); }
     rows.forEach(function (s, i) {
       var state = states[i];
       if (!(guest && i === 0) && !PL.filterMatch(postFilter, state)) return;  // 덧붙인 지금 세션 줄은 걸러보기와 상관없이 보인다
       if (!(guest && i === 0)) shown++;
+      if (s.status === 'ended') endedShown++;
       var st = sideStatus(s), p = firstPending(s), steps = L.stepsOf(s);
       var onThis = cur === '/s/' + encodeURIComponent(s.id) || (p && cur === '/r/' + encodeURIComponent(p.rid));
       var bar = null;
@@ -1691,16 +1692,197 @@
         bar = h('span', { class: 'bar', role: 'img', 'aria-label': '진행 순서 ' + steps.length + '단계' + (now ? ', 지금 ' + now.name : '') },
           steps.map(function (x) { return h('i', { class: x.state === 'now' ? 'n' : x.state === 'done' || x.state === 'skipped' ? 'd' : '', title: x.name + ' · ' + x.label }); }));
       }
-      list.appendChild(link('/s/' + encodeURIComponent(s.id), { class: 'srow po-si po-si-' + state + (s.status === 'ended' ? ' ended' : ''), 'aria-current': onThis ? 'page' : null },
+      var row = link('/s/' + encodeURIComponent(s.id), { class: 'srow po-si po-si-' + state + (s.status === 'ended' ? ' ended' : ''), 'aria-current': onThis ? 'page' : null, 'aria-keyshortcuts': 'Delete' },
         listAvatar(s, state),
         h('span', { class: 'sinfo' },
           h('span', { class: 'n', text: sessionTitle(s) }),
           h('small', { class: 'po-ss', title: st.text, 'data-color-role': state === 'turn' ? turnTone(s) || null : st.tone === 'err' ? 'err' : null }, PS.badge(state, state === 'turn' ? turnTone(s) || null : null), PL.statusText(st.text), projectTagEl(s, tags)),
-          bar ? h('span', { class: 'po-sbar' }, bar) : null)));  // 기억 사용량은 아바타를 감싸는 고리와 마우스를 올렸을 때의 설명(L3·L4, 2026-11-30 사용자 결정)
+          bar ? h('span', { class: 'po-sbar' }, bar) : null));  // 기억 사용량은 아바타를 감싸는 고리와 마우스를 올렸을 때의 설명(L3·L4, 2026-11-30 사용자 결정)
+      list.appendChild(removableRow(s, row));
     });
     if (rows.length === (guest ? 1 : 0) && loadedOnce) list.appendChild(EmptyState({ legacy: 's-empty', text: guest ? '보는 프로젝트에는 아직 세션이 없어요.' : '아직 세션이 없어요. 새 작업을 시작하면 여기에 생겨요.' }));
     else if (rows.length > (guest ? 1 : 0) && !shown) list.appendChild(EmptyState({ legacy: 's-empty', text: '이 걸러보기에 맞는 세션이 없어요.' }));
-    return h('nav', { class: 'nav po-slist', 'aria-label': '세션 목록' }, h('a', { class: 'po-skip', href: '#main', 'data-skip': '1', text: '세션 목록 건너뛰기' }), tabs, list, h('div', { class: 'nav-foot' }, link(newHref(), { class: 'snew', text: '+ 새 작업' })));
+    return h('nav', { class: 'nav po-slist', 'aria-label': '세션 목록' }, h('a', { class: 'po-skip', href: '#main', 'data-skip': '1', text: '세션 목록 건너뛰기' }), tabs, list, tidyArea(endedShown), h('div', { class: 'nav-foot' }, link(newHref(), { class: 'snew', text: '+ 새 작업' })));
+  }
+  /* ---------- 세션 목록에서 지우기(2026-12-01 사용자 결정, 세션 지우기 시안 C) ----------
+     콘솔 목록에서만 뺀다(서버 store.remove). Claude 대화 기록 파일 · git 브랜치 · 저장소 파일은 지우지 않는다.
+     일하는 중 · 시작하는 중 · 답 기다림 세션은 서버가 removeBlockedReason 을 내려 주고, 버튼은 잠긴 채 그 이유를 보여 준다.
+     하나 지우기: 줄에 마우스를 올리거나 초점이 오면 오른쪽 위 휴지통 IconButton, 오른쪽 클릭 메뉴, Delete · Backspace 키. 누르면 바로 지우고 6초 동안 「되돌리기」.
+     정리: 목록 끝(「+ 새 작업」 바로 위) 「끝난 세션 정리」(보이는 목록에 끝난 세션이 있을 때만) → 끝난 세션 줄 오른쪽 위(휴지통 자리)에 체크 칸, 줄 배치는 그대로 → 확인 대화상자(R-DIALOG-2, 한꺼번에 지운 것은 되돌리기가 없다).
+     목록은 patchChildren 이 옛 노드를 남기므로 줄 안 버튼에는 핸들러를 달지 않고 sideEl 한 곳에서 받는다(onSideRemove*). */
+  var tidyMode = false, tidySel = {};
+  function tidyArea(endedShown) {
+    if (tidyMode) return tidyBar();
+    if (!endedShown) return null;
+    // ui-allow R-COPY-2: 2026-12-01 사용자 결정(세션 지우기 시안 C 후속)의 버튼 이름 「끝난 세션 정리」(정리 모드로 들어가는 버튼)
+    return h('div', { class: 'po-tidyfoot' }, Button({ variant: 'secondary', size: 'sm', legacy: 'po-tidy', text: '끝난 세션 정리', attrs: { 'data-tidy': '1', title: '끝난 세션을 골라 한꺼번에 지워요' } }));
+  }
+  function tidyIds() {
+    return Object.keys(tidySel).filter(function (id) { var s = sessions.get(id); return tidySel[id] && s && s.status === 'ended'; });
+  }
+  function tidyBar() {
+    if (!tidyMode) return null;
+    var n = tidyIds().length;
+    return h('div', { class: 'po-tidybar' },
+      h('p', { class: 'po-tidy-t', role: 'status', text: '끝난 세션 ' + n + '개 골랐어요' }),
+      ButtonGroup({ legacy: 'po-tidy-acts', children: [
+        Button({ variant: 'secondary', size: 'sm', legacy: 'po-tidy-cancel', text: '취소하기', attrs: { 'data-tidy-cancel': '1' } }),
+        Button({ variant: 'danger', size: 'sm', legacy: 'po-rmgo', text: n + '개 지우기', disabled: !n, attrs: { 'data-tidy-go': '1' } })] }));
+  }
+  function removableRow(s, row) {
+    // 정리 모드: 끝난 세션 줄만 오른쪽 위(휴지통이 뜨는 자리)에 체크 칸. 다른 줄은 그대로라 배치가 움직이지 않는다
+    var blocked = s.removeBlockedReason || '', pick = tidyMode && s.status === 'ended';
+    return h('div', { class: 'po-srw', 'data-sid': s.id, 'data-remove-blocked': blocked ? '1' : null, 'data-picking': pick ? 'true' : null }, row,
+      pick ? h('label', { class: 'po-spick', title: sessionTitle(s) + ' 고르기' },
+        h('input', { type: 'checkbox', 'data-pick': s.id, 'aria-label': sessionTitle(s) + ' 고르기', checked: !!tidySel[s.id] }),
+        withClass(UI.icon('check', 14), 'po-spick-mark'))
+      : tidyMode ? null : IconButton({ icon: 'trash', label: '목록에서 지우기', size: 32, legacy: 'po-srm',
+        attrs: { 'data-srm': s.id, title: blocked || '목록에서 지우기', disabled: !!blocked } }));
+  }
+  function withClass(el, c) { el.setAttribute('class', c); return el; }
+  function syncTidyChecks() {  // patchChildren 은 속성만 고치니, 체크 상태(속성 아닌 값)는 그린 뒤 맞춘다
+    if (!sideEl || !tidyMode) return;
+    Array.prototype.forEach.call(sideEl.querySelectorAll('input[data-pick]'), function (c) { c.checked = !!tidySel[c.getAttribute('data-pick')]; });
+  }
+  /* 아래 상태 알림(6초). 되돌리기가 있으면 그 버튼 하나. 다른 알림이 오면 바꿔 단다. */
+  var toastEl = null, toastTimer = 0;
+  function hideToast() { clearTimeout(toastTimer); if (toastEl) { toastEl.hidden = true; clear(toastEl); } }
+  function showToast(text, undo) {
+    if (!toastEl) { toastEl = h('div', { class: 'po-toast', role: 'status', 'aria-live': 'polite', hidden: true }); document.body.appendChild(toastEl); }
+    clearTimeout(toastTimer); clear(toastEl);
+    toastEl.appendChild(h('span', { class: 'po-toast-t', text: text }));
+    if (undo) toastEl.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: 'po-toast-undo', text: '되돌리기', onClick: function () { hideToast(); undo(); } }));
+    toastEl.hidden = false;
+    toastTimer = setTimeout(hideToast, 6000);
+  }
+  function viewingSession(id) { return !!route && route.name === 'session' && route.id === id; }
+  function rowLinkOf(id) { var w = sideEl && sideEl.querySelector('.po-srw[data-sid="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'); return w ? w.querySelector('a.srow') : null; }
+  function dropLocal(id) {
+    sessions.delete(id); delete tidySel[id];
+    if (view && view.onRemoved) view.onRemoved(id);
+  }
+  function removeOne(id, focusNext) {
+    var s = sessions.get(id);
+    if (!s) return;
+    if (s.removeBlockedReason) { showToast(s.removeBlockedReason); return; }
+    var title = sessionTitle(s), next = null;
+    if (focusNext) {
+      var w = sideEl.querySelector('.po-srw[data-sid="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+      var sib = w && (w.nextElementSibling || w.previousElementSibling);
+      next = sib && sib.getAttribute('data-sid');
+    }
+    api('DELETE', '/api/sessions/' + encodeURIComponent(id), {}).then(function () {
+      dropLocal(id);
+      if (viewingSession(id)) go('/');
+      scheduleSide();
+      showToast('「' + title + '」 을 지웠어요', function () {
+        api('POST', '/api/sessions/' + encodeURIComponent(id) + '/restore', {}).then(function (m) {
+          mergeSession(m); scheduleSide();
+          if (view && view.onData) view.onData();
+        }, function (e) { showToast(e.message || '되돌리지 못했어요.'); });
+      });
+      if (next) setTimeout(function () { var a = rowLinkOf(next); if (a) a.focus(); }, 80);
+    }, function (e) { showToast(e.message || '지우지 못했어요.'); });
+  }
+  function confirmTidy() {
+    var ids = tidyIds();
+    if (!ids.length) return;
+    var dlg = null;
+    var cancel = Button({ variant: 'secondary', legacy: 'btn', text: '취소하기', onClick: function () { dlg.dismiss(); } });
+    var goBtn = Button({ variant: 'danger', legacy: 'po-rmgo', text: '지우기', onClick: function () { dlg.close(true); removeMany(ids); } });
+    dlg = UI.Dialog({ title: '끝난 세션 ' + ids.length + '개를 목록에서 지울까요?',
+      body: h('p', { text: '콘솔 목록에서만 빠지고 대화 기록과 저장소 파일은 그대로예요. 한꺼번에 지우면 되돌리기 버튼이 나오지 않아요.' }),
+      actions: [cancel, goBtn], legacy: 'modal', backLegacy: 'modal-back', headLegacy: 'modal-head', titleLegacy: 'sect-h modal-h', closeLegacy: 'modal-x', closeTitle: '닫기 (Esc)', actionsLegacy: 'btn-row mt-24',
+      opener: function () { return sideEl.querySelector('[data-tidy-go]') || sideEl.querySelector('[data-tidy]'); } });
+    dlg.open();
+  }
+  function removeMany(ids) {
+    api('POST', '/api/sessions/remove', { ids: ids }).then(function (res) {
+      var gone = (res && res.removed) || [], left = (res && res.blocked) || [];
+      gone.forEach(dropLocal);
+      tidyMode = false; tidySel = {};
+      if (route && route.name === 'session' && gone.indexOf(route.id) >= 0) go('/');
+      scheduleSide();
+      showToast('끝난 세션 ' + gone.length + '개를 지웠어요' + (left.length ? '. ' + left.length + '개는 지우지 못했어요' : ''));
+      setTimeout(function () { var b = sideEl.querySelector('[data-tidy]'); if (b) b.focus(); }, 80);
+    }, function (e) { showToast(e.message || '지우지 못했어요.'); });
+  }
+  /* 오른쪽 클릭 메뉴: 고르기 칸 목록(.ptop-combo-list)과 같은 모양. 「세션 열기」, 맨 끝에 위험 색 「목록에서 지우기」. */
+  var rowMenu = null;
+  function closeRowMenu(refocus) {
+    if (!rowMenu) return;
+    var m = rowMenu; rowMenu = null;
+    document.removeEventListener('mousedown', m.outside, true);
+    document.removeEventListener('keydown', m.esc, true);
+    window.removeEventListener('resize', m.close);
+    if (m.el.parentNode) m.el.parentNode.removeChild(m.el);
+    if (refocus) { var a = rowLinkOf(m.sid); if (a) a.focus(); }
+  }
+  function openRowMenu(id, x, y) {
+    closeRowMenu(false);
+    var s = sessions.get(id);
+    if (!s) return;
+    var blocked = s.removeBlockedReason || '';
+    var items = [{ act: 'open', text: '세션 열기' }, { act: 'remove', text: '목록에서 지우기', danger: true, off: blocked }];
+    var ul = h('ul', { class: 'ptop-combo-list po-smenu', role: 'menu', 'aria-label': sessionTitle(s) + ' 메뉴' }, items.map(function (it) {
+      return h('li', { class: 'ptop-combo-opt', role: 'menuitem', tabindex: '-1', 'data-act': it.act, 'data-color-role': it.danger ? 'danger' : null,
+        'aria-disabled': it.off ? 'true' : null, title: it.off || null }, h('span', { text: it.text }));
+    }));
+    document.body.appendChild(ul);
+    var r = ul.getBoundingClientRect();
+    ul.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + 'px';
+    ul.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + 'px';
+    var lis = Array.prototype.slice.call(ul.querySelectorAll('[role="menuitem"]'));
+    function act(li) {
+      if (!li || li.getAttribute('aria-disabled') === 'true') return;
+      var a = li.getAttribute('data-act');
+      closeRowMenu(a !== 'open');
+      if (a === 'open') go('/s/' + encodeURIComponent(id));
+      else removeOne(id, true);
+    }
+    ul.addEventListener('click', function (e) { act(e.target.closest('[role="menuitem"]')); });
+    ul.addEventListener('mousemove', function (e) { var li = e.target.closest('[role="menuitem"]'); if (li && document.activeElement !== li) li.focus(); });
+    ul.addEventListener('keydown', function (e) {
+      var i = lis.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); lis[(i + (e.key === 'ArrowDown' ? 1 : -1) + lis.length) % lis.length].focus(); }
+      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); lis[e.key === 'Home' ? 0 : lis.length - 1].focus(); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(document.activeElement); }
+      else if (e.key === 'Tab') { e.preventDefault(); closeRowMenu(true); }
+    });
+    var m = { el: ul, sid: id,
+      outside: function (e) { if (!ul.contains(e.target)) closeRowMenu(false); },
+      esc: function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeRowMenu(true); } },
+      close: function () { closeRowMenu(false); } };
+    rowMenu = m;
+    document.addEventListener('mousedown', m.outside, true);
+    document.addEventListener('keydown', m.esc, true);
+    window.addEventListener('resize', m.close);
+    lis[0].focus();
+  }
+  function onSideRemoveClick(e) {
+    var t = e.target && e.target.closest ? e.target : null;
+    if (!t || !isPostTheme()) return;
+    var b;
+    if ((b = t.closest('[data-srm]'))) { e.preventDefault(); if (!b.disabled) removeOne(b.getAttribute('data-srm'), true); return; }
+    if (t.closest('[data-tidy]')) { tidyMode = !tidyMode; tidySel = {}; scheduleSide(); return; }
+    if (t.closest('[data-tidy-cancel]')) { tidyMode = false; tidySel = {}; scheduleSide(); setTimeout(function () { var x = sideEl.querySelector('[data-tidy]'); if (x) x.focus(); }, 80); return; }
+    if ((b = t.closest('[data-tidy-go]'))) { if (!b.disabled) confirmTidy(); return; }
+    if ((b = t.closest('input[data-pick]'))) { tidySel[b.getAttribute('data-pick')] = b.checked; scheduleSide(); }
+  }
+  function onSideRemoveKey(e) {
+    if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.isComposing || !isPostTheme() || tidyMode) return;
+    var a = e.target && e.target.closest ? e.target.closest('.po-srw > a.srow') : null;
+    if (!a) return;
+    e.preventDefault();
+    removeOne(a.parentNode.getAttribute('data-sid'), true);
+  }
+  function onSideMenu(e) {
+    var w = e.target && e.target.closest ? e.target.closest('.po-slist .po-srw') : null;
+    if (!w || !isPostTheme()) return;
+    e.preventDefault();
+    var x = e.clientX, y = e.clientY;
+    if (!x && !y) { var r = w.getBoundingClientRect(); x = r.left + 16; y = r.bottom; }  // 키보드(메뉴 키 · Shift+F10)로 열면 줄 아래
+    openRowMenu(w.getAttribute('data-sid'), x, y);
   }
   /* Post 세션 목록을 그린 뒤: 접기 단추 포커스 되돌리기, 그리고 화면(주소)이 바뀌었을 때만 지금 세션 줄이 목록 창 안에 보이게 한다
      (세션이 수십 개면 지금 줄이 목록 아래에 묻혀 어디인지 안 보였다. 사용자가 목록을 굴린 뒤에는 건드리지 않는다). */
@@ -4831,6 +5013,9 @@
     appEl.appendChild(annEl); appEl.appendChild(headEl);
     sideEl.addEventListener('click', onPostFilter);
     sideEl.addEventListener('keydown', onPostFilterKey);
+    sideEl.addEventListener('click', onSideRemoveClick);  // 세션 목록에서 지우기(시안 C)
+    sideEl.addEventListener('keydown', onSideRemoveKey);
+    sideEl.addEventListener('contextmenu', onSideMenu);
     appEl.appendChild(h('div', { class: 'shell' }, sideEl, mainEl));
     root.appendChild(appEl); syncSkip();  // 건너뛰기 링크는 #root 맨 앞 = 레일(#app 맨 앞에 끼워 넣는 메뉴)보다도 앞
     // 점검 결과(첫 실행인지)가 오면 그 화면으로 처음부터 그린다. 늦거나 못 읽으면 홈을 막지 않고 그대로 그린다.

@@ -586,6 +586,30 @@
 :root[data-theme="post"]:root[data-theme="post"] .po-ftabs [role="tab"][data-ui="segment"][data-ui] { font-size: var(--t-code-size); }  /* ui.css 의 .ui-segment 글자 12 보다 우선 — 걸러보기 탭은 13px */
 :root[data-theme="post"] .po-ftabs .fold-btn { flex: none; margin: 0; width: 32px; height: 32px; }  /* 접기 단추는 밀리는 칸 밖 오른쪽 끝 고정(L5) */
 :root[data-theme="post"] .po-slist .nav-list { gap: var(--s-1); }
+/* 세션 목록에서 지우기(2026-12-01 사용자 결정, 세션 지우기 시안 C): 줄 묶음 · 올리면 오른쪽 위 휴지통 · 정리 모드 체크 칸 · 정리 줄 · 오른쪽 클릭 메뉴 · 아래 상태 알림 */
+:root[data-theme="post"] .po-srw { position: relative; display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+:root[data-theme="post"] .po-srw > .srow { flex: 1 1 auto; min-width: 0; }
+:root[data-theme="post"] .po-srw > .ui-btn.ui-icon-btn.ui-btn.ui-btn.po-srm { position: absolute; top: var(--s-1); right: var(--s-1); visibility: hidden; }
+:root[data-theme="post"] .po-srw:hover > .ui-btn.ui-icon-btn.ui-btn.ui-btn.po-srm, :root[data-theme="post"] .po-srw:focus-within > .ui-btn.ui-icon-btn.ui-btn.ui-btn.po-srm { visibility: visible; }
+:root[data-theme="post"] .po-srw:hover > .srow .sinfo > .n, :root[data-theme="post"] .po-srw:focus-within > .srow .sinfo > .n { padding-right: var(--s-8); }  /* 휴지통이 제목 끝을 덮지 않게 */
+:root[data-theme="post"] .po-srw[data-picking] > .srow .sinfo > .n { padding-right: var(--s-8); }  /* 체크 칸이 제목 끝을 덮지 않게 */
+:root[data-theme="post"] .po-spick { position: absolute; top: var(--s-1); right: var(--s-1); display: grid; place-items: center; width: var(--s-8); height: var(--s-8); cursor: pointer; }  /* 휴지통(32px)과 같은 자리 */
+:root[data-theme="post"] .po-spick > input { grid-area: 1 / 1; -webkit-appearance: none; appearance: none; box-sizing: border-box; width: var(--s-5); height: var(--s-5); margin: 0; border: var(--line-w) solid var(--c-neutral-line); border-radius: var(--r-sm); background: var(--c-field); cursor: pointer; }
+:root[data-theme="post"] .po-spick > input:checked { border-color: var(--c-selected-line); background: var(--c-selected-bg); }
+:root[data-theme="post"] .po-spick > input:focus-visible { outline: var(--line-w-2) solid var(--c-focus); outline-offset: 2px; }
+:root[data-theme="post"] .po-spick > .po-spick-mark { grid-area: 1 / 1; color: var(--c-selected-fg); pointer-events: none; visibility: hidden; }
+:root[data-theme="post"] .po-spick > input:checked + .po-spick-mark { visibility: visible; }
+:root[data-theme="post"] .po-tidyfoot { display: flex; justify-content: flex-end; }
+:root[data-theme="post"] .po-tidybar { display: flex; flex-direction: column; gap: var(--s-2); }
+:root[data-theme="post"] .po-tidy-t { margin: 0; font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); color: var(--text); }
+:root[data-theme="post"] .ptop-combo-list.po-smenu { position: fixed; top: 0; left: 0; min-width: 180px; }
+:root[data-theme="post"] .po-smenu .ptop-combo-opt:focus { background: var(--surface); }
+:root[data-theme="post"] .po-smenu .ptop-combo-opt:focus-visible { outline: var(--line-w-2) solid var(--c-focus); outline-offset: -2px; }
+:root[data-theme="post"] .po-smenu .ptop-combo-opt[data-color-role="danger"] { color: var(--c-danger-fg); }
+:root[data-theme="post"] .po-smenu .ptop-combo-opt[aria-disabled="true"] { color: var(--muted); cursor: not-allowed; }
+:root[data-theme="post"] .po-toast { position: fixed; z-index: 90; left: 50%; bottom: var(--s-6); transform: translateX(-50%); display: flex; align-items: center; gap: var(--s-3); box-sizing: border-box; max-width: calc(100vw - var(--s-8)); padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); border: var(--line-w) solid var(--bd); border-radius: var(--r-md); background: var(--paper); color: var(--text); font-size: var(--t-body-size); line-height: var(--t-body-lh); box-shadow: var(--shadow-float); }
+:root[data-theme="post"] .po-toast[hidden] { display: none; }
+:root[data-theme="post"] .po-toast-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-theme="post"] .po-si { gap: var(--s-3); padding: var(--s-2) var(--s-3); background: transparent; border-radius: var(--r-lg); }
 :root[data-theme="post"] .po-si:hover { background: var(--soft); border-color: transparent; }
 :root[data-theme="post"] .po-si[aria-current="page"] { background: var(--paper); }

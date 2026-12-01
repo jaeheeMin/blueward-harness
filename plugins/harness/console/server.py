@@ -816,6 +816,45 @@ class App:
             out.pop("log", None)  # ?lite=1 은 일어난 일 기록(log)도 뺀다. 목록·홈은 쓰지 않고, 열 때 한 번 전체를 받는다(#793)
         return 200, out
 
+    # ---- 목록에서 지우기(2026-12-01 세션 지우기 시안 C) ----
+    # 콘솔 목록에서만 뺀다(store.remove). Claude 대화 기록 파일·git 브랜치·저장소 파일은 지우지 않는다.
+    # 지운 세션에 훅 이벤트가 다시 오면(실제로 다시 움직이면) store.ensure 가 그대로 되살린다.
+    def _remove(self, sid: str):
+        s = self.store.get(sid)
+        if s is not None and s["managed"]:  # 프로세스가 살아 있는지는 manager 가 안다(잠금 순서: store.lock 밖에서 묻는다, model_of 와 같다)
+            alive = self.manager.alive(s["id"])
+            with self.store.lock:
+                s["managed_alive"] = alive
+        return self.store.remove(sid)
+
+    def a_session_remove(self, g, q, b):
+        s, why = self._remove(g[0])
+        if s is None:
+            raise HttpError(409, why) if why else HttpError(404, "없는 세션이에요.")
+        with self.store.lock:
+            title = display_title(s)
+        return 200, {"ok": True, "id": s["id"], "title": title}
+
+    def a_session_restore(self, g, q, b):
+        s = self.store.restore(g[0])
+        if s is None:
+            raise HttpError(404, "되돌릴 세션이 없어요. 지운 지 오래됐거나 이미 돌아왔어요.")
+        return 200, self.model_of(s)
+
+    def a_sessions_remove(self, g, q, b):
+        """여러 세션을 한 번에 지운다(정리). 지운 것과 못 지운 것(이유)을 나눠 돌려준다."""
+        ids = b.get("ids")
+        if not isinstance(ids, list) or not ids or not all(isinstance(i, str) and i for i in ids) or len(ids) > 500:
+            raise HttpError(400, "ids 는 세션 id 목록이어야 해요.")
+        removed, blocked = [], []
+        for sid in dict.fromkeys(ids):
+            s, why = self._remove(sid)
+            if s is not None:
+                removed.append(s["id"])
+            else:
+                blocked.append({"id": sid, "reason": why or "없는 세션이에요."})
+        return 200, {"removed": removed, "blocked": blocked}
+
     def a_message(self, g, q, b):
         s = self.get_session(g[0])
         text = b.get("text")
@@ -2491,6 +2530,9 @@ ROUTES = [
     ("POST", re.compile(r"/api/trouble/ai-draft"), tb(trouble.a_ai_draft)),
     ("GET", re.compile(r"/api/sessions"), App.a_sessions),
     ("GET", re.compile(rf"/api/sessions/{S}"), App.a_session),
+    ("DELETE", re.compile(rf"/api/sessions/{S}"), App.a_session_remove),
+    ("POST", re.compile(r"/api/sessions/remove"), App.a_sessions_remove),
+    ("POST", re.compile(rf"/api/sessions/{S}/restore"), App.a_session_restore),
     ("POST", re.compile(rf"/api/sessions/{S}/messages"), App.a_message),
     ("GET", re.compile(rf"/api/sessions/{S}/liveness"), App.a_liveness),
     ("POST", re.compile(rf"/api/sessions/{S}/continue"), App.a_continue),
