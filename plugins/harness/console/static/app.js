@@ -4591,10 +4591,19 @@
   /* 시안 19: 글자 크기 · 테마(#1013) · AI가 묻는 범위 · 알림(스위치 셋, 서버 notify.json) · 연결 상태 · 고급. 화면 밝기(다크 한 벌뿐)는 넣지 않았다. */
   function settingsView(root) {
     var alive = true, conn = { gh: '불러오는 중이에요', ver: '불러오는 중이에요', proj: '불러오는 중이에요' };
-    function set(label, body) {
-      return h('div', { class: 'set' }, h('span', { class: 'eb', text: label }), h('div', { class: 'sc' }, body));
+    // Post(2026-12-01 설정 화면 규칙 적용): 칸마다 이름(h2 16/600) 위 · 내용 아래 한 단, 내용 안 조각 사이 8px(힌트는 대상 바로 아래 8px, C-SESS-7).
+    // Sauce 는 종전 모양(왼쪽 이름 · 오른쪽 내용, 내용은 div 하나로 감쌈) 그대로다. kids 는 배열, bare 면 Sauce 에서 감싸지 않는다(한 부품뿐인 칸).
+    function set(label, kids, bare) {
+      kids = (Array.isArray(kids) ? kids : [kids]).filter(Boolean);
+      if (isPostTheme()) return h('div', { class: 'set po-set' }, h('h2', { class: 'po-set-h', text: label }), h('div', { class: 'sc' }, kids));
+      return h('div', { class: 'set' }, h('span', { class: 'eb', text: label }), h('div', { class: 'sc' }, bare ? kids[0] : h('div', null, kids)));
     }
-    function crow(k, v) { return h('div', { class: 'srow2' }, h('span', { class: 'lm', text: k }), h('span', { text: v })); }
+    // 이름 · 값 줄: Post 는 라벨(12/600 muted) 위 · 값(14/400) 아래(C-SESS-4 와 같은 꼴), Sauce 는 종전 한 줄(.srow2)
+    function crow(k, v) {
+      if (isPostTheme()) return h('div', { class: 'po-kv' }, h('span', { class: 'po-kv-k', text: k }), h('span', { class: 'po-kv-v', text: v }));
+      return h('div', { class: 'srow2' }, h('span', { class: 'lm', text: k }), h('span', { text: v }));
+    }
+    function kvList(rows) { return isPostTheme() ? h('div', { class: 'po-kvlist' }, rows) : rows; }
     function cwdNow() { return (sortedSessions().filter(function (x) { return x.status !== 'ended'; })[0] || sortedSessions()[0] || {}).cwd; }
     var lastCwd;
     // 확인할 폴더는 세션 목록이 온 뒤에 정해진다. 목록이 오거나 첫 세션의 폴더가 바뀌면 다시 읽는다.
@@ -4650,14 +4659,15 @@
           cmdBox('바꾼 뒤', JSON.stringify(c.current && typeof c.current === 'object' ? Object.assign({}, c.current, { command: c.newCommand }) : { type: 'command', command: c.newCommand })),
           h('p', { class: 'note-muted', text: '끄면 지금 값 그대로 돌려놔요(없던 설정이면 지워요). 원래 값은 하네스 상태 폴더에 기억해 둬요.' }),
           ButtonGroup({ legacy: 'row', children: [
-            Button({ variant: 'secondary', legacy: 'pill line', attrs: { 'data-limits-confirm-no': '1' }, text: '취소하기', onClick: function () { limAsk = false; draw(); } }),
-            Button({ variant: 'primary', legacy: 'pill', attrs: { 'data-limits-confirm-yes': '1' }, disabled: limBusy, text: '바꾸기', onClick: function () { saveLimits(true); } })] })));
+            Button({ variant: 'secondary', size: 'sm', legacy: 'pill line', attrs: { 'data-limits-confirm-no': '1' }, text: '취소하기', onClick: function () { limAsk = false; draw(); } }),
+            Button({ variant: 'primary', size: 'sm', legacy: 'pill', attrs: { 'data-limits-confirm-yes': '1' }, disabled: limBusy, text: '바꾸기', onClick: function () { saveLimits(true); } })] })));
       }
       if (limNote) body.push(h('p', { class: 'note-muted', role: 'status', 'data-limits-note': '1', text: limNote }));
       if (limErr) body.push(h('p', { class: 'note-attn', role: 'alert', text: limText(limErr) }));
-      body.push(h('p', { class: 'note-muted', text: on ? '켜져 있어요' + (c.receivedAt ? ' · 마지막으로 한도를 받은 때 ' + new Date(c.receivedAt * 1000).toLocaleString('ko-KR') : ' · 아직 받은 한도가 없어요(세션이 첫 응답을 받아야 와요)')
-        : '꺼져 있어요 · 지금은 콘솔이 연 세션이 받은 값으로만 한도를 보여 줘요. Orca·터미널 세션의 한도는 켜야 보여요.' }));
-      return set('계정 한도 표시', h('div', null, body));
+      var stateLine = h('p', { class: 'note-muted', 'data-limits-state': '1', text: on ? '켜져 있어요' + (c.receivedAt ? ' · 마지막으로 한도를 받은 때 ' + new Date(c.receivedAt * 1000).toLocaleString('ko-KR') : ' · 아직 받은 한도가 없어요(세션이 첫 응답을 받아야 와요)')
+        : '꺼져 있어요 · 지금은 콘솔이 연 세션이 받은 값으로만 한도를 보여 줘요. Orca·터미널 세션의 한도는 켜야 보여요.' });
+      if (isPostTheme()) body.splice(1, 0, stateLine); else body.push(stateLine);  // Post: 스위치를 풀이하는 상태 줄은 스위치 바로 아래(C-SESS-7)
+      return set('계정 한도 표시', body);
     }
     var notifyErr = '', notifyAskState = '';  // notifyAskState: '' | waiting(허용창 답 기다림) | dismissed(답 없이 닫음)
     function saveNotify(key, val) {
@@ -4696,7 +4706,7 @@
 
       var seg = Segmented({ label: '글자 크기', legacy: 'seg', optionLegacy: 'scale', value: scale, onChange: function (v) { BH.setScale(v); draw(); },
         options: BH.SCALES.map(function (z) { return { value: z[1], text: z[0] }; }) });
-      sec.appendChild(set('글자 크기', seg));
+      sec.appendChild(set('글자 크기', [seg], true));
 
       /* 테마(#1013): 글자 크기와 같은 방식(브라우저에 저장, 바로 적용). 미리보기 칸은 테마가 바뀌어도 제 색이라 색을 그대로 적는다. */
       var themeNow = BH.getTheme();
@@ -4706,7 +4716,7 @@
           h('span', { class: 'tc-prev tc-' + th.id, 'data-ui': 'illust', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
           h('b', { text: th.name }), h('small', { text: th.tagline })] });
       }));
-      sec.appendChild(set('테마', themeGrid));
+      sec.appendChild(set('테마', [themeGrid], true));
 
       /* Post 전용(D단계): 효과 강도 · 밝기. 다른 테마에는 이 칸이 없다. 둘 다 브라우저에 저장하고 바로 적용한다(bh-fx · bh-mode). */
       if (themeNow === 'post') {
@@ -4714,10 +4724,10 @@
           return Segmented({ label: label, legacy: 'seg', optionLegacy: 'scale', value: cur, onChange: function (v) { apply(v); draw(); },
             options: list.map(function (o) { return { value: o[0], text: o[1], attrs: { 'data-post-opt': o[0] } }; }) });
         };
-        sec.appendChild(set('효과 강도', h('div', null, postSeg('효과 강도', BH.FX, BH.getFx(), BH.setFx),
-          h('p', { class: 'note-muted', text: '차분은 장면 대신 세션 목록을 보이고 움직임을 모두 끄고, 화려는 창문 구름까지 움직여요. 운영체제의 동작 줄이기도 차분처럼 따라가요.' }))));
-        sec.appendChild(set('밝기', h('div', null, postSeg('밝기', BH.MODES, BH.getMode(), BH.setMode),
-          h('p', { class: 'note-muted', text: '테마 기본은 밝게예요. 어둡게를 고르면 사무실 장면도 밤 모습으로 바뀌어요.' }))));
+        sec.appendChild(set('효과 강도', [postSeg('효과 강도', BH.FX, BH.getFx(), BH.setFx),
+          h('p', { class: 'note-muted', text: '차분은 장면 대신 세션 목록을 보이고 움직임을 모두 끄고, 화려는 창문 구름까지 움직여요. 운영체제의 동작 줄이기도 차분처럼 따라가요.' })]));
+        sec.appendChild(set('밝기', [postSeg('밝기', BH.MODES, BH.getMode(), BH.setMode),
+          h('p', { class: 'note-muted', text: '테마 기본은 밝게예요. 어둡게를 고르면 사무실 장면도 밤 모습으로 바뀌어요.' })]));
       }
 
       /* 시안 19 "AI가 묻는 범위": 서버 ask.json 과 이어진다. 읽기 전(askCfg 없음)에는 고르지 못한다. */
@@ -4726,10 +4736,10 @@
         return Radio({ name: 'ask', legacy: 'radio', label: o.label, desc: o.desc, checked: o.value === askNow, attrs: { 'data-ask-opt': o.value }, disabled: !askCfg,
           onChange: function () { saveAsk(o.value); } });
       }));
-      sec.appendChild(set('AI가 묻는 범위', h('div', null, askRadios,
+      sec.appendChild(set('AI가 묻는 범위', [askRadios,
         askErr ? h('p', { class: 'note-attn', role: 'alert', text: askErr }) : null,
         askCfg && askCfg.problem ? h('p', { class: 'note-attn', role: 'alert', 'data-ask-problem': '1', text: askCfg.problem }) : null,
-        h('p', { class: 'note-muted', 'data-ask-note': '1', text: '어떤 걸 골라도 위험한 일(main에 바로 올리기 · 강제 덮어쓰기 · SAP 운영 쓰기)은 하네스가 막아요. 지우기 · GitHub에 올리기 · 작업 폴더 밖 쓰기처럼 되돌릴 수 없는 일은 항상 물어요.' }))));
+        h('p', { class: 'note-muted', 'data-ask-note': '1', text: '어떤 걸 골라도 위험한 일(main에 바로 올리기 · 강제 덮어쓰기 · SAP 운영 쓰기)은 하네스가 막아요. 지우기 · GitHub에 올리기 · 작업 폴더 밖 쓰기처럼 되돌릴 수 없는 일은 항상 물어요.' })]));
 
       // 시안 G-19: 설정엔 "AI가 묻는 범위" 하나만 둔다. 권한 모드(계획만 세우기 · 알아서 하되 위험한 건 AI가 막기 포함)는
       // 일마다 고르는 것이라 새 작업 "고급 설정" 의 권한 모드에서 고르고, 고른 값은 다음 새 작업에도 기억한다(bh-permission).
@@ -4743,7 +4753,7 @@
         : notifyAskState === 'dismissed' ? '브라우저 알림 · 허용창을 답 없이 닫았어요 (아직 안 켜졌어요) · 스위치를 다시 켜 주세요'
         : '브라우저 알림 · 아직 안 물음 (스위치를 처음 켤 때 브라우저가 물어요)';
       var staleOn = anyOn && perm !== 'granted' && perm !== 'unsupported';  // 저장된 값은 켜 둔 채인데 브라우저가 허용하지 않은 때
-      sec.appendChild(set('알림', h('div', null,
+      sec.appendChild(set('알림', [
         h('div', { class: 'stack', role: 'group', 'aria-label': '알림' }, rows.map(function (r) {
           var on = !!(notifyCfg && notifyCfg[r[0]]) && perm === 'granted';
           return Switch({ legacy: 'swrow', checked: on, label: r[1], attrs: { 'data-notify-key': r[0] }, disabled: !notifyCfg || perm === 'unsupported',
@@ -4753,32 +4763,37 @@
         perm === 'denied' ? h('p', { class: 'note-attn', role: 'alert', text: '브라우저가 알림을 막았어요 · 주소창 왼쪽 자물쇠에서 알림을 허용해 주세요 (안 보이면 브라우저 설정의 사이트 알림에서 켤 수 있어요)' }) : null,
         staleOn ? h('p', { class: 'note-attn', role: 'alert', 'data-notify-stale': '1', text: '저장된 스위치는 켜 둔 채지만 브라우저가 허용하지 않아서 알림은 오지 않아요' }) : null,
         notifyErr ? h('p', { class: 'note-attn', role: 'alert', text: notifyErr }) : null,
-        h('p', { class: 'note-muted', text: '콘솔 탭이 열려 있을 때만 알려 줘요. 지금 보고 있는 화면에서는 보내지 않아요.' }))));
+        h('p', { class: 'note-muted', text: '콘솔 탭이 열려 있을 때만 알려 줘요. 지금 보고 있는 화면에서는 보내지 않아요.' })]));
 
       sec.appendChild(limitsSection());
 
-      sec.appendChild(set('연결 상태', h('div', null, crow('GitHub', conn.gh), crow('하네스 버전', conn.ver), crow('프로젝트', conn.proj))));
+      sec.appendChild(set('연결 상태', [].concat(kvList([crow('GitHub', conn.gh), crow('하네스 버전', conn.ver), crow('프로젝트', conn.proj)]))));
 
-      sec.appendChild(set('처음 화면', h('div', null,
-        ButtonGroup({ children: [Button({ variant: 'secondary', legacy: 'pill line', attrs: { 'data-intro-again': '1' }, text: '처음 화면 다시 보기', onClick: function () { introForce = true; introSkip = false; introPage = 'welcome'; lsSet('bh-intro-page', null); if (!startData) startData = { firstRun: false, blocking: false, checks: [] }; renderRoute(); loadStart(false); } })] }),
-        h('p', { class: 'note-muted', text: '시작할 때 한 번 보이는 환영 화면과 자동 점검을 다시 봐요.' }))));
+      var introHint = h('p', { class: 'note-muted', text: '시작할 때 한 번 보이는 환영 화면과 자동 점검을 다시 봐요.' });
+      var post = isPostTheme();
+      sec.appendChild(set('처음 화면', [
+        post ? introHint : null,  // Post: 버튼을 설명하는 힌트는 버튼 줄 위(C-SESS-7)
+        ButtonGroup({ children: [Button({ variant: 'secondary', size: 'sm', legacy: 'pill line', attrs: { 'data-intro-again': '1' }, text: '처음 화면 다시 보기', onClick: function () { introForce = true; introSkip = false; introPage = 'welcome'; lsSet('bh-intro-page', null); if (!startData) startData = { firstRun: false, blocking: false, checks: [] }; renderRoute(); loadStart(false); } })] }),
+        post ? null : introHint]));
 
-      sec.appendChild(set('바탕화면 바로가기', h('div', null,
-        ButtonGroup({ children: [Button({ variant: 'secondary', legacy: 'pill line', attrs: { 'data-shortcut-make': '1' }, text: '만들기', onClick: function () {
+      var scHint = h('p', { class: 'note-muted', text: '바탕화면의 Blueward Harness 아이콘을 지웠다면 여기서 다시 만들 수 있어요.' });
+      sec.appendChild(set('바탕화면 바로가기', [
+        post ? scHint : null,
+        ButtonGroup({ children: [Button({ variant: 'secondary', size: 'sm', legacy: 'pill line', attrs: { 'data-shortcut-make': '1' }, text: '만들기', onClick: function () {
           scMsg = '만드는 중이에요'; draw();
           api('POST', '/api/settings/shortcut', {}).then(function (d) {
             scMsg = d.status === 'failed' ? d.text : d.status === 'none' ? '이 PC 에서는 만들 수 없어요(Windows 만 지원)' : d.text;
-          }, function (e) { scMsg = '바로가기를 만들지 못함(' + (e && e.message || '') + ')'; }).then(function () { if (alive) draw(); });
+          }, function (e) { scMsg = '바로가기를 만들지 못했어요 · ' + (e && e.message || ''); }).then(function () { if (alive) draw(); });
         } })] }),
         scMsg ? h('p', { class: 'note-muted', role: 'status', 'data-shortcut-msg': '1', text: scMsg }) : null,
-        h('p', { class: 'note-muted', text: '바탕화면의 Blueward Harness 아이콘을 지웠다면 여기서 다시 만들 수 있어요.' }))));
+        post ? null : scHint]));
 
       var model = modelChoice(), effort = effortChoice();
       var ml = (modelOptions().filter(function (o) { return o.value === model; })[0] || {}).label || model || '기본값';
       var el = (effortOptions().filter(function (o) { return o.value === effort; })[0] || {}).label || effort || '기본값';
-      sec.appendChild(set('고급', h('details', { class: 'more' }, h('summary', { text: 'AI 모델 · 생각 깊이 · 기술 정보' }),
-        crow('AI 모델', ml), crow('생각 깊이', el),
-        h('p', { class: 'note-muted', text: '모델과 생각 깊이는 새 작업 화면의 "고급 설정" 에서 바꿔요.' }))));
+      sec.appendChild(set('고급', [h('details', { class: 'more' }, h('summary', { text: 'AI 모델 · 생각 깊이 · 기술 정보' }),
+        kvList([crow('AI 모델', ml), crow('생각 깊이', el)]),
+        h('p', { class: 'note-muted', text: '모델과 생각 깊이는 새 작업 화면의 "고급 설정" 에서 바꿔요.' }))], true));
       page.appendChild(sec);
       root.appendChild(page);
     }

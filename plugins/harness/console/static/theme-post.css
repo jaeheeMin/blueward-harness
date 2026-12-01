@@ -2310,3 +2310,24 @@
 :root[data-theme="post"] .po-ntools > h2 { margin: 0; font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); color: var(--text); }
 :root[data-theme="post"] .po-ntools > .po-ntools-hint { margin: 0; font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); color: var(--sec); line-height: var(--t-caption-lh); }
 :root[data-theme="post"] .po-ntools > .toolsrow { margin-top: var(--s-1); }
+
+/* 설정 화면(2026-12-01 사용자 지시, 설정 페이지 규칙 적용): 칸마다 이름(h2 16/600) 위 · 내용 아래 한 단. 칸 사이 구분선 1px + 위아래 20,
+   이름과 내용 12, 내용 안 조각(부품 · 힌트 · 버튼 줄) 사이 8(힌트는 대상 바로 아래, 버튼 설명은 버튼 줄 위, C-SESS-7). 버튼은 오른쪽 끝 32px 보조 버튼(R-BTN-3) */
+:root[data-theme="post"] .setbox { padding-top: 0; padding-bottom: 0; }
+:root[data-theme="post"] .set.po-set { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-3); padding: var(--s-5) 0; }
+:root[data-theme="post"] .po-set > .po-set-h { margin: 0; font-size: var(--t-heading-size); font-weight: var(--t-subheading-weight); line-height: var(--t-heading-lh); color: var(--text); }
+:root[data-theme="post"] .po-set > .sc { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-2); }
+:root[data-theme="post"] .po-set > .sc > :not([data-ui="button-group"]) { margin: 0; }  /* 버튼 줄은 ui.css 의 위 여백 8 + 이 칸 gap 8 = 위 내용과 16(R-BTN-3) */
+:root[data-theme="post"] .po-set > .sc > .seg { align-self: flex-start; }
+:root[data-theme="post"] .po-set .theme-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+/* 이름 · 값: 라벨(12/600 muted) 위 · 값(14/400) 아래, 항목 사이 12(C-SESS-4 와 같은 꼴). 줄마다 구분선 없음 */
+:root[data-theme="post"] .po-kvlist { display: flex; flex-direction: column; gap: var(--s-3); }
+:root[data-theme="post"] .po-kv { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
+:root[data-theme="post"] .po-kv-k { font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); color: var(--lmuted); }
+:root[data-theme="post"] .po-kv-v { font-size: var(--t-body-size); font-weight: var(--t-body-weight); line-height: var(--t-body-lh); color: var(--text); overflow-wrap: anywhere; }
+/* 계정 한도 켜기 확인: 카드 안 묶음은 선 없이 옅은 바탕만(R-LAYOUT-2), 안쪽 16 20(C-SESS-6), 조각 사이 12, 「지금」「바꾼 뒤」 는 라벨, 명령 글은 13 고정폭 */
+:root[data-theme="post"] .po-set .limits-confirm { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4) var(--s-5); border-radius: var(--r-md); background: var(--c-neutral-soft); }
+:root[data-theme="post"] .po-set .limits-confirm > :not([data-ui="button-group"]), :root[data-theme="post"] .po-set .limits-confirm .lcmd + p { margin: 0; }
+:root[data-theme="post"] .po-set .limits-confirm > [data-ui="button-group"][data-ui] { margin-top: var(--s-1); }  /* gap 12 + 4 = 위 내용과 16(R-BTN-3) */
+:root[data-theme="post"] .po-set .limits-confirm .lcmd > span { font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); }
+:root[data-theme="post"] .po-set .limits-confirm .lcmd > code { font-size: var(--t-code-size); line-height: var(--t-code-lh); }
