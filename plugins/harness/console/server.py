@@ -63,7 +63,7 @@ UPCOMING_REFRESH = 30.0  # 진행 중 세션의 다음 갈래(upcoming)를 SRS �
 COND_YES, COND_NO, COND_UNKNOWN = "yes", "no", "unknown"
 LOADING_REASON = "GitHub 에서 읽는 중이에요."
 ADMIN_RETRY_SECONDS = 10.0  # 관리자 여부를 못 읽었으면 이만큼은 다시 읽지 않고 확인 못 함으로 답한다(화면이 1.5초마다 다시 묻는다)
-HIDDEN_SKILLS = {"update", "scaffold", "open"}
+HIDDEN_SKILLS = {"open"}  # 콘솔 안에서 뜻이 없는 것만 숨긴다. update·scaffold 도 사용자가 / 목록에서 부를 수 있다(2026-12-02 사용자 지적)
 # 모델 이름 형식·에포트·권한 모드 허용 값은 managed.py 에 있다(띄울 때도 한 번 더 검사한다).
 # @ 파일 찾기 한도와 건너뛰는 큰 폴더
 FILE_RESULT_LIMIT = 50
@@ -234,7 +234,7 @@ def plugin_info(plugin_root: Path) -> tuple[str, str]:
 
 
 def load_skill_info(plugin_root: Path) -> list[dict]:
-    """skills/*/SKILL.md 의 frontmatter name·description 에서 읽는다. update, scaffold, open 은 버튼으로 내지 않는다."""
+    """skills/*/SKILL.md 의 frontmatter name·description 에서 읽는다. open(콘솔을 여는 스킬)만 내지 않는다."""
     items = []
     for f in sorted((plugin_root / "skills").glob("*/SKILL.md")):
         name, description = f.parent.name, ""
@@ -438,7 +438,7 @@ class App:
         return self.flow_data
 
     def runnable_skills(self) -> set[str]:
-        """버튼에 안 내는 스킬(scaffold, update)도 갈래·도구 데이터에 있으면 실행할 수 있다."""
+        """SKILL.md 스킬과 갈래·도구 데이터에 있는 스킬을 실행할 수 있다."""
         extra = (flows.flow_skills(self.flow_data) | flows.tool_skills(self.flow_data)) if self.flow_data else set()
         return set(self.skills) | extra
 

@@ -2070,7 +2070,7 @@
     return postPipe.view(root);
   }
   /* 문제·해결 기록 화면(trouble.js) */
-  var tb = window.BHTrouble.create({ h: h, clear: clear, api: api, qs: qs, link: link, linkButton: linkButton, go: go, safeHttp: safeHttp, loadingBox: loadingBox, combo: comboBox });
+  var tb = window.BHTrouble.create({ h: h, clear: clear, api: api, qs: qs, link: link, linkButton: linkButton, go: go, safeHttp: safeHttp, loadingBox: loadingBox, combo: comboBox, troubleScope: troubleScope });  // 팀 기록 목록도 위 프로젝트 고르기를 따른다(2026-12-02)
   function troubleList(root) { return tb.listView(root); }
   function troubleNew(root) { return tb.newView(root, { draft: route.draft }); }
   function troubleItem(root) { return tb.itemView(root, route.repo, route.number); }
@@ -2872,6 +2872,20 @@
         return h('div', { class: 'me', 'data-chat': 'me' }, text && text !== window.BHAttach.PLACEHOLDER ? h('div', { text: text }) : null, chips);  // 첨부는 이름·형식·크기만 기록에 있다
       });
     }
+    // 「생각하고 있어요」 · 「명령 실행 중」 한 줄. 같은 노드를 이어 써서(키 하나) 다시 그릴 때마다 읽기 프로그램이 되풀이해 읽지 않게, 글만 바꾼다
+    function chatThinking(s) {
+      var t = window.BHLogic.thinkingOf(s, sent.map(function (m) { return m.at; }), Date.now() / 1000, skillLabel);
+      if (!t) return null;
+      var el = chatCached('thinking', function () {
+        return h('div', { class: 'po-think', 'data-chat': 'thinking', role: 'status', 'aria-live': 'polite' },
+          h('span', { class: 'po-think-text' }),
+          h('span', { class: 'po-think-dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')));
+      });
+      var tx = el.querySelector('.po-think-text');
+      if (tx.textContent !== t.text) tx.textContent = t.text;
+      el.setAttribute('data-think', t.action ? 'action' : 'think');
+      return el;
+    }
     // 콘솔 · 하네스 훅이 넣은 글(예: 기억을 요약했어요 · 35,779 → 8,449 토큰, 마무리 안내). 실패·확인 못 함은 tone 으로 구분한다.
     // AI 답과 섞이지 않게 정보 아이콘 + 「하네스 안내」 이름을 단 칸으로 그린다(12-01 가독성 C-CHAT-4)
     var SVGNS_NOTE = 'http://www.w3.org/2000/svg';
@@ -3048,6 +3062,8 @@
         out = [reportMsg(s)];
       }
       sent.forEach(function (m) { out.push(chatMe({ text: m.text, attachments: m.attachments })); });
+      var think = post ? chatThinking(s) : null;  // Post: 내 말 뒤 AI 답이 오기 전까지 대화 끝(AI 쪽)에 「생각하고 있어요」(2026-12-02)
+      if (think) out.push(think);
       var note = askedNote(s);
       if (note) out.push(note);
       if (s.status === 'running') { var td = todoCard(s); if (td) out.push(td); }
@@ -3825,8 +3841,11 @@
     skillWaiters.push(cb);
     if (skillLoading) return;
     skillLoading = true;
-    api('GET', '/api/skills').then(function (d) {
-      skillInfo = { plugin: (d && d.plugin) || DEFAULT_PLUGIN, skills: listOf(d, 'skills') };
+    // 스킬 이름·설명(/api/skills)과 순서·도구(/api/flows)를 함께 읽어 BHLogic.skillMenu 로 묶는다. 갈래 데이터를 못 읽어도 스킬 목록은 낸다.
+    var flowsP = api('GET', '/api/flows').then(function (d) { return d; }, function (e) { console.warn('플로우 데이터를 불러오지 못했습니다', e); return null; });
+    Promise.all([api('GET', '/api/skills'), flowsP]).then(function (r) {
+      var d = r[0];
+      skillInfo = { plugin: (d && d.plugin) || DEFAULT_PLUGIN, skills: window.BHLogic.skillMenu(listOf(d, 'skills'), r[1]) };
     }, function (e) { console.warn('스킬 목록을 불러오지 못했습니다', e); }).then(function () {
       skillLoading = false;
       var info = skillInfo || { plugin: DEFAULT_PLUGIN, skills: [] }; // 못 불러왔으면 비워 두고 다음에 다시 시도한다
@@ -3854,11 +3873,21 @@
       clear(box);
       if (filePopup()) box.appendChild(h('li', { role: 'presentation', class: 'assist-title', text: '작업 폴더 파일 고르기' }));
       if (filePopup() && !state.items.length && state.msg) box.appendChild(h('li', { role: 'presentation', class: 'assist-empty', text: state.msg }));
+      var lastGroup = '', selEl = null;
       state.items.forEach(function (it, i) {
-        box.appendChild(h('li', { role: 'option', class: 'assist-item', 'aria-selected': String(i === state.index), onMousedown: function (e) { e.preventDefault(); pick(i); } },
-          h('span', { class: 'nm', text: it.label }), it.hint ? h('span', { class: 'hint', text: it.hint }) : null));
+        // 스킬 목록: 묶음이 바뀌는 자리에 묶음 이름(작업 순서 · 도구). 고르는 항목이 아니라 화살표는 건너뛴다
+        if (it.group && it.group !== lastGroup) box.appendChild(h('li', { role: 'presentation', class: 'assist-title assist-group', text: it.group }));
+        lastGroup = it.group || lastGroup;
+        var li = h('li', { role: 'option', class: 'assist-item', 'aria-selected': String(i === state.index), onMousedown: function (e) { e.preventDefault(); pick(i); } },
+          h('span', { class: 'nm', text: it.label }), it.hint ? h('span', { class: 'hint', text: it.hint }) : null);
+        if (i === state.index) selEl = li;
+        box.appendChild(li);
       });
       box.hidden = !state.items.length && !(filePopup() && state.msg);
+      if (selEl && !box.hidden) {  // 다 보이게 길어진 목록에서 화살표로 고른 줄이 가려지지 않게(목록 안에서만 스크롤한다. 화면은 움직이지 않는다)
+        var top = selEl.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientTop + box.scrollTop, bot = top + selEl.offsetHeight;
+        if (top < box.scrollTop) box.scrollTop = top; else if (bot > box.scrollTop + box.clientHeight) box.scrollTop = bot - box.clientHeight;
+      }
     }
     function show(items, msg) { state.items = items; state.msg = msg || ''; state.index = 0; render(); }
     function pick(i) {
@@ -3886,11 +3915,13 @@
       var q = query.toLowerCase(), pre = info.plugin.toLowerCase() + ':';
       if (q.indexOf(pre) === 0) q = q.slice(pre.length);
       else if (q === info.plugin.toLowerCase()) q = '';
+      // 스킬은 다 보인다(2026-12-02: 8개에서 잘려 spec·srs·start·update 등이 안 보였다). 목록은 높이를 넘으면 안에서 스크롤한다.
+      // 글자를 적으면 이름이 그 글자로 시작하는 것을 앞에 두되, 같은 묶음(작업 순서 → 도구) 차례는 지킨다.
       var hits = info.skills.filter(function (sk) { return sk.name.toLowerCase().indexOf(q) >= 0; });
-      hits.sort(function (a, b) { return (a.name.toLowerCase().indexOf(q) === 0 ? 0 : 1) - (b.name.toLowerCase().indexOf(q) === 0 ? 0 : 1); });
-      return hits.slice(0, ASSIST_MAX_ITEMS).map(function (sk) {
+      if (q) hits = hits.filter(function (sk) { return sk.name.toLowerCase().indexOf(q) === 0; }).concat(hits.filter(function (sk) { return sk.name.toLowerCase().indexOf(q) !== 0; }));
+      return hits.map(function (sk) {
         var d = sk.description || '';
-        return { label: '/' + sk.name, hint: d.length > ASSIST_HINT_LENGTH ? d.slice(0, ASSIST_HINT_LENGTH) + '…' : d, insert: skillCommand(info, sk.name) };
+        return { label: '/' + sk.name, hint: d.length > ASSIST_HINT_LENGTH ? d.slice(0, ASSIST_HINT_LENGTH) + '…' : d, insert: skillCommand(info, sk.name), group: q ? '' : (sk.group || '') };
       });
     }
     function update() {

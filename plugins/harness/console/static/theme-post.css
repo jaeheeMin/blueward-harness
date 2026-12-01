@@ -677,6 +677,15 @@
 :root[data-theme="post"]:root[data-theme="post"] .po-stream .ai .md ul, :root[data-theme="post"]:root[data-theme="post"] .po-stream .ai .md ol { padding-left: var(--s-5); }
 :root[data-theme="post"]:root[data-theme="post"] .po-stream .ai .md li + li { margin-top: var(--s-2); }
 :root[data-theme="post"]:root[data-theme="post"] .po-stream .ai .md :not(pre) > code { padding: 0 var(--s-1); border-radius: var(--r-sm); background: var(--c-neutral-soft); color: var(--c-text); font-family: var(--code); font-size: var(--t-code-size); font-weight: var(--t-code-weight); line-height: var(--t-code-lh); }
+/* 「생각하고 있어요」(2026-12-02 사용자 지적): 내 말 뒤 AI 답이 오기 전까지 대화 끝 AI 쪽(왼쪽)에 한 줄. 글 14/400 text-2 + 점 셋(6px, text-muted) 차례로 흐려졌다 짙어짐.
+   상자 · 선 · 그림자 없음(AI 답 칸처럼 바탕 위 글). 움직임 줄이기 설정이면 점은 멈춘 채로 둔다 */
+:root[data-theme="post"]:root[data-theme="post"] .po-think { display: flex; align-items: center; gap: var(--s-2); align-self: flex-start; max-width: var(--w-narrow); color: var(--c-text-2); font-size: var(--t-body-size); font-weight: var(--t-body-weight); line-height: var(--t-body-lh); }
+:root[data-theme="post"]:root[data-theme="post"] .po-think-dots { display: inline-flex; align-items: center; gap: var(--s-1); }
+:root[data-theme="post"]:root[data-theme="post"] .po-think-dots > i { display: block; width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--c-text-muted); animation: po-think 1.2s ease-in-out infinite; }
+:root[data-theme="post"]:root[data-theme="post"] .po-think-dots > i:nth-child(2) { animation-delay: .2s; }
+:root[data-theme="post"]:root[data-theme="post"] .po-think-dots > i:nth-child(3) { animation-delay: .4s; }
+@keyframes po-think { 0%, 80%, 100% { opacity: .3; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { :root[data-theme="post"]:root[data-theme="post"] .po-think-dots > i { animation: none; opacity: .6; } }
 /* 하네스 안내(콘솔 · 훅이 넣은 글): AI 답과 다른 모양. 정보 아이콘 16 + 「하네스 안내」 12/600, 본문 14/400 text-2, 바탕 panel, 선 없음, 안쪽 12 16, 모서리 10 */
 :root[data-theme="post"]:root[data-theme="post"] .po-stream .chat-note { align-self: stretch; box-sizing: border-box; max-width: var(--w-narrow); padding: var(--s-3) var(--s-4); border: 0; border-radius: var(--r-md); background: var(--c-panel); color: var(--c-text-2); font-size: var(--t-body-size); font-weight: var(--t-body-weight); line-height: var(--t-body-lh); }
 :root[data-theme="post"]:root[data-theme="post"] .po-stream .chat-note .hn-name { display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-1); color: var(--c-info-fg); font-size: var(--t-label-size); font-weight: var(--t-label-weight); line-height: var(--t-label-lh); }

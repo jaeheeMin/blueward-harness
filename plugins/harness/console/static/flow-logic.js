@@ -270,6 +270,45 @@
       return true;
     });
   }
+  /* ---- `/` 스킬 목록(2026-12-02 사용자 지적: 갱신 스킬이 없고 8개에서 잘렸다) ----
+     사용자가 부를 수 있는 하네스 스킬은 다 보인다. 콘솔 안에서 뜻이 없는 것(workflow.json 도구 hidden, 예: open)만 뺀다.
+     순서: 작업 순서 스킬(갈래 단계 자리 차례: 첫 단계들 → 다음 단계) → 도구 스킬(workflow.json tools 차례) → 나머지(이름 차례).
+     skills 는 /api/skills 의 [{name, description}], flowsData 는 /api/flows. 목록에 없는 도구 스킬은 도구 이름을 설명으로 더한다. */
+  var SKILL_GROUP_FLOW = '작업 순서', SKILL_GROUP_TOOL = '도구';
+  function skillMenu(skills, flowsData) {
+    var byName = {}, out = [], seen = {}, hidden = {};
+    arr(skills).forEach(function (s) { if (s && s.name) byName[s.name] = s; });
+    var tools = flowsData && arr(flowsData.tools).length ? flowsData.tools : DEFAULT_TOOLS;
+    tools.forEach(function (t) { if (t && t.kind === 'skill' && t.hidden && t.skill) hidden[t.skill] = true; });
+    function add(name, group, fallback) {
+      if (!name || seen[name] || hidden[name]) return;
+      var s = byName[name];
+      seen[name] = true;
+      out.push({ name: name, description: (s && s.description) || fallback || '', group: group });
+    }
+    // 단계 자리 차례: 갈래마다 첫 단계(srs · spec · start)를 먼저, 그다음 자리(deliver)
+    var fl = arr(flowsData && flowsData.flows), deep = fl.reduce(function (m, f) { return Math.max(m, arr(f && f.steps).length); }, 0);
+    for (var pos = 0; pos < deep; pos++) fl.forEach(function (f) { var st = arr(f && f.steps)[pos]; if (st && st.skill) add(st.skill, SKILL_GROUP_FLOW, ''); });
+    tools.forEach(function (t) { if (t && t.kind === 'skill') add(t.skill, SKILL_GROUP_TOOL, t.name || ''); });
+    Object.keys(byName).sort().forEach(function (n) { add(n, SKILL_GROUP_TOOL, ''); });
+    return out;
+  }
+  /* ---- 대화 끝 「생각하고 있어요」(2026-12-02 사용자 지적: 말한 뒤 대답하고 있다는 표시가 없다) ----
+     내 말 뒤에 AI 칸이 아직 없고 세션이 일하는 중이면 보인다. 방금 보낸 말(서버 대화에 아직 없음)도 THINK_SENT_SECONDS 안이면 일하는 중으로 본다.
+     도구를 쓰는 중(currentAction)이면 그 동작(예: 명령 실행 중)을, 아니면 「생각하고 있어요」. 답을 기다리는 질문·승인이 있거나 끝났으면 null.
+     sentAt: 이 탭에서 보내고 아직 서버 대화에 안 들어온 말들의 보낸 시각(초) 목록. now: 지금(초). */
+  var THINK_TEXT = '생각하고 있어요', THINK_SENT_SECONDS = 60;
+  var THINK_ROLES = { me: 1, ai: 1, req: 1, block: 1 };  // 하네스 안내(note)는 차례를 바꾸지 않는다
+  function thinkingOf(s, sentAt, now, labelFn) {
+    if (!s || s.status === 'ended' || s.status === 'waiting' || arr(s.pendingRequestIds).length) return null;
+    var fresh = arr(sentAt).some(function (t) { return typeof t === 'number' && now - t <= THINK_SENT_SECONDS; });
+    var last = null;
+    arr(s.chat).forEach(function (c) { if (c && THINK_ROLES[c.role]) last = c; });
+    var mineLast = !!last && last.role === 'me';
+    if (!(fresh || (s.status === 'running' && mineLast))) return null;
+    if (s.status === 'running' && s.currentAction) return { text: plainAction(s.currentAction, labelFn), action: true };
+    return { text: THINK_TEXT, action: false };
+  }
   // 프로젝트 준비 안내(templates/·rules/ 가 있는지). 조건을 못 읽었으면 숨기지 않고 '확인 못 함' 으로 알린다.
   function projectNotice(flowsData) {
     var c = flowsData && flowsData.conditions && flowsData.conditions['project-ready'];
@@ -776,7 +815,7 @@
     memoryOf: memoryOf, issueOf: issueOf, reqIds: reqIds, progressOf: progressOf, sessionStrip: sessionStrip, shortStepName: shortStepName, stepShort: stepShort, prLines: prLines, checksFailed: checksFailed, phaseSide: phaseSide, finishedBand: finishedBand, phaseLine: phaseLine, nextFirst: nextFirst, nextShort: nextShort, nextBase: nextBase, ASK_TEXT: ASK_TEXT, hasBatchim: hasBatchim, prMerged: prMerged,
     BAR_LABEL: BAR_LABEL, DEFAULT_TOOLS: DEFAULT_TOOLS, groupOf: groupOf, turnItems: turnItems, sessionRank: sessionRank, sessionOrder: sessionOrder, NO_TURN_TEXT: NO_TURN_TEXT, blockOf: blockOf, counts: counts, summaryText: summaryText,
     barSteps: barSteps, plainSteps: plainSteps, stepsOf: stepsOf, currentStep: currentStep, orderText: orderText, nextAction: nextAction, skipReasonError: skipReasonError,
-    NO_FLOW_ID: NO_FLOW_ID, nextOptions: nextOptions, jobOutcome: jobOutcome, visibleTools: visibleTools, projectNotice: projectNotice,
+    NO_FLOW_ID: NO_FLOW_ID, nextOptions: nextOptions, jobOutcome: jobOutcome, visibleTools: visibleTools, skillMenu: skillMenu, thinkingOf: thinkingOf, THINK_TEXT: THINK_TEXT, projectNotice: projectNotice,
     formsNotice: formsNotice, FORMS_MISSING_SHORT: FORMS_MISSING_SHORT, FORMS_MISSING_TEXT: FORMS_MISSING_TEXT,
     plainReason: plainReason, stripBypass: stripBypass, BYPASS_PATTERNS: BYPASS_PATTERNS, plainAction: plainAction, hideSkillLine: hideSkillLine, reloadStrip: reloadStrip, reloadResult: reloadResult,
     startChecks: startChecks, autoChecksOpen: autoChecksOpen, normPath: normPath, otherSessions: otherSessions, workingSessions: workingSessions, sameFolderBusy: sameFolderBusy,

@@ -108,10 +108,53 @@
     function listView(root) {
       var state = { dead: false, timer: null }, page = h('div', { class: 'tb-page' });
       root.appendChild(page);
+      /* Cozy Office: 위 프로젝트 고르기를 따른다(2026-12-02 사용자 지적 — daon 을 골라도 모든 저장소 기록이 섞여 보였다. 홈 칸(J11)만 거르고 이 화면은 거르지 않았다).
+         kit.troubleScope(): null 이면 모든 저장소(이 화면의 「프로젝트」 고르기로 거른다), 'wait' 면 저장소 판정 전, { key, has(root) } 면 그 저장소만.
+         그 저장소의 기록 폴더(projects[].root)를 찾아 slug 로 서버에 다시 묻고, 머리 숫자(기록 · 이번 달 · 안 풀림 · 해결됨 · 단계)도 그 저장소 기록으로 센다. */
+      function scopeNow() { return kit.troubleScope ? kit.troubleScope() : null; }
+      function scopeKeyOf(sc) { return sc === 'wait' ? 'wait' : sc ? sc.key : ''; }
+      var shownScope = scopeKeyOf(scopeNow());
+      var WAITING = { loading: true, roots: 0, projects: [], authors: [], items: [], matched: 0, stats: { total: 0, month: 0, open: 0, solved: 0, topStage: '', truncated: [], limit: 0 } };
+      function statsOf(items, base) {
+        var now = new Date(), stages = {};
+        items.forEach(function (i) { if (i.stage) stages[i.stage] = (stages[i.stage] || 0) + 1; });
+        var top = '';
+        Object.keys(stages).forEach(function (k) {  // 서버 a_list 와 같은 규칙: 많은 것, 같으면 STAGES 앞쪽
+          var rank = function (x) { var i = STAGES.indexOf(x); return i < 0 ? 99 : i; };
+          if (!top || stages[k] > stages[top] || (stages[k] === stages[top] && rank(k) < rank(top))) top = k;
+        });
+        return { total: items.length, month: items.filter(function (i) { var t = new Date(i.createdAt); return !isNaN(t.getTime()) && t.getFullYear() === now.getFullYear() && t.getMonth() === now.getMonth(); }).length,
+          open: items.filter(function (i) { return !i.solved; }).length, solved: items.filter(function (i) { return i.solved; }).length, topStage: top,
+          truncated: (base.truncated || []), limit: base.limit };
+      }
+      function fetchScoped(sc, query) {
+        if (sc === 'wait') return Promise.resolve(WAITING);  // waitFor 가 1.5초 뒤 다시 묻는다
+        if (!sc) return api('GET', '/api/trouble' + qs(query));
+        return api('GET', '/api/trouble' + qs({ limit: 1, refresh: query.refresh })).then(function (b) {
+          var mine = (b.projects || []).filter(function (p) { return p && sc.has(p.root); });
+          var slug = (mine.filter(function (p) { return p.ok && p.slug; })[0] || {}).slug;
+          var only = function (d) { return Object.assign({}, d, { projects: mine }); };
+          if (!slug) return only({ loading: b.loading, roots: b.roots, authors: [], items: [], matched: 0, stats: statsOf([], b.stats || {}) });
+          var all = api('GET', '/api/trouble' + qs({ project: slug, limit: 200 }));
+          var shown = api('GET', '/api/trouble' + qs({ status: query.status, q: query.q, author: query.author, project: slug }));
+          return Promise.all([all, shown]).then(function (r) {
+            var items = r[0].items || [];
+            var st = statsOf(items, r[0].stats || {});
+            st.truncated = (r[0].stats && r[0].stats.truncated || []).filter(function (n) { return mine.some(function (p) { return p.name === n; }); });
+            return only(Object.assign({}, r[1], { loading: b.loading || r[0].loading || r[1].loading, stats: st,
+              authors: items.map(function (i) { return i.author; }).filter(function (a, k, xs) { return a && xs.indexOf(a) === k; }).sort() }));
+          });
+        });
+      }
       function reload(refresh) {
         clearTimeout(state.timer);
-        var query = { status: filter.status, q: filter.q, project: filter.project, author: filter.author, refresh: refresh ? '1' : '' };
-        waitFor(function () { return api('GET', '/api/trouble' + qs(query)).then(function (d) { query.refresh = ''; return d; }); }, draw, state);
+        var sc = scopeNow(); shownScope = scopeKeyOf(sc);
+        var query = { status: filter.status, q: filter.q, project: sc ? '' : filter.project, author: filter.author, refresh: refresh ? '1' : '' };
+        waitFor(function () {
+          var now = scopeNow();
+          if (scopeKeyOf(now) !== shownScope) { shownScope = scopeKeyOf(now); sc = now; }  // 판정이 끝나 'wait' 에서 저장소로 바뀌었다
+          return fetchScoped(sc, query).then(function (d) { query.refresh = ''; return d; });
+        }, draw, state);
       }
       function search() { filter.q = input.value.trim(); reload(false); }
       var input = h('input', { class: 'comp-in', 'data-ui': 'field-inner', id: 'tb-q', placeholder: '오류 문구나 키워드로 찾기', value: filter.q });
@@ -152,7 +195,7 @@
             UI.Button({ variant: 'primary', legacy: 'pill dark', text: '찾기', onClick: search })),
           seg,
           h('div', { class: 'qo' },
-            selectPill('tb-project', '프로젝트', filter.project, ok.map(function (p) { return { value: p.slug, text: p.name }; }), function (v) { filter.project = v; reload(false); }),
+            scopeNow() ? null : selectPill('tb-project', '프로젝트', filter.project, ok.map(function (p) { return { value: p.slug, text: p.name }; }), function (v) { filter.project = v; reload(false); }),  // 위에서 프로젝트를 골랐으면 이 칸은 두지 않는다(모든 저장소일 때만)
             selectPill('tb-author', '쓴 사람', filter.author, d.authors.map(function (a) { return { value: a, text: a }; }), function (v) { filter.author = v; reload(false); })),
           h('span', { class: 'tb-sp' }),
           linkButton('/troubles/new', { variant: 'primary', legacy: 'pill acc', text: '+ 새 기록' })));
@@ -184,7 +227,8 @@
         page.appendChild(light);
       }
       reload(false);
-      return { title: function () { return isPostNow() ? '문제 해결 기록' : '문제·해결 기록'; }, destroy: function () { state.dead = true; clearTimeout(state.timer); } };
+      return { title: function () { return isPostNow() ? '문제 해결 기록' : '문제·해결 기록'; }, destroy: function () { state.dead = true; clearTimeout(state.timer); },
+        onData: function () { if (scopeKeyOf(scopeNow()) !== shownScope) reload(false); } };  // 위에서 고른 프로젝트가 바뀌었을 때만 다시 읽는다(세션 자료가 올 때마다 부른다)
     }
 
     /* ---------- G-21 한 건 ---------- */

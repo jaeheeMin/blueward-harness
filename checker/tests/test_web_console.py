@@ -696,7 +696,7 @@ def test_reservation_can_be_cancelled_and_flow_shows_it(browser):
     browser.call("PUT", "/api/sessions/t1/skills/prs/reservation", {})
     flow = {f["skill"]: f for f in browser.call("GET", "/api/sessions/t1")[1]["flow"]}
     assert flow["prs"]["reserved"] and not flow["start"]["reserved"]
-    assert set(flow) == {"start", "deliver", "prs"}  # update, scaffold, open 은 버튼으로 내지 않는다
+    assert set(flow) == {"start", "deliver", "prs", "update", "scaffold"}  # open(콘솔을 여는 스킬)만 내지 않는다
     browser.call("DELETE", "/api/sessions/t1/skills/prs/reservation", {})
     assert browser.hook("stop", {"session_id": "t1", "cwd": "/w", "last_assistant_message": "x"})[1] is None
 
@@ -961,7 +961,7 @@ def test_managed_session_two_turns_question_and_permission(mconsole):
     # 스킬은 stdin 으로 바로 간다
     assert c.call("POST", f"/api/sessions/{sid}/skills/prs/run", {})[0] == 202
     wait_for(lambda: c.app.store.get(sid)["report"] == "echo: /harness:prs")
-    assert c.call("POST", f"/api/sessions/{sid}/skills/update/run", {})[0] == 404
+    assert c.call("POST", f"/api/sessions/{sid}/skills/open/run", {})[0] == 404  # 콘솔을 여는 open 만 못 부른다(update 는 2026-12-02 부터 부를 수 있다)
 
 
 def test_managed_garbage_stdout_lines_are_skipped(mconsole):
@@ -2137,9 +2137,9 @@ def test_skill_open_frontmatter_and_substitution_variable():
     assert '${CLAUDE_PLUGIN_ROOT}/console/open.py' in text
 
 
-def test_load_skills_hides_update_scaffold_open():
+def test_load_skills_hides_only_open():
     names = console_server.load_skills(PLUGIN)
-    assert {"start", "deliver", "prs"} <= set(names) and not ({"update", "scaffold", "open"} & set(names))
+    assert {"start", "deliver", "prs", "update", "scaffold"} <= set(names) and "open" not in names
 
 
 # ---- 통합 시험에서 찾은 문제의 회귀 시험 ----
@@ -3677,7 +3677,7 @@ def test_skills_route_lists_names_with_descriptions_and_hides_open(authed):
     status, body, _ = authed.call("GET", "/api/skills")
     assert status == 200 and body["plugin"] == "harness"
     names = [s["name"] for s in body["skills"]]
-    assert names == ["deliver", "prs", "start"]  # update, scaffold, open 은 숨긴다
+    assert names == ["deliver", "prs", "scaffold", "start", "update"]  # open 만 숨긴다(2026-12-02)
     assert all(set(s) == {"name", "description"} for s in body["skills"])
 
 

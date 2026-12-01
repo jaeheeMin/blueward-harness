@@ -42,6 +42,8 @@
     {"kind": "select", "tag": "label$", "need": ["po-spick"], "bad": [], "path": null},
     {"kind": "mark", "tag": "input$", "need": [], "bad": [], "path": "po-spick"},
     {"kind": "float", "tag": ".*", "need": ["assist"], "bad": [], "path": null},
+    {"kind": "frame", "tag": "div$", "need": ["po-think"], "bad": [], "path": null},
+    {"kind": "frame", "tag": "li$", "need": ["assist-group"], "bad": [], "path": null},
     {"kind": "scene", "tag": ".*", "need": ["po-memo"], "bad": [], "path": null},
     {"kind": "scene", "tag": ".*", "need": ["po-dc", "is-top"], "bad": [], "path": null},
     {"kind": "state", "tag": ".*", "need": ["folder-notice"], "bad": [], "path": null},
