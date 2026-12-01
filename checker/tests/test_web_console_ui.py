@@ -3194,9 +3194,11 @@ def test_idle_terminal_resume_panel_follows_the_liveness_check(tmp_path):
     # 밝은 칸 위의 [다시 확인] 은 어두운 바탕용 ghost 가 아니라 line(그러면 글자가 묻힌다)
     assert "<button.ui-btn.pill.line>" in ended["dump"] and "<button.pill.ghost>" not in ended["dump"].split("<div.contbox>", 1)[-1].split("</div.contbox>", 1)[0]
     alive =_smoke(tmp_path, "s/s1", [_session("s1", **_TERM)], extra=live("alive", "열림"))
-    assert "아직 열려 있어" in alive["text"] and "둘로 나뉘어" in alive["text"] and "여기서 이어 가면 이 세션이 콘솔 세션이 돼요." not in alive["text"]
+    assert "터미널이 아직 열려 있어요" in alive["text"] and "둘로 나뉘어" in alive["text"] and "여기서 이어 가면 이 세션이 콘솔 세션이 돼요." not in alive["text"]
+    assert "터미널이 닫혔어요" not in alive["text"] and alive["text"].count("아직 열려 있어") == 1  # 12-01 C-COPY-6: 제목이 상태를 말하고 설명은 되풀이하지 않는다
     unknown = _smoke(tmp_path, "s/s1", [_session("s1", **_TERM)], extra=live("unknown", "세션 목록을 못 읽어."))
     assert "세션 목록을 못 읽어." in unknown["text"] and "“포크” 를 써 주세요" in unknown["text"]
+    assert "터미널 상태를 확인 못 했어요" in unknown["text"] and "터미널이 닫혔어요" not in unknown["text"]
     managed = _smoke(tmp_path, "s/s1", [_session("s1")])
     assert not [c for c in managed["calls"] if c.endswith("/liveness")] and "여기서 이어 가면 이 세션이 콘솔 세션이 돼요." not in managed["text"]  # 콘솔 세션엔 확인도 없다(칸은 숨김)
     forked = _smoke(tmp_path, "s/s2", [_session("s2", forkedFrom="s1")])

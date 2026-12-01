@@ -200,17 +200,35 @@ def test_C_SESS_7_hints_sit_8_below_target_on_its_start_line(demo, width):
 
 
 # ---------------------------------------------------------------- C-COPY-6
-def test_C_COPY_6_panel_title_differs_from_primary_button(demo):
+# 이어 가기 패널 제목은 상태마다(사용자 결정 2026-12-01): 닫힘 · 확인 중 · 아직 열림 · 확인 못 함. 네 제목 모두 버튼 글과 같지 않다
+_CONT_TITLES = {"ended": "터미널이 닫혔어요", "loading": "터미널을 확인하고 있어요", "alive": "터미널이 아직 열려 있어요", "unknown": "터미널 상태를 확인 못 했어요"}
+
+_SAME = """
+  var below=document.querySelector('.po-stream > .po-below'), same=[];
+  [].forEach.call(below.querySelectorAll('.nextstep, .folder-notice, .contbox'),function(b){
+    var t=b.querySelector(':scope > :is(h2,h3,b,.cont-h)'), p=[].slice.call(b.querySelectorAll('button'));
+    p.forEach(function(x){if(t&&t.textContent.trim()===x.textContent.trim())same.push(t.textContent);});
+  });
+  var cont=below.querySelector('.contbox'), head=cont.querySelector('.cont-h'), st=cont.querySelector('[data-cont-state]');
+  return {same:same, title:head.textContent, kind:head.getAttribute('data-cont-title'), desc:st.textContent,
+    buttons:[].map.call(cont.querySelectorAll('button'),function(x){return x.textContent;})};
+"""
+
+
+@pytest.mark.parametrize("state", ("ended", "loading", "alive", "unknown"))
+def test_C_COPY_6_panel_title_follows_state_and_differs_from_buttons(demo, state):
     br = demo["br"]
     _d2(demo)
-    out = _js(br, """
-      var below=document.querySelector('.po-stream > .po-below'), same=[];
-      [].forEach.call(below.querySelectorAll('.nextstep, .folder-notice, .contbox'),function(b){
-        var t=b.querySelector(':scope > :is(h2,h3,b,.cont-h)'), p=[].slice.call(b.querySelectorAll('button[data-variant=primary]'));
-        p.forEach(function(x){if(t&&t.textContent.trim()===x.textContent.trim())same.push(t.textContent);});
-      });
-      var cont=below.querySelector('.contbox');
-      return {same:same, contTitle:cont.querySelector('.cont-h').textContent, resume:cont.querySelector('[data-cont-resume]').textContent};
-    """)
-    assert out["same"] == [], out  # 같은 글 0개
-    assert out["contTitle"] == "터미널이 닫혔어요" and out["resume"] == "콘솔에서 이어 가기", out
+    if state != "ended":  # 데모 서버는 닫힘을 돌려준다. 다른 상태는 liveness 응답만 바꿔 [다시 확인하기] 로 다시 그린다
+        reply = "new Promise(function(){})" if state == "loading" else \
+            "Promise.resolve(new Response(JSON.stringify({state:'%s',why:'%s'}),{status:200,headers:{'Content-Type':'application/json'}}))" % (state, "세션 목록을 못 읽어." if state == "unknown" else "열림")
+        br.evaluate("(function(){var f=window.fetch;window.fetch=function(u,o){if(String(u).indexOf('/liveness')>=0)return " + reply + ";return f.apply(this,arguments);};"
+                    "document.querySelector('[data-cont-recheck]').click();})()")
+        import time
+        time.sleep(0.6)
+    out = _js(br, _SAME)
+    assert out["kind"] == state and out["title"] == _CONT_TITLES[state], out  # 제목 = 상태 글
+    assert out["same"] == [] and out["title"] not in out["buttons"], out  # 제목 · 버튼 글 겹침 0
+    assert out["title"] not in out["desc"] and out["title"].replace("터미널", "").strip() not in out["desc"], out  # 설명이 제목을 되풀이하지 않는다
+    if state == "ended":
+        assert "콘솔에서 이어 가기" in out["buttons"], out

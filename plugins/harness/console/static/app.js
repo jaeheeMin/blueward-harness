@@ -2271,7 +2271,7 @@
       var c = {};
       c.text = h('input', { class: 'cont-in', 'data-cont-text': '1', placeholder: '이어서 시킬 말', autocomplete: 'off', 'aria-label': '이어서 시킬 말',
         onInput: function (e) { contOf().text = e.target.value; paintCont(cur()); } });
-      c.head = h('p', { class: 'cont-h', text: '터미널이 닫혔어요' });  // 패널 제목과 주 버튼 글을 같게 두지 않는다(C-COPY-6)
+      c.head = h('p', { class: 'cont-h', text: '터미널을 확인하고 있어요' });  // 제목은 paintCont 가 상태마다 바꾼다(C-COPY-6)
       c.state = h('p', { class: 'note-muted', 'data-cont-state': '1', role: 'status' });
       c.resume = Button({ variant: 'primary', size: 'sm', legacy: 'pill dark', text: '콘솔에서 이어 가기', attrs: { 'data-cont-resume': '1' }, onClick: function () { continueSession('resume'); } });
       c.fork = Button({ variant: 'secondary', size: 'sm', legacy: 'pill line', text: '포크하기', attrs: { 'data-cont-fork': '1' }, onClick: function () { continueSession('fork'); } });
@@ -2312,10 +2312,13 @@
       if (!show) return;
       var c = contOf();
       if (!c.checked && !c.loading) { checkLive(); return; }
-      var msg = c.loading ? '이 세션의 터미널이 열려 있는지 확인하는 중이에요.'
-        : c.state === 'ended' ? '여기서 이어 가면 이 세션이 콘솔 세션이 돼요.'  // 닫힌 건 패널 제목이 말한다
-        : c.state === 'alive' ? '이 세션의 터미널이 아직 열려 있어요. 터미널 창을 닫은 뒤 “다시 확인” 을 눌러 주세요. 그대로 이어 가면 대화가 둘로 나뉘어요.'
-        : (c.why || '터미널이 열려 있는지 확인하지 못했어요.') + ' 터미널 창을 닫았는지 확인할 수 없으면 “포크” 를 써 주세요.';
+      // 패널 제목은 상태마다 바뀌고 버튼 글과 같지 않다(C-COPY-6). 설명 줄은 제목과 같은 말을 되풀이하지 않는다
+      var title = c.loading ? '터미널을 확인하고 있어요' : c.state === 'ended' ? '터미널이 닫혔어요' : c.state === 'alive' ? '터미널이 아직 열려 있어요' : '터미널 상태를 확인 못 했어요';
+      var msg = c.loading ? '끝나면 여기서 이어 갈 수 있는지 알려 줄게요.'
+        : c.state === 'ended' ? '여기서 이어 가면 이 세션이 콘솔 세션이 돼요.'
+        : c.state === 'alive' ? '터미널 창을 닫은 뒤 “다시 확인” 을 눌러 주세요. 그대로 이어 가면 대화가 둘로 나뉘어요.'
+        : (c.why ? c.why + ' ' : '') + '터미널 창을 닫았는지 알 수 없으면 “포크” 를 써 주세요.';
+      p.head.textContent = title; p.head.setAttribute('data-cont-title', c.loading ? 'loading' : c.state === 'ended' || c.state === 'alive' ? c.state : 'unknown');
       p.state.textContent = msg;
       p.state.className = c.state === 'ended' ? 'note-muted' : 'note-attn';
       var typed = !!c.text.trim();
