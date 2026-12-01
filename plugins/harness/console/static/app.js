@@ -4216,7 +4216,12 @@
       else if (step === 'failed') drawFailed(panel);
       else drawReview(panel);
       page.appendChild(panel);
-      if (step === 'write' || step === 'review') { page.appendChild(tools.el); tools.update(); }
+      if (step === 'write' || step === 'review') {
+        // Post: 이름 없이 늘어서던 도구 버튼에 「도구」 이름과 설명 한 줄을 단다(2026-12-01). Sauce 는 그대로
+        page.appendChild(isPostTheme() ? h('section', { class: 'po-ntools', 'aria-labelledby': 'new-tools-h' }, h('h2', { id: 'new-tools-h', text: '도구' }),
+          h('p', { class: 'po-ntools-hint', text: '누르면 그 스킬을 위 입력칸에 넣어 줘요.' }), tools.el) : tools.el);
+        tools.update();
+      }
       root.appendChild(page);
       renderHead(location.pathname);  // 헤더의 프로젝트 이름이 지금 고른 작업 폴더를 따라가게
       placeFocus(stepMoved, keepFocus, selStart, mark);
@@ -4255,7 +4260,7 @@
       // 시안 G-05: 작은 muted 한 줄 + 오른쪽 작업 시작 단추. 목록은 [바꾸기]·[고르기] 를 눌러야 펼친다(폴더 없이 작업 시작을 누를 때도 펼침).
       var bar = h('span', { class: 'folder-bar', title: draft.cwd || null },
         !draft.cwd && recent === null ? Loading({ legacy: 'k', inline: true, text: '작업 폴더를 불러오는 중이에요.' }) : h('span', { class: 'k', text: draft.cwd ? '작업 폴더는 이 프로젝트로 자동으로 정해져요.' : '작업 폴더를 골라 주세요.' }),
-        Button({ variant: 'secondary', size: 'sm', legacy: 'textbtn', attrs: { id: isPostTheme() ? 'folder-toggle' : null, 'data-folder-toggle': '', 'aria-expanded': String(picking) }, text: picking ? '닫기' : (draft.cwd ? '바꾸기' : '고르기'), onClick: function () { picking = !picking; draw(); } }));
+        Button({ variant: 'secondary', size: 'sm', legacy: isPostTheme() ? 'po-folderbtn' : 'textbtn', attrs: { id: isPostTheme() ? 'folder-toggle' : null, 'data-folder-toggle': '', 'aria-expanded': String(picking) }, text: picking ? '닫기' : (draft.cwd ? '바꾸기' : '고르기'), onClick: function () { picking = !picking; draw(); } }));
       if (!picking) return bar;
       var box = h('div', { class: 'folder-pick' });
       (recent || []).forEach(function (f) {
@@ -4412,7 +4417,20 @@
       if (!post) { parts.forEach(function (p) { panel.appendChild(p[1]); }); return; }
       function slot(n) { return parts.filter(function (p) { return p[0] === n; }).map(function (p) { return p[1]; }); }
       // Post(시안 new): 큰 입력 판(입력 · 참고 파일 점선 칸 · 빨간 작업 시작) → 종류 카드 격자 + 오른쪽 순서 판(작업 폴더 · 고급 설정)
-      panel.appendChild(h('div', { class: 'light po-launch' }, slot('brief'), slot('refchips'), slot('attachchips'), slot('terr'), h('div', { class: 'po-compbar' }, slot('ref'), slot('attachpick'), h('span', { class: 'sp' }), startBtn), slot('attachhint'), slot('attachmsg')));
+      /* 입력 판 아래(2026-12-01 사용자 지적, C-SESS-6 · 7 적용): 힌트 한 줄 → 버튼 줄. 버튼은 같은 크기(md 40)로 오른쪽 끝에 모으고
+         주 버튼(작업 시작하기)이 맨 오른쪽이다. 버튼을 설명하는 힌트는 버튼 줄 위, 입력 판 글 시작선에서 시작한다 */
+      var refBtn = Button({ variant: 'secondary', icon: 'folder', legacy: 'po-refbtn', text: '작업 폴더에서 고르기',
+        attrs: { 'data-ref-pick': '1', title: '작업 폴더의 파일 목록을 열어 회의록 · 고객 메일 · 기존 양식 같은 참고 파일을 골라요.' }, onClick: function () { briefAssist.toggleFiles(); } });
+      refBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });  // 입력칸의 초점을 뺏지 않는다(초점이 빠지면 목록이 닫혀 누른 뒤 @ 만 남는다)
+      var attachBtn = Button({ variant: 'secondary', icon: 'clip', legacy: 'po-attachbtn', text: '첨부하기',
+        attrs: { 'aria-label': '이미지나 PDF 붙이기', title: '내 컴퓨터의 그림 · PDF 붙이기 (붙여 넣기 · 끌어 놓기도 돼요)' }, onClick: function () { if (fileIn) fileIn.click(); } });
+      var fileIn = newComp.pick.querySelector('input[type="file"]');  // 첨부 부품의 숨은 파일 칸(고른 파일은 그 부품이 받아 칩으로 그린다)
+      var goBtn = Button({ variant: 'primary', icon: 'send', legacy: 'po-startbtn', text: '작업 시작하기', onClick: begin });
+      panel.appendChild(h('div', { class: 'light po-launch' }, slot('brief'), slot('refchips'), slot('attachchips'), slot('terr'),
+        h('div', { class: 'po-compfoot' },
+          h('p', { class: 'po-comphint', 'data-attach-hint': '1', text: '회의록 · 고객 메일 · 기존 양식은 작업 폴더에서 고르고, 내 컴퓨터의 그림(png · jpg · gif · webp)과 PDF 는 첨부해요. 붙여 넣기 · 끌어 놓기도 돼요.' }),
+          slot('attachmsg'),
+          ButtonGroup({ legacy: 'po-compacts', children: [refBtn, attachBtn, goBtn] }), fileIn)));
       panel.appendChild(h('div', { class: 'po-ngrid' },
         h('div', { class: 'po-nleft' }, slot('devask'), slot('kinds'), slot('more')),
         h('aside', { class: 'light po-flow' }, h('h2', { class: 'po-fh', text: '진행 순서' }), slot('preview'),

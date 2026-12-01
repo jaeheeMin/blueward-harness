@@ -301,6 +301,19 @@
       if (li) choose(Number(li.id.replace(id + '-opt-', '')));
     });
     if (st.open) { paint(); list.hidden = false; btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-activedescendant', optId(st.at)); }  // 다시 그려도 열어 둔 목록은 그대로
+    /* 숨은 native select 는 값의 원천일 뿐이다. 칸 이름(label for=선택 id)을 누르거나 초점이 닿으면 브라우저가 OS 기본 목록을 띄우므로,
+       누름은 막고 초점은 직접 그린 칸 버튼으로 넘긴다(모든 고르기 칸 공통, 2026-12-01 사용자 지적). */
+    function toBtn(e) {
+      if (e && e.preventDefault && e.type !== 'focus') e.preventDefault();
+      if (btn.disabled || !btn.focus) return;
+      if (e && e.type === 'focus') setTimeout(function () { if (document.activeElement === sel) btn.focus(); }, 0);  // focus 처리 안에서 바로 옮기면 브라우저가 무시한다
+      else btn.focus();
+    }
+    sel.setAttribute('inert', '');  // 초점 · 누름을 아예 못 받게(값 읽기 · 쓰기는 그대로). 아래 처리는 inert 를 모르는 브라우저용
+    sel.addEventListener('mousedown', toBtn);
+    sel.addEventListener('click', toBtn);
+    sel.addEventListener('keydown', toBtn);
+    sel.addEventListener('focus', toBtn);
     sel._combo = { sync: sync, close: close, disabled: function (d) { btn.disabled = !!d; sel.disabled = !!d; if (d) close(); } };
     return root;
   }

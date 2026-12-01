@@ -1708,7 +1708,6 @@
 :root[data-theme="post"] #app summary {
   border: 0; background: transparent; box-shadow: none; transform: none;
 }
-:root[data-theme="post"] #app .nb-say:hover,
 :root[data-theme="post"] #app .skiplink:hover,
 :root[data-theme="post"] #app .textbtn:hover,
 :root[data-theme="post"] #app .disclose:hover,
@@ -2295,3 +2294,19 @@
 :root[data-theme="post"] .dn b, :root[data-theme="post"] .dn .dl > b { font-size: var(--t-subheading-size); line-height: var(--t-subheading-lh); font-weight: var(--t-subheading-weight); }
 :root[data-theme="post"] .swrow b { line-height: var(--t-body-lh); }
 :root[data-theme="post"] .po-st-idle:not(.po-sum .po-st-idle):not(.po-pl-req > .po-st-idle) { visibility: hidden; }  /* 목록 줄의 쉬는 중은 기호가 없다: 글 정렬을 위해 자리만 둔 빈 칸이라 배지로 그리지 않는다(R-BADGE-1). 범례(.po-sum)·파이프라인 요청 줄은 안쪽 빈 점을 그린다 */
+
+/* 새 작업 입력 판 아래(2026-12-01 사용자 지적, C-SESS-6 · 7 적용): 구분선 1px → 힌트 한 줄 → 오른쪽 끝 버튼 줄(md 40, 주 버튼 맨 오른쪽) */
+:root[data-theme="post"] .po-launch .po-compfoot { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-2); padding-top: var(--s-3); border-top: 1px solid var(--c-line); }
+:root[data-theme="post"] .po-launch .po-comphint { margin: 0; font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); color: var(--sec); line-height: var(--t-caption-lh); }
+:root[data-theme="post"] .po-launch .po-compacts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); margin: 0; }
+/* 진행 순서 카드의 작업 폴더 줄: 아이콘 · 글 · [바꾸기] 를 한 줄에(글이 길면 글만 줄바꿈). 「바꾸기」 는 글자 링크가 아니라 보조 버튼 sm(2026-12-01) */
+:root[data-theme="post"] .po-folder .folder-bar { flex-wrap: nowrap; }
+:root[data-theme="post"] .po-folder .folder-bar > .k { flex: 1 1 0; min-width: 0; }
+:root[data-theme="post"] .po-folder .folder-bar > .po-folderbtn { flex: none; margin-left: 0; }
+/* 종류 카드 격자: 줄마다 높이가 달라 보이지 않게 모든 줄을 같은 높이로(가장 큰 카드 기준) */
+:root[data-theme="post"] .po-nleft .kinds { grid-auto-rows: 1fr; }
+/* 새 작업 화면 맨 아래 도구 줄: 이름 없이 늘어선 버튼에 「도구」 이름과 한 줄 설명을 단다(기술 탭 「도구」 묶음과 같은 이름 14/600) */
+:root[data-theme="post"] .po-ntools { display: flex; flex-direction: column; gap: var(--s-2); margin-top: var(--s-6); }
+:root[data-theme="post"] .po-ntools > h2 { margin: 0; font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); color: var(--text); }
+:root[data-theme="post"] .po-ntools > .po-ntools-hint { margin: 0; font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); color: var(--sec); line-height: var(--t-caption-lh); }
+:root[data-theme="post"] .po-ntools > .toolsrow { margin-top: var(--s-1); }
