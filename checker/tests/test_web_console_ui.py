@@ -4572,6 +4572,7 @@ out.clerkQ = fig(PSS.clerk('question', 's-1', 0, 'srs'));
 out.clerkP = fig(PSS.clerk('permission', 's-1', 2, 'dev'));
 out.here = show(PSS.here('s-1', 'unk', 0, 'srs').children[0]);
 out.calls = calls.slice();
+out.keys = [PS.avatar('s-1', 'done', { size: 'sm', name: 'x' }), PS.avatar('s-1', 'turn')].map((b) => b.children[0].attrs['data-portrait']);  // 그림마다 누구·상태·자르기·움직임 열쇠(app.js patchNode 가 본다)
 // 1-1. 화면이 떠 있는 동안 효과 강도가 바뀌면 움직이던 그림만 그 자리에서 멈춘 그림으로 갈아 끼운다(목록 줄은 처음부터 멈춘 그림이라 그대로)
 calls.length = 0;
 const boxA = PS.avatar('s-9', 'turn'), boxB = PS.avatar('s-9', 'turn', { size: 'sm' });
@@ -4685,6 +4686,11 @@ def test_cozy_portraits_are_the_scene_person():
     assert out["swapMode"] is True and out["swap"] == [True, True, [True, False, False]] and out["swapBack"] == [True, [True, False, False, True], 1]
     assert out["swapReduced"] == [True, [False], 1]  # 움직임 줄이기 변경도 듣는다(한 번만 건다). 문서에서 빠진 옛 그림은 다시 그리지 않는다
     assert out["empty"] == {"cls": "po-av po-av-letter sm", "kid": [], "text": "구", "hidden": "true"}
+    # 2026-12-02 세션 목록 얼굴이 사라짐: 목록을 다시 그릴 때 patchNode 가 움직이는 그림 안을 다른 그림 모양으로 덮어 머리에 팔 동작이 들어갔다.
+    # 그림에 열쇠를 달고, patchNode 는 열쇠가 같으면 그대로 두고 다르면 통째로 바꾼다(안을 고치지 않는다)
+    assert out["keys"] == ["s-1|done|bust|0", "s-1|turn|bust|1"]
+    app = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert "var pk = old.getAttribute('data-portrait');" in app and "if (pk !== nu.getAttribute('data-portrait')) parent.replaceChild(nu, old); return;" in app
     # 번들이 죽거나 없으면 옛 그림: 작은 칸은 제목 첫 글자, 큰 칸·요청 화면은 라인아트 직원
     who = out["who"]
     assert out["broken"] == {"cls": "po-av po-av-letter sm", "kid": [], "text": "구", "hidden": "true"} and out["warned"] == 1

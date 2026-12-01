@@ -301,6 +301,7 @@
       var svg = O.portrait(id, { state: state, crop: crop, animate: move });
       if (!svg) return null;
       if (svg.setAttribute) svg.setAttribute('preserveAspectRatio', 'xMidYMax slice');  // 칸 비율이 그림(0.85 : 1)과 조금 달라도 빈 띠 없이 채우고 아래를 맞춘다
+      if (svg.setAttribute) svg.setAttribute('data-portrait', [id, state, crop, move ? 1 : 0].join('|'));  // 이 그림이 누구인지. 목록을 다시 그릴 때(app.js patchNode) 안을 고치지 않고 통째로 두거나 바꾼다 — 움직이는 그림은 자기 팔·머리 요소를 쥐고 있어 안을 고치면 머리에 팔 동작이 들어가 얼굴이 사라진다
       if (movable && drawn) { drawn.set(svg, { id: id, state: state, crop: crop, move: move }); watchMotion(); }
       return svg;
     } catch (e) { console.warn('세션 프로필 그림을 그리지 못해 옛 그림으로 대신함', e); return null; }

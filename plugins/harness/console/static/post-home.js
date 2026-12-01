@@ -461,7 +461,7 @@
       function closeBtn() {
         return UI.IconButton({ icon: 'close', label: '닫기', size: 32, legacy: 'po-memo-x', attrs: { 'aria-label': '메모 닫기', title: '닫기 (Esc)' }, onClick: function () { closeMemo(); } });
       }
-      function sceneSession(id) { return HK.sessionList().filter(function (x) { return x.id === id && x.status !== 'ended'; })[0] || null; }  // 장면에 선 세션(끝난 세션은 장면에 없다). 장면은 이벤트 즉시 바뀌니 다시 그리기를 기다리지 않고 지금 목록에서 찾는다
+      function sceneSession(id) { return HK.sessionList().filter(function (x) { return x.id === id; })[0] || null; }  // 장면에 선 세션(끝난 세션도 쉬는 사람으로 선다. 지운 세션만 없다). 장면은 이벤트 즉시 바뀌니 다시 그리기를 기다리지 않고 지금 목록에서 찾는다
       function personMemo(s) {
         var st = PS.stateOf(s, L), name = s.title || HK.folderName(s) || '이름 없는 세션', w = kit.waited(s.updatedAt);
         memo.className = 'po-memo po-memo-' + st; memo.removeAttribute('data-color-role');
@@ -588,7 +588,7 @@
         stageFrame.classList.toggle('is-office', officeOn);
         approvals.className = 'approvals'; approvals.dataset.compact = '1';  // 검토 요청 칸 안에서는 줄로 그린다(Sauce 홈과 같다)
         clear(prSlot); prSlot.appendChild(h('div', { class: 'light po-panel po-mini' }, HK.homePrBox(list, approvals)));
-        sceneSub.textContent = kit.sceneList().length + '개';  // 장면·차분 목록에 서는 세션 수(끝난 세션은 장면에 없다). 세션 수를 말하는 곳은 여기 하나다
+        sceneSub.textContent = kit.sceneList().length + '개';  // 장면·차분 목록에 서는 세션 수(끝난 세션도 센다. 지운 세션만 빠진다). 세션 수를 말하는 곳은 여기 하나다
         paintCalm();
         paintSum();
         paintTeams();

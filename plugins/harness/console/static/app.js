@@ -31,6 +31,10 @@
   function patchNode(parent, old, nu) {
     if (old.nodeType !== nu.nodeType || old.nodeName !== nu.nodeName || old.namespaceURI !== nu.namespaceURI) { parent.replaceChild(nu, old); return; }
     if (old.nodeType !== 1) { old.nodeValue = nu.nodeValue; return; }
+    /* 사람 그림(theme-post.js portraitOf 의 data-portrait)은 안을 고치지 않는다. 움직이는 그림은 자기 팔·머리 요소를 쥐고 프레임마다 고치므로,
+       옛 그림 안을 다른 사람·다른 순간의 모양으로 덮으면 머리 자리에 팔 동작이 들어가 얼굴이 사라진다. 같은 사람·상태면 그대로 두고, 다르면 통째로 바꾼다. */
+    var pk = old.getAttribute('data-portrait');
+    if (pk || nu.getAttribute('data-portrait')) { if (pk !== nu.getAttribute('data-portrait')) parent.replaceChild(nu, old); return; }
     var i, a;
     for (i = old.attributes.length - 1; i >= 0; i--) { a = old.attributes[i]; if (!nu.hasAttribute(a.name)) old.removeAttribute(a.name); }
     for (i = 0; i < nu.attributes.length; i++) { a = nu.attributes[i]; if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value); }
@@ -2006,11 +2010,10 @@
       whatsNote ? h('p', { class: 'wn-note', text: whatsNote }) : null,
       ButtonGroup({ legacy: 'wn-acts', children: acts })));
   }
-  /* Post 테마 장면(theme-post.js)에 올릴 세션 줄. 상태·단계는 post-logic.js 의 stateOf·stationOf(가이드 6.1·6.2) — 아바타와 같은 규칙이다. 끝난(ended) 세션은 그리지 않는다. */
+  /* Post 테마 장면(theme-post.js)에 올릴 세션 줄. 상태·단계는 post-logic.js 의 stateOf·stationOf(가이드 6.1·6.2) — 아바타와 같은 규칙이다. 끝난(ended) 세션도 그린다(상태 done — 쉬는 자리·「끝낸 일」). 장면에서 빠지는 건 지운 세션뿐이다. */
   function sceneList() {
     var L = window.BHLogic, PL = window.BHPostLogic, out = [];
     sortedSessions().forEach(function (s) {
-      if (s.status === 'ended') return;
       var title = sessionTitle(s);
       out.push({ id: s.id, title: title, state: PL.stateOf(s, L), tone: turnTone(s), station: PL.stationOf(s, L), tag: title.length > 7 ? title.slice(0, 6) + '…' : title, flow: PL.teamFlowOf(s), t: s.updatedAt });
     });
