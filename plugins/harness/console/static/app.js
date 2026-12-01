@@ -2146,8 +2146,10 @@
       talk.insertBefore(regions.notices, talk.firstChild);
       talk.insertBefore(regions.memtop, talk.firstChild);
       talk.insertBefore(header, talk.firstChild);
-      talk.insertBefore(regions.folder, regions.after);  // 폴더 알림 · 서브에이전트는 대화 바로 아래
-      talk.insertBefore(regions.subs, regions.after);
+      // 대화 아래 묶음(12-01 가독성 C-SESS-5): 다음 할 일 남색 카드 · 경고 띠 · (서브에이전트) · 입력칸 · 이어 가기 패널을 한 칸에 세로로 둔다.
+      // 대화 기록과 이 묶음 사이 구분선 하나만 남기고, 상자들의 좌우 끝선은 판 안쪽 여백 선에 맞춘다
+      regions.below = h('div', { class: 'po-below', 'data-r': 'below' }, parts.flow.el, regions.folder, regions.subs, regions.after, regions.follow);
+      talk.appendChild(regions.below);
       var sec = function (title, nodes) { return [h('h2', { class: 'po-ih', text: title })].concat(nodes); };
       var bodies = [
         sec('만든 산출물', [regions.side, regions.noDocs]),  // 바뀐 파일 목록(regions.files)은 기술 탭에 둔다(같은 파일이 두 번 나오지 않게, #1037)
@@ -2276,15 +2278,16 @@
       var c = {};
       c.text = h('input', { class: 'cont-in', 'data-cont-text': '1', placeholder: '이어서 시킬 말', autocomplete: 'off', 'aria-label': '이어서 시킬 말',
         onInput: function (e) { contOf().text = e.target.value; paintCont(cur()); } });
-      c.head = h('p', { class: 'cont-h', text: '콘솔에서 이어 가기' });
+      c.head = h('p', { class: 'cont-h', text: '터미널을 확인하고 있어요' });  // 제목은 paintCont 가 상태마다 바꾼다(C-COPY-6)
       c.state = h('p', { class: 'note-muted', 'data-cont-state': '1', role: 'status' });
-      c.resume = Button({ variant: 'primary', legacy: 'pill dark', text: '콘솔에서 이어 가기', attrs: { 'data-cont-resume': '1' }, onClick: function () { continueSession('resume'); } });
-      c.fork = Button({ variant: 'secondary', legacy: 'pill line', text: '포크하기', attrs: { 'data-cont-fork': '1' }, onClick: function () { continueSession('fork'); } });
-      c.recheck = Button({ variant: 'secondary', legacy: 'pill line', text: '다시 확인하기', attrs: { 'data-cont-recheck': '1' }, onClick: function () { checkLive(); } });
+      c.resume = Button({ variant: 'primary', size: 'sm', legacy: 'pill dark', text: '콘솔에서 이어 가기', attrs: { 'data-cont-resume': '1' }, onClick: function () { continueSession('resume'); } });
+      c.fork = Button({ variant: 'secondary', size: 'sm', legacy: 'pill line', text: '포크하기', attrs: { 'data-cont-fork': '1' }, onClick: function () { continueSession('fork'); } });
+      c.recheck = Button({ variant: 'secondary', size: 'sm', legacy: 'pill line', text: '다시 확인하기', attrs: { 'data-cont-recheck': '1' }, onClick: function () { checkLive(); } });
       c.hint = h('p', { class: 'note-muted', 'data-cont-hint': '1', text: '포크: 이 대화를 이어받은 새 세션을 만들어요. 원래 터미널 세션은 그대로 남고, 서로의 새 말은 보이지 않아요.' });
       c.error = h('p', { class: 'note-attn', 'data-cont-error': '1', role: 'alert' });
       regions.contParts = c;
-      regions.cont = h('div', { class: 'contbox', 'data-r': 'cont', hidden: true }, c.head, c.state, c.text, ButtonGroup({ legacy: 'acts', children: [c.recheck, c.fork, c.resume] }), c.hint, c.error);
+      // 버튼을 풀이하는 힌트(포크)는 버튼 줄 위에 둔다(C-SESS-7)
+      regions.cont = h('div', { class: 'contbox', 'data-r': 'cont', hidden: true }, c.head, c.state, c.text, c.hint, ButtonGroup({ legacy: 'acts', children: [c.recheck, c.fork, c.resume] }), c.error);
       return regions.cont;
     }
     function checkLive() {
@@ -2316,10 +2319,13 @@
       if (!show) return;
       var c = contOf();
       if (!c.checked && !c.loading) { checkLive(); return; }
-      var msg = c.loading ? '이 세션의 터미널이 열려 있는지 확인하는 중이에요.'
-        : c.state === 'ended' ? '터미널이 닫힌 걸 확인했어요. 여기서 이어 가면 이 세션이 콘솔 세션이 돼요.'
-        : c.state === 'alive' ? '이 세션의 터미널이 아직 열려 있어요. 터미널 창을 닫은 뒤 “다시 확인” 을 눌러 주세요. 그대로 이어 가면 대화가 둘로 나뉘어요.'
-        : (c.why || '터미널이 열려 있는지 확인하지 못했어요.') + ' 터미널 창을 닫았는지 확인할 수 없으면 “포크” 를 써 주세요.';
+      // 패널 제목은 상태마다 바뀌고 버튼 글과 같지 않다(C-COPY-6). 설명 줄은 제목과 같은 말을 되풀이하지 않는다
+      var title = c.loading ? '터미널을 확인하고 있어요' : c.state === 'ended' ? '터미널이 닫혔어요' : c.state === 'alive' ? '터미널이 아직 열려 있어요' : '터미널 상태를 확인 못 했어요';
+      var msg = c.loading ? '끝나면 여기서 이어 갈 수 있는지 알려 줄게요.'
+        : c.state === 'ended' ? '여기서 이어 가면 이 세션이 콘솔 세션이 돼요.'
+        : c.state === 'alive' ? '터미널 창을 닫은 뒤 “다시 확인” 을 눌러 주세요. 그대로 이어 가면 대화가 둘로 나뉘어요.'
+        : (c.why ? c.why + ' ' : '') + '터미널 창을 닫았는지 알 수 없으면 “포크” 를 써 주세요.';
+      p.head.textContent = title; p.head.setAttribute('data-cont-title', c.loading ? 'loading' : c.state === 'ended' || c.state === 'alive' ? c.state : 'unknown');
       p.state.textContent = msg;
       p.state.className = c.state === 'ended' ? 'note-muted' : 'note-attn';
       var typed = !!c.text.trim();
@@ -2684,15 +2690,30 @@
         return h('div', { class: 'me', 'data-chat': 'me' }, text && text !== window.BHAttach.PLACEHOLDER ? h('div', { text: text }) : null, chips);  // 첨부는 이름·형식·크기만 기록에 있다
       });
     }
-    // 콘솔이 알리는 한 줄(예: 기억을 요약했어요 · 35,779 → 8,449 토큰). 실패·확인 못 함은 tone 으로 구분한다.
-    function chatNote(c) { return h('div', { class: 'reqnote chat-note', 'data-chat': 'note', 'data-note-tone': c.tone || '', text: String(c.text || '') }); }
-    function chatAi(c) {
-      return chatCached('ai|' + String(c.t) + '|' + (chatOpen[String(c.t)] ? 1 : 0) + '|' + String(c.text), function () { return chatAiBuild(c); });
+    // 콘솔 · 하네스 훅이 넣은 글(예: 기억을 요약했어요 · 35,779 → 8,449 토큰, 마무리 안내). 실패·확인 못 함은 tone 으로 구분한다.
+    // AI 답과 섞이지 않게 정보 아이콘 + 「하네스 안내」 이름을 단 칸으로 그린다(12-01 가독성 C-CHAT-4)
+    var SVGNS_NOTE = 'http://www.w3.org/2000/svg';
+    function noteIcon() {
+      function put(n, at) { Object.keys(at).forEach(function (k) { n.setAttribute(k, at[k]); }); return n; }
+      var svg = put(document.createElementNS(SVGNS_NOTE, 'svg'), { viewBox: '0 0 16 16', width: '16', height: '16', 'aria-hidden': 'true', class: 'hn-ic' });
+      [['circle', { cx: '8', cy: '8', r: '8', class: 'hn-ic-bg' }], ['rect', { x: '7.1', y: '7', width: '1.8', height: '5', rx: '.9', class: 'hn-ic-fg' }], ['circle', { cx: '8', cy: '4.6', r: '1.1', class: 'hn-ic-fg' }]].forEach(function (p) {
+        svg.appendChild(put(document.createElementNS(SVGNS_NOTE, p[0]), p[1]));
+      });
+      return svg;
     }
-    function chatAiBuild(c) {
+    function chatNote(c) {
+      return h('div', { class: 'reqnote chat-note', 'data-chat': 'note', 'data-note-tone': c.tone || '' },
+        h('div', { class: 'hn-name' }, noteIcon(), h('span', { text: '하네스 안내' })),
+        h('div', { class: 'hn-body', text: String(c.text || '') }));
+    }
+    // same: 같은 분 안에 바로 앞 AI 칸에 이어진 칸이면 「AI · 시각」 라벨을 다시 달지 않는다(C-CHAT-2)
+    function chatAi(c, same) {
+      return chatCached('ai|' + String(c.t) + '|' + (chatOpen[String(c.t)] ? 1 : 0) + '|' + (same ? 1 : 0) + '|' + String(c.text), function () { return chatAiBuild(c, same); });
+    }
+    function chatAiBuild(c, same) {
       var text = MS(c.text || ''), key = String(c.t), open = !!chatOpen[key];
       var long = text.split('\n').length > 28 || text.length > 2200;
-      var box = h('div', { class: 'ai', 'data-chat': 'ai' }, h('span', { class: 'eb', text: 'AI' + (c.t ? ' · ' + clock(c.t) : '') }));
+      var box = h('div', { class: 'ai' + (same ? ' ai-cont' : ''), 'data-chat': 'ai' }, same ? null : h('span', { class: 'eb', text: 'AI' + (c.t ? ' · ' + clock(c.t) : '') }));
       var body = h('div', { class: 'report-body' + (long && !open ? ' clip' : ''), tabindex: long ? '0' : null });
       body.appendChild(window.BHMarkdown.render(text));
       box.appendChild(body);
@@ -2818,8 +2839,11 @@
         out.push(Button({ variant: 'secondary', size: 'sm', legacy: 'disclose', icon: 'chev', attrs: { 'data-chat-fold': '1', 'aria-expanded': String(chatAll) },
           text: chatAll ? '앞 대화 접기' : '앞 대화 ' + hidden + '개 펼치기', onClick: function () { chatAll = !chatAll; paintMsgs(cur()); } }));
       }
+      var prevAi = null;  // 바로 앞 AI 칸(하네스 안내는 건너뛴다 — 시안: 안내 뒤에 이어진 AI 칸도 라벨 없음)
       items.slice(hidden).forEach(function (c) {
-        var el = c.role === 'me' ? chatMe(c) : c.role === 'ai' ? chatAi(c) : c.role === 'req' ? chatReq(c, s, drawn) : c.role === 'block' ? chatBlock(c, s) : c.role === 'note' ? chatNote(c) : null;
+        var same = c.role === 'ai' && !!prevAi && !!c.t && !!prevAi.t && clock(prevAi.t) === clock(c.t);
+        if (c.role !== 'note') prevAi = c.role === 'ai' ? c : null;
+        var el = c.role === 'me' ? chatMe(c) : c.role === 'ai' ? chatAi(c, same) : c.role === 'req' ? chatReq(c, s, drawn) : c.role === 'block' ? chatBlock(c, s) : c.role === 'note' ? chatNote(c) : null;
         if (el) out.push(el);
         var back = c.role === 'me' ? chatRewind(c, s) : null;
         if (back) out.push(back);

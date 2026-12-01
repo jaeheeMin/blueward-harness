@@ -205,6 +205,15 @@ LEDGER = """# 진행 원장
 """
 
 
+D2_ANSWER = """지금 다시 확인해 보니 설정은 제대로 들어가 있어요. 다만 새로 생긴 작업장 `post-A`, `post-B` 에는 설정이 빠져 있어서 방금 넣었어요.
+
+- **플러그인 끄기:** 작업장 11곳 모두 들어가 있어요. 원래 8곳에 `post-A`, `post-B` 를 더했어요.
+- **git 훅:** `.git/hooks-dev` 를 가리키고 있고, 거기엔 pre-push 만 있어요.
+
+되돌리기 체크리스트 1~6번은 나중에 되돌릴 때 하는 순서라 지금은 안 하는 게 맞아요."""
+D2_DELIVER = "커밋되지 않은 변경이 docs/1-purchase-order-spec 브랜치에 남아 있습니다. /harness:deliver 를 실행해 커밋과 동기화와 푸시와 PR 까지 마치십시오."
+
+
 def _write_xlsx(path: Path, sheet: str, header: list[str], rows: list[list[str]]) -> None:
     """표 하나짜리 최소 xlsx. 데모가 openpyxl 없이도 돌게 표준 라이브러리로 쓴다(콘솔 미리보기가 읽는 최소 구조)."""
 
@@ -312,6 +321,9 @@ def build() -> None:
     (STATE / "transcript-d5.jsonl").unlink(missing_ok=True)
 
     # 확인 못 함(?)과 막힘(✕) 카드. 일하는 중인 세션은 막힘으로 세지 않으므로(stop 뒤 쉬는 세션만), 먼저 턴을 끝낸다.
+    # d2 대화(12-01 가독성 C-CHAT-1~4): 목록 · 인라인 코드가 든 AI 답, 하네스 안내(마무리 훅), 같은 분에 이어진 AI 칸
+    api.stop("d2", str(spec_wt), D2_ANSWER)
+    api.hook("blocked", {"session_id": "d2", "cwd": str(spec_wt), "hook": "stop-deliver", "reason": D2_DELIVER})
     api.stop("d2", str(spec_wt), "구매오더 매뉴얼을 정리하던 중이에요.")
     api.stop("d3", str(spec_wt), "CTS 관리대장을 만들던 중이에요.")
     api.hook("blocked", {"session_id": "d2", "cwd": str(spec_wt), "hook": "pre_write_guard", "tool_name": "Write",

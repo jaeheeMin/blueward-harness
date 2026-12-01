@@ -318,8 +318,8 @@ def test_S2_board_clump_gap_is_16(demo):
       function pad(sel){var e=document.querySelector(sel);var s=e?getComputedStyle(e):null;return s?s.paddingTop+' '+s.paddingBottom:null;}
       return {streamGap:getComputedStyle(stream).gap, msgsGap:getComputedStyle(msgs).gap, gaps:gaps,
         streamPad:getComputedStyle(stream).padding, msgsPad:getComputedStyle(msgs).padding,
-        actsPad:pad('.po-stream > .acts'), followPad:pad('.po-stream > .followbox'),
-        folderPad:pad('.po-stream > [data-r=folder]'), noticesPad:pad('.po-stream > [data-r=notices]'), n:clumps.length};
+        actsPad:pad('.po-stream > .acts'), belowPad:pad('.po-stream > .po-below'),
+        folderPad:pad('.po-stream .po-below > [data-r=folder]'), noticesPad:pad('.po-stream > [data-r=notices]'), n:clumps.length};
     """)
     assert out["streamGap"] == "16px" and out["msgsGap"] == "16px"
     assert out["streamPad"].startswith("20px 24px")  # 판 안쪽 여백 20px 24px 그대로
@@ -327,9 +327,9 @@ def test_S2_board_clump_gap_is_16(demo):
     assert out["n"] >= 4
     for g in out["gaps"]:
         assert abs(g - 16) <= 1, out["gaps"]
-    for k in ("actsPad", "folderPad", "noticesPad"):
+    for k in ("folderPad", "noticesPad"):
         assert out[k] and out[k].split()[0] == "0px", (k, out[k])  # 영역별 위·아래 padding 을 걷었다
-    assert out["followPad"] == "16px 16px", out["followPad"]  # 입력칸 칸은 구분선 위아래 16
+    assert out["belowPad"] == "16px 20px", out["belowPad"]  # 대화 아래 묶음(12-01 C-SESS-5): 구분선 아래 16, 판 아래 여백 20
 
 
 # ---------------------------------------------------------------- S3
@@ -398,7 +398,7 @@ def test_S5_tools_are_two_equal_columns(demo):
 def _stream_divider(br):
     return _js(br, _rect(None) + """
       var st=document.querySelector('.po-stream'); if(!st)return {none:true};
-      var sh=st.querySelector('.po-sh'), fb=st.querySelector('.followbox'), comp=fb&&fb.querySelector('.comp');
+      var sh=st.querySelector('.po-sh'), fb=st.querySelector(':scope > .po-below'), comp=fb&&[].filter.call(fb.children,function(c){return getComputedStyle(c).display!=='none'&&c.getBoundingClientRect().height>0;})[0];  // 12-01 C-SESS-5: 구분선은 대화 아래 묶음 위
       var nx=sh&&sh.nextElementSibling; while(nx&&getComputedStyle(nx).display==='none')nx=nx.nextElementSibling;
       return {st:r(st), sh:sh?r(sh):null, fb:fb?r(fb):null, comp:comp?r(comp):null,
         gapAfter:sh&&nx?Math.round(nx.getBoundingClientRect().top-sh.getBoundingClientRect().bottom):null,
@@ -413,9 +413,9 @@ def test_S6_board_dividers_span_card_width(demo):
         out = _stream_divider(br)
         assert not out.get("none"), path
         assert abs(out["sh"]["l"] - out["st"]["l"]) <= 1 and abs(out["st"]["r"] - out["sh"]["r"]) <= 1, (path, out)  # 머리 구분선이 카드 폭 끝까지
-        assert abs(out["fb"]["l"] - out["st"]["l"]) <= 1 and abs(out["st"]["r"] - out["fb"]["r"]) <= 1, (path, out)  # 입력칸 구분선도 끝까지
+        assert abs(out["fb"]["l"] - out["st"]["l"]) <= 1 and abs(out["st"]["r"] - out["fb"]["r"]) <= 1, (path, out)  # 묶음 위 구분선도 끝까지
         assert abs(out["gapAfter"] - 20) <= 1, (path, out)  # 머리 선 아래 첫 덩어리까지 20
-        assert abs(out["compBelow"] - 16) <= 1, (path, out)  # 입력칸은 구분선 아래 16(테두리 1 포함 17)
+        assert abs(out["compBelow"] - 16) <= 1, (path, out)  # 묶음 첫 상자는 구분선 아래 16(구분선 1px 포함 17)
     _open(demo, "/s/d4", width=760, side="0")
     narrow = _stream_divider(br)
     assert abs(narrow["sh"]["l"] - narrow["st"]["l"]) <= 1 and abs(narrow["st"]["r"] - narrow["sh"]["r"]) <= 1, narrow
