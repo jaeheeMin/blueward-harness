@@ -164,15 +164,14 @@
     var tag = {};
     if (!project || !project.key || !folders) return { list: list.slice(), tag: tag };
     var out = list.filter(function (s) {
-      var f = s && s.cwd ? folders[s.cwd] : { state: 'unknown' };
+      var f = s && s.cwd ? folders[s.cwd] : { state: 'unknown' };  // 폴더가 없는 세션은 어느 저장소 것도 아니다
       if (!f) return true;
       if (f.state === 'yes') {
         if (f.key !== project.key) return false;
         if (f.top && project.top && f.top !== project.top) tag[s.id] = { kind: 'folder', text: f.folder || f.top };
         return true;
       }
-      tag[s.id] = { kind: f.state === 'no' ? 'nogit' : 'unknown', text: PROJECT_TAG[f.state] || PROJECT_TAG.unknown };
-      return true;
+      return false;  // git 아님·판정 못 함·폴더 없음은 고른 저장소 것이 아니다(2026-12-01 사용자 결정: 고른 저장소 것만 보인다). 아직 판정 전(folders 에 없음)만 위에서 남긴다
     });
     return { list: out, tag: tag };
   }

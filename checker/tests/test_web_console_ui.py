@@ -4179,14 +4179,13 @@ process.stdout.write(JSON.stringify({ ids: v.list.map(s => s.id), tag: v.tag, al
 
 @pytest.mark.skipif(NODE is None, reason="node 가 없다")
 def test_post_project_view_filters_by_repo_and_tags_other_folders():
-    """#1070: 같은 저장소(worktree 포함)만 보이고 다른 폴더엔 폴더 이름, 다른 저장소는 뺀다. git 아님·판정 못 함은 감추지 않고 표를 붙이고,
-    아직 판정을 못 받은 폴더는 그대로 보인다. 프로젝트가 없거나 판정 전이면 거르지 않는다."""
+    """#1070: 같은 저장소(worktree 포함)만 보이고 다른 폴더엔 폴더 이름, 다른 저장소는 뺀다. 2026-12-01 사용자 결정: git 아님·판정 못 함·폴더 없는
+    세션도 뺀다(고른 저장소 것만). 아직 판정을 못 받은 폴더만 그대로 보인다. 프로젝트가 없거나 판정 전이면 거르지 않는다."""
     r = subprocess.run([NODE, "-e", _POST_PROJECT_NODE, str(STATIC)], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout)
-    assert out["ids"] == ["s0", "s1", "s2", "s4", "s5", "s6", "s7"]  # s3(다른 저장소)만 빠진다
-    assert out["tag"] == {"s2": {"kind": "folder", "text": "a-wt"}, "s4": {"kind": "nogit", "text": "git 저장소 아님"},
-                          "s5": {"kind": "unknown", "text": "저장소 확인 못 함"}, "s7": {"kind": "unknown", "text": "저장소 확인 못 함"}}
+    assert out["ids"] == ["s0", "s1", "s2", "s6"]  # 다른 저장소(s3)·git 아님(s4)·판정 못 함(s5)·폴더 없음(s7)은 빠지고, 판정 전(s6)만 남는다
+    assert out["tag"] == {"s2": {"kind": "folder", "text": "a-wt"}}
     assert out["all"] == 8 and out["allTags"] == 0 and out["before"] == 8 and out["copy"] is True
 
 
