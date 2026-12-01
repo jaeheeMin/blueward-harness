@@ -369,15 +369,16 @@ def _tech(demo):
     """)
 
 
-def test_S4_tech_label_column_is_text_width(demo):
+def test_S4_tech_label_above_value_replaces_two_columns(demo):
+    # 11-30 S4(라벨 칸 · 값 칸 2열)는 2026-12-01 C-SESS-4 로 뒤집혔다: 라벨 위 · 값 아래. 자세한 실측은 test_console_readability_c.py
     _open(demo, "/s/d2", width=1440, side="0")
     out = _tech(demo)
-    assert out["kv"] and out["kv"]["display"] == "grid" and len(out["kv"]["cols"]) == 2
-    assert out["kv"]["gap"] == "8px 16px"
-    assert out["dts"] and len({d["w"] for d in out["dts"]}) == 1  # 라벨 칸 폭이 모두 같다(가장 긴 라벨 폭)
-    assert all(d["nowrap"] == "nowrap" for d in out["dts"])
-    assert abs(out["kv"]["cols"][0] - out["dts"][0]["w"]) <= 1 and out["kv"]["cols"][0] < out["kv"]["cols"][1]
-    assert out["ddWrap"] == "anywhere"
+    assert out["kv"] is None  # 2열 dl.kv 는 기술 탭에 없다
+    br = demo["br"]
+    rows = _js(br, _rect(None) + """
+      return [].map.call(document.querySelectorAll('#po-pan-4 .po-tkv > div'),function(d){return {dt:r(d.querySelector('dt')),dd:r(d.querySelector('dd'))};});
+    """)
+    assert rows and all(x["dd"]["t"] >= x["dt"]["b"] and x["dd"]["l"] == x["dt"]["l"] for x in rows), rows
 
 
 def test_S5_tools_are_two_equal_columns(demo):

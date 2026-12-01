@@ -4,6 +4,14 @@
   var UI = window.UI;
   var CHIP_ROLE = { ok: 'success', warn: 'warning', unk: 'unknown', err: 'danger', fail: 'danger' };  // 옛 칩 톤 -> Chip 역할. 글에 기호가 이미 있으면 Chip 이 더 붙이지 않고, 없으면 Cozy Office 에서만 역할 기호를 붙인다
   function chipOf(tone, text, title, legacy) { return UI.Chip({ role: CHIP_ROLE[tone] || 'neutral', text: text, legacy: legacy, attrs: title ? { title: title } : null }); }
+  /* 문서 올림 칩의 툴팁(Post, C-ART-6): 산출물 목록 아래 범례 문장 대신 같은 풀이를 칩 title 에 둔다. 칩의 자세한 사정(title)에 풀이가 이미 있으면 되풀이하지 않는다 */
+  var CHIP_MEANS = { '푸시 안 함': [/내 PC에만/, '내 PC에만 있어요'], '승인 기다림': [/PR 이 열려/, 'PR 이 열려 있어요'], '머지됨': [/팀 공용본/, '팀 공용본이에요'], '확인 못 함': [/알 수 없/, '푸시했는지 알 수 없어요'] };
+  function chipTip(c) {
+    var m = CHIP_MEANS[c.text], t = c.title || '';
+    if (!(window.BH && window.BH.getTheme && window.BH.getTheme() === 'post')) return t;  // Sauce 는 범례 문장이 그대로라 툴팁도 그대로
+    if (!m || m[0].test(t)) return t;
+    return [m[1], t].filter(Boolean).join(' · ');
+  }
 
   var CACHE_MS = 60000;  // 서버 server.py CACHE_SECONDS(60초)와 같다. 더 짧게 물어도 서버가 같은 답을 주고, 더 길면 서버보다 오래 묵는다(#1027)
   var MY_PRS_POLL_MS = CACHE_MS + 1000;  // 홈이 열려 있는 동안 내 PR 상태를 다시 읽는 간격. 서버·프런트 캐시가 모두 끝난 뒤에 묻는다(D8)
@@ -770,7 +778,7 @@
         return UI.RowButton({ legacy: 'drow' + (sub ? ' sub' : ''), legacyOn: 'on', current: true, selected: on, attrs: { 'data-path': f.path, title: rowTitle(entry), 'data-dkey': post ? entry.key : null }, onClick: function () { pick(entry, true); }, children: [
           post ? h('span', { class: 'ext ext-' + (lb.ext || 'doc'), 'aria-hidden': 'true', text: (lb.ext || '문서').toUpperCase() }) : null,
           h('span', { class: 'dn' }, h('span', { class: 'dl' }, h('b', { text: lb.name }), tail && !post ? h('span', { class: 'dv', text: tail }) : null), second ? h('small', { text: second }) : null),
-          c ? chipOf(c.tone, c.text, c.title, 'chip2 ' + c.tone) : null] });
+          c ? chipOf(c.tone, c.text, chipTip(c), 'chip2 ' + c.tone) : null] });
       }
       function listBox(all) {
         var box = h('div', { class: 'lt dlist' }), unsure = false;
@@ -794,7 +802,7 @@
             }
           });
         });
-        box.appendChild(h('span', { class: 'dnote', text: '푸시 안 함 = 내 PC에만 · 승인 기다림 = PR 이 열려 있음 · 머지됨 = 팀 공용본' + (unsure ? ' · 확인 못 함 = 알 수 없음' : '') }));
+        if (!isPost()) box.appendChild(h('span', { class: 'dnote', text: '푸시 안 함 = 내 PC에만 · 승인 기다림 = PR 이 열려 있음 · 머지됨 = 팀 공용본' + (unsure ? ' · 확인 못 함 = 알 수 없음' : '') }));  // Post 는 칩 툴팁(C-ART-6)
         return box;
       }
 
@@ -803,10 +811,17 @@
         if (!cells.known) return cells.pending ? '양식 칸 세는 중' : '양식 칸 수 확인 못 함';
         return cells.empty ? '양식 칸 ' + cells.total + '개 중 ' + cells.filled + '개 채움' : '양식 칸 ' + cells.total + '개 모두 채움';
       }
+      function sizeWhen(f) {
+        var fresh = f.mtime && Date.now() - (f.mtime > 1e12 ? f.mtime : f.mtime * 1000) < 120000;
+        return [f.size != null ? kit.fmtSize(f.size) : '', f.mtime ? (fresh ? '방금' : kit.clock(f.mtime)) : ''].filter(Boolean);
+      }
+      function cellsOf(f) {
+        if (!/\.xlsx$/i.test(f.path)) return null;
+        return st.preview ? L.formCells(st.preview) : st.previewError ? { known: false } : { known: false, pending: true };
+      }
       function resultCard(entry, cells) {
         var f = entry.file, ext = (/\.([a-z0-9]+)$/i.exec(f.path) || [])[1] || '';
-        var fresh = f.mtime && Date.now() - (f.mtime > 1e12 ? f.mtime : f.mtime * 1000) < 120000;
-        var info = [f.size != null ? kit.fmtSize(f.size) : '', f.mtime ? (fresh ? '방금' : kit.clock(f.mtime)) : '', cells ? cellsText(cells) : ''].filter(Boolean).join(' · ');
+        var info = sizeWhen(f).concat(cells ? [cellsText(cells)] : []).join(' · ');
         return h('div', { class: 'q dresult', 'data-form-card': '1' },
           h('span', { class: 'pi', text: ext.toUpperCase() }),
           h('span', { class: 'dn' }, h('b', { text: kit.baseName(f.path) }), h('small', { text: info })),
@@ -815,10 +830,11 @@
             UI.Button({ variant: 'primary', legacy: 'pill dark', href: '/api/sessions/' + sid(entry.session) + '/files/download' + kit.qs({ path: f.path }), attrs: { download: kit.baseName(f.path) }, text: '내려받기' })] }));
       }
       // 카드 · 미리보기 · (빈 칸 안내) · AI 에게 말하기. 결과 화면과 목록 화면(양식 파일을 고른 때)이 같이 쓴다.
-      function resultBody(entry, can) {
+      // noCard: Post 목록 화면은 머리(previewBox)가 파일 이름 · 칸 수 · 버튼을 한 번만 보이므로 파일 상자를 두지 않는다(C-ART-4)
+      function resultBody(entry, can, noCard) {
         var f = entry.file, isX = /\.xlsx$/i.test(f.path);
-        var cells = !isX ? null : st.preview ? L.formCells(st.preview) : st.previewError ? { known: false } : { known: false, pending: true };
-        var out = [resultCard(entry, cells)], sheetName = '';
+        var cells = cellsOf(f);
+        var out = noCard ? [] : [resultCard(entry, cells)], sheetName = '';
         if (isX && st.preview && st.preview.kind === 'table' && st.preview.sheets.length) {
           var si = Math.min(st.sheet, st.preview.sheets.length - 1);
           sheetName = st.preview.sheets[si].name || ('시트 ' + (si + 1));
@@ -850,7 +866,16 @@
         var f = entry.file, c = entry.chip, s = entry.session, can = s.canSend !== false;
         var form = L.isFormOutput(f), lb = L.docLabel(f.path);
         var ver = lb.ver || (st.preview && st.preview.kind === 'md' ? (/^\s*버전:\s*v?(\d+(?:\.\d+)*)/m.exec(st.preview.text) || [])[1] || '' : '');
-        var box = h('div', { class: 'dprev' });
+        var box = h('div', { class: 'dprev' }), post = isPost();
+        if (post && form) {  // C-ART-4 · 5: 머리 한 덩어리. 첫 줄 파일 이름 + 올림 칩(버전 글자 없음) + 버튼, 둘째 줄 검사 결과 · 크기 · 시각
+          box.appendChild(h('div', { class: 'dhead dh2' }, h('div', { class: 'dh-t' }, h('h2', { class: 'wrap-any', text: kit.baseName(f.path) }), c ? chipOf(c.tone, c.text, chipTip(c), 'chip2 ' + c.tone) : null),
+            UI.ButtonGroup({ legacy: 'dh-acts', children: [
+              UI.Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', text: '폴더에서 보기', onClick: function () { openFile(entry, 'reveal'); } }),
+              DL_EXT.test(f.path) ? UI.Button({ variant: 'primary', size: 'sm', legacy: 'pill dark sm', href: '/api/sessions/' + sid(s) + '/files/download' + kit.qs({ path: f.path }), attrs: { download: kit.baseName(f.path) }, text: '내려받기' }) : null] }),
+            headMeta(f)));
+          resultBody(entry, can, true).forEach(function (n) { box.appendChild(n); });
+          return box;
+        }
         var chipText = c ? (ver ? 'v' + ver + ' · ' : '') + c.text : (ver ? 'v' + ver : '');
         box.appendChild(h('div', { class: 'dhead' }, h('h2', { class: 'wrap-any', text: form ? kit.baseName(f.path) : lb.name }), chipText ? chipOf(c ? c.tone : '', chipText, c ? c.title : '', 'chip2 ' + (c ? c.tone : '')) : null,
           h('span', { class: 'sp' }),
@@ -874,29 +899,17 @@
         return box;
       }
 
-      // Post 의 오른쪽 칸(시안 dmeta): 판 이력 · 문서 검사 · 할 수 있는 일. 콘솔에 있는 데이터·동작만 그리고, 없는 칸은 그리지 않는다. 한 칸도 없으면 null.
+      /* Post 문서 머리 둘째 줄(C-ART-4 · 5): 검사 결과 · 크기 · 시각(12/400). 다 채움 = 끝남 아이콘(C-STATE-1) + 글, 빈 칸 있음 = 아이콘 없이 경고 글(아래 노란 띠는 그대로),
+         칸 수를 확인 못 함 = 확인 못 함 아이콘. 세는 중이면 아이콘 없이 글만. 옛 오른쪽 칸(문서 검사 · 할 수 있는 일 · 버전 이력)은 두지 않는다(C-ART-3) */
       var DL_EXT = /\.(md|txt|csv|xlsx|pptx|docx|pdf|png|jpe?g|gif)$/i;
-      function metaBox(entry) {
-        var f = entry.file, s = entry.session, olds = L.versionPaths(f), secs = [];
-        if (olds.length) {  // 판 이력: 지금 판 + 파일명에 남은 이전 판(서버가 아는 것만)
-          var items = [{ path: f.path, mtime: f.mtime, chip: entry.chip }].concat(olds);
-          secs.push(h('section', { class: 'dm-sec' }, h('h3', { text: '버전 이력' }),
-            h('ol', { class: 'vers' }, items.map(function (v, i) {
-              var vl = L.docLabel(v.path), tx = [when(v.mtime), v.chip ? v.chip.text : ''].filter(Boolean).join(' · ');
-              return h('li', { 'aria-current': i === 0 ? 'true' : null }, h('b', { text: vl.ver ? 'v' + vl.ver : kit.baseName(v.path) }), tx ? h('span', { text: tx }) : null);
-            }))));
-        }
-        if (L.isFormOutput(f) && /\.xlsx$/i.test(f.path)) {  // 문서 검사: 양식 칸을 세어 본 결과(고객 양식 xlsx 만)
-          var cells = st.preview ? L.formCells(st.preview) : st.previewError ? { known: false } : { known: false, pending: true };
-          var kind = !cells.known ? 'unk' : cells.empty ? 'wait' : 'done';
-          secs.push(h('section', { class: 'dm-sec' }, h('h3', { text: '문서 검사' }),
-            h('ul', { class: 'dchk' }, h('li', null, kind === 'wait' ? h('i', { 'data-ui': 'badge', class: 'po-st po-st-wait', 'aria-hidden': 'true' }) : window.BHPostScene.badge(kind), h('span', { text: cellsText(cells) })))));
-        }
-        var acts = [];
-        // 양식으로 뽑기는 머리와 미리보기 줄에 이미 있어 여기서는 되풀이하지 않는다
-        if (DL_EXT.test(f.path)) acts.push(UI.Button({ href: '/api/sessions/' + sid(s) + '/files/download' + kit.qs({ path: f.path }), variant: 'secondary', size: 'sm', legacy: 'pill line sm', attrs: { download: kit.baseName(f.path) }, text: '내려받기' }));
-        if (acts.length) secs.push(h('section', { class: 'dm-sec' }, h('h3', { text: '할 수 있는 일' }), h('div', { class: 'toolrow' }, acts)));
-        return secs.length ? h('aside', { class: 'dmeta', 'aria-label': '문서 정보' }, secs) : null;
+      function headMeta(f) {
+        var cells = cellsOf(f), kind = !cells ? '' : cells.pending ? 'pending' : !cells.known ? 'unk' : cells.empty ? 'empty' : 'done';
+        var line = h('p', { class: 'dhmeta', 'data-check': kind || null });
+        if (kind === 'done' || kind === 'unk') line.appendChild(window.BHPostScene.badge(kind));
+        if (cells) line.appendChild(h('span', { class: 'dh-chk' + (kind === 'empty' ? ' warn' : ''), text: cellsText(cells) }));
+        var rest = sizeWhen(f).join(' · ');
+        if (rest) line.appendChild(h('span', { text: (cells ? '· ' : '') + rest }));
+        return line;
       }
 
       // 첨부는 세션마다 따로 읽은 것이라 세션별로 한 칸씩. 넣고 뺀 결과가 오면 그 세션 몫만 바꿔 다시 그린다.
@@ -971,8 +984,7 @@
         var lb = listBox(all);
         attachBoxes().forEach(function (b) { lb.appendChild(b); });
         sec.appendChild(h('div', { class: 'dgrid' }, lb,
-          cur ? previewBox(cur) : h('div', { class: 'dprev' }, h('p', { class: 'empty-line', text: '왼쪽에서 문서를 골라 주세요. 미리보기와 고치기 입력칸이 여기에 나와요.' })),
-          cur && isPost() ? metaBox(cur) : null));
+          cur ? previewBox(cur) : h('div', { class: 'dprev' }, h('p', { class: 'empty-line', text: '왼쪽에서 문서를 골라 주세요. 미리보기와 고치기 입력칸이 여기에 나와요.' }))));
         page.appendChild(sec);
       }
       draw(); refresh();
@@ -1017,7 +1029,7 @@
         return UI.RowButton({ legacy: 'drow' + (sub ? ' sub' : ''), legacyOn: 'on', current: true, selected: picked, attrs: { 'data-path': f.path }, onClick: function () { selectFile(f); }, children: [
           h('span', { class: 'dn' }, h('b', { class: 'wrap-any', text: kit.baseName(f.path) }),
             h('small', { text: [L.kindBadge(f), f.size != null ? kit.fmtSize(f.size) : '', f.mtime ? kit.clock(f.mtime) : ''].filter(Boolean).join(' · ') })),
-          c ? chipOf(c.tone, c.text, c.title, 'chip2 ' + c.tone) : null] });
+          c ? chipOf(c.tone, c.text, chipTip(c), 'chip2 ' + c.tone) : null] });
       }
       // 처음엔 가장 최근 양식 파일(xlsx·pptx·docx)을 미리 보여 준다(#1037: md 는 이 목록에 없다). 사람이 닫을 방법은 없다(다른 문서를 고르면 바뀐다).
       function autoPick() {
@@ -1070,7 +1082,7 @@
         var sel = (st.files || []).filter(function (f) { return f.path === st.selected; })[0], c = sel ? L.docChip(sel, last, st.unknown != null) : null;
         pane.appendChild(h('div', { class: 'pane-head' },
           h('span', { class: 'wrap-any', text: kit.baseName(st.selected) }),
-          c ? chipOf(c.tone, c.text, c.title, 'chip2 ' + c.tone) : null,
+          c ? chipOf(c.tone, c.text, chipTip(c), 'chip2 ' + c.tone) : null,
           h('span', { class: 'sp' }),
           UI.ButtonGroup({ children: [
             UI.Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', text: '열기', onClick: function () { openFile('open'); } }),
