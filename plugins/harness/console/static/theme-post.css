@@ -2407,3 +2407,43 @@
 :root[data-theme="post"] .tb-page .po-tb-prchip > .po-tb-trunc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 좁은 화면: 오른쪽 칸이 아래로 내려오면 왼쪽 카드와 같은 폭(오른쪽 끝선 하나, R-LAYOUT-7) */
 @media (max-width: 768px) { :root[data-theme="post"] .tb-page .tb-split > .tb-right { max-width: none; } }
+
+/* 새 작업 확인 화면(2026-12-02 사용자 지시, 가독성 규칙 C-SESS-4 · 6 · 7, R-TYPE-3, R-LAYOUT-7 적용): 「AI가 읽을 자료」 · 「AI가 물어볼 것」
+   칸 이름 h2 16/600 위 · 내용 아래(12), 힌트는 이름 바로 아래 8. 줄은 상자 대신 구분선 1px + 위아래 12, 글 시작선 하나.
+   자료 줄: [체크 24] [파일 이름 14/600 위 · 고른 까닭 14/400 아래 한 단]. 질문: 질문 14/600 위 · 보기 세로 목록(칸 폭, 왼쪽 정렬) 아래 · 「직접 쓰기」 보조 sm 오른쪽 끝. */
+:root[data-theme="post"] .po-new .po-rv-sec { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-3); }
+:root[data-theme="post"] .po-new .po-rv-sec > * { margin: 0; }
+:root[data-theme="post"] .po-new .po-rv-h { margin: 0; font-size: var(--t-heading-size); font-weight: var(--t-subheading-weight); line-height: var(--t-heading-lh); color: var(--c-text); }
+:root[data-theme="post"] .po-new .po-rv-hd { display: flex; flex-direction: column; gap: var(--s-2); }
+:root[data-theme="post"] .po-new .po-rv-hint { margin: 0; font-size: var(--t-caption-size); font-weight: var(--t-caption-weight); line-height: var(--t-caption-lh); color: var(--c-text-muted); }
+:root[data-theme="post"] .po-new .po-rv-list { display: flex; flex-direction: column; }
+:root[data-theme="post"]:root[data-theme="post"] .po-new .po-rv-list > .po-rv-row,
+:root[data-theme="post"]:root[data-theme="post"] .po-new .po-rv-list > label.pickrow.po-rv-row,
+:root[data-theme="post"]:root[data-theme="post"] .po-new .po-rv-list > label.pickrow.po-rv-row:hover,
+:root[data-theme="post"]:root[data-theme="post"] .po-new .po-rv-list > label.pickrow.po-rv-row[aria-checked="true"],
+:root[data-theme="post"][data-mode="dark"]:root[data-theme="post"][data-mode="dark"] .po-new .po-rv-list > label.pickrow.po-rv-row:hover,
+:root[data-theme="post"][data-mode="dark"]:root[data-theme="post"][data-mode="dark"] .po-new .po-rv-list > label.pickrow.po-rv-row[aria-checked="true"] {
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: start; column-gap: var(--s-3);
+  margin: 0; padding: var(--s-3) 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; transform: none; font-weight: var(--t-body-weight);
+}
+:root[data-theme="post"]:root[data-theme="post"] .po-new .po-rv-list > * + *,
+:root[data-theme="post"]:root[data-theme="post"] .po-new .po-rv-list > .po-rv-row + label.pickrow.po-rv-row,
+:root[data-theme="post"]:root[data-theme="post"] .po-new .po-rv-list > .po-rv-row + .po-rv-row,
+:root[data-theme="post"]:root[data-theme="post"] .po-new .po-rv-list > .po-rv-row + label.pickrow.po-rv-row:hover,
+:root[data-theme="post"]:root[data-theme="post"] .po-new .po-rv-list > .po-rv-row + label.pickrow.po-rv-row[aria-checked="true"] { border-top: var(--line-w) solid var(--c-line); }
+:root[data-theme="post"]:root[data-theme="post"] .po-new .po-rv-list > :first-child { padding-top: 0; }
+:root[data-theme="post"] .po-new label.pickrow.po-rv-row { cursor: pointer; }
+:root[data-theme="post"] .po-new .po-rv-row > input[type=checkbox], :root[data-theme="post"] .po-new .po-rv-row > .po-rv-gap { width: 24px; height: 24px; margin: 0; }
+:root[data-theme="post"] .po-new .po-rv-row > .po-rv-gap { display: block; }
+:root[data-theme="post"] .po-new .po-rv-pk { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
+:root[data-theme="post"] .po-new .po-rv-pn { display: flex; align-items: center; min-height: 24px; font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); color: var(--c-text); overflow-wrap: anywhere; }
+:root[data-theme="post"] .po-new .po-rv-pw { font-size: var(--t-body-size); font-weight: var(--t-body-weight); line-height: var(--t-body-lh); color: var(--c-text-2); text-align: left; }
+:root[data-theme="post"] .po-new .po-rv-off .po-rv-pn { color: var(--c-text-muted); }
+:root[data-theme="post"] .po-new .po-rv-q { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-2); padding: var(--s-3) 0; }
+:root[data-theme="post"] .po-new .po-rv-qt { font-size: var(--t-subheading-size); font-weight: var(--t-subheading-weight); line-height: var(--t-subheading-lh); color: var(--c-text); }
+:root[data-theme="post"] .po-new .po-rv-opts { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-2); min-width: 0; }
+:root[data-theme="post"] .po-new .po-rv-opts > .ui-option[data-ui][data-ui][data-ui][data-ui][data-ui] { justify-content: flex-start; height: auto; text-align: left; white-space: normal; }  /* 보기 글이 긴 문장이라 칸 폭 왼쪽 정렬로 줄바꿈(Option md 규격 그대로) */
+:root[data-theme="post"] .po-new .po-rv-opts > [data-ui="button"] { align-self: flex-end; }
+:root[data-theme="post"] .po-new .po-rv-opts > [data-ui="input"] { width: 100%; }
+:root[data-theme="post"] .po-new .po-rv-note { width: 100%; min-height: 80px; resize: vertical; }
+:root[data-theme="post"] .po-new .po-rv-sec > .po-rv-more[data-ui="button-group"] { margin-top: var(--s-1); }  /* 칸 gap 12 + 4 = 위 목록과 16(R-BTN-3), 보조 sm 32 오른쪽 끝 */

@@ -4675,34 +4675,53 @@
         onPick: function (fid) { draft.flowId = fid; draft.flowUser = true; draw(); schedulePreview(); }, onKeep: keepKind });
 
       // AI가 읽을 자료: 이름 + 오른쪽 한 줄(AI가 고른 까닭, 없으면 있는 폴더), 줄마다 체크
+      /* Post(2026-12-02 사용자 지시, 새 작업 확인 화면 규칙 적용): 칸 이름 h2 16/600 위 · 내용 아래(이름과 내용 12). 자료 줄은
+         [체크 24] [파일 이름 14/600 위 · 고른 까닭 14/400 아래 한 단] 두 칸, 줄마다 상자 대신 구분선 1px + 위아래 12, 글 시작선 하나.
+         Sauce 는 종전(왼쪽 이름 · 오른쪽 까닭 한 줄) 그대로다. */
+      var post = isPostTheme();
+      function pickBody(name, why) {
+        return h('span', { class: 'po-rv-pk' }, h('span', { class: 'po-rv-pn', text: name }), why ? h('span', { class: 'po-rv-pw', text: why }) : null);
+      }
       var cands = candidates(), cp = cands.map(function (c) { return c.path; });
-      var sec = h('div', { class: 'lt' });
-      sec.appendChild(h('span', { class: 'eb', text: 'AI가 읽을 자료' }));
+      var sec = h('div', { class: post ? 'lt po-rv-sec' : 'lt' });
+      sec.appendChild(post ? h('h2', { class: 'po-rv-h', text: 'AI가 읽을 자료' }) : h('span', { class: 'eb', text: 'AI가 읽을 자료' }));
+      var plist = post ? h('div', { class: 'po-rv-list' }) : sec;
       cands.forEach(function (c) {
         var on = draft.picked.indexOf(c.path) >= 0, dir = c.path.indexOf('/') >= 0 ? c.path.slice(0, c.path.lastIndexOf('/')) : '';
-        sec.appendChild(h('label', { class: 'srow2 pickrow', title: c.path },
-          h('span', { class: 'lm' }, h('input', { type: 'checkbox', checked: on, onChange: function () { togglePath(c.path); } }), baseName(c.path)),
+        var box = h('input', { type: 'checkbox', checked: on, 'aria-label': baseName(c.path) + ' 읽기', onChange: function () { togglePath(c.path); } });
+        if (post) plist.appendChild(h('label', { class: 'pickrow po-rv-row', title: c.path }, box, pickBody(baseName(c.path), c.reason || dir || '작업 폴더')));
+        else sec.appendChild(h('label', { class: 'srow2 pickrow', title: c.path },
+          h('span', { class: 'lm' }, box, baseName(c.path)),
           h('span', { text: c.reason || dir || '작업 폴더' })));
       });
       (res().excluded || []).forEach(function (x) {
-        sec.appendChild(h('div', { class: 'srow2' }, h('span', { class: 'lm', title: String(x.path), text: '제외됨 · ' + baseName(String(x.path)) }), h('span', { text: String(x.reason || '') })));
+        if (post) plist.appendChild(h('div', { class: 'po-rv-row po-rv-off', title: String(x.path) }, h('span', { class: 'po-rv-gap', 'aria-hidden': 'true' }), pickBody('제외됨 · ' + baseName(String(x.path)), String(x.reason || ''))));
+        else sec.appendChild(h('div', { class: 'srow2' }, h('span', { class: 'lm', title: String(x.path), text: '제외됨 · ' + baseName(String(x.path)) }), h('span', { text: String(x.reason || '') })));
       });
-      if (!cands.length) sec.appendChild(EmptyState({ legacy: 'empty-line', text: '이 폴더에서 관련 자료를 찾지 못했어요. 직접 고르거나 그대로 진행할 수 있어요.' }));
+      if (!cands.length) plist.appendChild(EmptyState({ legacy: 'empty-line', text: '이 폴더에서 관련 자료를 찾지 못했어요. 직접 고르거나 그대로 진행할 수 있어요.' }));
       draft.picked.filter(function (p) { return cp.indexOf(p) < 0; }).forEach(function (p) {
-        sec.appendChild(h('div', { class: 'srow2' }, h('span', { class: 'lm', title: p, text: '직접 추가 · ' + baseName(p) }),
-          IconButton({ icon: 'close', label: '빼기', size: 32, legacy: 'iconbtn', attrs: { 'data-extra-x': '1', 'aria-label': p + ' 빼기', title: p + ' 빼기' }, onClick: function () { dropExtra(p); } })));
+        var x = IconButton({ icon: 'close', label: '빼기', size: 32, legacy: 'iconbtn', attrs: { 'data-extra-x': '1', 'aria-label': p + ' 빼기', title: p + ' 빼기' }, onClick: function () { dropExtra(p); } });
+        if (post) plist.appendChild(h('div', { class: 'po-rv-row', title: p }, h('span', { class: 'po-rv-gap', 'aria-hidden': 'true' }), pickBody('직접 추가 · ' + baseName(p), dir0(p)), x));
+        else sec.appendChild(h('div', { class: 'srow2' }, h('span', { class: 'lm', title: p, text: '직접 추가 · ' + baseName(p) }), x));
       });
-      sec.appendChild(ButtonGroup({ legacy: 'srow2 more-row', children: [Button({ variant: 'secondary', size: 'sm', legacy: 'textbtn', attrs: { 'data-more-paths': '1', 'aria-expanded': String(browsing) }, text: browsing ? '폴더 닫기' : '다른 자료 직접 고르기', onClick: function () { browsing = !browsing; if (browsing) loadFs(); else draw(); } })] }));
+      function dir0(p) { return p.indexOf('/') >= 0 ? p.slice(0, p.lastIndexOf('/')) : '작업 폴더'; }
+      if (post) sec.appendChild(plist);
+      sec.appendChild(ButtonGroup({ legacy: post ? 'po-rv-more' : 'srow2 more-row', children: [Button({ variant: 'secondary', size: 'sm', legacy: post ? '' : 'textbtn', attrs: { 'data-more-paths': '1', 'aria-expanded': String(browsing) }, text: browsing ? '폴더 닫기' : '다른 자료 직접 고르기', onClick: function () { browsing = !browsing; if (browsing) loadFs(); else draw(); } })] }));
       if (browsing) sec.appendChild(drawBrowser());
 
       // AI가 물어볼 것: 항목 | 값 줄. 값 자리에서 미리 고르거나 적을 수 있다
-      var qsec = h('div', { class: 'lt' }, h('span', { class: 'eb', text: 'AI가 물어볼 것 (미리 알려 줘도 돼요)' }));
+      /* Post: 칸 이름 h2 위 → 힌트(이름 바로 아래 8) → 질문마다 [질문 14/600 위 · 보기 아래 한 단]. 보기는 긴 문장이라 칸 폭 세로 목록(왼쪽 정렬),
+         「직접 쓰기」 는 보조 sm 32 보기 목록 아래 오른쪽 끝. 질문 사이 구분선 1px + 위아래 12. 「그 밖에 알아 둘 것」 도 이름 위 · 글 칸 아래 */
+      var qsec = post
+        ? h('div', { class: 'lt po-rv-sec' }, h('div', { class: 'po-rv-hd' }, h('h2', { class: 'po-rv-h', text: 'AI가 물어볼 것' }), h('p', { class: 'po-rv-hint', text: '미리 알려 주면 시작한 뒤 다시 묻지 않아요.' })))
+        : h('div', { class: 'lt' }, h('span', { class: 'eb', text: 'AI가 물어볼 것 (미리 알려 줘도 돼요)' }));
+      var qlist = post ? h('div', { class: 'po-rv-list' }) : qsec;
       extraQs().forEach(function (q, i) {
         var id = 'xq' + i, opts = (q.options || []).map(function (o) { return typeof o === 'string' ? o : o.label; });
-        var right = h('span', { class: 'qval' });
+        var right = h(post ? 'div' : 'span', { class: post ? 'po-rv-opts' : 'qval' });
         opts.forEach(function (o, k) {
           if (k && !isPostTheme()) right.appendChild(document.createTextNode(' · '));  // Sauce 는 글자 단추 사이 점, Cozy 는 버튼이라 간격(.qval gap)으로
-          right.appendChild(Option({ legacy: 'textbtn qo', size: 'sm', selected: draft.answers[q.question] === o, text: o, onClick: function () { draft.answers[q.question] = draft.answers[q.question] === o ? '' : o; draw(); schedulePreview(); } }));
+          right.appendChild(Option({ legacy: post ? 'po-rv-opt' : 'textbtn qo', size: post ? 'md' : 'sm', selected: draft.answers[q.question] === o, text: o, onClick: function () { draft.answers[q.question] = draft.answers[q.question] === o ? '' : o; draw(); schedulePreview(); } }));
         });
         var typed = draft.answers[q.question] && opts.indexOf(draft.answers[q.question]) < 0;
         if (!opts.length || typed || customQ[q.question]) {
@@ -4710,12 +4729,16 @@
             onInput: function (e) { draft.answers[q.question] = e.target.value; schedulePreview(); }, onChange: function () { if (opts.length) draw(); } }));
         } else {
           if (!isPostTheme()) right.appendChild(document.createTextNode(' · '));
-          right.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: 'textbtn', text: '직접 쓰기', onClick: function () { customQ[q.question] = true; draw(); var f = document.getElementById(id); if (f) f.focus(); } }));
+          right.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: post ? 'po-rv-own' : 'textbtn', text: '직접 쓰기', onClick: function () { customQ[q.question] = true; draw(); var f = document.getElementById(id); if (f) f.focus(); } }));
         }
-        qsec.appendChild(h('div', { class: 'srow2 qrow' }, h('label', { class: 'lm', for: id, text: q.question }), right));
+        if (post) qlist.appendChild(h('div', { class: 'po-rv-q', role: 'group', 'aria-label': q.question }, h('label', { class: 'po-rv-qt', for: id, text: q.question }), right));
+        else qsec.appendChild(h('div', { class: 'srow2 qrow' }, h('label', { class: 'lm', for: id, text: q.question }), right));
       });
-      qsec.appendChild(h('div', { class: 'srow2 qrow' }, h('label', { class: 'lm', for: 'note', text: '그 밖에 알아 둘 것' }),
-        Textarea({ legacy: 'qin note', attrs: { id: 'note', rows: '1' }, value: draft.note, placeholder: '선택 사항', onInput: function (e) { draft.note = e.target.value; schedulePreview(); } })));
+      var noteBox = Textarea({ legacy: post ? 'po-rv-note' : 'qin note', attrs: { id: 'note', rows: post ? '3' : '1' }, value: draft.note, placeholder: '선택 사항', onInput: function (e) { draft.note = e.target.value; schedulePreview(); } });
+      if (post) {
+        qlist.appendChild(h('div', { class: 'po-rv-q' }, h('label', { class: 'po-rv-qt', for: 'note', text: '그 밖에 알아 둘 것' }), noteBox));
+        qsec.appendChild(qlist);
+      } else qsec.appendChild(h('div', { class: 'srow2 qrow' }, h('label', { class: 'lm', for: 'note', text: '그 밖에 알아 둘 것' }), noteBox));
       panel.appendChild(h('div', { class: 'grid3' }, sec, qsec));
 
       panel.appendChild(chooser.grid);
