@@ -121,7 +121,7 @@ jobs:
           set -e
           test "$code" -eq 1 || { echo "종료코드가 1이 아니라 $code 다"; exit 1; }
 
-      # PR 은 plugin.json version 을 바꾸지 않는다. 버전은 병합 뒤 Actions(release-tag.yml)가 올린다(#1089).
+      # PR 은 plugin.json version 을 바꾸지 않는다. 버전은 릴리즈 때 Actions(release-tag.yml)가 올린다(#1089).
       # 예전에는 배포되는 파일을 바꾼 PR 이 직접 올려서(#136, #149) 열린 PR 끼리 같은 줄에서 늘 충돌했다.
       # git 과 파일 경로만 보는 검사라 OS 마다 돌릴 이유가 없어 ubuntu 에서만 한 번 돈다.
       - name: Plugin version 을 PR 이 바꾸지 않았는지 확인

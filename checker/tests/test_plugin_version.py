@@ -34,7 +34,7 @@ def test_version_형식이_틀리면_예외다(bad):
 
 
 def test_plugin_json_을_안_건드리면_무엇을_바꿔도_통과한다():
-    # 버전은 병합 뒤 Actions 가 올린다(#1089). 배포되는 파일을 바꿔도 PR 은 version 을 올리지 않는다.
+    # 버전은 릴리즈 때 Actions 가 올린다(#1089). 배포되는 파일을 바꿔도 PR 은 version 을 올리지 않는다.
     for files in (["README.md"], ["checker/engine.py"], [SKILL], ["pyproject.toml", "scripts/risk_gate.py"], []):
         assert judge(files, "0.10.17", "0.10.17").code == 0, files
 
@@ -42,7 +42,7 @@ def test_plugin_json_을_안_건드리면_무엇을_바꿔도_통과한다():
 def test_PR_이_version_을_올리면_실패한다():
     v = judge([SKILL, PLUGIN_JSON], "0.10.17", "0.10.18")
     assert v.code == 1
-    assert "버전은 병합 뒤 Actions 가 올린다" in v.message
+    assert "버전은 릴리즈 때 Actions 가 올린다" in v.message
     assert "다음:" in v.message and "0.10.17" in v.message
 
 
@@ -96,7 +96,7 @@ def test_새_조각에_version_이_없으면_통과한다():
 
 def test_새_조각에_version_을_적으면_실패한다():
     v = judge_fragments({WHATS_NEW_DIR + "1089.json": '{"version": "0.10.336", "lines": ["줄"]}'})
-    assert v.code == 1 and "버전은 병합 뒤 Actions 가 올린다" in v.message and "1089.json" in v.message
+    assert v.code == 1 and "버전은 릴리즈 때 Actions 가 올린다" in v.message and "1089.json" in v.message
 
 
 @pytest.mark.parametrize("text", ["{ 깨짐", '{"lines": "줄"}', '["줄"]', '{"lines": [1]}'])
@@ -154,7 +154,7 @@ def test_진입점_version_을_올리면_1(repo, capsys):
     _write(repo, PLUGIN_JSON, _plugin_json("0.1.1"))
     _commit(repo)
     assert main(["--base", "main"]) == 1
-    assert "버전은 병합 뒤 Actions 가 올린다" in capsys.readouterr().err
+    assert "버전은 릴리즈 때 Actions 가 올린다" in capsys.readouterr().err
 
 
 def test_진입점_base_를_못_읽으면_통과가_아니라_2(repo, capsys):

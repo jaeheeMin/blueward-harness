@@ -2,8 +2,8 @@
 
 플러그인 판(plugin.json 의 version)과 같은 이름의 태그 `v{version}` 으로 엔진을 받는다.
 `@main` 이면 main 에 방금 들어온 엔진 변경이 플러그인 갱신 없이 모든 팀원 PC 훅에 즉시
-퍼진다. 태그로 고정하면 플러그인과 엔진이 한 짝으로 움직인다. 태그는 main 에 version 이
-바뀌어 들어올 때 `.github/workflows/release-tag.yml` 이 붙인다.
+퍼진다. 태그로 고정하면 플러그인과 엔진이 한 짝으로 움직인다. 태그는 릴리즈 때(수동 실행)
+`.github/workflows/release-tag.yml` 이 붙인다.
 
 훅 세 곳(`pre_write_guard.py`, `mcp_source_guard.py`, `pre-bash-git-guard.sh`)과 스킬이
 모두 이 값을 쓴다. py 훅은 import 하고, sh 와 스킬은 이 파일을 실행해 stdout 을 받는다.

@@ -503,7 +503,7 @@ svg text { font-family: var(--body); fill: var(--fg); }
       <div class="lk-w"><span><i class="no">3</i><code>uses: …@stable</code> 로 호출</span><span class="line"></span></div>
       <div class="lk-n r"><b>.github/workflows/ 5개</b><small>caller workflow · PR(Pull Request) 마다 실행</small></div>
 
-      <div class="lk-n l"><b>release-tag</b><small>병합하면 v{판} 태그 · stable 이동</small></div>
+      <div class="lk-n l"><b>release-tag</b><small>릴리즈하면 v{버전} 태그 · stable 이동</small></div>
       <div class="lk-w"><span><i class="no">4</i>stable 이 옮겨지면 다음 PR 부터 새 검사</span><span class="line"></span></div>
       <div class="lk-n chk"><b>PR 검사 결과</b><small>필수 검사 pr-checks / check</small></div>
 
@@ -521,7 +521,7 @@ svg text { font-family: var(--body); fill: var(--fg); }
       <tr><td><code>.claude/settings.json</code></td><td>harness Plugin 을 켜고 Marketplace 위치를 알려 줘. 이 폴더를 열면 Plugin 이 설치되고 autoUpdate 로 새 판을 받아</td><td>팀원 PC 에 Skill · Hook 이 안 실려. <code>claude plugin uninstall</code> 이 <code>enabledPlugins</code> 를 비우는 일이 있어 커밋 전에 확인해</td></tr>
       <tr><td>엔진 판 태그</td><td>Hook 은 <code>git+https://github.com/jaeheeMin/blueward-harness</code> 의 <code>v{판}</code> 태그로 엔진을 받아. Plugin 판과 엔진 판이 늘 같은 짝이야</td><td>Plugin 을 갱신하기 전 PC 는 옛 엔진을 그대로 써서, PC 결과와 PR 검사 결과가 다를 수 있어. 최종 판정은 PR 검사</td></tr>
       <tr><td><code>.github/workflows/</code> 5개</td><td><code>pr-checks</code> · <code>pr-review</code> · <code>main-checks</code> · <code>ai-review</code> · <code>pr-tamper-alert</code> 가 harness 의 재사용 workflow 를 <code>@stable</code> 로 불러</td><td>PR 검사가 안 돌아. harness 쪽 검사가 바뀌어도 이 파일은 고칠 필요가 없어</td></tr>
-      <tr><td><code>stable</code> 태그</td><td>harness main 에 배포되는 파일이 병합되면 <code>release-tag</code> 가 다음 버전을 plugin.json 에 쓰는 봇 커밋을 올리고 <code>v{버전}</code> 을 붙이고 <code>stable</code> 을 옮겨. PR 은 버전을 직접 올리지 않아</td><td>harness 에 병합된 순간이 아니라 태그가 옮겨진 뒤부터 PR 검사에 반영돼</td></tr>
+      <tr><td><code>stable</code> 태그</td><td>harness 관리자가 릴리즈하면(<code>/release</code>) <code>release-tag</code> 가 다음 버전을 plugin.json 에 쓰는 봇 커밋을 올리고 <code>v{버전}</code> 을 붙이고 <code>stable</code> 을 옮기고 GitHub 릴리즈를 만들어. main 에 병합만 해서는 버전이 안 올라</td><td>harness 에 병합된 순간이 아니라 릴리즈로 태그가 옮겨진 뒤부터 PR 검사에 반영돼</td></tr>
       <tr><td>검사 기준</td><td>엔진은 검사할 때 <code>rules/</code> · <code>templates/</code> · <code>conventions/</code> · <code>.github/risk-gate.yaml</code> · <code>.github/ssot-approvers</code> · <code>env/adt-tiers.yaml</code> 를 읽어</td><td><code>rules/</code> 를 지우면 모든 문서 검사가 멈춰. 기준을 바꾸는 PR 은 승인자의 Approve 가 필요해</td></tr>
     </table></div>
   </section>

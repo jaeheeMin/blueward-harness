@@ -2306,6 +2306,6 @@ def test_plugin_json_과_새_소식_파일은_JSON_으로_읽히고_키가_겹�
     for path in [PLUGIN_ROOT / ".claude-plugin" / "plugin.json", console / "whats_new.json", *sorted((console / "whats_new.d").glob("*.json"))]:
         data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=strict)
         if path.parent.name == "whats_new.d":
-            # version 은 병합 뒤 release-tag 가 매긴다(#1089). PR 이 막 더한 조각에는 없다.
+            # version 은 릴리즈 때 release-tag 가 매긴다(#1089). PR 이 막 더한 조각에는 없다.
             assert isinstance(data.get("lines"), list), path.name
             assert "version" not in data or isinstance(data["version"], str), path.name

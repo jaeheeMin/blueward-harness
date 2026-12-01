@@ -281,81 +281,34 @@ def _step(wf: dict, name: str) -> dict:
     return next(s for s in wf["jobs"]["tag"]["steps"] if s.get("name") == name)
 
 
-def _reusable_workflow_files() -> set[str]:
-    found = set()
-    for path in WORKFLOWS.glob("*.yml"):
-        wf = yaml.safe_load(path.read_text(encoding="utf-8"))
-        triggers = _on(wf)
-        if isinstance(triggers, dict) and "workflow_call" in triggers:
-            found.add(f".github/workflows/{path.name}")
-    return found
-
-
-def test_release_tag_는_배포되는_파일_변경과_수동_실행으로_돈다(release_wf):
+def test_release_tag_는_main_push_로_돌지_않고_수동_실행으로만_돈다(release_wf):
+    # 버전은 사람이 "릴리즈 해" 라고 할 때만 오른다(2026-12-02). main 에 push 할 때마다 오르던 것을 막는다.
     on = _on(release_wf)
-    assert on["push"]["branches"] == ["main"]
-    assert "workflow_dispatch" in on
-    paths = on["push"]["paths"]
-    for needed in ("plugins/harness/**", "checker/**", "pyproject.toml", "uv.lock", "scripts/**"):
-        assert needed in paths
-    # 배포물이 아닌 시험과 checker 안의 문서는 빼야 그 변경만으로 새 버전을 매기지 않는다.
-    assert paths.index("!checker/tests/**") > paths.index("checker/**")
-    assert paths.index("!checker/**/*.md") > paths.index("checker/**")
+    assert set(on) == {"workflow_dispatch"}
+    inputs = on["workflow_dispatch"]["inputs"]
+    assert inputs["bump"]["options"] == ["patch", "minor", "major"]
+    assert inputs["bump"]["default"] == "patch"
+    assert set(inputs) == {"bump"}  # 릴리즈 노트는 커밋 제목으로 자동으로 쓴다
 
 
-def test_release_tag_paths_가_재사용_워크플로_전부를_담는다():
-    # 재사용 워크플로가 새로 생기거나 사라지면 paths 와 PR 검사가 어긋나므로 여기서 잡는다.
-    wf = yaml.safe_load(RELEASE_TAG.read_text(encoding="utf-8"))
-    listed = {p for p in _on(wf)["push"]["paths"] if p.startswith(".github/workflows/")}
-    assert listed == _reusable_workflow_files()
-    assert len(listed) >= 6
+def test_release_tag_는_입력을_run_에_직접_넣지_않고_env_로_받는다(release_wf):
+    tag = next(s for s in release_wf["jobs"]["tag"]["steps"] if s.get("id") == "tag")
+    assert tag["env"]["BUMP"] == "${{ inputs.bump }}"
+    assert "${{" not in tag["run"]
+    assert "${{" not in _step(release_wf, RELEASE_STEP)["run"]
 
 
-def _paths_match(patterns: list[str], f: str) -> bool:
-    """GitHub paths 필터를 흉내 낸다: 앞에서부터 보며 일반 패턴이 맞으면 켜고 ! 패턴이 맞으면 끈다."""
-    import re
-
-    def to_re(pat: str):
-        out, i = "", 0
-        while i < len(pat):
-            if pat.startswith("**/", i):
-                out += "(?:.*/)?"
-                i += 3
-            elif pat.startswith("**", i):
-                out += ".*"
-                i += 2
-            elif pat[i] == "*":
-                out += "[^/]*"
-                i += 1
-            else:
-                out += re.escape(pat[i])
-                i += 1
-        return re.compile(out + r"\Z")
-
-    on = False
-    for pat in patterns:
-        if pat.startswith("!"):
-            if to_re(pat[1:]).match(f):
-                on = False
-        elif to_re(pat).match(f):
-            on = True
-    return on
+RELEASE_STEP = "GitHub 릴리즈 만들기"
 
 
-def test_release_tag_paths_가_PR_검사의_배포_범위와_같다():
-    from checker.plugin_version import _is_released
-
-    wf = yaml.safe_load(RELEASE_TAG.read_text(encoding="utf-8"))
-    paths = _on(wf)["push"]["paths"]
-    reusable = frozenset(_reusable_workflow_files())
-    samples = [
-        "plugins/harness/skills/start/SKILL.md", "plugins/harness/.claude-plugin/plugin.json",
-        "checker/engine.py", "checker/README.md", "checker/tests/test_x.py", "checker/sub/NOTES.md",
-        "pyproject.toml", "uv.lock", "scripts/risk_gate.py", ".github/workflows/pr-checks.yml",
-        ".github/workflows/checker.yml", ".github/workflows/release-tag.yml", "docs/status.md", "README.md",
-    ]
-    for f in samples:
-        assert _paths_match(paths, f) == _is_released(f, reusable), f
+def test_GitHub_릴리즈는_버전이_정해졌을_때만_만들고_있으면_건드리지_않는다(release_wf):
+    step = _step(release_wf, RELEASE_STEP)
+    assert "steps.tag.outputs.version != ''" in step["if"]
+    assert step["env"]["VERSION"] == "${{ steps.tag.outputs.version }}"
+    assert 'gh release view "$tag"' in step["run"]
+    assert "gh release create" in step["run"] and "--verify-tag" in step["run"]
+    assert "--invert-grep --grep='^chore(release): v'" in step["run"]  # 노트는 봇 커밋 뺀 커밋 제목
+    assert "version=" in _script(release_wf)
 
 
 def test_release_tag_는_contents_와_issues_쓰기_권한만_가진다(release_wf):
@@ -447,12 +400,13 @@ class TestReleaseTagScript:
         self._git(self.work, "push", "-q", "origin", "HEAD:main")
         return self._git(self.work, "rev-parse", "HEAD")
 
-    def run(self, sha: str) -> subprocess.CompletedProcess:
+    def run(self, sha: str, bump: str | None = None) -> subprocess.CompletedProcess:
         # Actions 의 checkout 처럼 그 커밋의 작업 트리에서 돈다.
         self._git(self.work, "checkout", "-q", "--detach", sha)
         return subprocess.run(
             [_BASH, str(self.tmp / "run.sh")], cwd=self.work, capture_output=True, text=True,
             encoding="utf-8", env={**os.environ, "GITHUB_SHA": sha, "GITHUB_OUTPUT": str(self.output),
+                                   **({"BUMP": bump} if bump is not None else {}),
                                    "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@e.com",
                                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@e.com"},
             timeout=120,
@@ -510,6 +464,21 @@ class TestReleaseTagScript:
         bot = env.released("0.10.55")
         assert env._git(env.origin, "rev-parse", f"{bot}^") == sha  # 봇 커밋은 병합 커밋 바로 위
         assert env.tagged() == "v0.10.55"
+
+    @pytest.mark.parametrize(("bump", "expected"), [("patch", "0.10.55"), ("minor", "0.11.0"), ("major", "1.0.0")])
+    def test_bump_자리를_올리고_아래_자리는_0_으로(self, env, bump, expected):
+        env.start("0.10.54")
+        done = env.run(env.merge(), bump)
+        assert done.returncode == 0, done.stderr
+        env.released(expected)
+        assert f"version={expected}" in env.output.read_text(encoding="utf-8")
+
+    def test_bump_가_틀리면_올리지_않고_실패한다(self, env):
+        env.start("0.10.54")
+        sha = env.merge()
+        done = env.run(sha, "huge")
+        assert done.returncode == 1
+        assert env.remote_main() == sha and "bump" in env.problem()
 
     def test_PR_이_version_을_안_올린_병합마다_다음_패치로_올린다(self, env):
         env.start("0.10.54")

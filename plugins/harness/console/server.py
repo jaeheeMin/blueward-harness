@@ -107,7 +107,7 @@ STATIC_TYPES = {".js": "text/javascript", ".mjs": "text/javascript", ".css": "te
 FIRST_RUN_FILE = "first-run.json"  # 이 PC 에서 첫 화면(시작하기)을 이미 본 표시. 상태 폴더 아래, 브라우저와 무관
 SEEN_VERSION_FILE = "seen-version.json"  # 바뀐 점 안내를 마지막으로 본 판. 상태 폴더 아래, 브라우저와 무관
 WHATS_NEW_FILE = "whats_new.json"  # 판별 바뀐 점(플러그인 console 폴더). 옛 방식 — 새 PR 은 아래 조각 폴더에 쓴다
-WHATS_NEW_DIR = "whats_new.d"  # PR 이 `<이슈번호>.json` 한 파일 `{"lines"}` 로 더하고(#1074), 병합 뒤 release-tag 가 `version` 을 매긴다(#1089)
+WHATS_NEW_DIR = "whats_new.d"  # PR 이 `<이슈번호>.json` 한 파일 `{"lines"}` 로 더하고(#1074), 릴리즈 때 release-tag 가 `version` 을 매긴다(#1089)
 LAST_FOLDER_FILE ="last-folder.json"  # 새 작업에서 마지막으로 시작한 작업 폴더. 상태 폴더 아래, 브라우저와 무관
 NOTIFY_FILE = "notify.json"  # 브라우저 알림 설정(내 차례·막힘·끝남). 상태 폴더 아래, 브라우저와 무관
 NOTIFY_KEYS = ("turn", "blocked", "done")
@@ -1455,7 +1455,7 @@ class App:
     def read_whats_new_fragments(self, versions: dict) -> tuple[dict, list[str]]:
         """whats_new.json 의 판별 줄에 조각 파일(`whats_new.d/*.json`)의 줄을 이어 붙인다. 같은 판이 여럿이면 줄을 잇는다.
 
-        `version` 이 없는 조각은 아직 버전이 매겨지지 않은 것이다(병합 직후 release-tag 가 매기기 전, #1089).
+        `version` 이 없는 조각은 아직 버전이 매겨지지 않은 것이다(릴리즈 때 release-tag 가 매기기 전, #1089).
         못 읽은 조각으로 치지 않고 조용히 건너뛴다."""
         merged = {ver: list(lines) if isinstance(lines, list) else lines for ver, lines in versions.items()}
         skipped: list[str] = []
