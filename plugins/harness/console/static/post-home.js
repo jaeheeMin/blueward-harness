@@ -351,6 +351,8 @@
         if (w) { pipStyles(w); }
         var to = w ? w.document.body : stageFrame;
         memo.classList.toggle('is-pip', !!w);
+        memo.querySelectorAll('.po-memo-acts [data-ui="button"]').forEach(function (b) { b.setAttribute('data-size', w ? 'sm' : 'md'); });
+        memo.querySelectorAll('.po-memo-next').forEach(function (b) { b.style.display = w ? 'none' : ''; });  // 다음 일은 작은 창 도구 줄의 「1/3」 으로 넘긴다(머리 줄 자리를 비워 종류·팀·시각이 한 줄에 보이게)  // 작은 창 메모 버튼은 sm(32): 230 높이 창에서 40 버튼이 아래 도구 줄을 덮었다
         if (memo.parentNode === to) return;
         var focused = memo.contains(memo.ownerDocument.activeElement);
         if (w) to.appendChild(memo); else stageFrame.insertBefore(memo, memoLive);
@@ -425,7 +427,7 @@
         var head = [memoKind(it), team, w];
         var sessionHref = '/s/' + encodeURIComponent(s.id), same = a.href === sessionHref;  // 가는 곳이 세션이면 "세션으로" 를 따로 두지 않는다
         memo.className = 'po-memo po-memo-' + it.kind; memo.setAttribute('data-color-role', toneOf(it));
-        memo.appendChild(h('div', { class: 'po-memo-h' }, stMark(it.kind, toneOf(it)), h('span', { class: 'po-memo-kind', text: head.filter(Boolean).join(' · ') }),
+        memo.appendChild(h('div', { class: 'po-memo-h' }, stMark(it.kind, toneOf(it)), h('span', { class: 'po-memo-kind', text: head.filter(Boolean).join(' · '), title: head.filter(Boolean).join(' · ') }),
           items.length > 1 ? UI.Button({ variant: 'secondary', size: 'sm', legacy: 'po-link po-memo-next', attrs: { 'aria-label': '다음 일 보기' }, text: '다음 일 보기', onClick: function () { step(1, true); } }) : null, closeBtn()));
         memo.appendChild(h('p', { class: 'po-memo-q', text: a.q, title: a.q }));  // 떠 있는 메모는 세 줄·한 줄에서 자른다(theme-post.css) — 전체 글은 title 과 아래 덱 카드에
         memo.appendChild(h('p', { class: 'po-memo-s', text: name, title: name }));

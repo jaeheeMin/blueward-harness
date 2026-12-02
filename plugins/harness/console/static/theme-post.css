@@ -451,6 +451,7 @@
 :root[data-theme="post"] .po-memo.is-pip .po-memo-q { margin: var(--s-2) 0 var(--s-1); font-size: var(--t-body-size); line-height: var(--t-body-lh); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 :root[data-theme="post"] .po-memo.is-pip .po-memo-s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :root[data-theme="post"] .po-memo.is-pip .po-memo-acts { margin-top: var(--s-3); }
+:root[data-theme="post"] .po-memo.is-pip .po-memo-kind { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }  /* 작은 창(창 높이 230 안팎): 머리 줄이 세 줄로 접혀 메모가 아래 도구 줄을 덮던 것. 한 줄에서 자르고 전체는 title */
 :root[data-theme="post"] .po-stagew.is-under .po-memo { position: static; width: auto; max-width: none; max-height: none; margin: var(--s-3); }
 :root[data-theme="post"] .po-stagew.is-under .po-memo::before { display: none; }
 

@@ -2769,7 +2769,7 @@
         var copied = termCopyNote[s.id];
         box.replaceChildren(h('section', { class: 'po-mem-act', 'data-memory-panel': '1', 'data-memory-terminal': '1' },
           h('p', { class: 'po-mem-cap', text: '터미널에서 연 세션이라 여기서 바로 요약할 수 없어요. 터미널에 /compact 를 입력해 주세요.' }),
-          Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', text: '/compact 복사', attrs: { 'data-compact-copy': '1', title: '터미널에 붙여 넣을 요약 명령을 복사해요.' },
+          Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', text: '/compact 복사하기', attrs: { 'data-compact-copy': '1', title: '터미널에 붙여 넣을 요약 명령을 복사해요.' },
             onClick: function () {
               var done = function (ok) { termCopyNote[s.id] = ok ? { t: '복사했어요. 터미널에 붙여 넣고 Enter 를 눌러 주세요.', err: false } : { t: COPY_FAIL, err: true }; paintMemory(cur()); };
               try { navigator.clipboard.writeText('/compact').then(function () { done(true); }, function () { done(false); }); } catch (e) { done(false); }
