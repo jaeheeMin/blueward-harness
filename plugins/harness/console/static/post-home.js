@@ -63,12 +63,13 @@
         var s = list.filter(function (q) { return q.id === x.sid; })[0];
         if (s && !turn.concat(bad).some(function (it) { return it.s.id === s.id; })) turn.push({ id: s.id, kind: 'turn', s: s, pend: null, stampRid: x.rid, stampKind: x.kind, stampDecision: x.decision, n: 0 });  // 이미 처리됨: 내 차례 건수에 안 든다
       });
-      var at = {};
-      kit.sceneList().forEach(function (x, i) { at[x.id] = i; });
+      var at = {}, since = {};
+      kit.sceneList().forEach(function (x, i) { at[x.id] = i; since[x.id] = x.t; });  // since: 장면 줄의 t(손을 든 때 — 기다리는 동안 바뀌지 않는다). updatedAt 은 기다리는 중에도 올라 맨 위 카드가 저절로 바뀌었다
+      turn.forEach(function (it) { if (it.t == null && since[it.id] != null) it.t = since[it.id]; });  // 카드·메모의 「몇 분째」 도 손을 든 때부터(답할 요청이 있으면 그 요청 시각이 먼저다)
       function seat(it) { return at[it.id] == null ? 1e9 : at[it.id]; }  // 장면에 없는 세션은 같은 시각이면 뒤로
       // 방금 답해 도장만 남은 카드(이미 처리됨 — 장면에서는 더는 손 든 사람이 아니다)는 순서에 넣지 않고 끝에 둔다: 맨 위 카드는 늘 장면이 스스로 고르는 사람이다
       var all = turn.concat(bad), left = all.filter(function (it) { return it.kind === 'turn' && !it.n; });
-      var live = all.filter(function (it) { return left.indexOf(it) < 0; }).map(function (it) { return { t: it.s.updatedAt, seat: seat(it), it: it }; });
+      var live = all.filter(function (it) { return left.indexOf(it) < 0; }).map(function (it) { return { t: since[it.id] != null ? since[it.id] : it.s.updatedAt, seat: seat(it), it: it }; });
       return PL.byWait(live).map(function (r) { return r.it; }).concat(left);
     }
 
@@ -235,7 +236,7 @@
         leaveOver();
       }
       function leaveOver() { if (over) { over = false; told = undefined; } }  // 전체 보기에서 나온다: 같은 사람이어도 장면에 다시 알린다
-      function pickTop(id, stay) { topId = id; setPick(id); paintDeck(); paintMemo(); if (stay) return; var q = '"' + CSS.escape(id) + '"', c = deckSlot.querySelector('[data-call=' + q + '], [data-call-block=' + q + ']'); if (c) { var f = c.querySelector('a, button'); if (f) f.focus(); } }
+      function pickTop(id, stay) { topId = id; setPick(id); aimed = true; paintDeck(); paintMemo(); if (stay) return; var q = '"' + CSS.escape(id) + '"', c = deckSlot.querySelector('[data-call=' + q + '], [data-call-block=' + q + ']'); if (c) { var f = c.querySelector('a, button'); if (f) f.focus(); } }
       function step(d, stay) {
         if (items.length < 2) return;
         var at = memoId && items.some(function (it) { return it.id === memoId; }) ? memoId : topId;  // 메모가 보이는 일에서 이어 간다(메모가 스스로 고른 사람이 덱 맨 위와 다를 수 있다)
@@ -277,11 +278,16 @@
       }
 
       /* 장면에 누구를 볼지 알린다: 세션 id 면 그 사람, null 이면 장면이 스스로 고른다(가장 오래 기다린 사람, 없으면 사무실 전체). 전체 보기 중에는 돌리지 않는다. */
+      /* 사용자가 직접 고른 때(덱 카드·J·K·메모의 「다음」·「내 차례 보기」 — aimed)만 장면의 끌어 둔 시점(줌·이동)을 풀고 그 사람에게 간다.
+         콘솔이 스스로 바꾸는 때(가장 오래 기다린 사람이 바뀜·장면을 따라 메모를 맞춤)는 끌어 둔 시점을 그대로 둔다(핀 조명과 메모만 따라간다). */
+      var aimed = false;
       function syncFocus(want) {
-        if (over || told === want) return;
+        var reset = aimed; aimed = false;
+        if (over || (told === want && !reset)) return;
         told = want;
+        if (kit.pinScene) kit.pinScene(want);  // 장면 목록이 끝난 세션을 줄일 때도 지금 보는 세션은 남긴다(app.js sceneList)
         var sc = slots.scene && slots.scene();
-        if (sc && typeof sc.focus === 'function') sc.focus(want);
+        if (sc && typeof sc.focus === 'function') sc.focus(want, reset ? { reset: true } : undefined);
       }
       /* 메모가 그 사람 옆에 실제로 떠 있는지를 장면에 알린다(떠 있으면 장면이 그 사람 위의 호버 한 줄을 숨긴다 — 메모가 같은 말을 하고 있다). */
       function tellOpen() {
@@ -468,7 +474,8 @@
         var st = PS.stateOf(s, L), name = s.title || HK.folderName(s) || '이름 없는 세션', w = kit.waited(s.updatedAt);
         memo.className = 'po-memo po-memo-' + st; memo.removeAttribute('data-color-role');
         memo.setAttribute('aria-label', '세션 메모');
-        memo.appendChild(h('div', { class: 'po-memo-h' }, stMark(st), h('span', { class: 'po-memo-kind', text: [PS.LABEL[st], teamOf(PL.teamFlowOf(s)), w].filter(Boolean).join(' · ') }),
+        var head = [PS.LABEL[st], teamOf(PL.teamFlowOf(s)), w].filter(Boolean).join(' · ');  // 작은 창에서는 한 줄에서 자른다(theme-post.css) — 전체 글은 title 에
+        memo.appendChild(h('div', { class: 'po-memo-h' }, stMark(st), h('span', { class: 'po-memo-kind', text: head, title: head }),
           items.length ? UI.Button({ variant: 'secondary', size: 'sm', legacy: 'po-link po-memo-next', attrs: { 'aria-label': '내 차례 메모로 돌아가기' }, text: '내 차례 보기', onClick: function () { pickTop(topId, true); } }) : null, closeBtn()));
         memo.appendChild(h('p', { class: 'po-memo-q', text: PERSON_LINE[st] || PS.LABEL[st] || '' }));
         memo.appendChild(h('p', { class: 'po-memo-s', text: name, title: name }));
@@ -613,8 +620,10 @@
         HK.fixCard(fixBox);
       }
       redrawNow = function () { if (!gone) draw(); };
-      function onPref(ev) { if (ev && ev.detail === 'fx') redrawNow(); }  // 효과 강도가 바뀌면 장면 ↔ 목록
+      // 효과 강도가 바뀌면 장면 ↔ 목록. 밝게·어둡게(data-mode)·테마가 바뀌면 작은 창 문서의 html 속성도 맞춘다(메모 색이 본 창을 따라가게)
+      function onPref(ev) { if (gone) return; var pw = pipWin() || (memo.ownerDocument !== document ? memo.ownerDocument.defaultView : null); if (pw && !pw.closed) pipStyles(pw); if (ev && ev.type === 'bh-pref' && ev.detail === 'fx') redrawNow(); }
       document.addEventListener('bh-pref', onPref);
+      document.addEventListener('bh-theme', onPref);
       var ro = typeof ResizeObserver === 'function' ? new ResizeObserver(function () { placeMemo(); }) : null;  // 폭이 바뀌면(창 크기·768px 경계) 메모 자리를 다시 잡는다
       if (ro) ro.observe(stageFrame);
       draw();
@@ -646,7 +655,7 @@
         onData: drawSoon, onSession: drawSoon, onRequest: drawSoon, onRemoved: draw, onFocus: onFocus, onPick: onPick, onBackground: onBackground, onOverview: onOverview,
         tick: function () { if (!typing()) draw(); },  // 날짜 줄·기다린 시간을 고친다
         title: function () { return ''; },
-        destroy: function () { gone = true; if (memo.ownerDocument !== document) memo.remove(); clearInterval(prTimer); redrawNow = function () {}; if (ro) ro.disconnect(); document.removeEventListener('keydown', onKey); document.removeEventListener('bh-pref', onPref); }
+        destroy: function () { gone = true; if (memo.ownerDocument !== document) memo.remove(); clearInterval(prTimer); redrawNow = function () {}; if (ro) ro.disconnect(); document.removeEventListener('keydown', onKey); document.removeEventListener('bh-pref', onPref); document.removeEventListener('bh-theme', onPref); }
       };
     }
 

@@ -2011,13 +2011,33 @@
       ButtonGroup({ legacy: 'wn-acts', children: acts })));
   }
   /* Post 테마 장면(theme-post.js)에 올릴 세션 줄. 상태·단계는 post-logic.js 의 stateOf·stationOf(가이드 6.1·6.2) — 아바타와 같은 규칙이다. 끝난(ended) 세션도 그린다(상태 done — 쉬는 자리·「끝낸 일」). 장면에서 빠지는 건 지운 세션뿐이다. */
+  /* t 는 "그 상태가 된 때" 다: 손 든(내 차례·막힘·확인 못 함) 사람은 손을 든 때, 끝낸 사람은 끝낸 때. 그 상태에 있는 동안 바뀌지 않는다.
+     updatedAt 은 기다리는 동안에도 오른다(알림 훅·분마다 PR 다시 읽기의 touch). 그것을 쓰면 가장 오래 기다린 사람·자동 줌·핀 조명·자리 순서가 저절로 바뀌었다.
+     서버에는 상태가 된 시각이 없어(상태 판정이 여기 post-logic.js 에 있다) 처음 그 상태로 본 때의 updatedAt 을 기억해 둔다. 그 상태를 떠나면 지운다. */
+  var sceneSince = {};  // 세션 id → { k: 'ask' | 'done', t }
+  var SCENE_ASK = { turn: 1, blocked: 1, unk: 1 };
+  function sceneSinceOf(s, state) {
+    var k = SCENE_ASK[state] ? 'ask' : state === 'done' ? 'done' : '';
+    if (!k) { delete sceneSince[s.id]; return s.updatedAt; }
+    var m = sceneSince[s.id];
+    if (!m || m.k !== k) m = sceneSince[s.id] = { k: k, t: s.updatedAt };
+    return m.t;
+  }
+  /* 끝난(ended) 세션은 카페 자리(번들 seating.ts CAPACITY done 6 + rest 4)에 들어가는 만큼만, 최근에 끝낸 것부터 올린다. 넘치면 같은 자리(완료 첫 칸·소파 첫 칸)에 새 얼굴이 계속 바뀌어 떴다.
+     지금 보는(고른) 세션은 늘 넣는다: 작은 창에서 끝난 세션을 눌러 띄운 메모가 그 사람을 잃지 않게. */
+  var CAFE_ROOM = 10, scenePin = null;
   function sceneList() {
-    var L = window.BHLogic, PL = window.BHPostLogic, out = [];
+    var L = window.BHLogic, PL = window.BHPostLogic, out = [], ended = {}, idle = 0, otherDone = 0;
     sortedSessions().forEach(function (s) {
-      var title = sessionTitle(s);
-      out.push({ id: s.id, title: title, state: PL.stateOf(s, L), tone: turnTone(s), station: PL.stationOf(s, L), tag: title.length > 7 ? title.slice(0, 6) + '…' : title, flow: PL.teamFlowOf(s), t: s.updatedAt });
+      var title = sessionTitle(s), state = PL.stateOf(s, L);
+      if (state === 'done' && s.status === 'ended') ended[s.id] = 1; else if (state === 'done') otherDone++; else if (state === 'idle') idle++;
+      out.push({ id: s.id, title: title, state: state, tone: turnTone(s), station: PL.stationOf(s, L), tag: title.length > 7 ? title.slice(0, 6) + '…' : title, flow: PL.teamFlowOf(s), t: sceneSinceOf(s, state) });
     });
-    return out;
+    var gone = out.filter(function (x) { return ended[x.id]; }), room = Math.max(0, CAFE_ROOM - idle - otherDone);
+    if (gone.length <= room) return out;
+    var keep = gone.slice().sort(function (a, b) { return (Number(b.t) || 0) - (Number(a.t) || 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); }).slice(0, room).map(function (x) { return x.id; });
+    if (scenePin && ended[scenePin] && keep.indexOf(scenePin) < 0) { if (keep.length) keep[keep.length - 1] = scenePin; else keep.push(scenePin); }
+    return out.filter(function (x) { return !ended[x.id] || keep.indexOf(x.id) >= 0; });
   }
   /* 장면 붙이기: 사무실 장면이 실렸으면 그것으로, 아니면 옛 라인아트 장면(static/post/)으로. 사무실 장면의 말풍선은 제목을 textContent 로 쓴다(HTML 로 해석하지 않는다). */
   function attachScene(host, extra) {  // extra: 홈의 메모가 받는 장면 콜백 — onFocus(f)(보는 사람 머리 가운데 좌표·반지름 {id,x,y,r} | null) · onPick(id, via) · onBackground() · onOverview()
@@ -2029,20 +2049,21 @@
   var postHome = null;
   function postHomeView(root) {
     if (!postHome) postHome = window.BHPostHome.create({ h: h, clear: clear, link: link, linkButton: linkButton, L: window.BHLogic, home: ui.homeKit, questionCards: questionCards, kindOf: kindOf, isPlan: isPlan, turnTone: turnTone,
-      sceneList: sceneList, projectTag: function (s) { return projectTagEl(s); }, requestTitle: requestTitle, skillLabel: skillLabel, waited: function (v) { var m = minutesSince(v); return m != null && m >= 1440 ? Math.floor(m / 1440) + '일째' : waitedText(v).replace(/^ · /, ''); }, projectOf: function () { var pj = postProject(); return pj ? pj.name : projectWant && projectWant.all ? '모든 저장소' : projectOf(); },  // 날짜 줄: 고른 프로젝트(#1070). 모든 저장소를 보면 그렇게(첫 세션 폴더 이름으로 채우지 않는다)  // Post 홈 덱·메모: 하루가 넘으면 "72시간째" 대신 "3일째"
+      sceneList: sceneList, pinScene: function (id) { scenePin = id || null; }, projectTag: function (s) { return projectTagEl(s); }, requestTitle: requestTitle, skillLabel: skillLabel, waited: function (v) { var m = minutesSince(v); return m != null && m >= 1440 ? Math.floor(m / 1440) + '일째' : waitedText(v).replace(/^ · /, ''); }, projectOf: function () { var pj = postProject(); return pj ? pj.name : projectWant && projectWant.all ? '모든 저장소' : projectOf(); },  // 날짜 줄: 고른 프로젝트(#1070). 모든 저장소를 보면 그렇게(첫 세션 폴더 이름으로 채우지 않는다)  // Post 홈 덱·메모: 하루가 넘으면 "72시간째" 대신 "3일째"
       loaded: function () { return loadedOnce && (repos.tried || !isPostTheme()); }, conn: function () { return conn.state; }, stateBox: stateBox, loadingBox: loadingBox });  // 저장소 판정 전에는 거르기 전 숫자를 그리지 않는다(#1070)
     var sceneHost = h('div', { class: 'po-stage', 'data-ui': 'illust', hidden: true });
     var hv = null;
     // 장면에서 사람·「내 차례」·「끝낸 일」 을 누르면 세션으로 가지 않고 그 사람의 메모(post-home.js onPick), 메모의 링크로 간다. onPick 을 주면 번들은 onNavigate 를 작은 창 목록의 「가서 …」 버튼에서만 부른다(그때는 바로 세션으로)
+    // 홈을 떠나면(destroy) hv 를 비운다. 작은 창(PiP)의 장면은 홈보다 오래 살아 이 콜백을 그대로 쥐고 있으니, 그때 누른 사람은 메모 대신 그 세션으로 바로 간다
     postScene = attachScene(sceneHost, { onFocus: function (f) { if (hv && hv.onFocus) hv.onFocus(f); },
-      onPick: function (id, via) { if (hv && hv.onPick) hv.onPick(id, via); },
+      onPick: function (id, via) { scenePin = id; if (hv && hv.onPick) { hv.onPick(id, via); return; } try { window.focus(); } catch (e) { console.debug('본 창을 앞으로 못 가져옴', e); } go('/s/' + encodeURIComponent(id)); },
       onBackground: function () { if (hv && hv.onBackground) hv.onBackground(); },
       onOverview: function () { if (postScene && postScene.noteOverview) postScene.noteOverview(); if (hv && hv.onOverview) hv.onOverview(); } });
     whatsSlot = h('div', { class: 'wn-slot' });
     var v = hv = postHome.view(root, { sceneHost: sceneHost, whatsSlot: whatsSlot, scene: function () { return postScene; } });
     drawWhatsNew();
     var d0 = v.destroy;
-    v.destroy = function () { whatsSlot = null; if (postScene) { postScene.destroy(); postScene = null; } d0(); };
+    v.destroy = function () { hv = null; whatsSlot = null; if (postScene) { postScene.destroy(); postScene = null; } d0(); };
     return v;
   }
   function homeView(root) {

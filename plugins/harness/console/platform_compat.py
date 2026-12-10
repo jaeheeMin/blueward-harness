@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import ntpath
 import os
 import select
@@ -336,6 +337,18 @@ def same_path(a: str | os.PathLike, b: str | os.PathLike, os_name: str | None = 
     if (os_name or current_os()) == "windows":  # 경로 구분자와 대소문자를 구별하지 않는다
         return ntpath.normcase(ntpath.normpath(str(a))) == ntpath.normcase(ntpath.normpath(str(b)))
     return str(a) == str(b)
+
+
+def install_tag(path: str | os.PathLike, os_name: str | None = None) -> str:
+    """설치본(콘솔 코드 폴더)을 가리는 짧은 표. 웹 콘솔 서버가 /api/health 에 내고 open.py 가 자기 것과 견준다.
+    /api/health 는 인증 없이 보이므로 경로 대신 해시를 낸다. 같은 폴더면 같은 값이 되게 realpath 로 풀고, Windows 는 구분자·대소문자를 맞춘다."""
+    try:
+        p = os.path.realpath(str(path))
+    except (OSError, ValueError):
+        p = str(path)
+    if (os_name or current_os()) == "windows":
+        p = ntpath.normcase(ntpath.normpath(p))
+    return hashlib.sha256(p.encode("utf-8", "surrogatepass")).hexdigest()[:16]
 
 
 def clean_user_path(raw: str) -> str:

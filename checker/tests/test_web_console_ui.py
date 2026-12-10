@@ -1582,7 +1582,7 @@ def test_post_home_field_memo_layout():
     for needle in ("po-memo", "po-stagew", "paintMemo()", "text: '다음 일 보기'", "세션으로", "cardAct(it, false)", "cardAct(it, true)"):
         assert needle in home
     # 메모 자리: 번들의 onFocus 좌표를 받고, 볼 사람이 바뀌면 scene.focus(세션 id | null — 장면이 스스로 고름). 옛 번들(focus 없음)도 동작
-    assert "onFocus: onFocus" in home and "typeof sc.focus === 'function'" in home and "sc.focus(want)" in home
+    assert "onFocus: onFocus" in home and "typeof sc.focus === 'function'" in home and "sc.focus(want, reset ? { reset: true } : undefined)" in home
     assert "matchMedia(NARROW)" in home and "(max-width: 768px)" in home
     # 장면 칸 밖: 덱·팀 요약 줄은 그대로. 범례는 숫자를 붙인 정리 줄(po-sum)이 됐고, 숫자 카드 줄·인사 문장은 없앴다(요약 정리 — test_cozy_summary_one_place)
     for keep in ("paintDeck()", "po-sum", "po-teams"):
@@ -1602,7 +1602,7 @@ def test_post_home_field_memo_layout():
     assert "scene: function () { return postScene; }" in app
     assert "prail-badge" in app and "prail-dot" not in app and "nb-chip" not in app  # 위쪽 띠(말풍선)와 레일 표시는 그대로(표시는 숫자 없는 점이 됐다)
     scene = (STATIC / "theme-post.js").read_text(encoding="utf-8")
-    assert "office.attach(host, opts)" in scene and "typeof o.focus === 'function'" in scene and "focus: function (id)" in scene
+    assert "office.attach(host, opts)" in scene and "typeof o.focus === 'function'" in scene and "focus: function (id, how)" in scene
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
     for needle in (".po-memo", ".po-memo.is-flip::before", ".po-stagew.is-office", "@media (max-width: 768px)", ".po-tiles .tile2", ".po-sum", ".po-teams"):
         assert needle in css
@@ -4769,7 +4769,7 @@ def test_cozy_diorama_bundle_wired_to_memo():
     # 장면과 같은 사람을 고른다: 고른 사람이 없으면 가장 오래 기다린 사람(번들 lead 와 같은 규칙), 손 든·끝낸 사람으로 고른 것은 그 상태가 풀리면 놓는다
     assert "var ASK = { turn: 1, blocked: 1, unk: 1 };" in home and "function leadOf(list)" in home
     assert "pickKindOf(pi.state) !== pickKind" in home and "syncFocus(pickId ? pickId : lead ? null : next);" in home
-    assert "if (over || told === want) return;" in home and "sc.setMemoOpen(open)" in home
+    assert "if (over || (told === want && !reset)) return;" in home and "sc.setMemoOpen(open)" in home
     # 장면이 작은 창에서 다른 사람을 고른 채 돌아오면(콘솔은 못 들었다) 다시 그린 뒤에도 어긋난 것을 보고 장면을 따른다 — 메모가 숨은 채 남지 않게
     rec = home[home.index("function reconcile()"):home.index("/* 메모 머리의 첫 글")]
     assert "chased !== foc.id || adopted === foc.id" in rec and "if (!over && memoId && !inScene) return;" in rec and "setPick(foc.id); paintDeck(); paintMemo();" in rec
@@ -4798,7 +4798,7 @@ def test_cozy_survey_memo_person_click_drag_hide_and_small_fixes():
     # 2026-11-19 디오라마 번들(계약 version 2) 연결: 사람·버튼은 onPick 으로 받고, 메모는 Esc·빈 바닥·× 로 닫는다(끌기로는 안 닫힌다) — test_cozy_diorama_bundle_wired_to_memo
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     home = (STATIC / "post-home.js").read_text(encoding="utf-8")
-    assert "onPick: function (id, via) { if (hv && hv.onPick) hv.onPick(id, via); }" in app  # 홈 장면만 가로챈다(세션·요청 화면은 그대로)
+    assert "onPick: function (id, via) { scenePin = id; if (hv && hv.onPick) { hv.onPick(id, via); return; }" in app  # 홈 장면만 가로챈다(세션·요청 화면은 그대로)
     assert "hv.onPerson" not in app and "function onPerson(" not in home
     pick = home[home.index("function onPick(id)"):home.index("function paintDeck()")]
     assert "if (gone || !officeOn) return;" in pick and "if (!sceneSession(id)) { if (over) { leaveOver(); paintMemo(); } return; }" in pick  # 홈을 떠난 뒤·콘솔이 모르는 세션은 메모를 안 띄운다
@@ -4899,7 +4899,7 @@ def test_cozy_teams_terminal_session_sits_in_team_by_used_flow_skill():
     store = (STATIC.parent / "store.py").read_text(encoding="utf-8")
     assert '"usedSkills": list(s["skillStates"])' in store
     app = (STATIC / "app.js").read_text(encoding="utf-8")
-    assert "flow: PL.teamFlowOf(s), t: s.updatedAt" in app
+    assert "flow: PL.teamFlowOf(s), t: sceneSinceOf(s, state)" in app
     home = (STATIC / "post-home.js").read_text(encoding="utf-8")
     assert home.count("teamOf(PL.teamFlowOf(s))") == 3
     # 우체국 말을 사무실 말로(2026-11-18 5회차): 안내판·요청 줄·도장 밑줄이 세션의 팀(teamFlowOf)을 같이 받는다
@@ -5369,3 +5369,137 @@ console.log('ok');
     assert "PL.memoGate(memoGateSt, nf, Date.now())" in on and "if (move) placeMemo();" in on
     place = home[home.index("function placeMemo()"):home.index("function pipWin()")]
     assert "memoGateSt && memoGateSt.moving ? 1 : 4" in place  # 따라가는 동안은 1px 단위(4 의 배수로 맞추면 4px 계단으로 튄다), 멈춘 자리는 4 의 배수
+
+
+# ---- 사무실 장면이 저절로 움직이던 것(손 든 순서·자리·줌), 끝난 세션이 한 자리에 계속 뜨던 것, 작은 창 클릭 ----
+
+def _scene_list_js(tmp_path, body):
+    """app.js 의 sceneList 덩어리(sceneSince ~ sceneList)만 떼어 가짜 세션으로 돌린다."""
+    app = (STATIC / "app.js").read_text(encoding="utf-8")
+    start = app.index("  var sceneSince = {};")
+    end = app.index("  /* 장면 붙이기:")
+    script = tmp_path / "scene_list.js"
+    script.write_text("const assert = require('assert');\nlet sessions = [];\n"
+                      "const window = { BHLogic: {}, BHPostLogic: { stateOf: (s) => s.st, stationOf: () => 0, teamFlowOf: () => null } };\n"
+                      "function sortedSessions() { return sessions.slice(); }\nfunction sessionTitle(s) { return s.id; }\nfunction turnTone() { return ''; }\n"
+                      + app[start:end] + "\n" + body + "\nconsole.log('ok');\n", encoding="utf-8")
+    out = subprocess.run(["node", str(script)], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0 and out.stdout.strip().endswith("ok"), out.stderr + out.stdout
+
+
+def test_scene_t_is_stable_while_waiting(tmp_path):
+    """가장 오래 기다린 사람(장면의 lead·자동 줌·핀 조명·덱 맨 위)은 t 로 정한다. updatedAt 은 기다리는 동안에도 오른다
+    (알림 훅 touch, 분마다 PR 다시 읽기의 touch) — t 는 손을 든 때로 고정되고, 그 상태를 떠나면 다시 잰다."""
+    if not NODE:
+        pytest.skip("검사 못 함: node 가 없음(통과 아님)")
+    _scene_list_js(tmp_path, r"""
+const t = (id) => sceneList().filter((x) => x.id === id)[0].t;
+sessions = [{ id: 'a', st: 'turn', updatedAt: 100 }, { id: 'b', st: 'turn', updatedAt: 200 }, { id: 'c', st: 'run', updatedAt: 50 }];
+assert.strictEqual(t('a'), 100); assert.strictEqual(t('b'), 200);
+sessions[0].updatedAt = 300;  // 기다리는 중에 touch
+assert.strictEqual(t('a'), 100);
+sessions[0].st = 'blocked'; sessions[0].updatedAt = 310;  // 손 든 묶음 안에서 바뀌어도 그대로
+assert.strictEqual(t('a'), 100);
+sessions[0].st = 'run'; sessions[0].updatedAt = 400; assert.strictEqual(t('a'), 400);  // 손을 내렸다
+sessions[0].st = 'turn'; sessions[0].updatedAt = 500; assert.strictEqual(t('a'), 500);  // 다시 들었다: 새로 잰다
+sessions[0].updatedAt = 900; assert.strictEqual(t('a'), 500);
+sessions[2].updatedAt = 60; assert.strictEqual(t('c'), 60);  // 손 들지 않은 사람은 updatedAt 그대로
+""")
+    home = (STATIC / "post-home.js").read_text(encoding="utf-8")
+    # 덱 순서도 같은 t(장면 줄)로 — 맨 위 카드 = 장면의 lead
+    assert "since[x.id] = x.t;" in home and "t: since[it.id] != null ? since[it.id] : it.s.updatedAt" in home
+    assert "{ t: it.s.updatedAt, seat: seat(it), it: it }" not in home
+
+
+def test_scene_caps_ended_sessions_but_keeps_the_picked_one(tmp_path):
+    """끝난 세션은 카페 자리(완료 6 + 소파 4)만큼만, 최근에 끝낸 것부터 장면에 올린다(넘치면 같은 자리에 새 얼굴이 계속 바뀌어 떴다).
+    쉬는 사람이 소파를 쓰면 그만큼 줄고, 지금 보는(고른) 세션은 늘 들어간다(작은 창 끝난 세션 메모)."""
+    if not NODE:
+        pytest.skip("검사 못 함: node 가 없음(통과 아님)")
+    _scene_list_js(tmp_path, r"""
+const ids = () => sceneList().map((x) => x.id);
+sessions = [];
+for (let i = 0; i < 14; i++) sessions.push({ id: 'e' + i, st: 'done', status: 'ended', updatedAt: 1000 + i });
+sessions.push({ id: 'w', st: 'turn', updatedAt: 5 }, { id: 'i1', st: 'idle', updatedAt: 7 }, { id: 'i2', st: 'idle', updatedAt: 8 });
+let got = ids();
+assert.ok(got.includes('w') && got.includes('i1') && got.includes('i2'));  // 끝나지 않은 세션은 그대로
+const ended = got.filter((x) => x[0] === 'e');
+assert.strictEqual(ended.length, 8);  // 10 - 쉬는 사람 2
+assert.deepStrictEqual(ended.slice().sort(), ['e10', 'e11', 'e12', 'e13', 'e6', 'e7', 'e8', 'e9']);  // 최근에 끝낸 것
+assert.deepStrictEqual(got.filter((x) => x[0] === 'e'), sessions.map((s) => s.id).filter((x) => ended.includes(x)));  // 목록 순서는 그대로
+scenePin = 'e0';  // 오래전에 끝난 세션을 골랐다
+got = ids();
+assert.ok(got.includes('e0')); assert.strictEqual(got.filter((x) => x[0] === 'e').length, 8);
+scenePin = null;
+for (let i = 0; i < 12; i++) sessions.push({ id: 'j' + i, st: 'idle', updatedAt: 1 });  // 소파도 넘친다: 끝난 세션 자리가 없다
+scenePin = 'e3'; got = ids();
+assert.deepStrictEqual(got.filter((x) => x[0] === 'e'), ['e3']);  // 그래도 고른 세션은 남는다
+sessions = [{ id: 'x', st: 'done', status: 'ended', updatedAt: 1 }]; scenePin = null;
+assert.deepStrictEqual(ids(), ['x']);  // 자리가 넉넉하면 거르지 않는다
+""")
+
+
+def _bundle_seat_js(tmp_path, body):
+    """번들(office-post.js)의 자리 배정 함수(seating.ts seat)만 떼어 돌린다. 번들은 직접 고친 것(1cce6c1·3980df8)이 있어 다시 빌드하지 않는다."""
+    b = (STATIC / "post" / "office" / "office-post.js").read_text(encoding="utf-8")
+    grab = lambda pat: re.search(pat, b, re.S).group(0)
+    code = "\n".join(["const " + grab(r"xe=\{[^}]*\}") + ";", "const " + grab(r"ei=\[[^\]]*\]") + ";", "const " + grab(r"Lt=\{[^}]*\}") + ";",
+                      "const " + grab(r"st=c=>[^,]*") + ";", "const " + grab(r"Yt=c=>[^;]*") + ";",
+                      grab(r"function ii\(c\)\{.*?return t<3\?`team:\$\{ei\[t\]\}`:t===3\?\"review\":\"done\"\}"),
+                      grab(r"function si\(c,t\)\{.*?return\{at:e,shown:f,where:r\}\}")])
+    script = tmp_path / "bundle_seat.js"
+    script.write_text("const assert = require('assert');\n" + code + "\n" + body + "\nconsole.log('ok');\n", encoding="utf-8")
+    out = subprocess.run(["node", str(script)], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0 and out.stdout.strip().endswith("ok"), out.stderr + out.stdout
+
+
+def test_office_bundle_picked_person_moves_only_when_hidden(tmp_path):
+    """고른 사람(wantId)이 이미 보이면 자리를 옮기지 않는다(전에는 늘 맨 앞 — 완료 첫 칸으로 순간 이동하고 다른 사람이 다 밀렸다).
+    가려질 때만, 같은 줄에서 마지막으로 보이는 사람 자리에 들어간다(카페의 완료 → 소파 넘침까지 센다)."""
+    if not NODE:
+        pytest.skip("검사 못 함: node 가 없음(통과 아님)")
+    _bundle_seat_js(tmp_path, r"""
+const mk = (n, state, pre) => Array.from({ length: n }, (_, i) => ({ id: pre + i, state, t: i }));
+const show = (a) => a.at.done.map((x) => x.id).join() + '|' + a.at.rest.map((x) => x.id).join();
+let list = [...mk(9, 'done', 'd'), ...mk(2, 'idle', 'r')];
+assert.strictEqual(show(si(list, null)), 'd0,d1,d2,d3,d4,d5|r0,r1,d6,d7');
+assert.strictEqual(show(si(list, 'd3')), 'd0,d1,d2,d3,d4,d5|r0,r1,d6,d7');  // 보이는 사람: 아무도 안 움직인다
+assert.strictEqual(show(si(list, 'd7')), 'd0,d1,d2,d3,d4,d5|r0,r1,d6,d7');  // 소파로 넘친 사람도 보인다
+assert.strictEqual(show(si(list, 'd8')), 'd0,d1,d2,d3,d4,d5|r0,r1,d6,d8');  // 가려진 사람: 마지막으로 보이던 d7 자리에만
+list = [...mk(9, 'done', 'd'), ...mk(4, 'idle', 'r')];
+assert.strictEqual(show(si(list, 'd8')), 'd0,d1,d2,d3,d4,d8|r0,r1,r2,r3');
+const desk = mk(7, 'run', 'a').map((x) => ({ ...x, flow: 'srs' }));
+assert.strictEqual(si(desk, 'a2').at['team:ba'].map((x) => x.id).join(), 'a0,a1,a2,a3');
+assert.strictEqual(si(desk, 'a6').at['team:ba'].map((x) => x.id).join(), 'a0,a1,a2,a6');
+""")
+
+
+def test_office_bundle_chairs_by_id_and_console_focus_keeps_free_view():
+    """책상 의자는 순서가 아니라 세션 id 로 정한다(순서가 바뀔 때마다 사람이 의자를 건너뛰었다). 부르는 자리(CALL rank)는 그대로 차례대로.
+    콘솔이 스스로 바꾸는 focus 는 사용자가 끌어 둔 시점(free)을 풀지 않는다 — 장면에서 직접 고를 때(pick)와 { reset: true } 만 푼다."""
+    b = (STATIC / "post" / "office" / "office-post.js").read_text(encoding="utf-8")
+    assert b.count('_c=[...F].sort((g,A)=>g.id<A.id?-1:g.id>A.id?1:0),m=(g,A)=>_c[g*2+(A==="front"?1:0)]') == 1
+    assert "D=g=>st(g)?F.filter(st).indexOf(g):-1" in b  # 부르는 차례는 줄 순서(가장 오래 기다린 사람부터)
+    assert b.count("focus(t,a){if(!this.dead)") == 1 and b.count("a&&a.reset&&(this.free=!1)") == 1
+    assert "this.focus(t,{reset:!0}),this.opts.onPick" in b and "focus(r,f){l()?.focus(r,f)}" in b
+    scene = (STATIC / "theme-post.js").read_text(encoding="utf-8")
+    assert "o.focus(id, how)" in scene and "scene.focus(wantFocus, how)" in scene
+    home = (STATIC / "post-home.js").read_text(encoding="utf-8")
+    pick = home[home.index("function pickTop(id, stay)"):home.index("function step(d, stay)")]
+    assert "aimed = true;" in pick  # 덱 카드·J·K·메모 「다음」 은 사용자가 고른 것
+    rec = home[home.index("function reconcile()"):home.index("/* 메모 머리의 첫 글")]
+    assert "aimed" not in rec  # 장면을 따라 맞추는 것은 시점을 풀지 않는다
+
+
+def test_pip_click_after_leaving_home_and_memo_fixes():
+    """홈을 떠나면(destroy) 작은 창의 장면은 남지만 메모는 없다: 그때 누른 사람은 그 세션으로 바로 간다(전에는 hv.onPick 이 gone 으로 돌아가 아무 일도 없었다).
+    사람 메모 머리 줄도 잘리면 title 로 전체 글. 밝게·어둡게를 바꾸면 작은 창 문서의 html 속성도 맞춘다."""
+    app = (STATIC / "app.js").read_text(encoding="utf-8")
+    view = app[app.index("function postHomeView(root)"):app.index("function homeView(root)")]
+    assert "go('/s/' + encodeURIComponent(id));" in view and "v.destroy = function () { hv = null;" in view
+    home = (STATIC / "post-home.js").read_text(encoding="utf-8")
+    pm = home[home.index("function personMemo(s)"):home.index("/* 장면에서 사람(via 'person')")]
+    assert "h('span', { class: 'po-memo-kind', text: head, title: head })" in pm
+    assert "document.addEventListener('bh-theme', onPref);" in home and "document.removeEventListener('bh-theme', onPref);" in home
+    pref = home[home.index("function onPref(ev)"):home.index("document.addEventListener('bh-pref', onPref);")]
+    assert "pipStyles(pw)" in pref and "memo.ownerDocument.defaultView" in pref

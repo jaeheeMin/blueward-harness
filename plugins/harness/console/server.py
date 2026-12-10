@@ -302,6 +302,7 @@ class App:
         self.git_inspect = git_inspect
         self.sync_spawn = sync_spawn
         self.static_dir = Path(__file__).resolve().parent / "static"
+        self.install = platform_compat.install_tag(Path(__file__).resolve().parent)  # 어느 설치본의 파일을 내는가(/api/health root). open.py 가 같은 버전의 다른 설치본이면 다시 띄운다
         self.store = Store(state_dir, clock)
         self.store.flow_data = self.flow_data
         claude_cmd = claude_cmd or platform_compat.find_claude
@@ -2743,7 +2744,7 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/health" and method == "GET":
-            return self.send_json(200, {"app": APP_NAME, "version": app.version, "pending": app.store.pending_count()})  # 인증 없이 보이므로 판과 숫자만(#999)
+            return self.send_json(200, {"app": APP_NAME, "version": app.version, "pending": app.store.pending_count(), "root": app.install})  # 인증 없이 보이므로 판과 숫자, 설치본 해시만(#999). 경로는 내지 않는다
         if path == "/auth" and method == "GET":
             return self.auth(query)
 

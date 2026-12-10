@@ -165,13 +165,19 @@ def version_key(text) -> tuple[int, ...] | None:
     return tuple(int(p) for p in parts) if parts and all(p.isdigit() for p in parts) else None
 
 
-def judge_running(health: dict | None, mine: str) -> tuple[str, str]:
+def my_install() -> str:
+    """이 open.py 가 속한 설치본의 표(서버의 /api/health root 와 같은 방식). server.py 는 같은 폴더에 있다."""
+    return platform_compat.install_tag(Path(__file__).resolve().parent)
+
+
+def judge_running(health: dict | None, mine: str, my_root: str = "") -> tuple[str, str]:
     """떠 있는 우리 서버를 어떻게 할지. ("same"|"restart"|"keep", 안내). same 은 안내가 없다.
-    restart 는 서버가 플러그인보다 옛 판이고 대기 요청이 0 일 때만이다. 서버가 같거나 더 새 판이면 그대로 쓴다
-    (플러그인은 폴더마다 판이 다를 수 있어, 옛 폴더에서 열 때 새 서버를 내리거나 폴더를 오가며 계속 다시 띄우지 않게).
-    판이나 대기 수를 읽지 못하면 같은 판으로 치지 않고 확인 못 함으로 알린다."""
+    restart 는 서버가 플러그인보다 옛 판이거나, 같은 판이지만 다른 설치본(예: 플러그인 캐시의 서버가 떠 있는데 작업 트리에서 열었다)이고
+    대기 요청이 0 일 때만이다. 같은 판의 다른 설치본은 정적 파일이 다를 수 있어 그대로 쓰면 이 폴더의 화면이 안 보인다.
+    서버가 더 새 판이면 설치본이 달라도 그대로 쓴다(플러그인은 폴더마다 판이 다를 수 있어, 옛 폴더에서 열 때 새 서버를 내리지 않게).
+    설치본 표(root)를 내지 않는 옛 서버는 판만 본다. 판이나 대기 수를 읽지 못하면 같은 판으로 치지 않고 확인 못 함으로 알린다."""
     health = health or {}
-    ver, pending = health.get("version"), health.get("pending")
+    ver, pending, root = health.get("version"), health.get("pending"), health.get("root")
     if version_key(mine) is None:
         return "keep", "웹 콘솔 서버 버전을 확인하지 못했어요(플러그인 버전을 읽지 못함). 떠 있는 서버를 그대로 열었어요."
     if not isinstance(ver, str) or not ver:
@@ -179,8 +185,16 @@ def judge_running(health: dict | None, mine: str) -> tuple[str, str]:
         return "keep", "웹 콘솔 서버 버전을 확인하지 못했어요(응답에 버전이 없음). 떠 있는 서버를 그대로 열었어요."
     if version_key(ver) is None:
         return "keep", f"웹 콘솔 서버 버전 '{ver}' 을 읽지 못해 확인하지 못했어요. 떠 있는 서버를 그대로 열었어요."
-    if version_key(ver) >= version_key(mine):
+    other = isinstance(root, str) and bool(root) and bool(my_root) and root != my_root
+    if version_key(ver) > version_key(mine) or (version_key(ver) == version_key(mine) and not other):
         return "same", ""
+    if version_key(ver) == version_key(mine):  # 같은 판, 다른 설치본
+        if isinstance(pending, bool) or not isinstance(pending, int):
+            return "keep", f"웹 콘솔 서버가 다른 설치본에서 떠 있어요(같은 버전 {ver}). 대기 중인 요청 수를 확인하지 못해 끄지 않았어요. 대기 요청을 처리한 뒤 open.py --stop 후 다시 열어 주세요."
+        if pending > 0:
+            return "keep", (f"웹 콘솔 서버가 다른 설치본에서 떠 있어요(같은 버전 {ver}). 대기 중인 승인·질문 {pending}건이 있어 다시 띄우지 않았어요. "
+                            "처리한 뒤 open.py --stop 으로 끄고 /harness:open 을 다시 해 주세요.")
+        return "restart", f"웹 콘솔 서버가 다른 설치본에서 떠 있어서(같은 버전 {ver}) 이 폴더의 서버로 다시 띄웠어요."
     if isinstance(pending, bool) or not isinstance(pending, int):
         # 판은 있는데 대기 수가 없는 서버(0.10.164 등 pending 을 넣기 전 판)도 여기로 온다
         return "keep", f"웹 콘솔 서버가 옛 버전이에요({ver} → {mine}). 대기 중인 요청 수를 확인하지 못해 끄지 않았어요. 대기 요청을 처리한 뒤 open.py --stop 후 다시 열어 주세요."
@@ -196,14 +210,14 @@ def ensure_server(port: int, wait: float = 20.0) -> str | None:
     state = probe(port)
     if state == "ours":
         _, health = request(port, "GET", "/api/health")
-        action, text = judge_running(health, plugin_version())
+        action, text = judge_running(health, plugin_version(), my_install())
         if action != "restart":
             if text:
                 notices.append(text)
             return None
         stopped = stop_server(port)
         if probe(port) == "ours":  # 못 껐다 -> 옛 서버를 그대로 열고 알린다
-            notices.append(f"웹 콘솔 서버가 옛 버전이지만 끄지 못해 다시 띄우지 못했어요({stopped}). 떠 있는 서버를 그대로 열었어요.")
+            notices.append(f"웹 콘솔 서버를 새로 띄워야 하지만 끄지 못해 다시 띄우지 못했어요({stopped}). 떠 있는 서버를 그대로 열었어요.")
             return None
         notices.append(text)
         state = probe(port)

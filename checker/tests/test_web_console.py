@@ -211,7 +211,8 @@ def ask_body(sid, tool="AskUserQuestion"):
 def test_health_is_open_and_names_the_app(console):
     status, body, _ = console.call("GET", "/api/health", cookie=False)
     assert status == 200 and body["app"] == "harness-console" and body["version"] == "9.9.9"
-    assert body["pending"] == 0 and set(body) == {"app", "version", "pending"}  # 인증 없이 보이므로 판과 숫자만(#999)
+    assert body["pending"] == 0 and set(body) == {"app", "version", "pending", "root"}  # 인증 없이 보이므로 판과 숫자, 설치본 해시만(#999)
+    assert re.fullmatch(r"[0-9a-f]{16}", body["root"]) and "/" not in body["root"] and "\\" not in body["root"]  # 경로는 내지 않는다
 
 
 @pytest.mark.parametrize("host", ["evil.example.com", "127.0.0.1:1", "localhost", f"127.0.0.1.evil.com", ""])
@@ -2012,6 +2013,53 @@ def test_ensure_server_notes_when_stop_fails(monkeypatch):
     assert console_open.ensure_server(1, wait=1) is None
     assert (state["stops"], state["starts"]) == (1, 0)
     assert "끄지 못해" in console_open.notices[0]
+
+
+# 같은 버전이라도 다른 설치본(예: 플러그인 캐시의 서버가 떠 있는데 작업 트리에서 열었다)이면 정적 파일이 달라 다시 띄운다.
+# 설치본 표(root)를 내지 않는 옛 서버는 판만 본다. 서버가 더 새 판이면 설치본이 달라도 그대로 쓴다.
+@pytest.mark.parametrize("health,mine_root,action,needle", [
+    ({"version": "1.2.3", "pending": 0, "root": "aaaa"}, "aaaa", "same", ""),
+    ({"version": "1.2.3", "pending": 0, "root": "aaaa"}, "bbbb", "restart", "다른 설치본"),
+    ({"version": "1.2.3", "pending": 2, "root": "aaaa"}, "bbbb", "keep", "2건"),
+    ({"version": "1.2.3", "root": "aaaa"}, "bbbb", "keep", "확인하지 못"),
+    ({"version": "1.2.3", "pending": 0}, "bbbb", "same", ""),  # 옛 서버(root 없음): 판만 본다
+    ({"version": "1.2.3", "pending": 0, "root": ""}, "bbbb", "same", ""),
+    ({"version": "1.2.3", "pending": 0, "root": "aaaa"}, "", "same", ""),  # 내 표를 모르면 판만 본다
+    ({"version": "1.3.0", "pending": 0, "root": "aaaa"}, "bbbb", "same", ""),  # 더 새 서버는 내리지 않는다
+    ({"version": "1.2.2", "pending": 0, "root": "aaaa"}, "bbbb", "restart", "1.2.2 → 1.2.3"),
+])
+def test_open_judge_running_other_install(health, mine_root, action, needle):
+    got, text = console_open.judge_running(health, "1.2.3", mine_root)
+    assert got == action and needle in text
+    assert (text == "") == (action == "same")
+
+
+def test_install_tag_normalises_paths(tmp_path):
+    a = tmp_path / "plug" / "console"
+    a.mkdir(parents=True)
+    tag = platform_compat.install_tag(a)
+    assert re.fullmatch(r"[0-9a-f]{16}", tag)
+    assert platform_compat.install_tag(str(a) + os.sep) == tag and platform_compat.install_tag(a / ".." / "console") == tag
+    assert platform_compat.install_tag(tmp_path / "other") != tag
+    # Windows: 구분자·대소문자가 달라도 같은 폴더(realpath 는 이 OS 기준이라 Windows 모양 경로는 그대로 남는다)
+    w1 = platform_compat.install_tag(r"C:\Users\Kim\.claude\plugins\cache\harness\0.10.349\console", "windows")
+    w2 = platform_compat.install_tag("c:/users/kim/.claude/plugins/cache/harness/0.10.349/console", "windows")
+    assert w1 == w2
+
+
+def test_ensure_server_restarts_same_version_other_install(monkeypatch):
+    state = _running_server(monkeypatch, {"app": "harness-console", "version": "1.2.3", "pending": 0, "root": "cache-install"})
+    monkeypatch.setattr(console_open, "my_install", lambda: "worktree-install")
+    assert console_open.ensure_server(1, wait=1) is None
+    assert (state["stops"], state["starts"]) == (1, 1)
+    assert len(console_open.notices) == 1 and "다른 설치본" in console_open.notices[0]
+
+
+def test_open_and_server_agree_on_install_tag():
+    # open.py 와 server.py 는 같은 폴더에 있어 같은 표를 낸다(서로 다른 함수로 재면 같은 설치본도 늘 다시 띄운다)
+    srv = (Path(console_open.__file__).resolve().parent / "server.py").read_text(encoding="utf-8")
+    assert "platform_compat.install_tag(Path(__file__).resolve().parent)" in srv and '"root": app.install' in srv
+    assert console_open.my_install() == platform_compat.install_tag(Path(console_open.__file__).resolve().parent)
 
 
 def test_main_prints_notices_after_success(monkeypatch, capsys):

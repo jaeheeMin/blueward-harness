@@ -109,3 +109,42 @@ def test_pip_memo_fits_small_window(demo, mode):  # 창 크기는 브라우저�
     assert memo["l"] >= 0 and memo["t"] >= 0 and memo["r"] <= win["w"] + 0.5 and memo["b"] <= win["h"] + 0.5, f"말풍선이 창 밖으로 나감: {memo} / {win}"
     hit = [t for t in m["tools"] if _overlap(memo, t)]
     assert not hit, f"말풍선이 창의 도구 버튼을 덮음: {hit}"
+
+
+CLICK_PERSON = """(function(){
+  var w=documentPictureInPicture.window, d=w.document, p=d.querySelector('svg [data-id]');
+  if(!p) return null;
+  var id=p.getAttribute('data-id'), r=p.getBoundingClientRect(), o={bubbles:true,cancelable:true,pointerId:7,button:0,isPrimary:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2};
+  p.dispatchEvent(new w.PointerEvent('pointerdown',o)); p.dispatchEvent(new w.PointerEvent('pointerup',o));
+  return id;
+})()"""
+
+
+def test_pip_person_click_after_leaving_home_opens_session(demo):
+    """홈을 떠나도 작은 창의 장면은 남는다. 그때 사람을 누르면 그 세션으로 간다(전에는 홈 메모가 사라져 아무 일도 없었다)."""
+    br = demo["br"]
+    _open_pip(demo, "light")
+    time.sleep(0.5)
+    br.evaluate("history.pushState(null,'','/docs');dispatchEvent(new PopStateEvent('popstate'))")
+    time.sleep(0.8)
+    assert br.evaluate("location.pathname") == "/docs"
+    assert br.evaluate("!!(documentPictureInPicture.window&&!documentPictureInPicture.window.closed)"), "홈을 떠나도 작은 창은 남아야 함"
+    pid = br.evaluate(CLICK_PERSON)
+    assert pid, "작은 창 장면에 사람이 없음"
+    end = time.time() + 4
+    while time.time() < end and br.evaluate("location.pathname") == "/docs":
+        time.sleep(0.2)
+    assert br.evaluate("decodeURIComponent(location.pathname)") == "/s/" + pid
+
+
+def test_pip_memo_follows_light_dark_switch(demo):
+    """작은 창이 열린 채 밝게·어둡게를 바꾸면 그 창 문서의 data-mode 도 바뀐다(메모 색이 본 창을 따라간다)."""
+    br = demo["br"]
+    _open_pip(demo, "light")
+    time.sleep(0.5)
+    br.evaluate("BH.setMode('dark')")
+    time.sleep(0.3)
+    assert br.evaluate("documentPictureInPicture.window.document.documentElement.getAttribute('data-mode')") == "dark"
+    br.evaluate("BH.setMode('light')")
+    time.sleep(0.3)
+    assert br.evaluate("documentPictureInPicture.window.document.documentElement.getAttribute('data-mode')") == "light"
