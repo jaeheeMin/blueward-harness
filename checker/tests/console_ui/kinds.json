@@ -62,6 +62,8 @@
     {"kind": "frame", "tag": "div$", "need": ["handoff-list"], "bad": [], "path": null},
     {"kind": "frame", "tag": "div$", "need": ["tb-simrow"], "bad": [], "path": null},
     {"kind": "frame", "tag": "div$", "need": ["set"], "bad": [], "path": null},
+    {"kind": "frame", "tag": "(label|div)$", "need": ["po-rv-row"], "bad": [], "path": null},
+    {"kind": "frame", "tag": "div$", "need": ["po-rv-q"], "bad": [], "path": null},
     {"kind": "frame", "tag": "div$", "need": ["tl"], "bad": [], "path": null},
     {"kind": "frame", "tag": "div$", "need": ["po-tl"], "bad": [], "path": null},
     {"kind": "frame", "tag": "pre$", "need": ["po-tb-code"], "bad": [], "path": null},

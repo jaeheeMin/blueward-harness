@@ -4742,7 +4742,7 @@
       });
       function dir0(p) { return p.indexOf('/') >= 0 ? p.slice(0, p.lastIndexOf('/')) : '작업 폴더'; }
       if (post) sec.appendChild(plist);
-      sec.appendChild(ButtonGroup({ legacy: post ? 'po-rv-more' : 'srow2 more-row', children: [Button({ variant: 'secondary', size: 'sm', legacy: post ? '' : 'textbtn', attrs: { 'data-more-paths': '1', 'aria-expanded': String(browsing) }, text: browsing ? '폴더 닫기' : '다른 자료 직접 고르기', onClick: function () { browsing = !browsing; if (browsing) loadFs(); else draw(); } })] }));
+      sec.appendChild(ButtonGroup({ legacy: post ? 'po-rv-more' : 'srow2 more-row', children: [Button({ variant: 'secondary', size: 'sm', legacy: post ? 'pill line sm' : 'textbtn', attrs: { 'data-more-paths': '1', 'aria-expanded': String(browsing) }, text: browsing ? '폴더 닫기' : '다른 자료 직접 고르기', onClick: function () { browsing = !browsing; if (browsing) loadFs(); else draw(); } })] }));
       if (browsing) sec.appendChild(drawBrowser());
 
       // AI가 물어볼 것: 항목 | 값 줄. 값 자리에서 미리 고르거나 적을 수 있다
@@ -4765,7 +4765,7 @@
             onInput: function (e) { draft.answers[q.question] = e.target.value; schedulePreview(); }, onChange: function () { if (opts.length) draw(); } }));
         } else {
           if (!isPostTheme()) right.appendChild(document.createTextNode(' · '));
-          right.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: post ? 'po-rv-own' : 'textbtn', text: '직접 쓰기', onClick: function () { customQ[q.question] = true; draw(); var f = document.getElementById(id); if (f) f.focus(); } }));
+          right.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: post ? 'pill line sm po-rv-own' : 'textbtn', text: '직접 쓰기', onClick: function () { customQ[q.question] = true; draw(); var f = document.getElementById(id); if (f) f.focus(); } }));
         }
         if (post) qlist.appendChild(h('div', { class: 'po-rv-q', role: 'group', 'aria-label': q.question }, h('label', { class: 'po-rv-qt', for: id, text: q.question }), right));
         else qsec.appendChild(h('div', { class: 'srow2 qrow' }, h('label', { class: 'lm', for: id, text: q.question }), right));
