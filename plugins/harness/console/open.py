@@ -175,7 +175,7 @@ def judge_running(health: dict | None, mine: str, my_root: str = "") -> tuple[st
     restart 는 서버가 플러그인보다 옛 판이거나, 같은 판이지만 다른 설치본(예: 플러그인 캐시의 서버가 떠 있는데 작업 트리에서 열었다)이고
     대기 요청이 0 일 때만이다. 같은 판의 다른 설치본은 정적 파일이 다를 수 있어 그대로 쓰면 이 폴더의 화면이 안 보인다.
     서버가 더 새 판이면 설치본이 달라도 그대로 쓴다(플러그인은 폴더마다 판이 다를 수 있어, 옛 폴더에서 열 때 새 서버를 내리지 않게).
-    설치본 표(root)를 내지 않는 옛 서버는 판만 본다. 판이나 대기 수를 읽지 못하면 같은 판으로 치지 않고 확인 못 함으로 알린다."""
+    같은 판인데 설치본 표(root)를 내지 않는 서버는 표를 넣기 전 코드라 다른 설치본으로 본다. 판이나 대기 수를 읽지 못하면 같은 판으로 치지 않고 확인 못 함으로 알린다."""
     health = health or {}
     ver, pending, root = health.get("version"), health.get("pending"), health.get("root")
     if version_key(mine) is None:
@@ -185,7 +185,8 @@ def judge_running(health: dict | None, mine: str, my_root: str = "") -> tuple[st
         return "keep", "웹 콘솔 서버 버전을 확인하지 못했어요(응답에 버전이 없음). 떠 있는 서버를 그대로 열었어요."
     if version_key(ver) is None:
         return "keep", f"웹 콘솔 서버 버전 '{ver}' 을 읽지 못해 확인하지 못했어요. 떠 있는 서버를 그대로 열었어요."
-    other = isinstance(root, str) and bool(root) and bool(my_root) and root != my_root
+    # 같은 판인데 설치본 표가 없거나 다르면 다른 설치본이다. 이 판의 서버는 늘 표를 내므로, 표가 없는 같은 판 서버는 표를 넣기 전 코드(예: 플러그인 캐시)다.
+    other = bool(my_root) and (not isinstance(root, str) or not root or root != my_root)
     if version_key(ver) > version_key(mine) or (version_key(ver) == version_key(mine) and not other):
         return "same", ""
     if version_key(ver) == version_key(mine):  # 같은 판, 다른 설치본

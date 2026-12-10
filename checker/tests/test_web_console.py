@@ -2016,14 +2016,15 @@ def test_ensure_server_notes_when_stop_fails(monkeypatch):
 
 
 # 같은 버전이라도 다른 설치본(예: 플러그인 캐시의 서버가 떠 있는데 작업 트리에서 열었다)이면 정적 파일이 달라 다시 띄운다.
-# 설치본 표(root)를 내지 않는 옛 서버는 판만 본다. 서버가 더 새 판이면 설치본이 달라도 그대로 쓴다.
+# 같은 판인데 설치본 표(root)를 내지 않는 서버는 표를 넣기 전 코드(플러그인 캐시 등)라 다른 설치본으로 본다. 서버가 더 새 판이면 설치본이 달라도 그대로 쓴다.
 @pytest.mark.parametrize("health,mine_root,action,needle", [
     ({"version": "1.2.3", "pending": 0, "root": "aaaa"}, "aaaa", "same", ""),
     ({"version": "1.2.3", "pending": 0, "root": "aaaa"}, "bbbb", "restart", "다른 설치본"),
     ({"version": "1.2.3", "pending": 2, "root": "aaaa"}, "bbbb", "keep", "2건"),
     ({"version": "1.2.3", "root": "aaaa"}, "bbbb", "keep", "확인하지 못"),
-    ({"version": "1.2.3", "pending": 0}, "bbbb", "same", ""),  # 옛 서버(root 없음): 판만 본다
-    ({"version": "1.2.3", "pending": 0, "root": ""}, "bbbb", "same", ""),
+    ({"version": "1.2.3", "pending": 0}, "bbbb", "restart", "다른 설치본"),  # 표를 넣기 전 같은 판 서버(root 없음)
+    ({"version": "1.2.3", "pending": 0, "root": ""}, "bbbb", "restart", "다른 설치본"),
+    ({"version": "1.2.3", "pending": 1}, "bbbb", "keep", "1건"),
     ({"version": "1.2.3", "pending": 0, "root": "aaaa"}, "", "same", ""),  # 내 표를 모르면 판만 본다
     ({"version": "1.3.0", "pending": 0, "root": "aaaa"}, "bbbb", "same", ""),  # 더 새 서버는 내리지 않는다
     ({"version": "1.2.2", "pending": 0, "root": "aaaa"}, "bbbb", "restart", "1.2.2 → 1.2.3"),
