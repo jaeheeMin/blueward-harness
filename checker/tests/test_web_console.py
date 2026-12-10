@@ -1977,7 +1977,7 @@ def _running_server(monkeypatch, health, stop_result="웹 콘솔 서버를 껐�
 
 
 def test_ensure_server_same_version_is_reused(monkeypatch):
-    state = _running_server(monkeypatch, {"app": "harness-console", "version": "1.2.3", "pending": 5})
+    state = _running_server(monkeypatch, {"app": "harness-console", "version": "1.2.3", "pending": 5, "root": console_open.my_install()})
     assert console_open.ensure_server(1, wait=1) is None
     assert (state["stops"], state["starts"], console_open.notices) == (0, 0, [])
 
@@ -5831,6 +5831,25 @@ def test_touched_files_skip_baseline_skip_dirs_and_report_truncation(tmp_path, m
     monkeypatch.setattr(store_mod, "MAX_CHANGED_FILES", 2)
     remember_touched(s, [str(tmp_path / "z.md")])
     assert s["touchedTruncated"] is True and len(s["touchedFiles"]) == 2
+
+
+def test_bash_export_committed_in_the_same_turn_stays_in_made_files(tmp_path, monkeypatch, request):
+    """산출 스크립트가 Bash 로 xlsx 를 만들고 같은 턴에 커밋하면 턴 끝 git status 에는 없다. Bash 가 끝날 때 읽어 쌓아 둔 것이 남아야 한다(2026-12-10 리허설)."""
+    c = files_console(tmp_path, monkeypatch, request)
+    (c.work / "docs").mkdir(parents=True, exist_ok=True)
+    make_xlsx(c.work / "docs" / "out.xlsx")
+    c.holder["status"] = "?? docs/out.xlsx\0"
+    c.event("s1", "PostToolUse", tool_name="Bash", tool_input={"command": "python export.py"}, tool_response="ok")
+    s = c.app.store.get("s1")
+    end = time.time() + 3
+    while time.time() < end and not any(str(p).endswith("out.xlsx") for p in s.get("touchedFiles") or []):
+        time.sleep(0.05)
+    c.holder["status"] = ""  # 커밋해서 git status 에서 사라졌다
+    c.event("s1", "PostToolUse", tool_name="Bash", tool_input={"command": "git commit -m x"}, tool_response="ok")
+    c.event("s1", "Stop")
+    time.sleep(0.3)
+    body = c.call("GET", "/api/sessions/s1/files")[1]
+    assert "docs/out.xlsx" in [f["path"] for f in body["files"]]
 
 
 def test_files_list_reports_truncated_and_earlier_git_failure(tmp_path, monkeypatch, request):

@@ -310,7 +310,7 @@ class App:
         self.manager = Manager(self.store, claude_cmd, str(self.plugin_root), model=model, popen=popen, effort=self.default_effort)
         self.analyses = analysis.Analyses(claude_cmd, model=model, spawn=self.spawn, effort=self.default_effort,
                                           flows=self.flow_catalog())
-        self.hooks = Hooks(self.store, clock, poll, question_wait, refresh_git=self.refresh_git, ask_level=self.read_ask)
+        self.hooks = Hooks(self.store, clock, poll, question_wait, refresh_git=self.refresh_git, refresh_touched=self.refresh_touched, ask_level=self.read_ask)
         self.manager.auto_allowed = self.hooks.auto_allowed  # 콘솔 세션의 can_use_tool 요청도 같은 판정을 쓴다
         self.manager.risk_of = self.hooks.risk_of
         self.manager.on_start_init = self.check_start_version  # 새 세션이 뜨면 하네스 판 점검을 판정한다(#1059)
@@ -377,6 +377,31 @@ class App:
         if s is None or not s["cwd"]:
             return
         self.spawn(lambda: self.refresh_git_now(s))
+
+    def refresh_touched(self, sid: str) -> None:
+        """Bash 한 번이 끝날 때 git status 만 읽어 커밋 전 파일을 쌓는다(만든 문서 목록용). 같은 세션이 읽는 중이면 겹쳐 돌리지 않는다."""
+        s = self.store.get(sid)
+        if s is None or not s["cwd"]:
+            return
+        busy = self.__dict__.setdefault("_touch_busy", set())  # 세션 데이터에 넣지 않는다(저장되면 다시 띄운 뒤에도 남는다)
+        with self.store.lock:
+            if sid in busy:
+                return
+            busy.add(sid)
+
+        def work():
+            try:
+                seen, why = gitstate.status_paths(self.run, s["cwd"])
+            except Exception as e:
+                seen, why = [], f"git 상태를 읽다 오류가 났어요({type(e).__name__})."
+            with self.store.lock:
+                busy.discard(sid)
+                if why:
+                    s["touchedGap"] = {"reason": why, "at": self.store.clock()}
+                else:
+                    set_baseline(s, seen)
+                    remember_touched(s, seen, from_status=True)
+        self.spawn(work)
 
     def refresh_git_now(self, s: dict) -> None:
         """브랜치·변경을 다시 읽고 갈래를 다시 판정한다. 훅은 refresh_git 이 스레드로, 1분 다시 판정(refresh_open_prs)은 바로 부른다."""
