@@ -3856,21 +3856,11 @@ def test_1042_rule_raw_json_lives_in_details_tech_info_not_in_the_card(tmp_path)
     assert "추가될 규칙 원문" not in none and "이 세션: 허용 규칙 추가" in none
 
 
-_MCP_CONN = {"state": "problem", "canReconnect": True, "servers": [
-    {"name": "claude.ai Gmail", "status": "needs-auth", "label": "로그인이 필요해", "problem": True, "error": "", "canReconnect": False, "connectorAuth": True},
-    {"name": "claude.ai Slack", "status": "needs-auth", "label": "로그인이 필요해", "problem": True, "error": "", "canReconnect": False, "connectorAuth": True}]}
-
-
 @pytest.mark.skipif(not NODE, reason="node 없음")
-def test_1042_claude_ai_connectors_fold_into_one_line_project_mcp_stays_loud(tmp_path):
-    only = _smoke(tmp_path, "s/s1", [_session("s1", mcp=_MCP_CONN)])
-    assert "claude.ai 커넥터 2개가 로그인 전이에요" in only["text"] and "연결이 안 된 도구가 있어요" not in only["text"]
-    assert "<div.banner.mcp>" not in only["dump"] and "<details.mcp-conn>" in only["dump"]
-    mixed_mcp = dict(_MCP_CONN, servers=_MCP_CONN["servers"] + [_MCP_BAD["servers"][0]])
-    mixed = _smoke(tmp_path, "s/s1", [_session("s1", mcp=mixed_mcp)])
-    assert "연결이 안 된 도구가 있어요" in mixed["text"] and "abap-adt · 연결하지 못했어요" in mixed["text"] and "claude.ai 커넥터 2개가 로그인 전이에요" in mixed["text"]
-    assert "<div.banner.mcp>" in mixed["dump"] and "<details.mcp-conn>" in mixed["dump"]
-    assert "claude.ai Gmail — 로그인이 필요해" not in mixed["text"]  # 큰 목록에 커넥터가 따로 오르지 않는다
+def test_mcp_ok_without_servers_shows_no_connector_line(tmp_path):
+    """서버가 커넥터 로그인 전을 빼고 보내면(state ok, 빈 목록) 세션 화면에 MCP 띠도 커넥터 한 줄도 없다."""
+    ok = _smoke(tmp_path, "s/s1", [_session("s1", mcp={"state": "ok", "servers": [], "canReconnect": True})])
+    assert "커넥터" not in ok["text"] and "연결이 안 된 도구가 있어요" not in ok["text"] and "<div.banner.mcp>" not in ok["dump"]
 
 
 # ---- Post 테마 검증 플로우 C(2026-11-18): 상태·숫자 정합 ----

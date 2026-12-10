@@ -2840,15 +2840,8 @@
       // MCP(SAP 시스템 같은 연결 도구). 모두 연결됐으면 아무것도 안 그린다. 실패·로그인 필요는 눈에 띄게, 터미널 세션은 모른다고 말한다(#864).
       var mcp = s.mcp || {};
       if (mcp.state === 'problem') {
-        var allBad = (mcp.servers || []).filter(function (m) { return m.problem; });
-        // claude.ai 커넥터(Gmail·Slack 등)의 로그인 전은 이 작업과 무관한 경우가 많아 한 줄로 접는다(#1042)
-        var conn = allBad.filter(function (m) { return m.connectorAuth; });
-        var bad = allBad.filter(function (m) { return !m.connectorAuth; });
-        var connFold = conn.length ? h('details', { class: 'mcp-conn', 'data-mcp-connectors': String(conn.length) },
-          h('summary', { text: 'claude.ai 커넥터 ' + conn.length + '개가 로그인 전이에요' }),
-          h('ul', { class: 'mcp-l' }, conn.map(function (m) { return h('li', { 'data-mcp-server': m.name }, h('span', { class: 'mcp-n', text: m.name })); }))) : null;
-        if (!bad.length) notices.push(h('div', { class: 'banner info', 'data-mcp': 'connectors', role: 'status' }, connFold));
-        else notices.push(h('div', { class: 'banner mcp', 'data-mcp': 'problem', role: 'status' },
+        var bad = (mcp.servers || []).filter(function (m) { return m.problem; });
+        if (bad.length) notices.push(h('div', { class: 'banner mcp', 'data-mcp': 'problem', role: 'status' },
           h('b', { class: 'mcp-t', text: '연결이 안 된 도구가 있어요' }),
           h('span', { class: 'mcp-d', text: 'AI가 아래 도구를 쓰려 해도 못 쓸 수 있어요.' }),
           h('ul', { class: 'mcp-l' }, bad.map(function (m) {
@@ -2857,7 +2850,6 @@
               m.error ? h('details', { class: 'mcp-more' }, h('summary', { text: '자세히' }), h('span', { class: 'mono', text: MS(m.error) })) : null,
               m.canReconnect ? Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm mcp-again', disabled: mcpBusy, text: mcpBusy === m.name ? '연결하는 중…' : '다시 연결하기', onClick: function () { mcpReconnect(m.name); } }) : null);
           })),
-          connFold,
           mcpErr ? h('span', { class: 'mcp-err', role: 'alert', text: mcpErr }) : null));
       }  // 터미널 세션(unknown)은 띠를 띄우지 않고 "자세히 > 기술 정보" 에서 확인할 수 없다고 말한다(시안 G-09)
       if (s.handedOffTo) {

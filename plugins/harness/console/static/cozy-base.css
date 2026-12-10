@@ -458,8 +458,6 @@
 :where(:root[data-theme="post"]) .ptitle { display: flex; flex-direction: column; gap: 0; }
 :where(:root[data-theme="post"]) .ptitle h1 { font-size: var(--t-title-size); line-height: var(--t-title-lh); font-weight: var(--t-title-weight); letter-spacing: -0.3px; overflow-wrap: anywhere; }
 :where(:root[data-theme="post"]) .ptitle h1.sess-title { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }  /* 긴 세션 제목은 한 줄로 줄이고 전체는 title 로(#1042) */
-:where(:root[data-theme="post"]) .banner.mcp .mcp-conn { flex: 1 1 100%; font-size: var(--t-body-size); line-height: var(--t-body-lh); }
-:where(:root[data-theme="post"]) .banner.info .mcp-conn .mcp-l { margin: var(--s-2) 0 0; padding: 0; list-style: none; display: grid; gap: var(--s-1); }
 :where(:root[data-theme="post"]) .ptitle .line { font-size: var(--t-caption-size); color: var(--muted); font-variant-numeric: tabular-nums; line-height: var(--t-caption-lh); }
 /* 홈·새 작업 제목은 시안 구조 그대로: 한 줄 상자 안에 머리글자(eb)·제목(h1)·부제가 흐른다(eb·부제는 줄 상자 안 인라인) */
 :where(:root[data-theme="post"]) .page.home .ptitle, :where(:root[data-theme="post"]) .newp .ptitle { display: block; }

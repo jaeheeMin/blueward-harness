@@ -9188,14 +9188,17 @@ def test_pr_created_is_only_the_pr_this_session_made(browser):
     assert s["prCreated"] == "https://github.com/o/r/pull/34"  # 다른 PR 을 본 출력은 덮지 않는다
 
 
-def test_1042_mcp_view_marks_claude_ai_connector_auth_only():
+def test_mcp_view_drops_claude_ai_connectors_waiting_for_login():
+    """claude.ai 커넥터(Gmail·Slack 등)의 로그인 전은 작업과 무관해 문제로 치지도, 목록에 올리지도 않는다(2026-12-10 사용자: 원래 없는 게 맞다). 커넥터라도 실패는 남긴다."""
     from store import mcp_view, mcp_servers_of
     servers = mcp_servers_of([{"name": "claude.ai Gmail", "status": "needs-auth"}, {"name": "x", "status": "needs-auth", "scope": "claude.ai"},
                               {"name": "claude.ai Slack", "status": "failed"}, {"name": "sap", "status": "needs-auth", "scope": "project"}])
-    by = {x["name"]: x for x in mcp_view({"managed": True, "managed_alive": True, "mcpServers": servers})["servers"]}
-    assert by["claude.ai Gmail"]["connectorAuth"] and by["x"]["connectorAuth"]
-    assert not by["claude.ai Slack"]["connectorAuth"] and by["claude.ai Slack"]["problem"]  # 실패는 접지 않는다
-    assert not by["sap"]["connectorAuth"] and by["sap"]["problem"]
+    view = mcp_view({"managed": True, "managed_alive": True, "mcpServers": servers})
+    by = {x["name"]: x for x in view["servers"]}
+    assert "claude.ai Gmail" not in by and "x" not in by
+    assert by["claude.ai Slack"]["problem"] and by["sap"]["problem"] and view["state"] == "problem"
+    only = mcp_servers_of([{"name": "claude.ai Gmail", "status": "needs-auth"}, {"name": "claude.ai Notion", "status": "needs-auth"}])
+    assert mcp_view({"managed": True, "managed_alive": True, "mcpServers": only}) == {"state": "ok", "servers": [], "canReconnect": True}
 
 
 def test_1042_session_title_priority_and_analysis_title_passthrough(tmp_path):

@@ -286,10 +286,13 @@ def mcp_view(s: dict) -> dict:
         return {"state": "none", "servers": [], "canReconnect": False}
     items = []
     for sv in servers:
+        if sv.get("status") == "needs-auth" and mcp_is_connector(sv):
+            continue  # claude.ai 커넥터(Gmail·Slack 등)의 로그인 전은 이 작업과 무관하다. 문제로 치지도, 보이지도 않는다(2026-12-10 사용자 지적, #1042 는 접기만 했다)
         text, bad = MCP_STATUS_TEXT.get(sv.get("status"), (f"상태를 확인하지 못했어요({sv.get('status') or '비어 있어요'})", True))
         items.append({"name": sv["name"], "status": sv.get("status", ""), "label": text, "problem": bad, "error": sv.get("error", ""),
-                      "canReconnect": sv.get("status") == "failed" or text.startswith("상태를"),  # 로그인은 다시 연결로 안 풀린다
-                      "connectorAuth": sv.get("status") == "needs-auth" and mcp_is_connector(sv)})  # 화면이 한 줄로 접는다(#1042)
+                      "canReconnect": sv.get("status") == "failed" or text.startswith("상태를")})  # 로그인은 다시 연결로 안 풀린다
+    if not items:
+        return {"state": "ok", "servers": [], "canReconnect": True}
     bad_any = any(i["problem"] for i in items)
     return {"state": "problem" if bad_any else "ok", "servers": items, "canReconnect": True}
 
