@@ -125,9 +125,9 @@ plugins/harness/
 |---|---|---|
 | `pre_write_guard.py` | `PreToolUse` (Write\|Edit) | 문서가 템플릿을 벗어나면 저장을 막는다(doc-guard). 코드(`.abap`, `.js`/`.ts`, `.cds`, `.asbdef`, abapGit CDS 계열 `.asddls`·`.asddlxs`·`.srvdsrv`·`.asdcls`·`.astabldt`)는 공통 개발 규칙 CR-001·CR-002·CR-003·CR-007 을 어기면 막는다(#54, #72, #81, #565. BDEF 는 CR-001 만, CR-003·CR-007 은 ABAP·JS/TS 만). 저장소 루트 `src/` 아래에 쓸 때는 활성화 안 된 ABAP 오브젝트가 있으면 막는다(활성화 관문, #190, 아래 절) |
 | `pre-bash-git-guard.sh` | `PreToolUse` (Bash\|PowerShell) | 스킬을 거치지 않은 `git push` 와 main 직접 커밋을 막는다. 공유 `.claude/settings.json` 의 `enabledPlugins` 에서 `harness@blueward-harness` 가 빠지거나 꺼지는 변경은 커밋(staged)·푸시(origin 기준 범위) 모두 막는다 — 키 순서만 바뀐 것과 원래 없던 경우는 통과하고 JSON 을 못 읽으면 검사 불능으로 막는다(`enabled_plugin_guard.py`, #471). `gh pr merge` 대상 PR 이 SRS 를 바꿨는데 승인이 없어도 막는다(#49). `.github/human-merge-paths` 에 적힌 경로를 바꾼 PR 의 `gh pr merge` 도 막는다(#104). 대상 PR 의 검사가 실패·진행 중이거나 상태를 확인할 수 없어도 막는다(#120). 먼저 병합해야 하는 PR(base 브랜치가 그 PR 의 브랜치, 본문 `먼저: #n`, 같은 DEV 의 SRS→Spec→개발 순, 하네스 저장소의 plugin.json version 순)이 아직 열려 있으면 `checker.pr_queue --pr` 로 확인해 막고, 순서를 정하지 못해도(순환·GitHub 못 읽음·엔진 실패) 통과시키지 않는다(#370, 사람이 GitHub 화면에서 하는 병합은 막지 못한다). `git commit` 은 staged 변경을 gitleaks 로 검사해 비밀값이 있으면 막는다(#170, 아래 "비밀정보 검사" 참고). `git push` 는 080 에 쓴 ABAP 오브젝트 중 활성화 안 된 것이 있어도 막는다(활성화 관문, #190, 아래 절) |
-| `mcp_source_guard.py` | `PreToolUse` (SAP ADT MCP 도구 22개) | MCP 로 SAP 에 쓰거나 이름을 붙이는 경로의 코드 규칙 CR-001·CR-002·CR-003·CR-007 검사(#60, #61)와, `env/adt-tiers.yaml` 기준 테넌트별 쓰기 차단·데이터 추출 되묻기(#148). 아래 "테넌트별 쓰기 차단" 참고 |
+| `mcp_source_guard.py` | `PreToolUse` (커뮤니티 SAP ADT MCP 도구 22개 + 공식 ADT MCP `abap_*` 전체) | MCP 로 SAP 에 쓰거나 이름을 붙이는 경로의 코드 규칙 CR-001·CR-002·CR-003·CR-007 검사(#60, #61)와, `env/adt-tiers.yaml` 기준 테넌트별 쓰기 차단·데이터 추출 되묻기(#148). 아래 "테넌트별 쓰기 차단" 참고 |
 | `agent_delegation_guard.py` | `PreToolUse` (Agent\|Task) | 서브에이전트 호출에 위임 규칙을 건다(#400). `model` 을 넘기면 거절하지 않고 `updatedInput` 으로 빼고 통과시키고(정의 파일의 `sonnet` 고정보다 우선하므로), `subagent_type` 이 없거나 `general-purpose`·`claude` 면 거절해 `harness:researcher`·`implementer`·`reviewer` 를 안내한다. 그 밖의 타입(`fork`, `web-fetch`, 다른 플러그인 에이전트 등)은 통과하는 거절 목록 방식이다. 입력을 읽지 못하면 검사 불능으로 거절한다. 메인 세션과 서브에이전트 안 호출 모두에 같다 |
-| `mcp_activation_tracker.py` | `PostToolUse` (SAP ADT MCP 도구 6개: `setObjectSource`·`createObject`·`deleteObject`·`activateObjects`·`activateByName`·`inactiveObjects`) | ADT MCP 로 쓴 ABAP 오브젝트와 활성화 결과를 `.git` 아래 기록 파일에 남긴다(#190, 아래 절). 기록하지 못하면 표식 파일을 남기고 exit 2 로 알린다 |
+| `mcp_activation_tracker.py` | `PostToolUse` (커뮤니티 SAP ADT MCP 도구 6개: `setObjectSource`·`createObject`·`deleteObject`·`activateObjects`·`activateByName`·`inactiveObjects`, 공식 3개: `abap_object_create`·`abap_object_edit_file`·`abap_object_activate`) | ADT MCP 로 쓴 ABAP 오브젝트와 활성화 결과를 `.git` 아래 기록 파일에 남긴다(#190, 아래 절). 기록하지 못하면 표식 파일을 남기고 exit 2 로 알린다 |
 | `session-start-sync.sh` | `SessionStart` | 원격과 동기화하고, 지난 세션 기록을 원격 반영 뒤에 판정해 커밋되거나 병합된 것은 조용히 지우고 사라진 파일(`git restore --source=<사본>` 안내)과 push 안 한 커밋만 전한다(#224, 옛 형식 기록은 한 번 보여 주고 지운다). upstream 이 있으면 그것을, 없으면 origin/main 을 기준으로 리베이스하고(#87), 미커밋 변경이 있거나 이미 리베이스·병합이 진행 중이면 자동 동기화를 건너뛴다(자동 stash·자동 커밋은 하지 않는다 — `/harness:sync` 로 직접 처리). 내 열린 PR 이 있으면 상태와 병합 순서를 `checker.pr_queue` 로 20초 안에 읽어 알리고, 읽지 못하면 "PR 상태 확인 불능" 한 줄만 남긴다(#370, GitHub 원격일 때만, 훅은 항상 exit 0). 저장소 안(꼭대기에서 3단계까지)에 `templates/` 와 `rules/` 를 함께 가진 폴더가 없으면 `/harness:scaffold` 를 안내한다(#128, 자동 실행은 하지 않는다. 플러그인 저장소(`.claude-plugin/marketplace.json` 이 꼭대기에 있다)와 git 저장소가 아닌 곳은 말하지 않고, `HARNESS_NO_SCAFFOLD_HINT=1` 로 끈다) |
 | `update_notice.py` | `UserPromptSubmit` | 이 세션의 플러그인 판이 원격 최신 `v*` 태그보다 낮으면 Claude 가 사용자에게 한 번 알리게 한다(#314). 원격은 `git ls-remote` 5초 제한, 10분 캐시(`${CLAUDE_PLUGIN_DATA}`), 같은 세션·같은 판은 한 번. **이 폴더의 설치 항목**(`installed_plugins.json` 의 현재 projectPath, `installed_version.py`)이 이미 새 판이면 `/reload-plugins`, 아니면 `/harness:update` 또는 업데이트 명령을 안내한다(다른 폴더가 받아 둔 캐시 폴더만 보면 틀린다, #404). 뒤처졌는지의 기준은 설치 항목이 아니라 이 세션에 실린 판(`CLAUDE_PLUGIN_ROOT`)이다(#471). 갱신은 사용자가 직접 하거나 `/harness:update` 를 부른다. 실패하면 조용히 넘어가 프롬프트를 막지 않는다. 플러그인 저장소와 `HARNESS_NO_UPDATE_NOTICE=1` 에서는 말하지 않는다 |
 | `ensure-tools.sh` | `SessionStart` (session-start-sync.sh 가 부름) | uv·jq·gh·gitleaks 가 없으면 Windows 에서 winget 으로 설치하고 결과를 알린다(#116, gitleaks 는 #170). 아래 "도구 자동 설치" 참고 |
@@ -178,18 +178,58 @@ data_tools: [tableContents, runQuery]
 | 파일이 없다 | 쓰기 도구는 기존 CR 검사만, 데이터 도구는 기본 목록으로 되묻는다. 세션 시작 때 `.mcp.json` 이 있는 저장소에만 "꺼져 있다" 고 알린다 |
 | 파일이 있는데 읽거나 해석하지 못한다(필수 키 `servers`·`write_tools`, 서버마다 `writes_allowed` true/false, `data_access` 는 있으면 `ask`·`deny`·`allow` 만) | 거절(검사 불능). 파일을 고치라고 안내한다 |
 
+**공식 ADT MCP(#1101).** SAP 공식 ADT MCP 서버(VS Code ADT 확장 안)는 서버가 하나이고 도구(`abap_*`)마다
+`destination` 인자로 시스템·클라이언트를 고른다. 그래서 `abap_` 로 시작하는 쓰기 도구는 서버 이름이 아니라
+destination 으로 서버 항목을 찾는다 — 최상위 `system` 과 항목의 `client` 를 붙인 값(`Z5U_080`)이나 항목에 적은
+`destinations` 목록과 맞춘다. 커뮤니티 도구 판정과 새 키가 없는 예전 파일의 동작은 그대로다.
+
+```yaml
+system: Z5U
+servers:
+  abap-adt-z5u-dev:
+    client: "080"            # Z5U_080, Z5U_080_USER_KO 등을 맡는다
+    writes_allowed: true
+    # destinations: [Z5U_080]   # 선택. system_client 와 다를 때만
+write_tools: [..., abap_object_edit_file, abap_object_create, abap_object_activate, ...]
+data_tools: [tableContents, runQuery, abap_feed_query]
+deny_tools: [abap_explain_object, abap_atc_ai_start_fix, abap_atc_ai_get_fix_result, abap_docs_dcp]
+```
+
+| 상황(공식 도구) | 동작 |
+|---|---|
+| 도구가 `deny_tools`(프로젝트 파일 + `mcp_default_tools.json`, 기본은 비어 있음)에 있다 | 서버·destination 과 관계없이 거절. scaffold 예시는 AI-Unit 도구 4개를 적어 둔다 |
+| 쓰기 도구이고 destination 이 `writes_allowed: true` 항목으로만 풀린다 | 테넌트 판정 통과, 코드 규칙 검사로 |
+| 쓰기 도구이고 destination 이 `writes_allowed: false` 항목에 걸린다(맞는 항목이 섞여 있어도) | 거절 |
+| 쓰기 도구이고 destination 이 없다 / 어느 항목에도 맞지 않는다 | 거절 |
+| 쓰기 도구이고 destination 이 시스템 ID 만(`Z5U`) | 거절. 서버는 로그온된 destination 중 첫 번째를 쓰므로 어느 클라이언트인지 알 수 없다. 전체 destination ID 를 쓰게 한다 |
+| 데이터 도구(`abap_feed_query` 는 기본 목록에도 있다) | 맞는 항목들 중 가장 엄한 `data_access`(deny > ask > allow). 못 찾으면 되묻는다. 피드 조회는 필드를 고르지 않아 `allow` 여도 되묻는다 |
+
+`abap_object_edit_file` 은 바뀐 뒤 소스 전체가 아니라 오브젝트 식별자와 정확한 문자열 바꾸기(`oldString` →
+`newString`, `replaceAll`)만 보낸다. 훅에는 서버의 지금 소스가 없으므로 이렇게 본다.
+
+| 상황 | 동작 |
+|---|---|
+| 식별자(`affFileName`, `abap:/`·`flat:/`·`semanticfs:/` URI 끝의 AFF 파일 이름, ADT URI, `objectName`+`objectType`)로 언어를 정하지 못한다 | 거절(모르는 URL 과 같다). 표는 `mcp_object_source_map.json` 의 `aff` |
+| 코드가 아닌 파일(`.json`·`.properties`·`.xml`) | 코드 검사 없음(테넌트 판정은 거친다) |
+| `oldString` 이 빈 글자(빈 파일에 넣기) | `newString` 이 파일 전체라 `setObjectSource` 와 같은 검사 |
+| 저장소 `src/` 아래 같은 이름 파일이 하나 있고 `oldString` 이 정확히 한 번(`replaceAll` 이면 한 번 이상) 있다 | 그 파일에 바꾸기를 적용한 결과로 `setObjectSource` 와 같은 검사 |
+| 그 밖(파일 없음·여럿, `oldString` 을 못 찾음·여럿) | 통과시키지 않는다. `newString` 조각만 검사해 위반이면 거절, 없으면 "전체는 검사하지 못했다(검사 불능)" 고 사람에게 되묻는다 |
+
+`src/` 파일은 서버 소스보다 늦을 수 있다. `oldString` 이 그대로 있으면 바꾼 결과를 쓰지만, 그 밖의 줄이 서버와
+다르면 검사 결과도 그만큼 다를 수 있다.
+
 파일은 PyYAML 없이 작은 해석기로 읽는다 — 맵, 글자 목록, `[a, b]` 한 줄 목록, 주석,
 따옴표 글자만 지원하고, 그 밖의 문법(앵커, 여러 줄 글자, 탭 들여쓰기)은 해석 못 함으로
 거절한다. 도구 이름은 `mcp__<서버>__<도구>` 에서 마지막 `__` 를 기준으로 나눈다.
 scaffold 는 `env/adt-tiers.example.yaml`(예시, 훅은 읽지 않음)을 만든다.
 
-**한계.** 훅 매처(`hooks.json`)는 이름 목록 정규식이라 목록에 있는 22개 도구만
-가로챈다 — 코드 규칙 검사 6개(`setObjectSource`, `renamePreview`, `renameExecute`,
+**한계.** 훅 매처(`hooks.json`)는 커뮤니티 도구에 대해서는 이름 목록 정규식이라 목록에 있는 22개 도구만
+가로챈다(공식 ADT MCP 도구는 `abap_.*` 로 모두 잡는다) — 코드 규칙 검사 6개(`setObjectSource`, `renamePreview`, `renameExecute`,
 `extractMethodPreview`, `extractMethodExecute`, `createObject`), 쓰기 14개(`deleteObject`,
 `activateObjects`, `activateByName`, `createTransport`, `transportRelease`,
 `transportDelete`, `publishServiceBinding`, `unPublishServiceBinding`, `deployUi5App`,
 `undeployUi5App`, `publishBusinessCatalog`, `runClass`, `gitPullRepo`, `pushRepo`), 데이터 2개. **`write_tools` 나
-`data_tools` 에 새 이름을 적어도 매처에 없으면 훅이 불리지 않아 막히지 않는다** — 이름을
+`data_tools` 에 새 커뮤니티 도구 이름을 적어도 매처에 없으면 훅이 불리지 않아 막히지 않는다** — 이름을
 늘리려면 매처도 함께 고쳐야 한다. 모든 MCP 도구(`mcp__.*__.*`)를 잡지 않은 것은 ADT 가 아닌
 MCP 서버의 모든 호출마다 훅(`uv` 기동)을 띄우는 비용 때문이다. 플러그인이 번들한 MCP 서버
 이름은 `plugin_<플러그인>_<서버>` 꼴이라 `servers` 에 그대로 적어야 한다.
@@ -208,6 +248,10 @@ MCP 서버의 모든 호출마다 훅(`uv` 기동)을 띄우는 비용 때문이
 | `active` | 활성화 성공 |
 | `failed` | 활성화 응답이 실패 |
 | `unknown` | 활성화 응답을 해석하지 못해 확인 불능 |
+
+공식 ADT MCP(#1101)는 `abap_object_create`·`abap_object_edit_file` 로 `written`, `abap_object_activate` 의 응답 글자로
+`active`("Activation successful")·`failed`(오류 응답)·`unknown`(그 밖)이 된다. 공식 서버에는 `inactiveObjects` 에 맞는
+도구가 없어, 기록을 닫으려면 `abap_object_activate` 로 다시 활성화한다.
 
 `active` 가 아니면 모두 막는다 — 확인하지 못한 것을 통과로 두지 않는다. 기록을 읽지 못하는 것도 통과가 아니라
 검사 불능으로 막는다.
