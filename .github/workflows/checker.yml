@@ -77,7 +77,7 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then
             pkg="gitleaks_${GITLEAKS_VERSION}_windows_x64.zip"
             fetch_verified "$pkg" "$GITLEAKS_SHA256_WINDOWS"
-            unzip -q -o "$cache_dir/$pkg" gitleaks.exe -d "$dir"
+            powershell.exe -NoProfile -Command "Expand-Archive -Force -LiteralPath '$(cygpath -w "$cache_dir/$pkg")' -DestinationPath '$(cygpath -w "$dir")'"  # windows-latest 이미지에 unzip 이 없다(12/12)
             # bash 로 도는 훅 시험이 역슬래시 경로를 잘못 읽지 않게 C:/… 꼴로 바꾼다.
             bin="$(cygpath -m "$dir/gitleaks.exe")"
           else
