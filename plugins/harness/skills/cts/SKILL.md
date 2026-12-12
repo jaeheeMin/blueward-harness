@@ -109,8 +109,8 @@ Project Repository 의 `templates/` 에 있고 양식 지도는 `templates/forms
 위 "요청 건 더하기" 1~2 로 종류를 정하고 작업본을 만든다(0단계 브랜치 확인 포함). `Request NO` 가 이미 있는 행은 건드리지 않는다.
 
 1. **읽을 서버와 사용자.** 읽을 테넌트·클라이언트는 `env/adt-tiers.yaml` 의 `servers` 기준이다(서버 이름 → 호스트·클라이언트·티어).
-   커스터마이징 요청은 커스터마이징 테넌트(예: `abap-adt-z5u`, 클라이언트 100), 워크벤치 요청은 개발 테넌트(`abap-adt-z5u-dev`,
-   080)에서 읽는 것이 보통이다. 어느 서버에서 읽을지, 어느 SAP 사용자(트랜스포트 소유자)의 것을 읽을지는 사용자에게 확인한다 — 모르면
+   커스터마이징 요청은 커스터마이징 테넌트(예: 커뮤니티 서버 `abap-adt-z5u`, 클라이언트 100), 워크벤치 요청은 개발 테넌트(`abap-adt-z5u-dev`,
+   080)에서 읽는 것이 보통이다(공식 ADT MCP 만 쓰는 저장소는 아래 "공식 ADT MCP(adt-vscode) 경로"). 어느 서버에서 읽을지, 어느 SAP 사용자(트랜스포트 소유자)의 것을 읽을지는 사용자에게 확인한다 — 모르면
    지어내지 않는다. 그 파일이 없으면 멈추고 알린다.
 2. **읽기 도구만 쓴다.** 먼저 `mcp__<서버>__userTransports`(`user`, `targets: true`)를 부른다. 080 실측(2026-11-03)에서 이것은
    workbench·customizing 모두 빈 배열이었으니, **비면** `transportConfigurations` 응답의 `configurations[0].link` 를
@@ -150,6 +150,23 @@ Project Repository 의 `templates/` 에 있고 양식 지도는 `templates/forms
      못했다. 그 종류의 작업본도 `--spec` 으로 주고 다시 돈다.
 6. **채운 뒤 사람이 확인한다.** 비어 있는 요청일·오픈단계·모둘·주요변경 및 특이사항(CBO 는 Client 종속여부·Target Client 도)은 사람이 알려 주는 대로 채운다.
    `CTS 유형` 은 매핑의 값(IMG/PGM)이라 고객사 쓰는 방식과 맞는지 본다. 이어서 위 "산출" 로 `--check`.
+
+### 공식 ADT MCP(adt-vscode) 경로
+
+`/harness:adt-connect` 로 SAP 공식 ADT MCP(`mcp__adt-vscode__abap_*`)에 붙은 저장소에는 위 `userTransports`·`transportsByConfig`·
+`transportConfigurations` 에 맞는 도구(사용자별 요청 목록)가 없다. 위 1~3 대신 다음으로 한다. 커뮤니티 ADT MCP 서버가 있는
+저장소는 위 절차를 그대로 쓴다.
+
+1. 요청 번호를 사람에게 받는다(Eclipse 의 Transport Organizer 에서 본 번호와 설명). 오브젝트 이름을 알면 공식 읽기 도구
+   `abap_transport_get_request`(`destination` = 전체 destination ID, `objectIdentifier`)로 그 오브젝트의 요청 번호·설명·소유자를
+   읽어 사람이 준 값과 맞춰 본다. 요청에 든 오브젝트는 `abap_transport_get_unified_diff`(`transportNumber`)로 볼 수 있다. 둘 다 읽기다.
+   `abap_transport_create_request` 는 부르지 않는다.
+2. 읽은 값으로 엔진 머리 설명의 **중간 JSON**(`{"system", "client", "transports": [{"number", "description", "owner", "date", "target",
+   "category"}], "unread": [...]}`)을 저장소 밖 임시 폴더에 직접 쓰고, `--adt` 를 빼고 4단계처럼 엔진을 부른다. 응답에 없는 값(요청일,
+   `target`, `category` 등)은 지어내지 않는다 — 사람에게 묻고, 모르면 비우거나(요청일) 그 건을 `unread` 에 사유와 함께 넣는다.
+3. 트랜스포트 **릴리스**는 2702 전까지 공식 경로로 할 수 없다. 이 스킬은 원래 릴리스하지 않지만, 사용자가 릴리스까지 원하면
+   `<이 스킬의 base directory>/../../rules/sap-handoff.md` 대로 사람에게 Eclipse 에서 할 일(요청 번호, task 먼저 Release)을 짚어 맡기고,
+   끝나면 `abap_transport_get_request` 로 다시 읽어 릴리스됐는지 확인한다(확인하지 못하면 확인 불능이라고 알린다).
 
 ## 버전 올리기
 

@@ -219,6 +219,8 @@
      "basis": [{"file": "skills/approvals/SKILL.md", "quote": "내 Approve 를 기다리는 열린 PR 을 병합 순서대로 한 표로 보여 준다."}]},
     {"id": "atc", "name": "ATC 지적 고치기", "kind": "skill", "skill": "atc", "requires": "adt-tiers",
      "basis": [{"file": "skills/atc/SKILL.md", "quote": "SAP ATC(ABAP Test Cockpit) 지적을 돌려 보고 처리 순서에 따라 고친다."}]},
+    {"id": "adt-connect", "name": "SAP 연결(VS Code)", "kind": "skill", "skill": "adt-connect", "requires": "adt-tiers",
+     "basis": [{"file": "skills/adt-connect/SKILL.md", "quote": "비개발자가 VS Code 를 켜고 SAP 에 한 번 로그온하면 Claude Code 가 SAP 공식 ADT MCP 에 붙도록 이 PC 를 설정한다."}]},
     {"id": "role", "name": "Role 배정 정리", "kind": "skill", "skill": "role",
      "basis": [{"file": "skills/role/SKILL.md", "quote": "User Role Mapping(사용자권한관리) 작업본에 Role 목록과 Role 별 Launchpad 메뉴 배정을 정리하고"}]},
     {"id": "cts", "name": "CTS 관리대장", "kind": "skill", "skill": "cts",

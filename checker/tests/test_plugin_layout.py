@@ -93,6 +93,7 @@ def test_hooks_json_이_유효하고_네_훅을_모두_담고_있다():
         "update_notice.py",
         "pr_table_notice.py",
         "subagent_edit_guard.py",  # #601
+        "adt_vscode_check.py",  # #1102
     }
 
     # 각 훅이 가리키는 파일이 실제로 플러그인 안에 있어야 한다.

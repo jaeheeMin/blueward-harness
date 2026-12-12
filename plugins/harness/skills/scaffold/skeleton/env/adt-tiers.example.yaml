@@ -31,10 +31,14 @@
 #     항목으로 풀리는 destination 만 허용하고, destination 이 없거나 Z5U 처럼 시스템 ID 만
 #     주면 막는다(어느 클라이언트인지 알 수 없다). 공식 도구는 아래 write_tools·data_tools·
 #     deny_tools 에 abap_ 이름으로 이미 적혀 있다.
+#   - 공식 ADT MCP 는 팀원 PC 에서 /harness:adt-connect 로 붙인다(#1102). 그 스킬이 writes_allowed: true 항목의
+#     destination 만 VS Code 의 허용 destination 으로 쓰고(읽기 전용 항목은 넣지 않는다), 그 항목의 packages 를
+#     만들고 고쳐도 되는 패키지(adt.mcpServer.accessRestrictions 의 packages-objectChanges)로 쓴다. packages 가 없으면
+#     스킬이 멈춘다. 패턴은 VS Code ADT 확장 문법(쉼표로 여럿, * 는 모두)이다. 훅은 packages 를 읽지 않는다.
 #
 # 훅이 읽는 키: system, servers.<이름>.writes_allowed, servers.<이름>.data_access,
 # servers.<이름>.client, servers.<이름>.destinations, write_tools, data_tools, deny_tools.
-# 나머지(role, atc_variant, host 등)는 훅이 무시한다.
+# 나머지(role, atc_variant, packages, host 등)는 훅이 무시한다(atc_variant·packages 는 스킬이 읽는다).
 # 커뮤니티 ADT MCP 도구는 hooks.json 매처에 이름이 있는 것만 훅이 잡는다. 목록에 새 도구를
 # 더해도 매처에 없으면 잡히지 않는다(harness Plugin README 참고). 공식 ADT MCP 도구(abap_)는
 # 매처가 모두 잡는다.
@@ -55,6 +59,7 @@ servers:
     writes_allowed: false     # 쓰기를 허용할 개발 서버만 true 로 바꾼다
     data_access: ask          # allow 로 바꾸면 필요한 필드만 고른 runQuery 는 묻지 않음(SELECT * 는 막음)
     # destinations: [EXA_080]  # 선택. 공식 ADT MCP destination 이 system_client 와 다를 때만 적는다
+    # packages: [ZEXA*]       # 공식 ADT MCP 를 쓰면 필수(/harness:adt-connect). 만들고 고쳐도 되는 패키지 패턴
     # atc_variant: ABAP_CLOUD_DEVELOPMENT_DEFAULT   # 선택. 테넌트에서 확인한 이름으로 바꾼다
 
 # 쓰기로 취급하는 MCP 도구. 서버 이름 접두어(mcp__<서버>__)를 뗀 이름이다.

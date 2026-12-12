@@ -153,6 +153,16 @@
           }
         ]
       }
+,
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-project python \"${CLAUDE_PLUGIN_ROOT}/hooks/adt_vscode_check.py\" || exit 0",
+            "timeout": 10
+          }
+        ]
+      }
     ],
     "UserPromptSubmit": [
       {

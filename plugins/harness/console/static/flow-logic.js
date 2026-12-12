@@ -194,11 +194,11 @@
   /* ---- 막힘 카드 사유의 영문 이름을 쉬운 말로(#794) ----
      화면에 보이는 글만 바꾼다. 원문은 "검사 원문" 안에 그대로 두고, AI 에게 보내는 글도 원문을 쓴다. */
   var PLAIN_WORDS = [
-    [/mcp__[A-Za-z0-9_-]+__[A-Za-z]+/g, 'SAP 연결 도구'],
+    [/mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_]+/g, 'SAP 연결 도구'],
     [/\binactiveObjects\b/g, '“아직 활성화 안 된 오브젝트 보기”'],
-    [/\b(?:activateObjects|activateByName)\b/g, '“오브젝트 활성화”'],
-    [/\bsetObjectSource\b/g, '“SAP 소스 쓰기”'],
-    [/\bcreateObject\b/g, '“오브젝트 만들기”'],
+    [/\b(?:activateObjects|activateByName|abap_object_activate)\b/g, '“오브젝트 활성화”'],
+    [/\b(?:setObjectSource|abap_object_edit_file)\b/g, '“SAP 소스 쓰기”'],
+    [/\b(?:createObject|abap_object_create)\b/g, '“오브젝트 만들기”'],
     [/\bdeleteObject\b/g, '“오브젝트 지우기”'],
     [/\bactivation_gate\b/g, '활성화 확인'],
     [/\b(?:pre_write_guard|mcp_source_guard|agent_delegation_guard)\b/g, '하네스 검사']

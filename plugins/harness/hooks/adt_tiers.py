@@ -395,6 +395,12 @@ def _destination_prefixes(tiers: Tiers, info: dict) -> tuple[str, ...]:
     return (f"{system}_{client}".upper(),)
 
 
+def destination_prefixes(tiers: Tiers, name: str) -> tuple[str, ...]:
+    """서버 항목 `name` 이 맡는 destination 앞부분들(#1102 의 `/harness:adt-connect` 가 VS Code 허용 목록을 만들 때 쓴다)."""
+    info = tiers.servers.get(name)
+    return _destination_prefixes(tiers, info) if info is not None else ()
+
+
 def resolve_destination(tiers: Tiers, destination: object) -> tuple[str, list[str]]:
     """destination 을 서버 항목 이름들로 푼다. (종류, 이름 목록).
 
