@@ -144,8 +144,9 @@ def code_candidates(env=None, platform: str | None = None, home: Path | None = N
             if env.get(var):
                 out.append(os.path.join(env[var], "Microsoft VS Code", "bin", "code.cmd"))
     elif platform == "darwin":
-        app = Path("Visual Studio Code.app") / "Contents" / "Resources" / "app" / "bin" / "code"
-        out += [str(Path("/Applications") / app), str(home / "Applications" / app),
+        # macOS 경로는 늘 「/」 다. Path 로 이으면 Windows 에서 돌린 시험에서 역슬래시가 섞인다(12/13 CI)
+        app = "Visual Studio Code.app/Contents/Resources/app/bin/code"
+        out += ["/Applications/" + app, str(home).replace("\\", "/").rstrip("/") + "/Applications/" + app,
                 "/opt/homebrew/bin/code", "/usr/local/bin/code"]
     else:
         out += ["/usr/bin/code", "/usr/share/code/bin/code", "/snap/bin/code"]
