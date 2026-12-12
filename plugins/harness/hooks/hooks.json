@@ -61,7 +61,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*__(setObjectSource|renamePreview|renameExecute|extractMethodPreview|extractMethodExecute|createObject|deleteObject|activateObjects|activateByName|createTransport|transportRelease|transportDelete|publishServiceBinding|unPublishServiceBinding|deployUi5App|undeployUi5App|publishBusinessCatalog|runClass|gitPullRepo|pushRepo|tableContents|runQuery)",
+        "matcher": "mcp__.*__(setObjectSource|renamePreview|renameExecute|extractMethodPreview|extractMethodExecute|createObject|deleteObject|activateObjects|activateByName|createTransport|transportRelease|transportDelete|publishServiceBinding|unPublishServiceBinding|deployUi5App|undeployUi5App|publishBusinessCatalog|runClass|gitPullRepo|pushRepo|tableContents|runQuery|abap_.*)",
         "hooks": [
           {
             "type": "command",
@@ -94,7 +94,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "mcp__.*__(setObjectSource|createObject|deleteObject|activateObjects|activateByName|inactiveObjects)",
+        "matcher": "mcp__.*__(setObjectSource|createObject|deleteObject|activateObjects|activateByName|inactiveObjects|abap_object_create|abap_object_edit_file|abap_object_activate)",
         "hooks": [
           {
             "type": "command",

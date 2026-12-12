@@ -53,12 +53,12 @@ HOOK_MATCHERS = {
     "Agent|Task",
     "mcp__.*__(setObjectSource|renamePreview|renameExecute|extractMethodPreview|extractMethodExecute|createObject"
     "|deleteObject|activateObjects|activateByName|createTransport|transportRelease|transportDelete"
-    "|publishServiceBinding|unPublishServiceBinding|deployUi5App|undeployUi5App|publishBusinessCatalog|runClass|gitPullRepo|pushRepo|tableContents|runQuery)",
+    "|publishServiceBinding|unPublishServiceBinding|deployUi5App|undeployUi5App|publishBusinessCatalog|runClass|gitPullRepo|pushRepo|tableContents|runQuery|abap_.*)",
 }
 
 
 POST_HOOK_MATCHERS = {
-    "mcp__.*__(setObjectSource|createObject|deleteObject|activateObjects|activateByName|inactiveObjects)",
+    "mcp__.*__(setObjectSource|createObject|deleteObject|activateObjects|activateByName|inactiveObjects|abap_object_create|abap_object_edit_file|abap_object_activate)",
     "Write|Edit|NotebookEdit",  # #601 서브에이전트 편집 기록
     "Agent|Task",  # #601 경고를 메인 세션에 전달
 }
