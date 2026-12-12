@@ -281,7 +281,9 @@ def test_thinking_appears_after_prompt_and_goes_on_ai_reply(demo):
     t = _think(br)
     assert t, "내 말 뒤에 생각 중 표시가 없음"
     assert t["text"] == "생각하고 있어요" and t["role"] == "status" and t["live"] == "polite"
-    assert t["dots"] == 3 and t["anim"] == "po-think" and t["hidden"] == "true" and t["last"]
+    # 움직임 줄이기가 켜진 PC(GitHub windows 러너가 그렇다)에서는 점이 멈춘다(theme-post.css prefers-reduced-motion)
+    reduced = br.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")
+    assert t["dots"] == 3 and t["anim"] == ("none" if reduced else "po-think") and t["hidden"] == "true" and t["last"]
     assert t["left"] <= 1 and t["fs"] == "14px"  # AI 쪽(왼쪽), 본문 14
     _hook(demo, "event", {"session_id": sid, "cwd": cwd, "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "ls"}})
     time.sleep(2.5)

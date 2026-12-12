@@ -3236,11 +3236,11 @@
     /* 경로 글자를 「/」 뒤에서만 줄을 바꾸게(C-SESS-8): 「/」 마다 뒤에 줄바꿈 자리(wbr)를 둔다. path 면 「/」 사이 한 마디를 안 끊기게 감싼다
        (브라우저는 「-」 뒤에서도 끊는다). 칸보다 긴 마디(40자 넘음)는 감싸지 않아 칸 밖으로 넘치지 않고 그 안에서 줄을 바꾼다 */
     function slashBreaks(text, path) {
-      var parts = String(text).split('/'), out = [];
-      parts.forEach(function (p, i) {
-        var seg = p + (i < parts.length - 1 ? '/' : '');
-        if (seg) out.push(path && seg.length <= 40 ? h('span', { class: 'po-nw', text: seg }) : seg);
-        if (i < parts.length - 1) out.push(h('wbr'));
+      // Windows 경로(C:\Users\…)도 같은 규칙: 「\」 뒤도 줄바꿈 자리로 본다(실사용자 대부분이 Windows, 12/13)
+      var segs = String(text).match(/[^\/\\]*[\/\\]|[^\/\\]+$/g) || [], out = [];
+      segs.forEach(function (seg, i) {
+        out.push(path && seg.length <= 40 ? h('span', { class: 'po-nw', text: seg }) : seg);
+        if (/[\/\\]$/.test(seg) && i < segs.length - 1) out.push(h('wbr'));
       });
       return out;
     }
