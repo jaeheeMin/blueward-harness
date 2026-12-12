@@ -1,7 +1,7 @@
 ---
 name: adt-connect
 description: 이 PC 의 Claude Code 를 VS Code ADT 확장 안의 SAP 공식 ADT MCP 서버(adt-vscode)에 잇거나, 이은 것을 원래대로 되돌린다. 사용자가 "SAP 연결해줘", "VS Code ADT 연결", "ADT MCP 붙여줘", "adt-vscode 등록해줘", "SAP 연결 끊어줘", "ADT 연결 되돌려줘" 라고 말하거나, 세션 시작 안내가 토큰이 바뀌었다며 다시 실행하라고 할 때 사용한다. 이럴 땐 쓰지 않는다 — ATC 지적 처리는 atc 스킬로, SAP 에 로그온하는 일은 사람이 VS Code 에서 한다(이 스킬은 로그온하지 않는다).
-compatibility: Project Repository 의 env/adt-tiers.yaml(writes_allowed true 인 항목과 그 packages), VS Code 와 ABAP 확장(sapse.adt-vscode), claude 명령, uv 가 필요하다. 이 PC 의 VS Code 사용자 설정과 Claude Code 의 이 폴더(local 범위) MCP 등록을 바꾼다.
+compatibility: Project Repository 의 env/adt-tiers.yaml(writes_allowed true 인 항목과 그 packages), claude 명령, uv 가 필요하다. VS Code 가 없으면 사용자에게 물은 뒤 설치하고(Windows winget, macOS Homebrew), ABAP 확장(sapse.adt-vscode)이 없으면 설치한다. 이 PC 의 VS Code 사용자 설정과 Claude Code 의 이 폴더(local 범위) MCP 등록을 바꾼다.
 ---
 
 # /harness:adt-connect
@@ -15,7 +15,8 @@ compatibility: Project Repository 의 env/adt-tiers.yaml(writes_allowed true 인
 |---|---|
 | VS Code 사용자 설정(`settings.json`) | `adt.mcpServer.enabled` = true, `adt.mcpServer.accessRestrictionsEnabled` = true, `adt.mcpServer.accessRestrictions` = `destinations`(env/adt-tiers.yaml 의 `writes_allowed: true` 항목이 맡는 destination, 예: `Z5U_080,Z5U_080_*`)·`packages-objectChanges`(그 항목의 `packages`, 없으면 최상위 `naming.object_prefixes` 로 시작하는 패키지, 예: `Z*,Y*`), `adt.mcpServer.enableEditFileToolForABAPObjects` = true |
 | Claude Code 이 폴더 등록(local 범위, 저장소에 안 남음) | `adt-vscode` = `http://localhost:2236/mcp`, 헤더 `Authorization: Bearer <확장이 쓴 토큰>` |
-| 백업(저장소 밖) | `<CLAUDE_CONFIG_DIR 또는 ~/.claude>/harness-adt-connect/backup.json` — 처음 연결 전 네 키의 원래 값 |
+| 백업(저장소 밖) | `<CLAUDE_CONFIG_DIR 또는 ~/.claude>/harness-adt-connect/backup.json` — 처음 연결 전 네 키의 원래 값과 원래 글자 |
+| 프로그램(없을 때만) | VS Code(사용자가 된다고 한 뒤에만), ABAP 확장 `sapse.adt-vscode` |
 
 - 읽기 전용 항목(예: 100)의 destination 은 허용 목록에 넣지 않는다. 그 클라이언트는 공식 MCP 로 붙지 않는다.
 - 토큰은 화면·저장소·로그에 내지 않는다. 스크립트 출력에도 없다. 사용자가 토큰을 보여 달라고 해도 출력하지 않는다.
@@ -31,12 +32,29 @@ compatibility: Project Repository 의 env/adt-tiers.yaml(writes_allowed true 인
    uv run --no-project python "<이 스킬의 base directory>/adt_connect.py" connect
    ```
 
+   - 설정을 바꾸기 전에 VS Code(`code` 명령)와 ABAP 확장이 있는지 본다. 있으면 건너뛴다.
+   - **VS Code 가 없으면** 아무것도 깔지 않고 종료코드 `1`, JSON 의 `"next": "install-vscode"` 로 멈춘다. 이때 사용자에게
+     "VS Code 가 없어요. 설치할까요?" 를 예·아니요로 묻는다(AskUserQuestion). 된다고 하면 Bash 도구 timeout 을 600000 으로 주고
+     다시 실행한다. 아니라고 하면 https://code.visualstudio.com/download 에서 직접 설치하라고 알리고 멈춘다.
+
+     ```bash
+     uv run --no-project python "<이 스킬의 base directory>/adt_connect.py" connect --install-vscode
+     ```
+
+     Windows(팀원 대부분)는 `winget install -e --id Microsoft.VisualStudioCode --scope user --accept-package-agreements
+     --accept-source-agreements --silent`(관리자 권한 없이 이 사용자에게만), macOS 는 `brew install --cask visual-studio-code`
+     로 설치한다. winget·brew 가 없거나 설치가 실패하거나 설치 뒤에도 `code` 를 못 찾으면 종료코드 `2` 와 공식 내려받기 주소를
+     낸다. 설치됐다고 말하지 않는다. Linux 는 자동 설치하지 않는다.
+   - **ABAP 확장이 없으면** 따로 묻지 않고 `code --install-extension sapse.adt-vscode` 로 설치한 뒤 목록을 다시 읽어 확인한다
+     (연결하려고 스킬을 불렀으므로). 못 깔면 종료코드 `2` 로 확장 화면에서 「ABAP」 을 찾아 설치하라고 안내한다.
    - 설정을 쓰고 확장이 토큰을 쓸 때까지 최대 30초 기다린 뒤 `claude mcp add --scope local --transport http adt-vscode …`
      로 등록하고 `abap_destination_list` 로 연결을 확인한다.
    - 다시 실행해도 된다. 값이 같으면 쓰지 않고, 토큰이 바뀌었으면 등록을 새로 한다. 백업은 처음 값을 지킨다.
 2. 출력(JSON 한 줄)의 `message` 를 그대로 전하고 `steps` 를 짧게 요약한다. 종료코드:
    - `0` 연결됨. Claude Code 를 새로 열거나 `/mcp` 에서 `adt-vscode` 를 다시 연결해야 도구가 보인다고 알린다.
-   - `1` 사람이 할 일이 남았다(VS Code 켜기, 「ABAP: Log On to Destination」 으로 로그온). 한 뒤 다시 실행하거나 새 세션을 연다.
+   - `1` 사람이 할 일이 남았다(VS Code 설치 허락, VS Code 켜기, 로그온). 처음 쓰는 사람은 VS Code 명령 팔레트에서
+     「ABAP: New Destination...」 으로 destination 을 먼저 만들고 「ABAP: Log On to Destination」 으로 로그온한다(본인 계정이라
+     사람이 한다). 한 뒤 다시 실행하거나 새 세션을 연다.
    - `2` 하지 않았거나 못 했다. 사유와 손으로 할 일을 그대로 전한다. 연결됐다고 말하지 않는다.
 3. 상태만 보려면 `… adt_connect.py status`(읽기만 한다).
 
@@ -48,8 +66,8 @@ compatibility: Project Repository 의 env/adt-tiers.yaml(writes_allowed true 인
 uv run --no-project python "<이 스킬의 base directory>/adt_connect.py" undo
 ```
 
-`claude mcp remove adt-vscode --scope local` 로 이 폴더 등록을 지우고, 백업한 VS Code 값을 그대로 되돌린다(연결 전에
-없던 키는 지운다). 같은 PC 의 다른 저장소도 연결돼 있으면 VS Code 설정은 그 저장소까지 되돌릴 때 원래대로 돌린다.
+`claude mcp remove adt-vscode --scope local` 로 이 폴더 등록을 지우고, 백업한 VS Code 값을 원래 글자(들여쓰기 포함) 그대로
+되돌린다(연결 전에 없던 키는 지운다). 설치한 VS Code·ABAP 확장은 지우지 않는다. 같은 PC 의 다른 저장소도 연결돼 있으면 VS Code 설정은 그 저장소까지 되돌릴 때 원래대로 돌린다.
 커뮤니티 ADT MCP(.mcp.json 의 서버)는 건드리지 않는다 — 되돌아갈 길로 남아 있다.
 
 ## 공식 경로로 못 하는 일

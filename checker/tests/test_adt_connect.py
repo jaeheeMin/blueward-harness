@@ -185,6 +185,14 @@ json.dump(data, open(path, "w", encoding="utf-8"))
 '''
 
 
+FAKE_CODE = r'''#!/usr/bin/env python3
+import sys
+if sys.argv[1:] == ["--list-extensions"]:
+    print("ms-python.python")
+    print("SAPSE.adt-vscode")
+'''
+
+
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     if os.name == "nt":
@@ -200,6 +208,9 @@ def env(tmp_path, monkeypatch):
     fake.parent.mkdir()
     fake.write_text(FAKE_CLAUDE, encoding="utf-8")
     fake.chmod(0o755)
+    code = tmp_path / "bin" / "code"
+    code.write_text(FAKE_CODE, encoding="utf-8")
+    code.chmod(0o755)
     token = {"v": TOKEN}
     server = FakeMcp(lambda: token["v"])
     values = {
@@ -207,6 +218,7 @@ def env(tmp_path, monkeypatch):
         "HARNESS_CLAUDE_JSON": str(tmp_path / "claude.json"),
         "HARNESS_ADT_CONNECT_DIR": str(tmp_path / "backup"),
         "HARNESS_CLAUDE_CMD": str(fake),
+        "HARNESS_VSCODE_CODE_CMD": str(code),
         "HARNESS_ADT_MCP_URL": server.url,
         "FAKE_CLAUDE_LOG": str(tmp_path / "claude.log"),
         "CLAUDE_PLUGIN_DATA": str(tmp_path / "plugin-data"),
@@ -257,7 +269,7 @@ def test_connect_rerun_token_change_and_undo_roundtrip(env):
         assert "// 내 글꼴 — 지우면 안 된다" in settings.read_text(encoding="utf-8")
         backup = (tmp / "backup" / "backup.json").read_text(encoding="utf-8")
         assert TOKEN not in backup
-        assert json.loads(backup)["keys"][av.ENABLED_KEY] == {"exists": True, "value": False}
+        assert json.loads(backup)["keys"][av.ENABLED_KEY] == {"exists": True, "value": False, "raw": "false"}
         readable, entry = av.registration(repo)
         assert readable and av.bearer_of(entry) == TOKEN
         adds = [c for c in _calls(tmp) if c[:2] == ["mcp", "add"]]
@@ -527,3 +539,232 @@ def test_packages_가_없으면_naming_object_prefixes_로_허용_패키지를_�
     flat = json.dumps(values, ensure_ascii=False)
     assert "Z*,Y*" in flat
     assert "Z5U_080" in expected and "Z5U_100" not in flat
+
+
+
+# --- 준비: VS Code·ABAP 확장 (#1105) ------------------------------------------------
+
+def _load_connect(name="adt_connect_prereq"):
+    import importlib.util as _u
+    spec = _u.spec_from_file_location(name, SCRIPT)
+    mod = _u.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class FakeSystem:
+    """code·winget·brew 를 흉내 낸다. 실제로 아무것도 깔지 않는다."""
+
+    def __init__(self, platform="win32", code=False, extension=False, installer=True,
+                 install_ok=True, ext_ok=True):
+        self.platform, self.code, self.extension = platform, code, extension
+        self.installer, self.install_ok, self.ext_ok = installer, install_ok, ext_ok
+        self.calls: list[list[str]] = []
+
+    def which(self, name):
+        if name in ("winget", "brew") and self.installer:
+            return f"/fake/{name}"
+        return None
+
+    def find_code(self, *a, **k):
+        return "C:/VSCode/bin/code.cmd" if self.code else None
+
+    def run(self, args, timeout):
+        assert timeout and timeout > 0
+        self.calls.append(list(args))
+        if args[0] in ("/fake/winget", "/fake/brew"):
+            if self.install_ok:
+                self.code = True
+                return 0, "Successfully installed"
+            return 1, "Installer failed: policy"
+        if args[1:] == ["--list-extensions"]:
+            return 0, "ms-python.python\n" + ("SAPSE.adt-vscode\n" if self.extension else "")
+        if args[1:] == ["--install-extension", "sapse.adt-vscode"]:
+            if self.ext_ok:
+                self.extension = True
+                return 0, "Extension 'sapse.adt-vscode' was successfully installed."
+            return 1, "Failed Installing Extensions: sapse.adt-vscode"
+        raise AssertionError(args)
+
+
+@pytest.fixture
+def prereq(monkeypatch):
+    mod = _load_connect()
+
+    def make(**kw):
+        fake = FakeSystem(**kw)
+        monkeypatch.setattr(mod, "_platform", lambda: fake.platform)
+        monkeypatch.setattr(mod, "find_code", fake.find_code)
+        monkeypatch.setattr(mod, "run_cmd", fake.run)
+        monkeypatch.setattr(mod.shutil, "which", fake.which)
+        monkeypatch.setattr(mod.os.path, "isfile", lambda p: False)
+        return mod, fake
+    return make
+
+
+def test_code_missing_asks_before_installing(prereq):
+    mod, fake = prereq(platform="win32", code=False)
+    steps = []
+    with pytest.raises(mod.Stop) as exc:
+        mod.ensure_prerequisites(steps, allow_install=False)
+    assert exc.value.status == "action" and exc.value.next_step == "install-vscode"
+    assert "설치할까요" in exc.value.message and "winget" in exc.value.message
+    assert fake.calls == []  # 묻기 전엔 아무것도 돌리지 않는다
+
+
+@pytest.mark.parametrize("platform, tool", [("win32", "winget"), ("darwin", "brew")])
+def test_install_vscode_then_extension(prereq, platform, tool):
+    mod, fake = prereq(platform=platform, code=False, extension=False)
+    steps = []
+    mod.ensure_prerequisites(steps, allow_install=True)
+    install = fake.calls[0]
+    assert install[0] == f"/fake/{tool}"
+    if tool == "winget":
+        assert install[1:] == ["install", "-e", "--id", "Microsoft.VisualStudioCode", "--scope", "user",
+                               "--accept-package-agreements", "--accept-source-agreements", "--silent"]
+    else:
+        assert install[1:] == ["install", "--cask", "visual-studio-code"]
+    assert ["C:/VSCode/bin/code.cmd", "--install-extension", "sapse.adt-vscode"] in fake.calls
+    assert fake.calls[-1][1:] == ["--list-extensions"]  # 설치 뒤 다시 확인
+    assert any("VS Code 를 설치했어요" in s for s in steps) and any("확장(sapse.adt-vscode)을 설치했어요" in s for s in steps)
+
+
+def test_installer_missing_is_cannot_with_download_url(prereq):
+    mod, fake = prereq(platform="win32", code=False, installer=False)
+    with pytest.raises(mod.Stop) as exc:
+        mod.ensure_prerequisites([], allow_install=True)
+    assert exc.value.status == "cannot"
+    assert "winget" in exc.value.message and "https://code.visualstudio.com/download" in exc.value.message
+    assert fake.calls == []
+
+
+def test_install_failure_never_claims_success(prereq):
+    mod, fake = prereq(platform="win32", code=False, install_ok=False)
+    steps = []
+    with pytest.raises(mod.Stop) as exc:
+        mod.ensure_prerequisites(steps, allow_install=True)
+    assert exc.value.status == "cannot" and "설치하지 못했어요" in exc.value.message
+    assert "https://code.visualstudio.com/download" in exc.value.message
+    assert not any("설치했어요" in s for s in steps)
+
+
+def test_linux_without_code_points_to_download(prereq):
+    mod, fake = prereq(platform="linux", code=False)
+    with pytest.raises(mod.Stop) as exc:
+        mod.ensure_prerequisites([], allow_install=False)
+    assert exc.value.status == "cannot" and "https://code.visualstudio.com/download" in exc.value.message
+
+
+def test_extension_missing_is_installed_without_asking(prereq):
+    mod, fake = prereq(code=True, extension=False)
+    steps = []
+    mod.ensure_prerequisites(steps, allow_install=False)
+    assert steps[0] == "VS Code: 이미 있어 건너뛰었어요"
+    assert steps[-1] == "ABAP 확장(sapse.adt-vscode)을 설치했어요"
+
+
+def test_extension_install_failure_is_cannot(prereq):
+    mod, fake = prereq(code=True, extension=False, ext_ok=False)
+    steps = []
+    with pytest.raises(mod.Stop) as exc:
+        mod.ensure_prerequisites(steps, allow_install=False)
+    assert exc.value.status == "cannot" and "설치하지 못했어요" in exc.value.message
+    assert "marketplace.visualstudio.com" in exc.value.message
+    assert not any("확장(sapse.adt-vscode)을 설치했어요" in s for s in steps)
+
+
+def test_everything_present_skips(prereq):
+    mod, fake = prereq(code=True, extension=True)
+    steps = []
+    mod.ensure_prerequisites(steps, allow_install=False)
+    assert steps == ["VS Code: 이미 있어 건너뛰었어요", "ABAP 확장(sapse.adt-vscode): 이미 있어 건너뛰었어요"]
+    assert fake.calls == [["C:/VSCode/bin/code.cmd", "--list-extensions"]]
+
+
+def test_find_code_on_windows_and_mac():
+    mod = _load_connect("adt_connect_find")
+    env = {"LOCALAPPDATA": r"C:\Users\u\AppData\Local"}
+    user_cmd = os.path.join(env["LOCALAPPDATA"], "Programs", "Microsoft VS Code", "bin", "code.cmd")
+    assert mod.find_code(env, "win32", which=lambda n: None, exists=lambda p: p == user_cmd) == user_cmd
+    # Git Bash 의 확장자 없는 `code` 는 쓰지 않는다
+    assert mod.find_code(env, "win32", which=lambda n: "/c/x/bin/code" if n == "code" else None,
+                         exists=lambda p: False) is None
+    assert mod.find_code(env, "win32", which=lambda n: r"C:\x\code.cmd" if n == "code.cmd" else None,
+                         exists=lambda p: False) == r"C:\x\code.cmd"
+    mac = "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
+    assert mod.find_code({}, "darwin", which=lambda n: None, exists=lambda p: p == mac) == mac
+
+
+def test_run_cmd_times_out_and_reports(monkeypatch):
+    mod = _load_connect("adt_connect_run")
+
+    def boom(*a, **k):
+        assert k["timeout"] == 5 and k["encoding"] == "utf-8" and k["errors"] == "replace"
+        raise subprocess.TimeoutExpired(a[0], 5)
+    monkeypatch.setattr(mod.subprocess, "run", boom)
+    rc, out = mod.run_cmd(["code", "--list-extensions"], 5)
+    assert rc != 0 and "5초" in out
+    monkeypatch.setattr(mod.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("x")))
+    assert mod.run_cmd(["nope"], 5)[0] != 0
+
+
+def test_connect_without_vscode_stops_before_touching_settings(env, tmp_path, monkeypatch):
+    monkeypatch.setenv("HARNESS_VSCODE_CODE_CMD", str(tmp_path / "no-such-code"))
+    rc, out, raw = _run("connect", env["repo"])
+    if sys.platform.startswith("linux"):
+        assert rc == 2 and out["status"] == "cannot"
+    else:
+        assert rc == 1 and out["status"] == "action" and out["next"] == "install-vscode"
+    assert env["settings"].read_text(encoding="utf-8") == SETTINGS
+    assert not (env["tmp"] / "backup" / "backup.json").exists()
+    assert _calls(env["tmp"]) == []
+
+
+# --- 원복 글자 같음 (#1105) ---------------------------------------------------------
+
+SETTINGS_2SP = """{
+  // 2칸 들여쓰기 파일
+  "editor.tabSize": 2,
+  "adt.mcpServer.enabled": false,
+  "adt.mcpServer.accessRestrictions": {
+    "destinations": "OLD_100",
+    "packages-objectChanges": "$TMP"
+  },
+  /* 끝 */
+  "files.autoSave": "afterDelay"
+}
+"""
+
+
+def test_connect_then_undo_is_byte_identical(env):
+    """12/13 실측: 원복 뒤 accessRestrictions 안쪽이 4칸 → 6칸으로 바뀌었다. 확장이 토큰을 쓰기 전 원복하면 글자까지 같다."""
+    env["settings"].write_text(SETTINGS_2SP, encoding="utf-8")
+    rc, out, raw = _run("connect", env["repo"], wait="0")
+    assert rc == 1 and out["status"] == "action", raw
+    connected = env["settings"].read_text(encoding="utf-8")
+    assert '"destinations": "Z5U_080,Z5U_080_*"' in connected
+    assert '\n    "destinations"' in connected  # 2칸 파일이면 안쪽도 2칸 더
+    assert "ABAP: New Destination" in out["message"]
+    rc, out, raw = _run("undo", env["repo"])
+    assert rc == 0, raw
+    assert env["settings"].read_bytes() == SETTINGS_2SP.encode("utf-8")
+
+
+def test_undo_keeps_other_edits_and_restores_original_value_text(env):
+    env["settings"].write_text(SETTINGS_2SP, encoding="utf-8")
+    _run("connect", env["repo"], wait="0")
+    av.write_settings(env["settings"], {av.TOKEN_KEY: TOKEN, "editor.tabSize": 4})  # 확장·사용자가 다른 데를 고침
+    rc, out, raw = _run("undo", env["repo"])
+    assert rc == 0, raw
+    text = env["settings"].read_text(encoding="utf-8")
+    assert ('  "adt.mcpServer.accessRestrictions": {\n    "destinations": "OLD_100",\n'
+            '    "packages-objectChanges": "$TMP"\n  }') in text
+    data = av.read_jsonc(env["settings"])
+    assert data["editor.tabSize"] == 4 and data[av.TOKEN_KEY] == TOKEN
+    assert av.RESTRICT_ON_KEY not in data and av.EDIT_TOOL_KEY not in data
+
+
+def test_dump_follows_the_file_indent_unit():
+    text = '{\n\t"a": 1\n}\n'
+    out = av.edit_jsonc(text, {"k": {"x": 1}})
+    assert '\t"k": {\n\t\t"x": 1\n\t}' in out

@@ -231,6 +231,25 @@ class _Remove:
 REMOVE = _Remove()  # edit_jsonc 에서 "이 키를 지운다"
 
 
+class Raw(str):
+    """edit_jsonc 에 원래 글자 그대로 넣을 값(원복용, #1105). 들여쓰기·주석까지 연결 전 모양을 지킨다."""
+
+
+def raw_value(text: str, key: str) -> str | None:
+    """최상위 키 값의 원래 글자. 키가 없거나 읽지 못하면 None."""
+    try:
+        doc = parse_jsonc(text)
+    except JsoncError:
+        return None
+    member = next((m for m in doc.members if m.key == key), None)
+    return None if member is None else text[member.value_start:member.value_end]
+
+
+def parse_raw(raw: str):
+    """Raw 글자가 뜻하는 값. 읽지 못하면 JsoncError."""
+    return parse_jsonc('{"v": ' + raw + "\n}").data["v"]
+
+
 def _newline(text: str) -> str:
     return "\r\n" if "\r\n" in text else "\n"
 
@@ -242,7 +261,11 @@ def _indent_of(text: str, member: _Member) -> str:
 
 
 def _dump(value, indent: str, nl: str) -> str:
-    out = json.dumps(value, ensure_ascii=False, indent=4)
+    """값 글자. 최상위 키의 들여쓰기(indent)가 그 파일의 한 단계라 안쪽도 같은 폭으로 늘린다(#1105: 2칸 파일에
+    4칸을 더해 중첩 객체가 6칸이 되던 것). Raw 는 그대로 넣는다."""
+    if isinstance(value, Raw):
+        return str(value)
+    out = json.dumps(value, ensure_ascii=False, indent=indent or "    ")
     return out.replace("\n", nl + indent)
 
 
@@ -265,7 +288,7 @@ def edit_jsonc(text: str, changes: dict) -> str:
                 continue
             text = _remove_member(doc, member)
             continue
-        expected[key] = value
+        expected[key] = parse_raw(value) if isinstance(value, Raw) else value
         if member is not None:
             indent = _indent_of(text, member)
             text = text[:member.value_start] + _dump(value, indent, nl) + text[member.value_end:]
@@ -332,7 +355,10 @@ def write_settings(path: Path, changes: dict) -> None:
         raise JsoncError("UTF-8 이 아니에요") from exc
     before_comments = parse_jsonc(text).comments
     new_text = edit_jsonc(text, changes)
-    if parse_jsonc(new_text).comments != before_comments:
+    if new_text == text:
+        return
+    # 원래 글자(Raw)를 되돌리면 그 안의 주석이 돌아와 늘 수 있다. 줄어드는 것만 막는다.
+    if parse_jsonc(new_text).comments < before_comments:
         raise JsoncError("고치면 주석이 사라져 쓰지 않아요")
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".harness-tmp")

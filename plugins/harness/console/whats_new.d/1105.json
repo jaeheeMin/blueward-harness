@@ -1,0 +1,6 @@
+{
+  "lines": [
+    "/harness:adt-connect 가 VS Code 가 없으면 설치할지 먼저 묻고 깔아 줘요(Windows 는 winget 으로 내 계정에만). SAP ABAP 확장이 없으면 바로 깔아요.",
+    "SAP 연결을 되돌리면 VS Code 설정 파일이 들여쓰기까지 연결 전 그대로 돌아가요."
+  ]
+}
