@@ -95,7 +95,7 @@ def extractMethodExecute(refactoring: str) -> str:
 @mcp.tool()
 def createTransport(description: str, transportType: str = "K", target: str = "") -> str:
     """트랜스포트 요청을 만든다."""
-    return _ok({"number": "BASAK900001", "description": description, "type": transportType, "target": target})
+    return _ok({"number": "HAEDEN900001", "description": description, "type": transportType, "target": target})
 
 
 @mcp.tool()
