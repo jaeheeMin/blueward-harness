@@ -219,7 +219,8 @@ _SAME = """
 def test_C_COPY_6_panel_title_follows_state_and_differs_from_buttons(demo, state):
     br = demo["br"]
     _d2(demo)
-    if state != "ended":  # 데모 서버는 닫힘을 돌려준다. 다른 상태는 liveness 응답만 바꿔 [다시 확인하기] 로 다시 그린다
+    if True:  # liveness 응답을 상태마다 직접 정해 [다시 확인하기] 로 다시 그린다. 데모 서버의 응답은 이 PC 의
+        # Claude Code 세션 목록(sessions 폴더)에 달려 있어, 그 폴더가 없는 CI 에서는 닫힘 대신 unknown 이 온다
         reply = "new Promise(function(){})" if state == "loading" else \
             "Promise.resolve(new Response(JSON.stringify({state:'%s',why:'%s'}),{status:200,headers:{'Content-Type':'application/json'}}))" % (state, "세션 목록을 못 읽어." if state == "unknown" else "열림")
         br.evaluate("(function(){var f=window.fetch;window.fetch=function(u,o){if(String(u).indexOf('/liveness')>=0)return " + reply + ";return f.apply(this,arguments);};"

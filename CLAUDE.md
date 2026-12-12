@@ -79,6 +79,7 @@ DOC_GUARD_ENGINE="$PWD" claude --plugin-dir "$PWD/plugins/harness"
 | `issue-and-release.md` | 이슈 제목·본문·라벨, 이슈 크기, 릴리즈 버전과 노트, REQ·DEV 번호 표기 |
 | `delegation.md` | 메인 세션과 서브에이전트 역할, 모델 고정, 자기 승인 금지 |
 | `governance.md` | 리뷰·병합, 스킬을 거쳐야 하는 작업, 훅이 막았을 때 대응 |
+| `sap-handoff.md` | 공식 ADT MCP 로 못 하는 SAP 일(IAM 앱·카탈로그 게시, 2702 전 전송요청 릴리스)을 사람에게 Eclipse 로 넘기는 때와 말 형식 |
 
 ## 플러그인이 담은 스킬 (Project Repository 용)
 
@@ -102,6 +103,7 @@ DOC_GUARD_ENGINE="$PWD" claude --plugin-dir "$PWD/plugins/harness"
 | `/harness:update` | 플러그인 갱신 + 현재 폴더 판 확인(사용자가 직접 부를 때만) |
 | `/harness:version` | 설치된 플러그인의 이 폴더 판과 받아 둔 최신 판을 표로 보기(읽기만) |
 | `/harness:atc` | SAP ATC 지적 실행·분류·처리(`env/adt-tiers.yaml` 이 있는 Project Repository 에서) |
+| `/harness:adt-connect` | VS Code ADT 확장 안의 SAP 공식 ADT MCP(`adt-vscode`)에 이 PC 를 잇기·되돌리기(세션 시작 때 연결 확인 훅이 함께 걸린다) |
 
 `/intake` 는 필요해지면 `jaeheeMin/public-cloud` 에서 가져온다. 이 저장소 자체의 릴리즈는 `.claude/skills/release/` 의
 `/release` 로 한다(플러그인 배포물 아님).

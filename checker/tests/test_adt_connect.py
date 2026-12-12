@@ -1,0 +1,529 @@
+"""#1102 시험: VS Code ADT MCP 연결 스킬(adt_connect.py), 세션 시작 확인 훅(adt_vscode_check.py), 웹 콘솔 위험 분류.
+
+이 PC 의 실제 VS Code 설정·Claude 등록은 건드리지 않는다. 설정 파일·.claude.json·백업 폴더는 tmp_path 아래이고
+(HARNESS_VSCODE_SETTINGS·HARNESS_CLAUDE_JSON·HARNESS_ADT_CONNECT_DIR), claude 명령은 가짜 스크립트(HARNESS_CLAUDE_CMD),
+ADT MCP 서버는 이 시험이 띄우는 가짜 HTTP 서버(HARNESS_ADT_MCP_URL)다.
+"""
+from __future__ import annotations
+
+import http.server
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+PLUGIN = ROOT / "plugins" / "harness"
+HOOKS = PLUGIN / "hooks"
+SCRIPT = PLUGIN / "skills" / "adt-connect" / "adt_connect.py"
+sys.path.insert(0, str(HOOKS))
+sys.path.insert(0, str(PLUGIN / "console"))
+
+import adt_vscode as av  # noqa: E402
+import adt_vscode_check as check  # noqa: E402
+import risk  # noqa: E402
+
+TOKEN = "tok-SECRET-1234567890"
+TOKEN2 = "tok-SECRET-abcdefghij"
+
+TIERS = """system: Z5U
+servers:
+  abap-adt-z5u:
+    client: "100"
+    writes_allowed: false
+  abap-adt-z5u-dev:
+    client: "080"
+    writes_allowed: true
+    packages: [ZDEV*, ZTEST]
+write_tools:
+  - setObjectSource
+  - abap_object_edit_file
+"""
+
+SETTINGS = """{
+    // 내 글꼴 — 지우면 안 된다
+    "editor.fontSize": 14, /* 블록 주석 */
+    "adt.mcpServer.enabled": false,
+    "files.exclude": {
+        "**/.git": true, // 안쪽 주석
+    },
+}
+"""
+
+
+# --- JSONC ---------------------------------------------------------------------
+
+def test_edit_keeps_comments_and_roundtrips_to_the_same_values():
+    changes = {av.ENABLED_KEY: True, av.RESTRICT_KEY: {"destinations": "Z5U_080", "packages-objectChanges": "Z*"},
+               av.EDIT_TOOL_KEY: True}
+    edited = av.edit_jsonc(SETTINGS, changes)
+    assert "// 내 글꼴 — 지우면 안 된다" in edited and "/* 블록 주석 */" in edited and "// 안쪽 주석" in edited
+    data = av.parse_jsonc(edited).data
+    assert data[av.ENABLED_KEY] is True and data[av.RESTRICT_KEY]["destinations"] == "Z5U_080"
+    back = av.edit_jsonc(edited, {av.ENABLED_KEY: False, av.RESTRICT_KEY: av.REMOVE, av.EDIT_TOOL_KEY: av.REMOVE})
+    assert av.parse_jsonc(back).data == av.parse_jsonc(SETTINGS).data
+    assert back == SETTINGS  # 원래 있던 키는 값만, 없던 키는 통째로 사라져 글자까지 같다
+
+
+@pytest.mark.parametrize("text", [
+    '{"a": 1,}',
+    '{\n  "a": 1\n}\n',
+    "{}",
+    "",
+    '{\r\n    "a": 1\r\n}\r\n',
+])
+def test_add_and_remove_a_key_in_various_shapes(text):
+    added = av.edit_jsonc(text, {"k": {"x": "y"}})
+    assert av.parse_jsonc(added).data.get("k") == {"x": "y"}
+    removed = av.edit_jsonc(added, {"k": av.REMOVE})
+    assert "k" not in av.parse_jsonc(removed).data
+
+
+@pytest.mark.parametrize("bad", [
+    '{"a": 1 "b": 2}',          # 쉼표 없음
+    '[1, 2]',                    # 최상위가 객체가 아님
+    '{"a": 1, "a": 2}',          # 최상위 키가 겹침
+    '{"a": nope}',               # 모르는 값
+    '// 주석만\n',                # 주석만 있는 파일
+])
+def test_unsafe_files_are_refused_and_left_alone(tmp_path, bad):
+    path = tmp_path / "settings.json"
+    path.write_text(bad, encoding="utf-8")
+    with pytest.raises(av.JsoncError):
+        av.write_settings(path, {av.ENABLED_KEY: True})
+    assert path.read_text(encoding="utf-8") == bad
+
+
+def test_removing_a_last_key_with_a_comment_before_it_is_refused(tmp_path):
+    text = '{\n  "a": 1, // a 설명\n  "b": 2\n}\n'
+    path = tmp_path / "settings.json"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(av.JsoncError):
+        av.write_settings(path, {"b": av.REMOVE})
+    assert path.read_text(encoding="utf-8") == text
+
+
+# --- 가짜 ADT MCP 서버 -----------------------------------------------------------
+
+class FakeMcp:
+    def __init__(self, token_ref, destinations="[Z5U_080]"):
+        self.token_ref = token_ref
+        self.destinations = destinations
+        fake = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+                if self.headers.get("Authorization") != "Bearer " + fake.token_ref():
+                    data = b'{"error":"Request to ADT MCP Server rejected: invalid bearer token."}'
+                    self.send_response(400)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
+                if body.get("method") == "initialize":
+                    data = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {}}).encode()
+                    self.send_response(200)
+                    self.send_header("Mcp-Session-Id", "s1")
+                    self.send_header("Content-Type", "application/json")
+                elif body.get("method") == "tools/call":
+                    msg = {"jsonrpc": "2.0", "id": body["id"],
+                           "result": {"content": [{"type": "text", "text": fake.destinations}], "isError": False}}
+                    data = ("event: message\ndata: " + json.dumps(msg) + "\n\n").encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                else:
+                    data = b""
+                    self.send_response(202)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://localhost:{self.server.server_address[1]}/mcp"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+FAKE_CLAUDE = r'''#!/usr/bin/env python3
+import json, os, sys
+path = os.environ["HARNESS_CLAUDE_JSON"]
+log = os.environ["FAKE_CLAUDE_LOG"]
+with open(log, "a", encoding="utf-8") as f:
+    f.write(json.dumps(sys.argv[1:]) + "\n")
+try:
+    data = json.load(open(path, encoding="utf-8"))
+except FileNotFoundError:
+    data = {}
+proj = data.setdefault("projects", {}).setdefault(os.getcwd(), {})
+servers = proj.setdefault("mcpServers", {})
+args = sys.argv[1:]
+if args[:2] == ["mcp", "add"]:
+    header = args[args.index("--header") + 1]
+    name, url = [a for a in args[2:] if not a.startswith("-") and a not in ("local", "http", header)][:2]
+    servers[name] = {"type": "http", "url": url, "headers": {"Authorization": header.split(": ", 1)[1]}}
+    print(f"Added HTTP MCP server {name} with URL: {url} headers: {header}")
+elif args[:2] == ["mcp", "remove"]:
+    if args[2] not in servers:
+        print("No MCP server found", file=sys.stderr)
+        sys.exit(1)
+    del servers[args[2]]
+    print(f"Removed MCP server {args[2]}")
+json.dump(data, open(path, "w", encoding="utf-8"))
+'''
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    if os.name == "nt":
+        pytest.skip("가짜 claude 스크립트가 shebang 으로 돈다")
+    repo = tmp_path / "proj"
+    (repo / ".git").mkdir(parents=True)
+    (repo / "env").mkdir()
+    (repo / "env" / "adt-tiers.yaml").write_text(TIERS, encoding="utf-8")
+    settings = tmp_path / "vscode" / "settings.json"
+    settings.parent.mkdir()
+    settings.write_text(SETTINGS, encoding="utf-8")
+    fake = tmp_path / "bin" / "claude"
+    fake.parent.mkdir()
+    fake.write_text(FAKE_CLAUDE, encoding="utf-8")
+    fake.chmod(0o755)
+    token = {"v": TOKEN}
+    server = FakeMcp(lambda: token["v"])
+    values = {
+        "HARNESS_VSCODE_SETTINGS": str(settings),
+        "HARNESS_CLAUDE_JSON": str(tmp_path / "claude.json"),
+        "HARNESS_ADT_CONNECT_DIR": str(tmp_path / "backup"),
+        "HARNESS_CLAUDE_CMD": str(fake),
+        "HARNESS_ADT_MCP_URL": server.url,
+        "FAKE_CLAUDE_LOG": str(tmp_path / "claude.log"),
+        "CLAUDE_PLUGIN_DATA": str(tmp_path / "plugin-data"),
+    }
+    for k, v in values.items():
+        monkeypatch.setenv(k, v)
+    yield {"repo": repo.resolve(), "settings": settings, "tmp": tmp_path, "token": token, "server": server, "env": values}
+    server.close()
+
+
+def _run(cmd, repo, wait="10"):
+    proc = subprocess.run([sys.executable, str(SCRIPT), cmd, "--root", str(repo), "--wait", wait],
+                          capture_output=True, text=True, encoding="utf-8", env=os.environ.copy(), timeout=60)
+    return proc.returncode, json.loads(proc.stdout), proc.stdout + proc.stderr
+
+
+def _extension(settings: Path, token_ref, stop):
+    """확장 흉내: adt.mcpServer.enabled 가 true 가 되면 토큰을 쓴다."""
+    while not stop.is_set():
+        try:
+            data = av.read_jsonc(settings)
+            if data.get(av.ENABLED_KEY) is True and data.get(av.TOKEN_KEY) != token_ref["v"]:
+                av.write_settings(settings, {av.TOKEN_KEY: token_ref["v"]})
+        except av.JsoncError:
+            pass
+        time.sleep(0.1)
+
+
+def _calls(tmp: Path) -> list:
+    log = tmp / "claude.log"
+    return [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
+
+
+def test_connect_rerun_token_change_and_undo_roundtrip(env):
+    repo, settings, tmp = env["repo"], env["settings"], env["tmp"]
+    stop = threading.Event()
+    ext = threading.Thread(target=_extension, args=(settings, env["token"], stop), daemon=True)
+    ext.start()
+    try:
+        rc, out, raw = _run("connect", repo)
+        assert rc == 0, raw
+        assert out["status"] == "ok" and "Z5U_080" in out["message"]
+        assert TOKEN not in raw
+        data = av.read_jsonc(settings)
+        assert data[av.ENABLED_KEY] is True and data[av.RESTRICT_ON_KEY] is True and data[av.EDIT_TOOL_KEY] is True
+        assert data[av.RESTRICT_KEY] == {"destinations": "Z5U_080,Z5U_080_*", "packages-objectChanges": "ZDEV*,ZTEST"}
+        assert "Z5U_100" not in json.dumps(data)  # 읽기 전용 100 은 넣지 않는다
+        assert "// 내 글꼴 — 지우면 안 된다" in settings.read_text(encoding="utf-8")
+        backup = (tmp / "backup" / "backup.json").read_text(encoding="utf-8")
+        assert TOKEN not in backup
+        assert json.loads(backup)["keys"][av.ENABLED_KEY] == {"exists": True, "value": False}
+        readable, entry = av.registration(repo)
+        assert readable and av.bearer_of(entry) == TOKEN
+        adds = [c for c in _calls(tmp) if c[:2] == ["mcp", "add"]]
+        assert len(adds) == 1 and "--scope" in adds[0] and "local" in adds[0]
+
+        # 다시 실행: 바꿀 것도 다시 등록할 것도 없다
+        before = settings.read_text(encoding="utf-8")
+        rc, out, raw = _run("connect", repo)
+        assert rc == 0 and TOKEN not in raw
+        assert settings.read_text(encoding="utf-8") == before
+        assert len([c for c in _calls(tmp) if c[:2] == ["mcp", "add"]]) == 1
+        assert json.loads((tmp / "backup" / "backup.json").read_text(encoding="utf-8"))["keys"][av.ENABLED_KEY]["value"] is False
+
+        # 토큰이 바뀌면 다시 등록한다
+        env["token"]["v"] = TOKEN2
+        for _ in range(50):
+            if av.read_jsonc(settings).get(av.TOKEN_KEY) == TOKEN2:
+                break
+            time.sleep(0.1)
+        rc, out, raw = _run("connect", repo)
+        assert rc == 0, raw
+        assert TOKEN not in raw and TOKEN2 not in raw
+        assert av.bearer_of(av.registration(repo)[1]) == TOKEN2
+    finally:
+        stop.set()
+        ext.join()
+
+    rc, out, raw = _run("undo", repo)
+    assert rc == 0, raw
+    assert TOKEN2 not in raw
+    assert av.registration(repo) == (True, None)
+    data = av.read_jsonc(settings)
+    original = av.parse_jsonc(SETTINGS).data
+    for key in av.MANAGED_KEYS:
+        assert data.get(key) == original.get(key) and (key in data) == (key in original)
+    assert "// 내 글꼴 — 지우면 안 된다" in settings.read_text(encoding="utf-8")
+    assert not (tmp / "backup" / "backup.json").exists()
+
+    # 되돌린 뒤 다시 연결해도 된다
+    stop2 = threading.Event()
+    ext2 = threading.Thread(target=_extension, args=(settings, env["token"], stop2), daemon=True)
+    ext2.start()
+    try:
+        rc, out, raw = _run("connect", repo)
+        assert rc == 0, raw
+    finally:
+        stop2.set()
+        ext2.join()
+
+
+def test_connect_tells_to_log_on_when_no_destination(env):
+    env["server"].destinations = "[]"
+    av.write_settings(env["settings"], {av.ENABLED_KEY: True, av.TOKEN_KEY: TOKEN})
+    rc, out, raw = _run("connect", env["repo"])
+    assert rc == 1 and out["status"] == "action"
+    assert "Log On to Destination" in out["message"] and "Z5U_080" in out["message"]
+    assert TOKEN not in raw
+
+
+def test_connect_refuses_jsonc_it_cannot_edit_and_leaves_it(env):
+    bad = '{"editor.fontSize": 14 "x": 1}'
+    env["settings"].write_text(bad, encoding="utf-8")
+    rc, out, raw = _run("connect", env["repo"])
+    assert rc == 2 and out["status"] == "cannot"
+    assert "adt.mcpServer.enabled" in out["message"]  # 손으로 적을 값을 알려 준다
+    assert env["settings"].read_text(encoding="utf-8") == bad
+    assert _calls(env["tmp"]) == []
+
+
+def test_connect_refuses_without_packages_or_writable_server(env):
+    tiers = env["repo"] / "env" / "adt-tiers.yaml"
+    tiers.write_text(TIERS.replace("    packages: [ZDEV*, ZTEST]\n", ""), encoding="utf-8")
+    rc, out, _ = _run("connect", env["repo"])
+    assert rc == 2 and "packages" in out["message"]
+    tiers.write_text(TIERS.replace("writes_allowed: true", "writes_allowed: false"), encoding="utf-8")
+    rc, out, _ = _run("connect", env["repo"])
+    assert rc == 2 and "writes_allowed: true" in out["message"]
+    assert env["settings"].read_text(encoding="utf-8") == SETTINGS
+
+
+def test_undo_without_backup_only_removes_registration(env):
+    rc, out, _ = _run("undo", env["repo"])
+    assert rc == 0 and "백업이 없어요" in out["message"]
+    assert env["settings"].read_text(encoding="utf-8") == SETTINGS
+
+
+# --- 세션 시작 확인 ---------------------------------------------------------------
+
+def _register(tmp: Path, repo: Path, token=TOKEN, url="http://localhost:2236/mcp"):
+    path = tmp / "claude.json"
+    path.write_text(json.dumps({"projects": {str(repo): {"mcpServers": {"adt-vscode": {
+        "type": "http", "url": url, "headers": {"Authorization": "Bearer " + token}}}}}}), encoding="utf-8")
+
+
+@pytest.fixture
+def hook_env(tmp_path):
+    repo = tmp_path / "proj"
+    (repo / ".git").mkdir(parents=True)
+    (repo / "env").mkdir()
+    (repo / "env" / "adt-tiers.yaml").write_text(TIERS, encoding="utf-8")
+    sub = repo / "src"
+    sub.mkdir()
+    env = {"HARNESS_CLAUDE_JSON": str(tmp_path / "claude.json"), "CLAUDE_PLUGIN_DATA": str(tmp_path / "data")}
+    return repo.resolve(), sub.resolve(), env, tmp_path
+
+
+def _hook(env, cwd, probe, session="s1", limit=3.0, monkeypatch=None):
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    out = check.run({"cwd": str(cwd), "session_id": session}, env=env, prober=probe, limit=limit)
+    return json.loads(out) if out else None
+
+
+@pytest.mark.parametrize("probe, needle", [
+    (av.Probe("not_listening"), "VS Code 를 켜고"),
+    (av.Probe("ok", ()), "로그온하세요"),
+    (av.Probe("ok", ("Z5U_100",)), "로그온하세요"),
+    (av.Probe("unauthorized", detail="HTTP 400"), "/harness:adt-connect"),
+    (av.Probe("error", detail="응답에 결과가 없어요"), "확인하지 못했어요"),
+])
+def test_session_check_tells_the_user_once(hook_env, monkeypatch, probe, needle):
+    repo, sub, env, tmp = hook_env
+    _register(tmp, repo)
+    out = _hook(env, sub, lambda *a, **k: probe, monkeypatch=monkeypatch)
+    assert needle in out["systemMessage"]
+    assert "Z5U_080" in out["systemMessage"] or probe.state in ("unauthorized", "error")
+    assert out["hookSpecificOutput"]["hookEventName"] == "SessionStart"
+    assert TOKEN not in json.dumps(out, ensure_ascii=False)
+    assert _hook(env, sub, lambda *a, **k: probe, monkeypatch=monkeypatch) is None  # 같은 세션은 한 번만
+    assert _hook(env, sub, lambda *a, **k: probe, session="s2", monkeypatch=monkeypatch) is not None
+
+
+def test_session_check_ok_is_silent_for_the_user_but_reminds_claude(hook_env, monkeypatch):
+    repo, sub, env, tmp = hook_env
+    _register(tmp, repo)
+    out = _hook(env, sub, lambda *a, **k: av.Probe("ok", ("Z5U_080",)), monkeypatch=monkeypatch)
+    assert "systemMessage" not in out
+    assert "sap-handoff.md" in out["hookSpecificOutput"]["additionalContext"]
+
+
+def test_session_check_timeout_is_not_ok(hook_env, monkeypatch):
+    repo, sub, env, tmp = hook_env
+    _register(tmp, repo)
+
+    def slow(*a, **k):
+        time.sleep(2)
+        return av.Probe("ok", ("Z5U_080",))
+
+    started = time.monotonic()
+    out = _hook(env, sub, slow, limit=0.3, monkeypatch=monkeypatch)
+    assert time.monotonic() - started < 1.5
+    assert "확인하지 못했어요" in out["systemMessage"]
+
+
+def test_session_check_is_quiet_without_registration_or_unreadable_config(hook_env, monkeypatch):
+    repo, sub, env, tmp = hook_env
+    boom = lambda *a, **k: pytest.fail("등록이 없으면 확인하지 않는다")  # noqa: E731
+    assert _hook(env, sub, boom, monkeypatch=monkeypatch) is None
+    (tmp / "claude.json").write_text("{깨짐", encoding="utf-8")
+    assert _hook(env, sub, boom, monkeypatch=monkeypatch) is None
+    _register(tmp, repo)
+    assert _hook({**env, "HARNESS_NO_ADT_CHECK": "1"}, sub, boom, monkeypatch=monkeypatch) is None
+
+
+def test_session_check_against_a_real_http_server(hook_env, monkeypatch):
+    repo, sub, env, tmp = hook_env
+    server = FakeMcp(lambda: TOKEN, destinations="[]")
+    try:
+        _register(tmp, repo, url=server.url)
+        out = _hook(env, sub, av.probe, monkeypatch=monkeypatch)
+        assert "로그온하세요" in out["systemMessage"]
+        _register(tmp, repo, token="stale", url=server.url)
+        out = _hook(env, sub, av.probe, session="s2", monkeypatch=monkeypatch)
+        assert "/harness:adt-connect" in out["systemMessage"]
+    finally:
+        server.close()
+    out = _hook(env, sub, av.probe, session="s3", monkeypatch=monkeypatch)  # 서버가 꺼졌다
+    assert "VS Code 를 켜고" in out["systemMessage"]
+
+
+def test_session_check_hook_is_registered_and_never_blocks():
+    hooks = json.loads((HOOKS / "hooks.json").read_text(encoding="utf-8"))
+    commands = [h["command"] for e in hooks["hooks"]["SessionStart"] for h in e["hooks"]]
+    cmd = next(c for c in commands if "adt_vscode_check.py" in c)
+    assert cmd.endswith("|| exit 0")
+
+
+def test_probe_parses_destination_lists():
+    assert av.parse_destination_list("[Z5U_080]") == ("Z5U_080",)
+    assert av.parse_destination_list("[]") == ()
+    assert av.parse_destination_list('["Z5U_080", "Z5U_100"]') == ("Z5U_080", "Z5U_100")
+    assert av.parse_destination_list("Logged on: Z5U") is None
+
+
+# --- 웹 콘솔 위험 분류 ------------------------------------------------------------
+
+@pytest.fixture
+def tiers_dir(tmp_path):
+    (tmp_path / "env").mkdir()
+    (tmp_path / "env" / "adt-tiers.yaml").write_text(TIERS, encoding="utf-8")
+    return str(tmp_path)
+
+
+@pytest.mark.parametrize("tool, tool_input, want", [
+    ("abap_object_edit_file", {"destination": "Z5U_080"}, "irreversible"),
+    ("abap_object_create", {"destination": "Z5U_080"}, "irreversible"),
+    ("abap_object_activate", {"destination": "Z5U_080"}, "irreversible"),
+    ("abap_object_run_action", {"destination": "Z5U_080"}, "irreversible"),
+    ("abap_transport_create_request", {"destination": "Z5U_080"}, "irreversible"),
+    ("abap_atc_run_start", {"destination": "Z5U_080"}, "irreversible"),
+    ("abap_object_read_file", {"destination": "Z5U_080"}, "safe"),
+    ("abap_object_read_file", {"destination": "Z5U_080_USER_KO"}, "safe"),
+    ("abap_object_read_file", {"destination": "Z5U_200"}, "unknown"),   # 파일에 없는 클라이언트
+    ("abap_object_read_file", {"destination": "Z5U"}, "unknown"),       # 시스템 ID 만
+    ("abap_destination_list", {}, "safe"),
+    ("abap_feed_query", {"destination": "Z5U_080"}, "unknown"),         # 데이터 조회는 묻는다
+    ("abap_explain_object", {"destination": "Z5U_080"}, "unknown"),
+])
+def test_console_classifies_official_tools(tiers_dir, tool, tool_input, want):
+    level, reason = risk.classify(f"mcp__adt-vscode__{tool}", tool_input, tiers_dir)
+    assert level == want, reason
+
+
+def test_console_official_read_needs_the_tiers_file(tmp_path):
+    level, _ = risk.classify("mcp__adt-vscode__abap_object_read_file", {"destination": "Z5U_080"}, str(tmp_path))
+    assert level == "unknown"
+
+
+def test_console_community_classification_is_unchanged(tiers_dir):
+    assert risk.classify("mcp__abap-adt-z5u__getObjectSource", {}, tiers_dir)[0] == "safe"
+    assert risk.classify("mcp__other__getObjectSource", {}, tiers_dir)[0] == "unknown"
+    assert risk.classify("mcp__abap-adt-z5u-dev__setObjectSource", {}, tiers_dir)[0] == "irreversible"
+
+
+def test_status_설정이_모자라도_맞게_로그온된_곳을_틀렸다고_하지_않는다(monkeypatch, tmp_path):
+    """12/13 실측: packages 가 없는 adt-tiers.yaml 에서 Z5U_080 로그온을 「개발 클라이언트 가 없다」 고 잘못 알렸다."""
+    import importlib.util as _u
+    from checker.tests.test_plugin_layout import PLUGIN_ROOT as _R
+    spec = _u.spec_from_file_location("adt_connect_t", _R / "skills" / "adt-connect" / "adt_connect.py")
+    mod = _u.module_from_spec(spec); spec.loader.exec_module(mod)
+    monkeypatch.setattr(mod, "project_root", lambda _a: tmp_path)
+    monkeypatch.setattr(mod.av, "registration", lambda _r: (True, {"url": "http://x", "headers": {}}))
+    monkeypatch.setattr(mod.av, "bearer_of", lambda _e: "t")
+    def _stop(_root):
+        raise mod.Stop("refused", "env/adt-tiers.yaml 의 abap-adt-z5u-dev 항목에 packages 가 없어요.")
+    monkeypatch.setattr(mod, "wanted_settings", _stop)
+    monkeypatch.setattr(mod.av, "probe", lambda *a, **k: mod.av.Probe("ok", ("Z5U_080",), ""))
+    st, msg, _ = mod.status(None)
+    assert "없어요" in msg and "packages" in msg
+    assert "Z5U_080" in msg and "에 개발 클라이언트 가 없어요" not in msg
+    assert st == "action"
+
+
+def test_packages_가_없으면_naming_object_prefixes_로_허용_패키지를_정한다(tmp_path):
+    """12/13 결정: 080 에 패키지가 많아 따로 적지 않고 개발 표준 접두어(Z·Y)로 정한다."""
+    import importlib.util as _u
+    from checker.tests.test_plugin_layout import PLUGIN_ROOT as _R
+    spec = _u.spec_from_file_location("adt_connect_p", _R / "skills" / "adt-connect" / "adt_connect.py")
+    mod = _u.module_from_spec(spec); spec.loader.exec_module(mod)
+    (tmp_path / "env").mkdir()
+    (tmp_path / "env" / "adt-tiers.yaml").write_text(
+        "system: Z5U\nnaming:\n  object_prefixes: [Z, Y]\nservers:\n"
+        "  read:\n    client: \"100\"\n    writes_allowed: false\n"
+        "  dev:\n    client: \"080\"\n    writes_allowed: true\n"
+        "write_tools:\n  - abap_object_create\n", encoding="utf-8")
+    values, expected = mod.wanted_settings(tmp_path)
+    flat = json.dumps(values, ensure_ascii=False)
+    assert "Z*,Y*" in flat
+    assert "Z5U_080" in expected and "Z5U_100" not in flat

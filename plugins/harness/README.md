@@ -40,6 +40,7 @@ plugins/harness/
     prs/SKILL.md               /harness:prs — 내 열린 PR 의 상태와 병합 순서 확인
     approvals/SKILL.md         /harness:approvals — 내 승인을 기다리는 PR 을 병합 순서대로 확인
     atc/SKILL.md               /harness:atc — SAP ATC 지적 실행·분류·처리
+    adt-connect/               /harness:adt-connect — VS Code 공식 ADT MCP(adt-vscode) 연결·되돌리기(adt_connect.py)
     update/SKILL.md            /harness:update — 플러그인 갱신과 현재 폴더 판 확인
     version/SKILL.md           /harness:version — 설치된 플러그인의 이 폴더 판 표(읽기만)
     open/SKILL.md              /harness:open — 로컬 웹 콘솔을 열어 세션 상태 보기·승인과 질문에 답하기
@@ -48,7 +49,7 @@ plugins/harness/
     researcher.md              harness:researcher — 조회 전용 조사(sonnet, 쓰기 도구 없음)
     reviewer.md                harness:reviewer — 읽기 전용 검토(sonnet, 쓰기 도구 없음)
     implementer.md             harness:implementer — 구현(sonnet)
-  rules/                       위 Skill 이 참조하는 협업 규칙 5개
+  rules/                       위 Skill 이 참조하는 협업 규칙 6개
   conventions/common.md        어느 저장소에서나 같은 공통 개발 규칙(CR-001 ~ CR-009)
 ```
 
@@ -103,6 +104,7 @@ plugins/harness/
 | `/harness:approvals` | 내 Approve 를 기다리는 남의 PR 을 병합 순서대로 한 표로 보여 준다(사유·다른 승인자·낡은 승인·앞 PR). 승인자 파일이 없거나 비면 저장소 관리자(admin)만 승인 가능으로 본다. 읽기만 하고 Approve 는 사람이 GitHub 에서 한다(#391) |
 | `/harness:update` | 플러그인을 갱신하고 **이 세션에 실제로 실린 판**(`${CLAUDE_PLUGIN_ROOT}` 의 plugin.json)이 최신인지 확인한다. 같은 저장소의 worktree 마다 설치 항목이 따로 있으면 update 가 다른 worktree 항목을 갱신하고 세션도 그 판을 싣기도 해서 설치 항목은 참고로만 본다(#471). 갱신 뒤 `/reload-plugins` 를 입력하고 다시 부르게 안내하며, reload 뒤에도 최신이 아니면 "갱신 확인 불능" 으로 멈추고 새 세션을 안내한다. `install` 은 "not installed" 로 실패할 때만 하고 `uninstall` 은 하지도 안내하지도 않는다(공유 `.claude/settings.json` 의 `enabledPlugins` 를 묻지 않고 비운다). 사용자가 직접 부를 때만 실행한다(#404) |
 | `/harness:version` | 설치된 플러그인의 범위·**이 폴더 판**·**이 세션에 실린 판**·받아 둔 최신 판·상태(최신 / 갱신 있음 / 이 폴더에 설치 없음 / 최신 판 확인 불가)·다른 폴더 설치 수를 표로 보여 준다. harness 의 상태는 실린 판으로 정한다(#471). `hooks/installed_version.py --all --loaded-root "${CLAUDE_PLUGIN_ROOT}"`(`--remote` 는 harness 만 원격 태그, `--json`). 이 폴더에서 쓰이지 않는 플러그인 줄은 기본으로 빼고(harness 는 남김) `--all-entries` 로 모두 본다. 디스크에 없는 폴더의 항목은 "다른 폴더 설치" 에서 뺀다. 읽기만 하며 갱신은 `/harness:update` 로 안내한다. project·local 과 user 가 함께 있으면 project·local 쪽 판을 보인다(#461) |
+| `/harness:adt-connect` | 이 PC 의 Claude Code 를 VS Code ADT 확장 안의 SAP 공식 ADT MCP 에 잇는다(#1102). `env/adt-tiers.yaml` 의 `writes_allowed: true` 항목 destination·`packages` 로 VS Code 사용자 설정(`adt.mcpServer.*`)을 쓰고(원래 값은 저장소 밖 `~/.claude/harness-adt-connect/backup.json` 에 백업, JSONC 주석 유지·못 고치면 쓰지 않음), 확장이 쓴 토큰으로 `adt-vscode` 를 local 범위에 등록하고 `abap_destination_list` 로 확인한다. `undo` 는 등록을 지우고 백업 값을 되돌린다. 토큰은 출력하지 않는다 |
 | `/harness:atc` | SAP ATC 지적을 돌려 자동·확인 후·수동으로 나눠 처리하고 재실행해 증감을 보고한다(`env/adt-tiers.yaml` 이 있는 Project Repository 에서만. variant 는 서버 항목의 `atc_variant`) |
 
 ### 서브에이전트 3개(#139)
@@ -130,6 +132,7 @@ plugins/harness/
 | `mcp_activation_tracker.py` | `PostToolUse` (커뮤니티 SAP ADT MCP 도구 6개: `setObjectSource`·`createObject`·`deleteObject`·`activateObjects`·`activateByName`·`inactiveObjects`, 공식 3개: `abap_object_create`·`abap_object_edit_file`·`abap_object_activate`) | ADT MCP 로 쓴 ABAP 오브젝트와 활성화 결과를 `.git` 아래 기록 파일에 남긴다(#190, 아래 절). 기록하지 못하면 표식 파일을 남기고 exit 2 로 알린다 |
 | `session-start-sync.sh` | `SessionStart` | 원격과 동기화하고, 지난 세션 기록을 원격 반영 뒤에 판정해 커밋되거나 병합된 것은 조용히 지우고 사라진 파일(`git restore --source=<사본>` 안내)과 push 안 한 커밋만 전한다(#224, 옛 형식 기록은 한 번 보여 주고 지운다). upstream 이 있으면 그것을, 없으면 origin/main 을 기준으로 리베이스하고(#87), 미커밋 변경이 있거나 이미 리베이스·병합이 진행 중이면 자동 동기화를 건너뛴다(자동 stash·자동 커밋은 하지 않는다 — `/harness:sync` 로 직접 처리). 내 열린 PR 이 있으면 상태와 병합 순서를 `checker.pr_queue` 로 20초 안에 읽어 알리고, 읽지 못하면 "PR 상태 확인 불능" 한 줄만 남긴다(#370, GitHub 원격일 때만, 훅은 항상 exit 0). 저장소 안(꼭대기에서 3단계까지)에 `templates/` 와 `rules/` 를 함께 가진 폴더가 없으면 `/harness:scaffold` 를 안내한다(#128, 자동 실행은 하지 않는다. 플러그인 저장소(`.claude-plugin/marketplace.json` 이 꼭대기에 있다)와 git 저장소가 아닌 곳은 말하지 않고, `HARNESS_NO_SCAFFOLD_HINT=1` 로 끈다) |
 | `update_notice.py` | `UserPromptSubmit` | 이 세션의 플러그인 판이 원격 최신 `v*` 태그보다 낮으면 Claude 가 사용자에게 한 번 알리게 한다(#314). 원격은 `git ls-remote` 5초 제한, 10분 캐시(`${CLAUDE_PLUGIN_DATA}`), 같은 세션·같은 판은 한 번. **이 폴더의 설치 항목**(`installed_plugins.json` 의 현재 projectPath, `installed_version.py`)이 이미 새 판이면 `/reload-plugins`, 아니면 `/harness:update` 또는 업데이트 명령을 안내한다(다른 폴더가 받아 둔 캐시 폴더만 보면 틀린다, #404). 뒤처졌는지의 기준은 설치 항목이 아니라 이 세션에 실린 판(`CLAUDE_PLUGIN_ROOT`)이다(#471). 갱신은 사용자가 직접 하거나 `/harness:update` 를 부른다. 실패하면 조용히 넘어가 프롬프트를 막지 않는다. 플러그인 저장소와 `HARNESS_NO_UPDATE_NOTICE=1` 에서는 말하지 않는다 |
+| `adt_vscode_check.py` | `SessionStart` | 이 폴더에 `adt-vscode`(공식 ADT MCP)가 local 범위로 등록돼 있으면 `abap_destination_list` 를 불러 본다(연결 0.5초·응답 2초·전체 3초). VS Code 가 꺼졌거나 로그온 전이면 「VS Code 를 켜고 로그온하세요」, 토큰 거절이면 `/harness:adt-connect` 재실행, 그 밖에는 "확인하지 못했어요" 를 세션마다 한 번 알린다(통과로 치지 않는다). 정상이면 Claude 에게만 Eclipse 로 넘길 일(`rules/sap-handoff.md`)을 한 줄 알린다. 등록이 없으면 말하지 않는다. 항상 exit 0, `HARNESS_NO_ADT_CHECK=1` 로 끈다(#1102) |
 | `ensure-tools.sh` | `SessionStart` (session-start-sync.sh 가 부름) | uv·jq·gh·gitleaks 가 없으면 Windows 에서 winget 으로 설치하고 결과를 알린다(#116, gitleaks 는 #170). 아래 "도구 자동 설치" 참고 |
 | `stop-deliver.sh` | `Stop` | 커밋되지 않은 변경이 남았으면 `/harness:deliver` 를 안내한다. 대답마다 변경이 있으면 작업 사본을 임시 index 로 떠 `refs/harness/unfinished/<worktree>` 에 붙잡고(실제 index·작업 트리는 그대로, 새 파일 포함, `.gitignore`·`*handoff*.md`·`.superpowers/` 와 50MB 넘는 새 파일 제외, 변화가 없으면 다시 뜨지 않는다) 덮어쓰는 기록 파일(`<git-dir>/<repo>-unfinished`, 첫 줄 `format=2`)에 사본·push 안 된 커밋 정보를 남긴다(#224) |
 
@@ -194,6 +197,11 @@ write_tools: [..., abap_object_edit_file, abap_object_create, abap_object_activa
 data_tools: [tableContents, runQuery, abap_feed_query]
 deny_tools: [abap_explain_object, abap_atc_ai_start_fix, abap_atc_ai_get_fix_result, abap_docs_dcp]
 ```
+
+팀원 PC 는 `/harness:adt-connect` 로 공식 서버에 붙는다(#1102). 그 스킬은 `writes_allowed: true` 항목의 destination 만
+VS Code 허용 목록(`adt.mcpServer.accessRestrictions.destinations`)에 넣고, 그 항목의 `packages`(스킬만 읽는 키, 없으면 스킬이 멈춤)를
+`packages-objectChanges` 에 넣는다. 웹 콘솔 위험 보기(`console/safe_tools.json`·`risk.py`)는 공식 쓰기 도구를 "SAP 에 쓰기" 로,
+공식 읽기 도구는 destination 이 이 파일 항목에 맞을 때만 안전으로 본다.
 
 | 상황(공식 도구) | 동작 |
 |---|---|
@@ -320,10 +328,11 @@ gitleaks(`Gitleaks.Gitleaks`, #170)를 쓴다. 세션을 시작할 때 넷이 �
 - **끄려면** 환경 변수 `HARNESS_NO_AUTO_INSTALL=1` 을 설정한다. 설치는 하지 않고
   안내만 한다.
 
-### 규칙 5개
+### 규칙 6개
 
 `rules/branching.md`, `rules/commit-and-pr.md`, `rules/delegation.md`,
-`rules/governance.md`, `rules/issue-and-release.md`. 위 Skill 들이 이 문서를
+`rules/governance.md`, `rules/issue-and-release.md`, `rules/sap-handoff.md`(공식 ADT MCP 로 못 하는 SAP 일을 사람에게
+Eclipse 로 넘기는 때와 말 형식, #1102). 위 Skill 들이 이 문서를
 `<스킬의 base directory>/../../rules/`로 참조한다.
 
 ### 공통 개발 규칙

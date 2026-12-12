@@ -156,6 +156,9 @@ REQ 가 병합된 SRS 부터 있어야 한다.
      https://help.sap.com/docs/SAP_S4HANA_CLOUD/6aa39f1ac05441e5a23f484f31e477e7/266999e6b9244e728583e10dbbffc8bd.html)
      → UI5 배포(BSP·LADI 자동 생성) → IAM App(Services 탭, UI5 Application ID 에 LADI) Publish Locally → (선택) Restriction
      → Business Catalog(Apps 탭) Publish Locally → (선택) Business Role Template Publish Locally.
+     이 중 IAM App·Business Catalog·Business Role Template 의 Publish Locally 는 SAP 공식 ADT MCP 로 할 수 없어(공식 MCP 가 거절한다)
+     개발 단계에서 사람이 Eclipse 에서 한다고 Spec 에 적어 두게 한다. 개발 중 그 차례가 오면 Claude 가
+     `<이 스킬의 base directory>/../../rules/sap-handoff.md` 대로 오브젝트 이름과 순서를 짚어 맡기고, 끝나면 조회 도구로 확인한다.
    - Access Control 의 `@AccessControl.authorizationCheck` 값은 SAP 문서끼리 다르다. IAM 가이드(Implementing a Read
      Protection, https://help.sap.com/docs/SAP_S4HANA_CLOUD/6aa39f1ac05441e5a23f484f31e477e7/2a5524a8e57c4888a7ebec4898272484.html)는
      `#CHECK`, ABAP 키워드 문서(RAP - CDS-Based Authorization,

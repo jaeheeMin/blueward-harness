@@ -174,7 +174,7 @@ def test_C_SESS_8_values_mono_slash_breaks_and_korean_state(demo):
                 for b in it["breaks"]:
                     before, after = b.split("|", 1)
                     if it["dt"] in ("저장소", "브랜치", "작업 폴더"):
-                        assert before[-1:] == "/", (sid, width, it["dt"], b)
+                        assert before[-1:] in ("/", "\\"), (sid, width, it["dt"], b)  # Windows 경로는 「\」 뒤
                     else:
                         assert before[-1:] in ("/", " ", "-") or after[:1] == " ", (sid, width, it["dt"], b)
         for fl in out["files"]:
