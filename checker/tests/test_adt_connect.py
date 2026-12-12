@@ -509,3 +509,21 @@ def test_status_설정이_모자라도_맞게_로그온된_곳을_틀렸다고_�
     assert "없어요" in msg and "packages" in msg
     assert "Z5U_080" in msg and "에 개발 클라이언트 가 없어요" not in msg
     assert st == "action"
+
+
+def test_packages_가_없으면_naming_object_prefixes_로_허용_패키지를_정한다(tmp_path):
+    """12/13 결정: 080 에 패키지가 많아 따로 적지 않고 개발 표준 접두어(Z·Y)로 정한다."""
+    import importlib.util as _u
+    from checker.tests.test_plugin_layout import PLUGIN_ROOT as _R
+    spec = _u.spec_from_file_location("adt_connect_p", _R / "skills" / "adt-connect" / "adt_connect.py")
+    mod = _u.module_from_spec(spec); spec.loader.exec_module(mod)
+    (tmp_path / "env").mkdir()
+    (tmp_path / "env" / "adt-tiers.yaml").write_text(
+        "system: Z5U\nnaming:\n  object_prefixes: [Z, Y]\nservers:\n"
+        "  read:\n    client: \"100\"\n    writes_allowed: false\n"
+        "  dev:\n    client: \"080\"\n    writes_allowed: true\n"
+        "write_tools:\n  - abap_object_create\n", encoding="utf-8")
+    values, expected = mod.wanted_settings(tmp_path)
+    flat = json.dumps(values, ensure_ascii=False)
+    assert "Z*,Y*" in flat
+    assert "Z5U_080" in expected and "Z5U_100" not in flat

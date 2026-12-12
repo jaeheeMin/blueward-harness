@@ -125,9 +125,17 @@ def wanted_settings(root: Path) -> tuple[dict, str]:
         pk = (raw.get("servers") or {}).get(name, {}).get("packages")
         if isinstance(pk, str):
             pk = [pk]
+        if pk is None:
+            # packages 를 따로 적지 않았으면 개발 표준의 고객 오브젝트 접두어(naming.object_prefixes, 예: [Z, Y])
+            # 로 시작하는 패키지를 허용한다. SAP 표준 패키지는 이 접두어로 시작하지 않는다(12/13 결정).
+            prefixes_cfg = (raw.get("naming") or {}).get("object_prefixes") if isinstance(raw.get("naming"), dict) else None
+            if isinstance(prefixes_cfg, str):
+                prefixes_cfg = [prefixes_cfg]
+            if isinstance(prefixes_cfg, list) and prefixes_cfg and all(isinstance(x, str) and x.strip() for x in prefixes_cfg):
+                pk = [x.strip().rstrip("*") + "*" for x in prefixes_cfg]
         if not isinstance(pk, list) or not pk or not all(isinstance(x, str) and x.strip() for x in pk):
             raise Stop("refused", f"env/adt-tiers.yaml 의 {name} 항목에 packages(만들고 고쳐도 되는 패키지 패턴, 예: "
-                                  f"[ZDEV*])가 없어요. 관리자가 정해 적은 뒤 다시 실행하세요. 모두 허용하려면 [\"*\"] 로 적어요.")
+                                  f"[ZDEV*])도, 최상위 naming.object_prefixes(예: [Z, Y])도 없어요. 관리자가 정해 적은 뒤 다시 실행하세요. 모두 허용하려면 [\"*\"] 로 적어요.")
         for x in pk:
             if x.strip() not in packages:
                 packages.append(x.strip())

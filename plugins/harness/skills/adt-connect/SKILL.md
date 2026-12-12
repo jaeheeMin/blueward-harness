@@ -13,7 +13,7 @@ compatibility: Project Repository 의 env/adt-tiers.yaml(writes_allowed true 인
 
 | 어디 | 무엇 |
 |---|---|
-| VS Code 사용자 설정(`settings.json`) | `adt.mcpServer.enabled` = true, `adt.mcpServer.accessRestrictionsEnabled` = true, `adt.mcpServer.accessRestrictions` = `destinations`(env/adt-tiers.yaml 의 `writes_allowed: true` 항목이 맡는 destination, 예: `Z5U_080,Z5U_080_*`)·`packages-objectChanges`(그 항목의 `packages`), `adt.mcpServer.enableEditFileToolForABAPObjects` = true |
+| VS Code 사용자 설정(`settings.json`) | `adt.mcpServer.enabled` = true, `adt.mcpServer.accessRestrictionsEnabled` = true, `adt.mcpServer.accessRestrictions` = `destinations`(env/adt-tiers.yaml 의 `writes_allowed: true` 항목이 맡는 destination, 예: `Z5U_080,Z5U_080_*`)·`packages-objectChanges`(그 항목의 `packages`, 없으면 최상위 `naming.object_prefixes` 로 시작하는 패키지, 예: `Z*,Y*`), `adt.mcpServer.enableEditFileToolForABAPObjects` = true |
 | Claude Code 이 폴더 등록(local 범위, 저장소에 안 남음) | `adt-vscode` = `http://localhost:2236/mcp`, 헤더 `Authorization: Bearer <확장이 쓴 토큰>` |
 | 백업(저장소 밖) | `<CLAUDE_CONFIG_DIR 또는 ~/.claude>/harness-adt-connect/backup.json` — 처음 연결 전 네 키의 원래 값 |
 
@@ -24,7 +24,7 @@ compatibility: Project Repository 의 env/adt-tiers.yaml(writes_allowed true 인
 ## 절차
 
 0. Project Repository 꼭대기에서 실행한다. `env/adt-tiers.yaml` 이 없거나, `writes_allowed: true` 항목이 없거나, 그 항목에
-   `packages` 가 없으면 스크립트가 멈추고 무엇을 적어야 하는지 알린다(관리자가 정한다. 지어 적지 않는다).
+   `packages` 도 `naming.object_prefixes` 도 없으면 스크립트가 멈추고 무엇을 적어야 하는지 알린다(관리자가 정한다. 지어 적지 않는다).
 1. 사용자에게 VS Code 를 켜 두라고 한 번 알리고 실행한다.
 
    ```bash
