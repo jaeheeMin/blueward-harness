@@ -1090,6 +1090,16 @@ def _run_parts_check(tmp_path_factory) -> dict:
         return {"error": f"{type(e).__name__}: {e}"}
 
 
+def _run_parts_check_retry(tmp_path_factory) -> dict:
+    """포트를 고른 뒤 띄우기 전 사이에 다른 xdist 작업자가 같은 포트를 잡으면(Windows 러너에서 WinError 10048, 12/13)
+    수집이 통째로 실패한다. 포트 충돌일 때만 한 번 다시 돈다. 다른 실패는 그대로 실패로 둔다."""
+    data = _run_parts_check(tmp_path_factory)
+    err = str(data.get("error") or "")
+    if "10048" in err or "Address already in use" in err or "EADDRINUSE" in err:
+        data = _run_parts_check(tmp_path_factory)
+    return data
+
+
 @pytest.fixture(scope="session")
 def parts_check(tmp_path_factory) -> dict:
     from checker.tests.console_mockup.cdp import find_browser
@@ -1101,7 +1111,7 @@ def parts_check(tmp_path_factory) -> dict:
         pytest.skip(msg)
 
     if not os.environ.get("PYTEST_XDIST_WORKER"):
-        return _parts_result(_run_parts_check(tmp_path_factory))
+        return _parts_result(_run_parts_check_retry(tmp_path_factory))
 
     shared = tmp_path_factory.getbasetemp().parent
     result_file = shared / "parts_check.json"
@@ -1117,7 +1127,7 @@ def parts_check(tmp_path_factory) -> dict:
             pytest.fail("부품 종류 검사 수집 결과를 1500초 안에 받지 못했다")
         return _parts_result(json.loads(result_file.read_text(encoding="utf-8")))
 
-    data = _run_parts_check(tmp_path_factory)
+    data = _run_parts_check_retry(tmp_path_factory)
     try:
         # 기다리는 작업자가 반쯤 쓰인 JSON 을 읽지 않게 임시 파일에 쓴 뒤 한 번에 옮긴다
         tmp_file = result_file.with_suffix(".tmp")
