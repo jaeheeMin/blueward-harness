@@ -479,3 +479,17 @@ def test_update_스킬이_실린_판으로_확인하고_uninstall_을_안내하�
 def test_version_스킬이_실린_판과_all_entries_를_안내한다():
     text = (PLUGIN_ROOT / "skills" / "version" / "SKILL.md").read_text(encoding="utf-8")
     assert '--loaded-root "${CLAUDE_PLUGIN_ROOT}"' in text and "--all-entries" in text
+
+
+def test_받는_곳_ref를_등록_정보에서_읽는다(tmp_path):
+    """2026-12-12: stable 을 받는지 — 프로젝트 설정이 아니라 이미 등록된 marketplace 의 source.ref 를 본다."""
+    env = {"CLAUDE_CONFIG_DIR": str(tmp_path)}
+    assert iv.marketplace_ref(env) == (False, None)
+    (tmp_path / "plugins").mkdir()
+    f = tmp_path / "plugins" / "known_marketplaces.json"
+    f.write_text(json.dumps({"blueward-harness": {"source": {"source": "github", "repo": "jaeheeMin/blueward-harness"}}}))
+    assert iv.marketplace_ref(env) == (True, None)
+    f.write_text(json.dumps({"blueward-harness": {"source": {"source": "github", "repo": "x", "ref": "stable"}}}))
+    assert iv.marketplace_ref(env) == (True, "stable")
+    out = iv.check(str(tmp_path), "0.1.0", env, loaded_root=str(tmp_path / "nope"))
+    assert out["marketplace_ref"] == "stable" and out["marketplace_ref_ok"] is True

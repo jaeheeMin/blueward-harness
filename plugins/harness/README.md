@@ -64,7 +64,7 @@ plugins/harness/
 ## 설치
 
 ```
-/plugin marketplace add jaeheeMin/blueward-harness
+/plugin marketplace add jaeheeMin/blueward-harness#stable
 /plugin install harness@blueward-harness
 ```
 

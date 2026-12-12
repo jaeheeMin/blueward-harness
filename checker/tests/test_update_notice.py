@@ -44,6 +44,17 @@ class Remote:
         return self.output
 
 
+def _config_with_ref(config: Path, ref: str | None) -> Path:
+    """등록된 marketplace 정보(known_marketplaces.json). ref 가 None 이면 main 을 따라가는 예전 등록."""
+    source = {"source": "github", "repo": "jaeheeMin/blueward-harness"}
+    if ref is not None:
+        source["ref"] = ref
+    (config / "plugins").mkdir(parents=True, exist_ok=True)
+    (config / "plugins" / "known_marketplaces.json").write_text(
+        json.dumps({"blueward-harness": {"source": source}}), encoding="utf-8")
+    return config
+
+
 @pytest.fixture
 def env(tmp_path):
     """캐시 폴더 구조(.../harness/<version>)를 흉내 낸 플러그인 루트와 데이터 폴더."""
@@ -53,7 +64,8 @@ def env(tmp_path):
     cwd = tmp_path / "project"
     cwd.mkdir()
     return {
-        "env": {"CLAUDE_PLUGIN_ROOT": str(root), "CLAUDE_PLUGIN_DATA": str(tmp_path / "data")},
+        "env": {"CLAUDE_PLUGIN_ROOT": str(root), "CLAUDE_PLUGIN_DATA": str(tmp_path / "data"),
+                "CLAUDE_CONFIG_DIR": str(_config_with_ref(tmp_path / "config", "stable"))},
         "root": root,
         "payload": {"session_id": "s1", "cwd": str(cwd)},
         "now": [1000.0],
@@ -297,3 +309,23 @@ def test_hooks_json_에_UserPromptSubmit_으로_등록돼_있다():
     hooks = json.loads((PLUGIN_ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
     commands = [h.get("command", "") for e in hooks["UserPromptSubmit"] for h in e["hooks"]]
     assert any("update_notice.py" in c for c in commands)
+
+
+@pytest.mark.parametrize("ref", [None, "main"])
+def test_받는_곳이_stable_이_아니면_판보다_먼저_세션마다_한_번_알린다(env, tmp_path, ref):
+    """2026-12-12: main 을 받는 설치는 version 이 마지막 릴리즈와 같아 판 비교로는 드러나지 않는다."""
+    config = _config_with_ref(tmp_path / "config-old", ref)
+    extra = {"CLAUDE_CONFIG_DIR": str(config)}
+    out = _go(env, Remote(_tags("0.10.60")), env_extra=extra)
+    assert out is not None
+    data = json.loads(out)
+    assert "/harness:update" in data["systemMessage"]
+    assert "stable" in _context(out)
+    assert _go(env, Remote(_tags("0.10.60")), env_extra=extra) is None
+    other = {**env["payload"], "session_id": "s2"}
+    assert _go(env, Remote(_tags("0.10.60")), payload=other, env_extra=extra) is not None
+
+
+def test_등록_정보를_못_읽으면_받는_곳_안내를_하지_않는다(env, tmp_path):
+    out = _go(env, Remote(_tags("0.10.60")), env_extra={"CLAUDE_CONFIG_DIR": str(tmp_path / "none")})
+    assert out is None

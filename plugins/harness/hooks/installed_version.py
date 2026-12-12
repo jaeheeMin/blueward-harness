@@ -208,6 +208,24 @@ def _compare(have_text, want_text) -> str:
     return "current" if have >= want else "stale"
 
 
+STABLE_REF = "stable"
+
+
+def marketplace_ref(env=None, market: str = "blueward-harness") -> tuple[bool, str | None]:
+    """로컬에 등록된 marketplace 의 source.ref. (읽었는가, ref) — ref 가 없으면 main 을 따라간다.
+
+    팀원은 main 이 아니라 릴리즈 때 옮기는 `stable` 태그를 받는다(2026-12-12). 프로젝트 설정의 ref 는
+    이미 등록된 marketplace 를 바꾸지 않으므로(2.1.340 에서 확인) 등록된 값을 직접 본다.
+    """
+    known = _read_json(config_dir(env) / "plugins" / "known_marketplaces.json")
+    entry = known.get(market) if isinstance(known, dict) else None
+    source = entry.get("source") if isinstance(entry, dict) else None
+    if not isinstance(source, dict):
+        return False, None
+    ref = source.get("ref")
+    return True, ref if isinstance(ref, str) and ref else None
+
+
 def check(cwd: str, latest: str | None, env=None, plugin_id: str = PLUGIN_ID, loaded_root: str | None = None) -> dict:
     result = {
         "plugin": plugin_id,
@@ -221,6 +239,10 @@ def check(cwd: str, latest: str | None, env=None, plugin_id: str = PLUGIN_ID, lo
     }
     if loaded_root is not None:
         result.update({"loaded_root": str(loaded_root), "loaded": None, "loaded_error": None, "same_repo_entries": []})
+        readable, ref = marketplace_ref(env, plugin_id.partition("@")[2] or "blueward-harness")
+        result["marketplace_ref"] = ref
+        # True: stable 을 받는다, False: 다른 곳(ref 없음 = main)을 받는다, None: 등록 정보를 못 읽었다
+        result["marketplace_ref_ok"] = (ref == STABLE_REF) if readable else None
     data = read_installed(env)
     entry = None
     if data is None:

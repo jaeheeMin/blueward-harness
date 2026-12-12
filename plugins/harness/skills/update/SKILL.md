@@ -32,11 +32,14 @@ Bash 도구는 호출마다 셸 변수를 버리므로 변수에 담아 두지 �
 uv run --no-project python "${CLAUDE_PLUGIN_ROOT}/hooks/installed_version.py" --loaded-root "${CLAUDE_PLUGIN_ROOT}" --remote
 ```
 
-JSON 의 `loaded` 가 실린 판, `latest` 가 원격 최신 `v*` 태그다. `installed`(현재 폴더 항목의 판),
+JSON 의 `loaded` 가 실린 판, `latest` 가 원격 최신 `v*` 태그다. `marketplace_ref_ok` 는 이 PC 가 harness 를
+릴리즈 판(`stable` 태그)에서 받는지다 — `true` 면 stable, `false` 면 다른 곳(`marketplace_ref` 가 null 이면 main),
+`null` 이면 등록 정보를 못 읽었다. `installed`(현재 폴더 항목의 판),
 `other_project_entries`, `same_repo_entries`(같은 저장소의 다른 worktree 항목의 폴더 이름·판)는 참고 정보다.
 
 1. **지금 상태 확인**: `pwd` 로 현재 폴더를 말하고 판 확인 명령을 실행한다. `loaded` 와 `latest` 를 사용자에게
-   알린다. 설치 항목이 실린 판과 다르면 참고로 함께 알린다. `state` 에 따라:
+   알린다. 설치 항목이 실린 판과 다르면 참고로 함께 알린다. **`marketplace_ref_ok` 가 `false` 면 `state` 와 상관없이
+   2단계로 간다**(main 을 받는 설치는 판이 마지막 릴리즈와 같아 `current` 로 보인다). 그 밖에는 `state` 에 따라:
    - `current`: **이미 최신이니 여기서 끝낸다**(갱신 명령을 실행하지 않는다). reload 뒤에 다시 불렸을 때도 여기서 끝난다.
    - `unknown`(최신 판을 원격에서 못 읽음): `loaded` 만 알리고 최신인지는 **확인하지 못했다** 고 말한 뒤 멈춘다. 최신이라고 하지 않는다.
    - `unreadable`: 실린 판의 plugin.json 을 읽지 못했다(`loaded_error`). 사유와 함께 알리고 멈춘다.
@@ -48,7 +51,12 @@ JSON 의 `loaded` 가 실린 판, `latest` 가 원격 최신 `v*` 태그다. `in
        밝힌다). 이 안내를 했다는 사실을 대화에 남긴다.
      - 안내를 이미 했으면(그 뒤의 두 번째 확인): 곧바로 5단계 "갱신 확인 불능" 으로 간다. "한 번만 더" 는 두 번 하지 않는다.
      update → reload 를 되풀이하지 않는다.
-2. **마켓플레이스 새로고침**: `claude plugin marketplace update blueward-harness`. 출력을 기억해 둔다(5단계에서 인용한다).
+2. **마켓플레이스 새로고침**: `marketplace_ref_ok` 가 `false` 면 `claude plugin marketplace add jaeheeMin/blueward-harness#stable`
+   로 받는 곳을 stable 로 바꾼다(이미 등록된 marketplace 를 그 자리에서 stable 로 돌리고 다시 받는다). 이 명령이
+   "doesn't match its extraKnownMarketplaces entry in user or managed settings" 로 거부되면, 사용자 설정
+   (`CLAUDE_CONFIG_DIR` 이 있으면 그 아래, 없으면 `~/.claude/settings.json`)의 `extraKnownMarketplaces.blueward-harness.source`
+   에 `"ref": "stable"` 을 넣어 달라고 안내하고 멈춘다(스킬이 설정 파일을 고치지 않는다). 그 밖에는
+   `claude plugin marketplace update blueward-harness`. 출력을 기억해 둔다(5단계에서 인용한다).
 3. **갱신**: `claude plugin update harness@blueward-harness --scope project`. 출력의 `(…경로)` 가 현재 폴더와 다르면
    다른 폴더가 갱신된 것일 수 있다. 출력은 참고일 뿐이고 판정은 판 확인 명령으로 한다. 출력을 기억해 둔다 —
    "already at the latest" 같은 문구가 나왔는데 `loaded` 가 `stale` 이면 update 로는 더 할 일이 없다는 근거다.
@@ -66,7 +74,8 @@ JSON 의 `loaded` 가 실린 판, `latest` 가 원격 최신 `v*` 태그다. `in
 
 ## 지켜야 할 것
 
-- 갱신·설치 명령은 위 순서의 `marketplace update` · `update` · (필요할 때만) `install` 만 실행한다. 설정 파일 직접 편집,
+- 갱신·설치 명령은 위 순서의 `marketplace update`(받는 곳이 stable 이 아닐 때만 `marketplace add …#stable`) · `update` ·
+  (필요할 때만) `install` 만 실행한다. 설정 파일 직접 편집,
   `installed_plugins.json` 직접 수정도 하지 않는다.
 - **`uninstall` 은 하지 않고 안내하지도 않는다.** uninstall 은 묻지 않고 공유 `.claude/settings.json` 의
   `enabledPlugins` 를 비우므로, 커밋되면 팀원 전체의 harness 가 꺼진다(#471).

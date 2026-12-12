@@ -6,7 +6,8 @@
     "blueward-harness": {
       "source": {
         "source": "github",
-        "repo": "jaeheeMin/blueward-harness"
+        "repo": "jaeheeMin/blueward-harness",
+        "ref": "stable"
       },
       "autoUpdate": true
     }

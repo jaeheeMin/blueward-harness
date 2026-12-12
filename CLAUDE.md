@@ -39,7 +39,8 @@
    릴리즈는 이 저장소의 `/release` 스킬(`.claude/skills/release/`)이 변경을 보고 시맨틱 버저닝 자리(major·minor·patch)를
    정해 `release-tag.yml` 을 수동 실행하고, 워크플로가 plugin.json 에 새 버전을 쓰는 봇 커밋을 push 하고 엔진 태그
    `v{version}` 을 붙이고 `stable` 을 옮기고 GitHub 릴리즈(노트는 커밋 제목)를 만든다. 그 전까지 main 의 변경은 팀원에게
-   퍼지지 않는다. 훅은 엔진을 plugin.json version 과 같은 태그로, caller workflow 는 `@stable`
+   퍼지지 않는다. 릴리즈는 주 1회 정한 요일에, 팀원 작업에 영향 있는 고장은 바로 한다(2026-12-12). 팀원은 플러그인을
+   `stable` 태그로 받는다(scaffold 설정의 `"ref": "stable"`). 훅은 엔진을 plugin.json version 과 같은 태그로, caller workflow 는 `@stable`
    로 받는다(#149). PR 이 version 을 바꾸면 PR 검사가 실패한다. 팀원이 알 만한 변경의 새 소식은
    `plugins/harness/console/whats_new.d/<이슈번호>.json` 에 `{"lines": [...]}` 로 쓰고(PR 끼리 충돌하지 않게),
    version 은 적지 않는다(릴리즈 때 Actions 가 매긴다).

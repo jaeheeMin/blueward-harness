@@ -59,7 +59,7 @@ Actions 는 팀원 PC 에 설치된 플러그인을 쓸 수 없다. 엔진을 `p
 마켓플레이스에서 플러그인을 설치하는 것이 기본이다.
 
 ```
-/plugin marketplace add jaeheeMin/blueward-harness
+/plugin marketplace add jaeheeMin/blueward-harness#stable
 /plugin install harness@blueward-harness
 ```
 

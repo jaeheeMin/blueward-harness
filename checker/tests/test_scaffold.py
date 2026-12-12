@@ -108,7 +108,7 @@ def test_예상하는_파일을_모두_만들고_치환한다(tmp_path: Path):
         "enabledPlugins": {"harness@blueward-harness": True},
         "extraKnownMarketplaces": {
             "blueward-harness": {
-                "source": {"source": "github", "repo": "jaeheeMin/blueward-harness"},
+                "source": {"source": "github", "repo": "jaeheeMin/blueward-harness", "ref": "stable"},
                 "autoUpdate": True,
             }
         },
@@ -289,7 +289,7 @@ def test_dry_run은_아무것도_만들지_않는다(tmp_path: Path):
 EXPECTED_ENABLED_PLUGINS = {"harness@blueward-harness": True}
 EXPECTED_MARKETPLACES = {
     "blueward-harness": {
-        "source": {"source": "github", "repo": "jaeheeMin/blueward-harness"},
+        "source": {"source": "github", "repo": "jaeheeMin/blueward-harness", "ref": "stable"},
         "autoUpdate": True,
     }
 }
@@ -466,3 +466,28 @@ def test_스캐폴딩한_구조를_검사기가_그대로_읽는다(tmp_path: Pa
     assert code == EXIT_PASS
     assert out["summary"]["out_of_scope"] == 1
     assert out["summary"]["scoped"] == 0
+
+
+def test_ref_없는_예전_마켓플레이스_항목에_stable_ref를_채운다(tmp_path: Path):
+    """2026-12-12: 팀원은 main 대신 stable 태그를 받는다. 예전 설정은 ref 만 채운다."""
+    settings_path = _write_settings(
+        tmp_path,
+        {"enabledPlugins": EXPECTED_ENABLED_PLUGINS,
+         "extraKnownMarketplaces": {"blueward-harness": {**OLD_MARKETPLACE_ENTRY, "autoUpdate": True}}},
+    )
+    result = scaffold(tmp_path, "고객사", "프로젝트", False)
+    assert result["merged"] == [".claude/settings.json"]
+    data = json.loads(settings_path.read_text(encoding="utf-8"))
+    assert data["extraKnownMarketplaces"] == EXPECTED_MARKETPLACES
+
+
+def test_ref가_다른_값이면_건드리지_않고_충돌로_알린다(tmp_path: Path):
+    entry = {"source": {**OLD_MARKETPLACE_ENTRY["source"], "ref": "main"}, "autoUpdate": True}
+    settings_path = _write_settings(
+        tmp_path,
+        {"enabledPlugins": EXPECTED_ENABLED_PLUGINS, "extraKnownMarketplaces": {"blueward-harness": entry}},
+    )
+    before = settings_path.read_text(encoding="utf-8")
+    result = scaffold(tmp_path, "고객사", "프로젝트", False)
+    assert ".claude/settings.json" not in result["merged"]
+    assert settings_path.read_text(encoding="utf-8") == before
