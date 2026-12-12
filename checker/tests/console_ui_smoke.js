@@ -97,7 +97,8 @@ global.sessionStorage = { getItem: k => (k in SS ? SS[k] : null), setItem: (k, v
 global.location = { pathname: '/', search: '' };
 global.history = { pushState(_, __, p) { const u = new URL(p, 'http://x'); location.pathname = u.pathname; location.search = u.search; }, replaceState(_, __, p) { this.pushState(_, __, p); } };
 global.addEventListener = () => {};
-global.requestAnimationFrame = f => setTimeout(f, 0);
+let RAF_PENDING = 0;  // 아직 안 돈 rAF 수. 고정 대기만 하면 CPU 가 붐빌 때(Windows CI) 그리기 전에 읽는다(12/13)
+global.requestAnimationFrame = f => { RAF_PENDING++; return setTimeout(() => { RAF_PENDING--; f(); }, 0); };
 const ES_LISTENERS = {};  // 시험이 서버 이벤트(SSE)를 흉내 내려고 모아 둔다
 let ES_LAST = null;
 global.EventSource = function () { ES_LAST = this; this.addEventListener = (n, f) => { ES_LISTENERS[n] = f; }; this.close = () => {}; };
@@ -138,8 +139,10 @@ process.on('unhandledRejection', e => errors.push('unhandled ' + (e && e.stack |
 
 for (const f of ['theme.js', 'md.js', 'ui.js', 'flow-logic.js', 'api-notice.js', 'notice-logic.js', 'flow-ui.js', 'trouble.js', 'attach.js', 'app.js']) { const m = require(path.join(dir, f)); if (f === 'flow-logic.js') window.BHLogic = m; if (f === 'api-notice.js') window.BHApiNotice = m; if (f === 'notice-logic.js') window.BHNotice = m; if (f === 'attach.js') window.BHAttach = m; }
 const tick = (n) => new Promise(r => setTimeout(r, n || 20));
+// 정해진 시간을 기다린 뒤, 걸린 rAF(다시 그리기)가 다 돌 때까지 20ms 씩 더 기다린다(최대 약 2초)
+const settle = async (n) => { await tick(n); for (let i = 0; i < 100 && RAF_PENDING > 0; i++) await tick(20); };
 (async () => {
-  await tick(80);
+  await settle(80);
   // 선택: argv[7] 의 동작 목록을 차례로 실행한다. [{"click": "선택자", "index": 0}] — 누른 뒤 화면이 다시 그려지기를 기다린다.
   // 그 밖의 동작: {"set": {"GET /api/...": 본문}} 서버 답 바꾸기, {"emit": ["session", {"id": "s1"}]} 서버 이벤트 보내기(뒤이어 기다림),
   // {"es": "error"} 서버 연결 끊김, {"es": "open"} 다시 붙음.
@@ -149,22 +152,22 @@ const tick = (n) => new Promise(r => setTimeout(r, n || 20));
     if (act.set) { Object.assign(DATA, act.set); continue; }
     if (act.wait) { await tick(act.wait); continue; }  // {"wait": 밀리초} 시간이 지나기를 기다린다(다시 묻기 시험)
     if (act.es) { if (!ES_LAST) errors.push('EventSource 없음'); else { const f = ES_LAST['on' + act.es]; if (f) f(); } await tick(200); continue; }  // {"es": "error"|"open"} 연결 끊김·다시 붙음 흉내
-    if (act.key) { (DOC_LISTENERS.keydown || []).slice().forEach(f => f({ key: act.key, shiftKey: !!act.shift, preventDefault() {}, stopPropagation() {} })); await tick(80); continue; }  // {"key": "Escape"|"Tab", "shift": bool} 키보드
+    if (act.key) { (DOC_LISTENERS.keydown || []).slice().forEach(f => f({ key: act.key, shiftKey: !!act.shift, preventDefault() {}, stopPropagation() {} })); await settle(80); continue; }  // {"key": "Escape"|"Tab", "shift": bool} 키보드
     if (act.focus) { const f = document.body.querySelector(act.focus); if (f) f.focus(); else errors.push('초점 줄 곳이 없음 ' + act.focus); continue; }  // {"focus": 선택자}
     if (act.visible !== undefined) { document.visibilityState = act.visible ? 'visible' : 'hidden'; document.hasFocus = () => !!act.visible; continue; }
     if (act.emit) { const f = ES_LISTENERS[act.emit[0]]; if (f) f({ data: JSON.stringify(act.emit[1]) }); else errors.push('이벤트 구독 없음 ' + act.emit[0]); await tick(400); continue; }
-    if (act.clickNote !== undefined) { const o = noteObjs[act.clickNote]; if (o && o.onclick) o.onclick(); else errors.push('누를 알림이 없음'); await tick(80); continue; }
-    if (act.theme) { window.BH.setTheme(act.theme); (DOC_LISTENERS['bh-theme'] || []).slice().forEach(f => f({ detail: act.theme })); await tick(80); continue; }  // {"theme": "post"|"sauce"} 테마 바꾸기(가짜 document 는 이벤트를 안 쏘니 리스너를 직접 부른다)
+    if (act.clickNote !== undefined) { const o = noteObjs[act.clickNote]; if (o && o.onclick) o.onclick(); else errors.push('누를 알림이 없음'); await settle(80); continue; }
+    if (act.theme) { window.BH.setTheme(act.theme); (DOC_LISTENERS['bh-theme'] || []).slice().forEach(f => f({ detail: act.theme })); await settle(80); continue; }  // {"theme": "post"|"sauce"} 테마 바꾸기(가짜 document 는 이벤트를 안 쏘니 리스너를 직접 부른다)
     if (act.read) { const el = root.querySelectorAll(act.read)[act.index || 0]; out_values.push(el ? el.value : null); continue; }  // {"read": 선택자} 입력칸의 지금 값
     if (act.type) {  // {"type": 선택자, "value": 글, "index": n} 입력칸에 글을 넣고 input 이벤트를 보낸다(붙여 넣기 흉내)
       const el = root.querySelectorAll(act.type)[act.index || 0];
       if (!el) { errors.push('입력칸이 없음 ' + act.type); continue; }
-      el.value = act.value; (el.listeners.input || []).forEach(f => f({ target: el, currentTarget: el })); await tick(80);
+      el.value = act.value; (el.listeners.input || []).forEach(f => f({ target: el, currentTarget: el })); await settle(80);
       out_values.push(el.value); continue;
     }
     const hit = document.body.querySelectorAll(act.click)[act.index || 0];  // 알림 팝업은 body 바로 밑에 붙는다
     if (!hit) { errors.push('누를 곳이 없음 ' + act.click); continue; }
-    hit.click(); await tick(80);
+    hit.click(); await settle(80);
   }
   const main = root.querySelector('main');
   const out = { text: main ? main.textContent : '(no main)', errors, calls: calls.map(c => c[0] + ' ' + c[1]), values: out_values };
