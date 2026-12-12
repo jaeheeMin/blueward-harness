@@ -1,6 +1,7 @@
 """`/harness:adt-connect` — VS Code ADT 확장 안의 SAP 공식 ADT MCP 서버에 Claude Code 를 잇고, 원래대로 되돌린다(#1102).
 
-    adt_connect.py connect [--root DIR] [--wait 초]   # 설정 쓰기 → 토큰 기다림 → adt-vscode 등록 → 연결 확인
+    adt_connect.py connect [--root DIR] [--wait 초] [--install-vscode]
+                                                      # VS Code·ABAP 확장 확인(#1105) → 설정 쓰기 → 토큰 기다림 → 등록 → 연결 확인
     adt_connect.py undo    [--root DIR]               # 등록 지우기 → 백업한 VS Code 설정 되돌리기
     adt_connect.py status  [--root DIR]               # 읽기만: 등록·설정·연결 상태
 
@@ -16,12 +17,18 @@ stdout 은 JSON 한 줄(`status`, `message`, `steps`)이다. 종료코드 0 = �
 - 토큰(`adt.mcpServer.token`)은 확장이 쓴다. 이 스크립트는 읽어 `claude mcp add --scope local` 에 넘기기만 하고, 어떤 출력·
   파일에도 쓰지 않는다(claude 명령의 출력도 가려서 낸다).
 - 다시 실행해도 된다: 값이 같으면 쓰지 않고, 등록된 토큰이 같으면 다시 등록하지 않는다. 토큰이 바뀌었으면 다시 등록한다.
+- 준비 확인(#1105): `code` 명령이 없으면 VS Code 를 말없이 깔지 않는다. `status: action`, `next: install-vscode` 로 멈추고,
+  사용자가 설치해도 된다고 하면 `connect --install-vscode` 가 Windows 는 winget(사용자 범위), macOS 는 brew cask 로 설치한다.
+  설치 뒤에도 `code` 를 못 찾으면 됐다고 하지 않고 `cannot` 과 공식 내려받기 주소를 낸다. ABAP 확장(sapse.adt-vscode)이
+  없으면 `code --install-extension` 으로 설치하고 목록을 다시 읽어 확인한다.
+- 되돌리기는 백업한 원래 글자(`raw`)를 그 자리에 다시 넣어, 다른 데를 안 고쳤으면 설정 파일이 연결 전과 글자까지 같다(#1105).
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -37,13 +44,24 @@ import adt_tiers  # noqa: E402
 import adt_vscode as av  # noqa: E402
 
 BACKUP_NAME = "backup.json"
+EXTENSION_ID = "sapse.adt-vscode"
+VSCODE_DOWNLOAD = "https://code.visualstudio.com/download"
+EXTENSION_PAGE = "https://marketplace.visualstudio.com/items?itemName=SAPSE.adt-vscode"
+WINGET_ARGS = ["install", "-e", "--id", "Microsoft.VisualStudioCode", "--scope", "user",
+               "--accept-package-agreements", "--accept-source-agreements", "--silent"]
+BREW_ARGS = ["install", "--cask", "visual-studio-code"]
+INSTALL_TIMEOUT = 420  # 확장 설치까지 Bash 도구 한도(10분) 안에서 끝나게
+EXTENSION_TIMEOUT = 120
+LIST_TIMEOUT = 60
 
 
 class Stop(Exception):
-    def __init__(self, status: str, message: str):
+    def __init__(self, status: str, message: str, steps: list | None = None, next_step: str | None = None):
         super().__init__(message)
         self.status = status
         self.message = message
+        self.steps = steps or []
+        self.next_step = next_step
 
 
 def state_dir(env=None) -> Path:
@@ -70,19 +88,158 @@ def claude_command(env=None) -> list[str]:
     return cmd
 
 
-def run_claude(args: list[str], cwd: Path, secrets=()) -> tuple[int, str]:
-    kwargs = {}
+def _hidden_kwargs() -> dict:
     try:
         import platform_compat  # noqa: PLC0415
-        kwargs = platform_compat.hidden_window_kwargs()
+        return platform_compat.hidden_window_kwargs()
     except Exception:  # noqa: BLE001
-        pass
+        return {}
+
+
+def run_claude(args: list[str], cwd: Path, secrets=()) -> tuple[int, str]:
+    kwargs = _hidden_kwargs()
     try:
         proc = subprocess.run(claude_command() + args, cwd=str(cwd), capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=60, stdin=subprocess.DEVNULL, **kwargs)
     except (OSError, subprocess.SubprocessError) as exc:
         return 1, av.mask(f"{type(exc).__name__}: {exc}", *secrets)
     return proc.returncode, av.mask((proc.stdout or "") + (proc.stderr or ""), *secrets).strip()
+
+
+# --- 준비: VS Code·ABAP 확장 (#1105) ------------------------------------------------
+
+def _platform() -> str:
+    return sys.platform
+
+
+def run_cmd(args: list[str], timeout: float) -> tuple[int, str]:
+    """외부 명령(code·winget·brew). 실패도 (코드, 출력)으로. 시험은 이 함수를 바꿔 끼운다.
+
+    Windows 의 code.cmd 도 목록으로 바로 부른다(CreateProcess 가 .cmd 를 cmd 로 돌린다). 인자는 고정 글자뿐이다."""
+    try:
+        proc = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=timeout, stdin=subprocess.DEVNULL, **_hidden_kwargs())
+    except subprocess.TimeoutExpired:
+        return 124, f"{int(timeout)}초 안에 끝나지 않았어요"
+    except (OSError, subprocess.SubprocessError) as exc:
+        return 127, f"{type(exc).__name__}: {exc}"
+    return proc.returncode, av.mask((proc.stdout or "") + (proc.stderr or "")).strip()
+
+
+def _tail(text: str, limit: int = 300) -> str:
+    text = " ".join((text or "").split())
+    return text if len(text) <= limit else "…" + text[-limit:]
+
+
+def code_candidates(env=None, platform: str | None = None, home: Path | None = None) -> list[str]:
+    """PATH 밖에서 `code` 를 찾을 자리(설치 직후에는 PATH 가 아직 안 바뀐다)."""
+    env = os.environ if env is None else env
+    platform = platform or _platform()
+    home = home or Path.home()
+    out: list[str] = []
+    if platform.startswith("win"):
+        local = env.get("LOCALAPPDATA") or str(home / "AppData" / "Local")
+        out.append(os.path.join(local, "Programs", "Microsoft VS Code", "bin", "code.cmd"))
+        for var in ("ProgramFiles", "ProgramFiles(x86)"):
+            if env.get(var):
+                out.append(os.path.join(env[var], "Microsoft VS Code", "bin", "code.cmd"))
+    elif platform == "darwin":
+        # macOS 경로는 늘 「/」 다. Path 로 이으면 Windows 에서 돌린 시험에서 역슬래시가 섞인다(12/13 CI)
+        app = "Visual Studio Code.app/Contents/Resources/app/bin/code"
+        out += ["/Applications/" + app, str(home).replace("\\", "/").rstrip("/") + "/Applications/" + app,
+                "/opt/homebrew/bin/code", "/usr/local/bin/code"]
+    else:
+        out += ["/usr/bin/code", "/usr/share/code/bin/code", "/snap/bin/code"]
+    return out
+
+
+def find_code(env=None, platform: str | None = None, which=None, exists=None) -> str | None:
+    """VS Code 의 `code` 명령 경로. 없으면 None. `HARNESS_VSCODE_CODE_CMD` 로 바꿀 수 있다(시험용)."""
+    env = os.environ if env is None else env
+    which = which or shutil.which
+    exists = exists or os.path.isfile
+    override = env.get("HARNESS_VSCODE_CODE_CMD")
+    if override:
+        return override if exists(override) else None
+    platform = platform or _platform()
+    if platform.startswith("win"):
+        # Git Bash 의 PATH 에는 확장자 없는 sh 스크립트 `code` 도 있어 그대로는 못 부른다. .cmd·.exe 만 쓴다.
+        found = which("code.cmd") or which("code")
+        if found and not found.lower().endswith((".cmd", ".exe", ".bat")):
+            found = None
+    else:
+        found = which("code")
+    if found:
+        return found
+    return next((c for c in code_candidates(env, platform) if exists(c)), None)
+
+
+def _find_installer(platform: str, which=None, exists=None) -> list[str] | None:
+    which = which or shutil.which
+    exists = exists or os.path.isfile
+    if platform.startswith("win"):
+        exe = which("winget")
+        return [exe] + WINGET_ARGS if exe else None
+    if platform == "darwin":
+        exe = which("brew") or next((p for p in ("/opt/homebrew/bin/brew", "/usr/local/bin/brew") if exists(p)), None)
+        return [exe] + BREW_ARGS if exe else None
+    return None
+
+
+def install_vscode(steps: list) -> str:
+    """사용자가 설치해도 된다고 한 뒤에만 부른다. 설치 뒤 `code` 경로. 못 하면 Stop(cannot)."""
+    platform = _platform()
+    manual = f"{VSCODE_DOWNLOAD} 에서 VS Code 를 받아 설치한 뒤 /harness:adt-connect 를 다시 실행하세요."
+    cmd = _find_installer(platform)
+    if cmd is None:
+        tool = "winget" if platform.startswith("win") else ("brew(Homebrew)" if platform == "darwin" else "자동 설치 도구")
+        raise Stop("cannot", f"{tool} 를 찾지 못해 VS Code 를 설치하지 못했어요. " + manual, steps)
+    rc, out = run_cmd(cmd, INSTALL_TIMEOUT)
+    code = find_code()
+    if code is None:
+        why = f"설치 명령이 실패했어요(코드 {rc}: {_tail(out)})" if rc != 0 else "설치 명령은 끝났는데 code 명령이 보이지 않아요"
+        raise Stop("cannot", f"VS Code 를 설치하지 못했어요. {why}. 회사 PC 정책으로 막혔을 수 있어요. " + manual, steps)
+    steps.append("VS Code 를 설치했어요(" + ("winget, 이 사용자 범위" if platform.startswith("win") else "brew cask") + ")"
+                 + ("" if rc == 0 else f". 설치 명령은 코드 {rc} 로 끝났지만 code 명령을 찾았어요"))
+    return code
+
+
+def _extensions(code: str) -> set[str] | None:
+    rc, out = run_cmd([code, "--list-extensions"], LIST_TIMEOUT)
+    if rc != 0:
+        return None
+    return {line.strip().lower() for line in out.splitlines() if line.strip()}
+
+
+def ensure_prerequisites(steps: list, allow_install: bool) -> None:
+    """VS Code 와 ABAP 확장이 있는지 보고, 없으면 (허락받은 만큼) 설치한다."""
+    code = find_code()
+    if code is None:
+        if not allow_install:
+            how = ("winget 으로 이 사용자에게만" if _platform().startswith("win")
+                   else "Homebrew 로" if _platform() == "darwin" else None)
+            if how is None:
+                raise Stop("cannot", f"이 PC 에서 VS Code 를 찾지 못했어요. {VSCODE_DOWNLOAD} 에서 받아 설치한 뒤 "
+                                     "/harness:adt-connect 를 다시 실행하세요.", steps)
+            raise Stop("action", f"이 PC 에 VS Code 가 없어요. {how} 설치할까요? 설치하면 SAP ABAP 확장까지 이어서 깔아요.",
+                       steps, next_step="install-vscode")
+        code = install_vscode(steps)
+    else:
+        steps.append("VS Code: 이미 있어 건너뛰었어요")
+    have = _extensions(code)
+    if have is None:
+        raise Stop("cannot", "VS Code 확장 목록을 읽지 못해 ABAP 확장이 있는지 확인하지 못했어요. VS Code 확장 화면에서 "
+                             f"「ABAP」(SAP, {EXTENSION_ID})을 찾아 설치한 뒤 다시 실행하세요.", steps)
+    if EXTENSION_ID in have:
+        steps.append(f"ABAP 확장({EXTENSION_ID}): 이미 있어 건너뛰었어요")
+        return
+    rc, out = run_cmd([code, "--install-extension", EXTENSION_ID], EXTENSION_TIMEOUT)
+    have = _extensions(code)
+    if have is None or EXTENSION_ID not in have:
+        why = f"코드 {rc}: {_tail(out)}" if rc != 0 else "설치 뒤 확장 목록에 보이지 않아요"
+        raise Stop("cannot", f"ABAP 확장({EXTENSION_ID})을 설치하지 못했어요({why}). VS Code 확장 화면에서 「ABAP」 을 찾아 "
+                             f"설치하거나 {EXTENSION_PAGE} 에서 설치한 뒤 다시 실행하세요.", steps)
+    steps.append(f"ABAP 확장({EXTENSION_ID})을 설치했어요")
 
 
 # --- 기준 읽기 ------------------------------------------------------------------
@@ -212,12 +369,16 @@ def ensure_registration(root: Path, token: str, url: str, steps: list) -> None:
     steps.append("adt-vscode 를 이 폴더(local 범위)에 등록했어요")
 
 
+FIRST_TIME = ("처음이면 VS Code 명령 팔레트(Ctrl+Shift+P, Mac 은 Cmd+Shift+P)에서 「ABAP: New Destination...」 으로 "
+              "destination 을 먼저 만든 뒤 「ABAP: Log On to Destination」 으로 로그온하세요.")
+
+
 def describe_probe(result: av.Probe, expected: str) -> tuple[str, str]:
     """(status, 사용자에게 할 말)."""
     want = [d.strip() for d in expected.split(",") if d.strip()]
     if result.state == "not_listening":
         return "action", "VS Code 가 꺼져 있거나 ADT MCP 서버가 아직 안 떴어요. VS Code 를 켜고 「ABAP: Log On to Destination」 으로 " \
-                         f"{expected} 에 로그온하세요."
+                         f"{expected} 에 로그온하세요. " + FIRST_TIME
     if result.state == "unauthorized":
         return "cannot", "VS Code ADT MCP 가 토큰을 거절했어요. /harness:adt-connect 를 다시 실행하세요."
     if result.state == "error":
@@ -225,7 +386,8 @@ def describe_probe(result: av.Probe, expected: str) -> tuple[str, str]:
     upper = [d.upper() for d in result.destinations]
     ok = [w for w in want if any(d == w.upper() or d.startswith(w.upper() + "_") for d in upper)]
     if not result.destinations:
-        return "action", f"VS Code 에서 「ABAP: Log On to Destination」 으로 {expected} 에 로그온하세요. 지금 로그온된 곳이 없어요."
+        return "action", (f"VS Code 에서 「ABAP: Log On to Destination」 으로 {expected} 에 로그온하세요. 지금 로그온된 곳이 없어요. "
+                          + FIRST_TIME)
     if not ok:
         return "action", (f"VS Code 에 로그온된 곳({', '.join(result.destinations)})에 {expected} 가 없어요. "
                           f"「ABAP: Log On to Destination」 으로 {expected} 에 로그온하세요.")
@@ -234,7 +396,7 @@ def describe_probe(result: av.Probe, expected: str) -> tuple[str, str]:
 
 # --- 명령 -----------------------------------------------------------------------
 
-def connect(root_arg: str | None, wait: float) -> tuple[str, str, list]:
+def connect(root_arg: str | None, wait: float, install: bool = False) -> tuple[str, str, list]:
     steps: list[str] = []
     root = project_root(root_arg)
     values, expected = wanted_settings(root)
@@ -242,22 +404,33 @@ def connect(root_arg: str | None, wait: float) -> tuple[str, str, list]:
     if mcp_json.is_file() and f'"{av.SERVER_NAME}"' in mcp_json.read_text(encoding="utf-8", errors="replace"):
         raise Stop("refused", ".mcp.json 에 adt-vscode 가 있어요. 토큰이 저장소에 들어가지 않게 .mcp.json 에서 그 항목을 빼고 "
                               "다시 실행하세요.")
+    ensure_prerequisites(steps, install)  # 무엇을 바꾸기 전에 VS Code·ABAP 확장부터(#1105)
     settings = av.vscode_settings_path()
     try:
         current = av.read_jsonc(settings)
     except av.JsoncError as exc:
-        raise Stop("cannot", f"VS Code 설정 파일을 안전하게 읽지 못해 고치지 않았어요({exc}). " + _hand_settings(values)) from exc
+        raise Stop("cannot", f"VS Code 설정 파일을 안전하게 읽지 못해 고치지 않았어요({exc}). " + _hand_settings(values),
+                   steps) from exc
+    try:
+        original_text = settings.read_bytes().decode("utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        original_text = ""
 
     directory = state_dir()
     backup = load_backup(directory)
     if backup is None:
-        backup = {"settings": str(settings),
-                  "keys": {k: {"exists": k in current, "value": current.get(k)} for k in av.MANAGED_KEYS},
-                  "projects": []}
+        keys = {}
+        for k in av.MANAGED_KEYS:
+            keys[k] = {"exists": k in current, "value": current.get(k)}
+            raw = av.raw_value(original_text, k) if k in current else None
+            if raw is not None:
+                keys[k]["raw"] = raw  # 원래 글자(들여쓰기·안쪽 주석 포함). 토큰 키는 다루지 않아 들어가지 않는다
+        backup = {"settings": str(settings), "keys": keys, "projects": []}
         save_backup(directory, backup)
         steps.append(f"원래 VS Code 값을 백업했어요({directory / BACKUP_NAME})")
     elif av._norm(backup.get("settings", "")) != av._norm(str(settings)):
-        raise Stop("cannot", f"백업({directory / BACKUP_NAME})이 다른 VS Code 설정 파일의 것이에요. 먼저 그 연결을 되돌리세요.")
+        raise Stop("cannot", f"백업({directory / BACKUP_NAME})이 다른 VS Code 설정 파일의 것이에요. 먼저 그 연결을 되돌리세요.",
+                   steps)
 
     old_token = current.get(av.TOKEN_KEY) if isinstance(current.get(av.TOKEN_KEY), str) else None
     changes = {k: v for k, v in values.items() if current.get(k) != v}
@@ -266,7 +439,8 @@ def connect(root_arg: str | None, wait: float) -> tuple[str, str, list]:
         try:
             av.write_settings(settings, changes)
         except (av.JsoncError, OSError) as exc:
-            raise Stop("cannot", f"VS Code 설정을 안전하게 고치지 못해 그대로 뒀어요({exc}). " + _hand_settings(values)) from exc
+            raise Stop("cannot", f"VS Code 설정을 안전하게 고치지 못해 그대로 뒀어요({exc}). " + _hand_settings(values),
+                       steps) from exc
         steps.append("VS Code 설정을 고쳤어요: " + ", ".join(changes))
     else:
         steps.append("VS Code 설정은 이미 맞아 그대로 뒀어요")
@@ -284,8 +458,8 @@ def connect(root_arg: str | None, wait: float) -> tuple[str, str, list]:
         token = _read_token(settings)
     if not token:
         save_backup(directory, backup)
-        return "action", ("VS Code 가 아직 ADT MCP 토큰을 쓰지 않았어요. VS Code 를 켜 두고(ABAP 확장 설치 필요) "
-                          "/harness:adt-connect 를 다시 실행하세요."), steps
+        return "action", ("VS Code 가 아직 ADT MCP 토큰을 쓰지 않았어요. VS Code 를 켜 두고 /harness:adt-connect 를 다시 "
+                          "실행하세요. " + FIRST_TIME), steps
 
     ensure_registration(root, token, url, steps)
     projects = [p for p in backup.get("projects", []) if av._norm(p) != av._norm(str(root))]
@@ -329,12 +503,15 @@ def undo(root_arg: str | None) -> tuple[str, str, list]:
         return "ok", ("이 폴더의 연결은 끊었어요. 다른 저장소(" + ", ".join(others) + ")도 VS Code ADT MCP 를 쓰고 있어 "
                       "VS Code 설정은 그대로 뒀어요. 그 저장소에서도 되돌리면 설정이 원래대로 돌아가요."), steps
     keys = backup.get("keys") or {}
-    changes = {k: (v.get("value") if v.get("exists") else av.REMOVE) for k, v in keys.items() if k in av.MANAGED_KEYS}
+    changes = {k: _restore_value(v) for k, v in keys.items() if k in av.MANAGED_KEYS and isinstance(v, dict)}
     settings = Path(backup.get("settings") or av.vscode_settings_path())
     try:
         current = av.read_jsonc(settings)
-        changes = {k: v for k, v in changes.items()
-                   if not ((v is av.REMOVE and k not in current) or (v is not av.REMOVE and current.get(k) == v))}
+        try:
+            current_text = settings.read_bytes().decode("utf-8-sig")
+        except FileNotFoundError:
+            current_text = ""
+        changes = {k: v for k, v in changes.items() if not _already(k, v, current, current_text)}
         if changes:
             av.write_settings(settings, changes)
     except (av.JsoncError, OSError) as exc:
@@ -344,6 +521,28 @@ def undo(root_arg: str | None) -> tuple[str, str, list]:
     (directory / BACKUP_NAME).unlink(missing_ok=True)
     steps.append("VS Code 설정을 연결 전 값으로 되돌렸어요" if changes else "VS Code 설정은 이미 연결 전 값이었어요")
     return "ok", "VS Code ADT MCP 연결을 되돌렸어요. Claude Code 를 새로 열면 adt-vscode 도구가 사라져요.", steps
+
+
+def _restore_value(entry: dict):
+    """백업 항목 → edit_jsonc 값. 원래 글자(raw)가 있고 그 뜻이 백업 값과 같으면 글자째 되돌린다."""
+    if not entry.get("exists"):
+        return av.REMOVE
+    raw = entry.get("raw")
+    if isinstance(raw, str):
+        try:
+            if av.parse_raw(raw) == entry.get("value"):
+                return av.Raw(raw)
+        except av.JsoncError:
+            pass
+    return entry.get("value")
+
+
+def _already(key: str, value, current: dict, current_text: str) -> bool:
+    if value is av.REMOVE:
+        return key not in current
+    if isinstance(value, av.Raw):
+        return av.raw_value(current_text, key) == str(value)
+    return current.get(key) == value
 
 
 def status(root_arg: str | None) -> tuple[str, str, list]:
@@ -384,17 +583,23 @@ def main(argv=None) -> int:
     parser.add_argument("command", choices=("connect", "undo", "status"))
     parser.add_argument("--root", default=None)
     parser.add_argument("--wait", type=float, default=30.0)
+    parser.add_argument("--install-vscode", action="store_true",
+                        help="VS Code 가 없으면 설치한다(사용자가 설치해도 된다고 한 뒤에만)")
     args = parser.parse_args(argv)
+    next_step = None
     try:
         if args.command == "connect":
-            st, message, steps = connect(args.root, args.wait)
+            st, message, steps = connect(args.root, args.wait, args.install_vscode)
         elif args.command == "undo":
             st, message, steps = undo(args.root)
         else:
             st, message, steps = status(args.root)
     except Stop as stop:
-        st, message, steps = stop.status, stop.message, []
-    out = av.mask(json.dumps({"status": st, "message": message, "steps": steps}, ensure_ascii=False))
+        st, message, steps, next_step = stop.status, stop.message, stop.steps, stop.next_step
+    payload = {"status": st, "message": message, "steps": steps}
+    if next_step:
+        payload["next"] = next_step
+    out = av.mask(json.dumps(payload, ensure_ascii=False))
     print(out)
     return {"ok": 0, "action": 1}.get(st, 2)
 
