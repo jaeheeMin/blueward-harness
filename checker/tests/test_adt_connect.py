@@ -490,3 +490,22 @@ def test_console_community_classification_is_unchanged(tiers_dir):
     assert risk.classify("mcp__abap-adt-z5u__getObjectSource", {}, tiers_dir)[0] == "safe"
     assert risk.classify("mcp__other__getObjectSource", {}, tiers_dir)[0] == "unknown"
     assert risk.classify("mcp__abap-adt-z5u-dev__setObjectSource", {}, tiers_dir)[0] == "irreversible"
+
+
+def test_status_설정이_모자라도_맞게_로그온된_곳을_틀렸다고_하지_않는다(monkeypatch, tmp_path):
+    """12/13 실측: packages 가 없는 adt-tiers.yaml 에서 Z5U_080 로그온을 「개발 클라이언트 가 없다」 고 잘못 알렸다."""
+    import importlib.util as _u
+    from checker.tests.test_plugin_layout import PLUGIN_ROOT as _R
+    spec = _u.spec_from_file_location("adt_connect_t", _R / "skills" / "adt-connect" / "adt_connect.py")
+    mod = _u.module_from_spec(spec); spec.loader.exec_module(mod)
+    monkeypatch.setattr(mod, "project_root", lambda _a: tmp_path)
+    monkeypatch.setattr(mod.av, "registration", lambda _r: (True, {"url": "http://x", "headers": {}}))
+    monkeypatch.setattr(mod.av, "bearer_of", lambda _e: "t")
+    def _stop(_root):
+        raise mod.Stop("refused", "env/adt-tiers.yaml 의 abap-adt-z5u-dev 항목에 packages 가 없어요.")
+    monkeypatch.setattr(mod, "wanted_settings", _stop)
+    monkeypatch.setattr(mod.av, "probe", lambda *a, **k: mod.av.Probe("ok", ("Z5U_080",), ""))
+    st, msg, _ = mod.status(None)
+    assert "없어요" in msg and "packages" in msg
+    assert "Z5U_080" in msg and "에 개발 클라이언트 가 없어요" not in msg
+    assert st == "action"

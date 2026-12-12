@@ -348,11 +348,22 @@ def status(root_arg: str | None) -> tuple[str, str, list]:
         return "action", "이 폴더에는 adt-vscode 가 등록돼 있지 않아요. /harness:adt-connect 로 연결하세요.", steps
     try:
         _, expected = wanted_settings(root)
-    except Stop:
-        expected = "개발 클라이언트"
+        setting_problem = None
+    except Stop as exc:
+        # 설정(env/adt-tiers.yaml)이 모자라도 연결 상태는 그대로 알린다. 기대 destination 을 모를 때
+        # 「로그온된 곳이 틀렸다」고 지어내지 않는다.
+        expected, setting_problem = None, exc
     result = av.probe(entry.get("url") or av.DEFAULT_URL, av.bearer_of(entry), connect_timeout=1.0, timeout=5.0)
-    st, message = describe_probe(result, expected)
-    return st, message, steps
+    if setting_problem is None:
+        st, message = describe_probe(result, expected)
+        return st, message, steps
+    if result.state == "ok" and result.destinations:
+        now = f"VS Code 연결은 돼 있어요(로그온된 destination: {', '.join(result.destinations)}). "
+    else:
+        _, now = describe_probe(result, "개발 클라이언트")
+        now += " "
+    status_word = "cannot" if setting_problem.status == "cannot" else "action"
+    return status_word, now + "다만 " + setting_problem.message, steps
 
 
 def main(argv=None) -> int:
