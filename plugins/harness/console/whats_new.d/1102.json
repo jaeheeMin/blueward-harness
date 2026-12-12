@@ -1,4 +1,5 @@
 {
+  "version": "0.12.0",
   "lines": [
     "/harness:adt-connect 한 번이면 VS Code 를 켜고 로그인하는 것만으로 Claude 가 SAP 공식 ADT MCP 에 붙어요. 되돌리기도 돼요.",
     "세션을 열 때 VS Code 가 꺼져 있거나 로그인 전이면 알려 줘요. IAM 앱·카탈로그 게시와 전송요청 릴리스는 Eclipse 에서 할 일을 짚어 드려요."
