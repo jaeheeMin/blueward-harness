@@ -8,6 +8,10 @@ project 범위 설치는 폴더마다 항목이 따로 생긴다. `claude plugin
 - 항목: `plugins["harness@blueward-harness"]` 목록에서 `scope` 가 project·local 이고 `projectPath` 가
   현재 폴더(또는 그 상위 폴더)와 같은 것. 경로는 `\\`·`/`, 끝 구분자, (Windows 에서) 대소문자 차이를 무시한다.
 - 사용자 범위 항목은 현재 폴더 항목이 아니다 — `user_entry` 로 따로 알릴 뿐 판정에 쓰지 않는다.
+  다만 user 항목이 있으면 `user_state`(user 항목 판과 최신 판의 비교: current·stale·unknown, 없으면 null)를 낸다.
+  user·project 가 둘 다 설치된 PC 에서 새 세션이 **user 설치를 실은 것이 재현됐다**(2026-12-13 Mac, #1108: project 0.12.0 ·
+  user 0.10.349 → 새 세션 0.10.349, user 도 올리자 0.12.0). 그래서 user 항목이 옛 판이면 지금 세션이 최신이어도
+  다음 세션은 옛 판일 수 있고, `/harness:update` 는 user 항목도 갱신한다.
 
 **설치 항목이 아니라 "이 세션에 실제로 실린 판" 으로 판정한다**(#471, `--loaded-root`). 같은 저장소의 worktree 마다
 project 항목이 따로 있으면 `claude plugin update --scope project` 가 cwd 가 아닌 다른 worktree 의 항목을 고르고,
@@ -30,9 +34,9 @@ JSON 한 줄을 낸다. `state`:
 기본 표는 `플러그인 | 판 | 최신 판 | 상태` 4칸이다(#476). 판은 실린 판을 아는 harness 행이면 실린 판, 그 외는 설치 판.
 `--all-entries` 는 이 폴더 판·다른 폴더 설치 칸까지 모두 내고 숨긴 줄도 보인다. 항목마다:
 - 이 폴더 판: project·local 항목 중 projectPath 가 cwd(또는 상위)와 맞는 것. 없으면 user 항목.
-  둘 다 있으면 project·local 을 고른다 — 공식 문서(plugins/loading)는 `enabledPlugins` 켜짐 여부의 우선순위
-  (user < project < local)만 밝히고, 같은 플러그인이 두 범위에 설치됐을 때 어느 설치본이 실리는지는 적지 않았다.
-  그래서 설정 우선순위를 따라 project·local 을 고르고, user 판은 `user_version` 으로 함께 보인다.
+  둘 다 있으면 project·local 을 고르고 user 판은 `user_version` 으로 함께 보인다. 공식 문서(plugins/loading)는
+  `enabledPlugins` 켜짐 여부의 우선순위(user < project < local)만 밝히고 어느 설치본이 실리는지는 적지 않았는데,
+  재현에서는 새 세션이 user 설치를 실었다(#1108). 그래서 이 칸은 참고이고, harness 의 실제 판정은 실린 판(`--loaded-root`)으로 한다.
 - 받아 둔 최신 판: 로컬 marketplace 사본(`known_marketplaces.json` 의 installLocation, 없으면
   `plugins/marketplaces/<이름>`)의 marketplace.json(+상대경로 source 의 plugin.json). 원격이 아니다.
   `--remote` 면 harness 만 원격 `v*` 태그로 바꾼다(실패하면 캐시 판).
@@ -235,6 +239,7 @@ def check(cwd: str, latest: str | None, env=None, plugin_id: str = PLUGIN_ID, lo
         "project_path": None,
         "latest": latest,
         "user_entry": None,
+        "user_state": None,
         "other_project_entries": 0,
     }
     if loaded_root is not None:
@@ -254,6 +259,8 @@ def check(cwd: str, latest: str | None, env=None, plugin_id: str = PLUGIN_ID, lo
         result["other_project_entries"] = found["others"]
         if found["user"]:
             result["user_entry"] = found["user"].get("version")
+            # 새 세션은 user 설치를 실을 수 있다(#1108). user 항목이 옛 판이면 update 가 그것도 올려야 한다.
+            result["user_state"] = _compare(result["user_entry"], latest)
         entry = found["project"]
         if entry is not None:
             result["installed"] = entry.get("version")

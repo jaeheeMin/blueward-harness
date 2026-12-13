@@ -66,7 +66,12 @@ plugins/harness/
 
 ```
 /plugin marketplace add jaeheeMin/blueward-harness#stable
-/plugin install harness@blueward-harness
+```
+
+그다음 Project Repository 폴더의 터미널에서 그 폴더에만 설치한다(`--scope project`).
+
+```
+claude plugin install harness@blueward-harness --scope project
 ```
 
 또는 프로젝트 설정(`.claude/settings.json`)의 `enabledPlugins` 에 추가해도 된다.
@@ -77,8 +82,8 @@ plugins/harness/
 }
 ```
 
-플러그인은 저장소가 아니라 **사람** 에게 설치된다. 한 번 설치하면 어느
-저장소를 열든 동작한다.
+범위를 빼고 설치하면 이 PC 의 모든 폴더(user 범위)에 깔린다. user 와 project 가 둘 다 있으면 새 세션이
+user 설치를 싣는 것이 재현돼(#1108) project 로 맞춘다. 이미 있는 user 설치는 `/harness:update` 가 함께 올린다.
 
 ## 제공하는 것
 
