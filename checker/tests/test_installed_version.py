@@ -493,3 +493,36 @@ def test_받는_곳_ref를_등록_정보에서_읽는다(tmp_path):
     assert iv.marketplace_ref(env) == (True, "stable")
     out = iv.check(str(tmp_path), "0.1.0", env, loaded_root=str(tmp_path / "nope"))
     assert out["marketplace_ref"] == "stable" and out["marketplace_ref_ok"] is True
+
+
+# --- #1108 user 범위 설치도 갱신 ---
+
+
+def test_user_항목이_옛_판이면_user_state_가_stale(tmp_path):
+    """재현 — project 는 최신, user 는 옛 판. 지금 세션이 최신이어도 다음 세션은 user 를 실을 수 있다."""
+    env = _write(tmp_path, _e(tmp_path, "0.10.349", scope="user"), _e(tmp_path / "w", "0.12.0"))
+    r = iv.check(str(tmp_path / "w"), "0.12.0", env, loaded_root=_loaded(tmp_path, "0.12.0"))
+    assert (r["state"], r["user_entry"], r["user_state"]) == ("current", "0.10.349", "stale")
+
+
+def test_user_항목이_없으면_user_state_는_null(tmp_path):
+    env = _write(tmp_path, _e(tmp_path / "w", "0.12.0"))
+    r = iv.check(str(tmp_path / "w"), "0.12.0", env, loaded_root=_loaded(tmp_path, "0.12.0"))
+    assert r["user_entry"] is None and r["user_state"] is None
+
+
+def test_user_항목이_최신이면_current_이고_최신을_모르면_unknown(tmp_path):
+    env = _write(tmp_path, _e(tmp_path, "0.12.0", scope="user"))
+    assert iv.check(str(tmp_path / "w"), "0.12.0", env)["user_state"] == "current"
+    assert iv.check(str(tmp_path / "w"), None, env)["user_state"] == "unknown"
+
+
+def test_update_스킬이_user_항목이_옛_판이면_user_범위도_갱신한다():
+    text = (PLUGIN_ROOT / "skills" / "update" / "SKILL.md").read_text(encoding="utf-8")
+    steps = text.split("## 절차", 1)[1]
+    assert "`user_state` 가 `stale`" in steps
+    project = steps.index("claude plugin update harness@blueward-harness --scope project")
+    user = steps.index("claude plugin update harness@blueward-harness --scope user")
+    assert project < user < steps.rindex("/reload-plugins")
+    # user 설치를 새로 만들지 않는다
+    assert "install harness@blueward-harness --scope user" not in text

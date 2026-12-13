@@ -562,7 +562,8 @@ svg text { font-family: var(--body); fill: var(--fg); }
     <section class="box">
       <h3>터미널(CLI(Command Line Interface))로 쓰는 사람</h3>
       <pre>/plugin marketplace add jaeheeMin/blueward-harness#stable
-/plugin install harness@blueward-harness</pre>
+claude plugin install harness@blueward-harness --scope project</pre>
+      <p class="small" style="margin-top:10px">둘째 줄은 작업 폴더의 터미널에서 쳐. 범위를 빼면 내 모든 폴더에 깔리고, 두 군데 깔리면 갱신해도 옛 버전이 실릴 수 있어. 예전에 그렇게 깔았어도 <code>/harness:update</code> 가 둘 다 올려 줘.</p>
       <p class="small" style="margin-top:10px">저장소의 <code>.claude/settings.json</code> 에 마켓플레이스와 자동 업데이트가 적혀 있어서, 폴더를 열면 설치 안내가 떠. 플러그인은 main 이 아니라 릴리즈된 판(<code>stable</code> 태그)으로 받아. 예전에 설치해서 main 을 받고 있으면 세션에서 알려 주고, <code>/harness:update</code> 를 한 번 입력하면 바뀌어.</p>
     </section>
     <section class="box">

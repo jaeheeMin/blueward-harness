@@ -60,11 +60,16 @@ Actions 는 팀원 PC 에 설치된 플러그인을 쓸 수 없다. 엔진을 `p
 
 ```
 /plugin marketplace add jaeheeMin/blueward-harness#stable
-/plugin install harness@blueward-harness
 ```
 
-플러그인은 저장소가 아니라 **사람** 에게 설치된다. 한 번 설치하면 어느 저장소를
-열든 동작한다. 설치본에는 검사 엔진이 없어서, 훅은 필요할 때 `uvx` 로 이 저장소의
+그다음 Project Repository 폴더의 터미널에서 그 폴더에만 설치한다(`--scope project`).
+
+```
+claude plugin install harness@blueward-harness --scope project
+```
+
+범위를 빼고 설치하면 이 PC 의 모든 폴더(user 범위)에 깔린다. user 와 project 가 둘 다 있으면 새 세션이 user 설치를
+싣는 것이 재현돼(#1108) 한 가지(project)로 맞춘다. 이미 있는 user 설치는 `/harness:update` 가 함께 올린다. 설치본에는 검사 엔진이 없어서, 훅은 필요할 때 `uvx` 로 이 저장소의
 GitHub 원격에서 엔진을 받아 쓴다.
 
 훅은 Claude 를 쓸 때만 돈다. GitHub 웹이나 터미널 git 으로 올리면 그냥
