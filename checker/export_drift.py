@@ -5,7 +5,8 @@ SRS → Backlog 엑셀은 `checker.srs_export_check`(#976)가 본다. 이 모듈
 작업본을 고친 뒤 산출을 다시 하지 않으면 PR 의 산출물이 옛 내용인 채로 doc-guard(파일 이름·구조)를 통과했다.
 
 대상은 **이 PR 이 추가하거나 고친 산출물**이다. 지도(`templates/forms/*.yaml`, 원본이 SRS 가 아닌 것)의 `산출.폴더`·`산출.파일명` 모양에
-맞는 경로를 산출물로 본다. 작업본만 고친 PR(설계 변경 PR — 판을 올리지 않고 산출물도 내지 않는다, spec 스킬 "고치기")은 대상이 아니다.
+맞는 경로를 산출물로 본다. 또 이미 있는 Spec(`docs/spec/DEV-*.md`, 양식 있음)을 고친 PR 은 그 Spec 의 새 판 산출물이 같은 PR 에 있어야 한다
+(`check_spec_exports`, spec 스킬 "고치기" 2단계). 매뉴얼·CTS·Role·단위테스트 작업본만 고친 PR 은 대상이 아니다.
 
 산출물마다:
 1. 그 양식(`### <양식>`)을 가진 작업본을 찾아 산출 엔진(`checker.export.build_form`)으로 **메모리에서** 다시 만든다. 파일은 쓰지 않는다.
@@ -476,17 +477,81 @@ def compare(root: Path, paths: list[str], base: str = "origin/main") -> dict:
 
 # ------------------------------------------------------------------ PR 검사
 
-def for_pr(changed: list[str], root: Path, base: str = "origin/main") -> dict | None:
-    """PR 검사(`scripts/check_changed.py`)용. 바뀐(추가·수정) 파일 중 산출물이 없으면 None(대상 아님, 키도 만들지 않는다).
+_SPEC = re.compile(r"docs/spec/DEV-[^/]+\.md")
 
-    differ 는 위반 `stale_output`, cannot_check 는 검사 불능이다.
+
+def spec_files(paths: list[str]) -> list[str]:
+    """경로 목록에서 Spec 작업본(`docs/spec/DEV-*.md`)."""
+    return [p.strip() for p in paths if _SPEC.fullmatch(_nfc(p.strip()))]
+
+
+def check_spec_exports(changed: list[str], added: list[str], root: Path, base: str = "origin/main", cache: dict | None = None) -> list[dict]:
+    """고친 Spec 마다 같은 PR 에 새 판 산출물이 있는지 본다(#1125, spec 스킬 "고치기" 2단계).
+
+    spec 스킬은 양식이 있는 Spec 을 고치는 PR 마다 양식 변경이력에 새 버전 행을 더하고 개발사양서를 같은 PR 에서 다시 산출하게 한다.
+    대상이 아닌 것: 이 PR 이 새로 만든 Spec(만들기는 산출을 묻기만 한다), `## 양식 항목` 이 없거나 원본이 SRS 가 아닌 산출 지도가 없는 Spec.
+    결과 항목마다 `spec`·`form`·`status`(pass / violation / cannot_check). pass 면 `file` 이 그 산출물이고, 내용 비교는 산출물 대조가 한다.
     """
+    from checker import export
+
+    cache = {} if cache is None else cache
+    added_n = {_nfc(a.strip()) for a in added}
+    changed_n = {_nfc(c.strip()) for c in changed}
+    out: list[dict] = []
     try:
-        if not outputs_in(changed, root):
-            return None
+        forms = {f["name"]: f for f in output_forms(root)}
+    except _CannotCheck as exc:
+        return [{"spec": "", "status": CANNOT_CHECK, "message": str(exc)}]
+    for spec in spec_files(changed):
+        if _nfc(spec) in added_n:
+            continue  # 새 Spec: 만들기 단계는 산출을 묻기만 한다
+        md = root / spec
+        try:
+            text = md.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            out.append({"spec": spec, "status": CANNOT_CHECK, "message": f"{spec} 를 읽지 못했습니다: {exc}"})
+            continue
+        if not _FORMS_HEAD.search(text):
+            continue  # 양식이 없는 Spec
+        try:
+            names = [n for n in export.parse_spec(text) if n in forms]
+        except export.ExportError as exc:
+            out.append({"spec": spec, "status": CANNOT_CHECK, "message": f"{spec} 의 `## 양식 항목` 을 읽지 못했습니다: {exc.reason}"})
+            continue
+        for name in names:
+            key = ("rebuild", str(md), name, base)
+            if key not in cache:
+                cache[key] = _rebuild(root, md, name, base)
+            path, _, why = cache[key]
+            if path is None:
+                out.append({"spec": spec, "form": name, "status": CANNOT_CHECK, "message": (
+                    f"{spec} 를 고쳤는데 {name} 를 다시 산출할 수 있는지 확인하지 못했습니다: {why}"
+                )})
+            elif path in changed_n:
+                out.append({"spec": spec, "form": name, "status": "pass", "file": path})
+            else:
+                in_base = _in_ref(root, path, base)
+                out.append({"spec": spec, "form": name, "status": "violation", "file": path, "in_base": bool(in_base)})
+    return out
+
+
+def for_pr(changed: list[str], root: Path, base: str = "origin/main", added: list[str] | None = None) -> dict | None:
+    """PR 검사(`scripts/check_changed.py`)용. 바뀐(추가·수정) 파일 중 산출물도 Spec 작업본도 없으면 None(대상 아님, 키도 만들지 않는다).
+
+    산출물이 작업본과 다르면 위반 `stale_output`, 고친 Spec 의 새 판 산출물이 PR 에 없으면 위반 `spec_not_exported`, 비교할 수 없으면 검사 불능이다.
+    """
+    added = list(added or [])
+    try:
+        targets = outputs_in(changed, root)
     except _CannotCheck as exc:
         return {"status": CANNOT_CHECK, "violations": [], "message": f"산출물이 작업본과 같은지 확인하지 못했습니다: {exc}"}
-    result = compare(root, changed, base)
+    specs = spec_files(changed)
+    if not targets and not specs:
+        return None
+    result = compare(root, changed, base) if targets else {"status": NOT_APPLICABLE, "files": []}
+    spec_results = check_spec_exports(changed, added, root, base) if specs else []
+    if not targets and not spec_results:
+        return None
     violations = []
     for r in result.get("files", []):
         if r["status"] != DIFFER:
@@ -497,7 +562,7 @@ def for_pr(changed: list[str], root: Path, base: str = "origin/main") -> dict | 
             "file": r["file"],
             "working_file": r.get("working_file"),
             "reason": (
-                f"`{r['file']}` 이 옛 내용입니다 — 작업본 `{r.get('working_file')}` 으로 다시 만든 것과 {r.get('differences')}곳이 다릅니다(예: {where})."
+                f"산출물이 옛 내용입니다 — `{r['file']}` 이 작업본 `{r.get('working_file')}` 으로 다시 만든 것과 {r.get('differences')}곳이 다릅니다(예: {where})."
             ),
             "fix": (
                 "작업본을 고친 뒤 산출을 다시 하지 않은 것입니다. 그 스킬로 다시 산출해(이 브랜치에서 만든 판은 같은 버전으로 덮어써진다) 이 PR 에 올리십시오. "
@@ -505,11 +570,29 @@ def for_pr(changed: list[str], root: Path, base: str = "origin/main") -> dict | 
             ),
             "items": r.get("items", []),
         })
+    for r in spec_results:
+        if r["status"] != "violation":
+            continue
+        why = (
+            f"양식 변경이력의 버전이 그대로라 `{r['file']}` 이 이미 main 에 있는 판입니다"
+            if r.get("in_base") else f"이 PR 에 `{r['file']}` 이 없습니다"
+        )
+        violations.append({
+            "rule": "spec_not_exported",
+            "file": r["file"],
+            "working_file": r["spec"],
+            "reason": f"Spec 을 고쳤는데 {r['form']} 를 다시 산출하지 않았습니다 — `{r['spec']}` 를 고친 PR 인데 {why}.",
+            "fix": (
+                "양식 변경이력 표에 새 버전 행(0.1 올림, 이번 설계 변경 요약)을 더하고 \"양식 파일로 뽑아줘\" 로 새 판을 같은 PR 에 올리십시오(spec 스킬 \"고치기\" 2단계)."
+            ),
+        })
+    cannot = [f"{r['file']}: {r['message']}" for r in result.get("files", []) if r["status"] == CANNOT_CHECK]
+    cannot += [f"{r['spec']}: {r['message']}" for r in spec_results if r["status"] == CANNOT_CHECK]
     # 검사 불능이 하나라도 있으면 검사 불능(종료코드 2)이다. 함께 나온 위반도 `violations` 에 그대로 싣는다.
-    status = CANNOT_CHECK if result["status"] == CANNOT_CHECK else "violation" if violations else "pass"
-    out = {"status": status, "violations": violations, "files": result.get("files", [])}
+    status = CANNOT_CHECK if cannot else "violation" if violations else "pass"
+    out = {"status": status, "violations": violations, "files": result.get("files", []), "specs": spec_results}
     if status == CANNOT_CHECK:
-        out["message"] = result.get("message", "")
+        out["message"] = "; ".join(cannot)
     return out
 
 

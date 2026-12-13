@@ -7,10 +7,11 @@ Purpose 를 고친 뒤 산출을 다시 하지 않았는데 같은 PR 의 옛 �
 ## 한 것
 | 파일 | 내용 |
 |---|---|
-| `checker/export_drift.py` (새) | PR 이 추가·수정한 산출물마다 그 양식 소절을 가진 작업본을 찾아 산출 엔진으로 메모리에서 다시 만들고 비교. same / differ / cannot_check. `for_pr` 가 PR 검사 결과(`stale_output` 위반)를 만든다 |
+| `checker/export_drift.py` (새) | 고친 Spec 의 새 판 산출물이 PR 에 있는지(`check_spec_exports`, 위반 `spec_not_exported`). PR 이 추가·수정한 산출물마다 그 양식 소절을 가진 작업본을 찾아 산출 엔진으로 메모리에서 다시 만들고 비교. same / differ / cannot_check. `for_pr` 가 PR 검사 결과(`stale_output` 위반)를 만든다 |
 | `checker/export.py` | `build_form(..., compare_ref=)`: 화면 그림 지난 판을 이 ref 에서 읽고, 판 이름 경로는 계산하되 "이미 있다·main 에 있는 판" 거부를 하지 않는다. `_origin_main_text`·`_in_origin_main` 에 `ref` 인자 |
 | `scripts/check_changed.py`, `scripts/render_report.py` | 리포트 키 `export_drift`, 코멘트 절 「산출물 대조(작업본과 같은가)」, `exit2_cause` 에 키 추가 |
 | `checker/cross_switches.py` | 스위치 키 `산출_대조` |
+| `plugins/harness/skills/spec/SKILL.md`, `plugins/harness/workflow.json` | Spec 을 고치는 PR 마다 새 버전 행 + 같은 PR 에서 개발사양서 산출 |
 | `checker/README.md`, 스캐폴드 `rules/README.md`·`switches.yaml`(주석만), 길잡이 PR 검사 표 | 설명 |
 | `plugins/harness/console/whats_new.d/1125.json` | 새 소식 |
 | `checker/tests/test_export_drift.py` (새), `conftest.py` 외 | 시험. 기존 monkeypatch 람다에 `ref` 인자 |
@@ -22,9 +23,17 @@ Purpose 를 고친 뒤 산출을 다시 하지 않았는데 같은 PR 의 옛 �
 - 같은 복사본에서 그 뒤 작업본이 바뀌지 않은 산출물(매뉴얼 7개, 개발사양서 8개, Role·단위테스트)은 same 이었다.
 
 ## 결정
-- **대상은 PR 이 추가·수정한 산출물만이다.** 작업본만 고친 PR 은 보지 않는다. spec 스킬의 설계 변경 PR 은 판을 올리지 않고 산출물도 내지 않는 게 약속이고,
-  복사본 main 에도 작업본이 마지막 산출보다 앞선 개발 건이 정상으로 있다(DEV-012 v1.0 뒤 Spec v1.3·v1.4, DEV-017 v0.1 뒤 API 시험 반영).
-  작업본 변경으로 걸면 설계 변경 PR 이 모두 빨간 불이 된다. 완료 기준의 "작업본만 고치고 산출물을 다시 내지 않은 PR" 은 산출물을 함께 올린 PR(이번 재현) 으로 읽었다.
+- **Spec 은 고칠 때마다 개발사양서를 다시 산출한다(사용자 결정).** 처음엔 spec 스킬의 "설계 변경 PR 은 양식 변경이력을 안 건드리고 산출 PR 에서만 새 판" 약속에 맞춰
+  작업본만 고친 PR 은 보지 않았다. 사용자가 고객은 개발사양서를 거의 안 보니 "고객에게 줄 때만 산출" 은 의미가 없고, Spec 을 고친 뒤 팀이 보는 xlsx 가 옛 내용으로 남는다고
+  판단해 바꿨다. spec 스킬 "고치기" 2단계: 양식이 있는 Spec 을 고치는 PR 은 양식 변경이력에 새 버전 행(0.1 올림, 큰 변경이면 묻기)을 더하고 같은 PR 에서 산출한다.
+  "만들기" 5단계 변경이력·"양식 파일 산출" 첫 문장·"버전 올리기"·8단계 안내도 맞췄고, `workflow.json` spec 단계 hint 와 근거 문장, 길잡이 Spec 탭을 고쳤다.
+- PR 검사: 고친 Spec(`docs/spec/DEV-*.md`)을 다시 만들어 나온 산출물 경로가 PR 의 바뀐 파일에 없으면 위반 `spec_not_exported`. 그 경로가 base 에 이미 있으면 "버전이 그대로" 라고 말한다.
+  있으면 산출물 대조가 내용을 본다. 예외:
+  - 새 Spec(이 PR 이 추가): 스킬의 만들기는 산출을 묻기만 한다(8단계 "양식 파일로 뽑을지 묻는다"). 고치는 PR 부터 요구한다.
+  - `## 양식 항목` 이 없거나 원본이 SRS 가 아닌 산출 지도에 걸리는 양식이 없는 Spec: 산출할 것이 없다.
+  - 개발 결과만 남기는 PR: Spec 을 고치지 않으니 대상이 아니다(기존 그대로).
+  - 고친 Spec 을 다시 만들 수 없으면(필수 `미정`, 옛 판 캡처 등) 검사 불능이다 — 산출해야 하는데 할 수 없는 상태를 통과로도 위반으로도 뭉개지 않는다.
+- Spec 밖 작업본(매뉴얼·CTS·Role·단위테스트)만 고친 PR 은 여전히 대상이 아니다. 그 스킬들은 산출 시점 약속을 바꾸지 않았다.
 - 산출물 → 작업본 짝은 이름으로 찾는다. 그 양식 소절을 가진 md 를 모두 다시 만들어 경로가 같은 것을 고른다(바뀐 md 먼저, 결과는 한 번 실행 안에서 나눠 씀).
   이름이 맞는 작업본이 없으면(파일명 항목을 고친 뒤 다시 산출하지 않음, 옛 판) 검사 불능이다 — 어느 작업본과 비교할지 몰라 내용을 보지 못했다.
 - xlsx 는 openpyxl 없이 시트 XML·공유 문자열로 칸 값을 읽는다. 처음엔 openpyxl 로 했는데 개발사양서(styles.xml 11MB) 한 번 여는 데 몇 초가 들어 산출물 50개 시험이 몇 분 걸렸다.

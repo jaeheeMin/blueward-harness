@@ -101,8 +101,8 @@ def _render_export_drift(result: dict) -> list[str]:
     violations = result.get("violations") or []
     if violations:
         out += [
-            "### ❌ 산출물이 옛 내용입니다", "",
-            f"**{len(violations)}건**입니다. 이 PR 이 올린 산출물이 같은 PR 의 작업본으로 다시 만든 것과 다릅니다.", "",
+            "### ❌ 산출물이 작업본과 맞지 않습니다", "",
+            f"**{len(violations)}건**입니다. PR 이 올린 산출물은 같은 PR 의 작업본으로 다시 만든 것과 같아야 하고, Spec 을 고친 PR 은 개발사양서 새 판을 함께 올려야 합니다.", "",
         ]
         for item in violations:
             out.append(f"- {_cell(str(item.get('reason') or ''))}")
@@ -123,7 +123,11 @@ def _render_export_drift(result: dict) -> list[str]:
         return out
     if not violations:
         n = sum(1 for f in result.get("files") or [] if f.get("status") == "same")
-        out.append(f"이 PR 이 올린 산출물 {n}개가 작업본으로 다시 만든 것과 같습니다.")
+        if n:
+            out.append(f"이 PR 이 올린 산출물 {n}개가 작업본으로 다시 만든 것과 같습니다.")
+        k = sum(1 for f in result.get("specs") or [] if f.get("status") == "pass")
+        if k:
+            out.append(f"고친 Spec {k}건의 새 판 산출물이 이 PR 에 있습니다.")
     return out
 
 

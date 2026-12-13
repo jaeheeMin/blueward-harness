@@ -53,7 +53,9 @@ PR 검사는 병합 결과(`refs/pull/N/merge`)를 체크아웃하므로 검사 
 
 **산출물 대조(#1125)**: 환경변수 `DOC_GUARD_ADDED_FILES` 가 있고(PR 이벤트) 바뀐(추가·수정) 파일에 원본이 SRS 가 아닌 양식 지도의 산출물 모양
 (개발사양서·매뉴얼 pptx·CTS·Role·단위테스트 …)이 있으면 `checker.export_drift` 로 그 산출물이 같은 PR 의 작업본으로 다시 만든 것과 같은지 보고
-`export_drift` 키로 합친다. 다르면 위반 `stale_output`(1), 다시 만들거나 작업본을 찾거나 읽지 못하면 검사 불능(2)이다. 작업본만 고친 PR 은 대상이 아니다.
+`export_drift` 키로 합친다. 다르면 위반 `stale_output`(1), 다시 만들거나 작업본을 찾거나 읽지 못하면 검사 불능(2)이다.
+이미 있는 Spec(`docs/spec/DEV-*.md`, `## 양식 항목` 있음)을 고친 PR 은 그 Spec 의 새 판 산출물(개발사양서)이 같은 PR 에 있어야 하고, 없으면 위반
+`spec_not_exported`(1)다(spec 스킬 "고치기"). 새 Spec·양식 없는 Spec 은 대상이 아니다. 다른 작업본만 고친 PR 은 대상이 아니다.
 화면 그림 변경 표시의 지난 판은 `origin/$BASE_REF`(없으면 origin/main)에서 읽는다. 스위치 `산출_대조` 로 끌 수 있다.
 
 **개발 표준 이름 검사(#943)**: 환경변수 `DOC_GUARD_ADDED_FILES`(PR 이벤트에서 워크플로가 `--diff-filter=A` 로 만든
@@ -222,12 +224,24 @@ def _wants_drift(found: list[str]) -> bool:
     """
     if not os.environ.get(ADDED_FILES_ENV):
         return False
+    if export_drift.spec_files(found):
+        return True  # 고친 Spec 은 새 판 개발사양서가 같은 PR 에 있어야 한다(spec 스킬 "고치기")
     if not any(Path(n).suffix.lower() in (".xlsx", ".pptx") for n in found):
         return False
     try:
         return bool(export_drift.outputs_in(found, Path.cwd()))
     except export_drift._CannotCheck:
         return True
+
+
+def _added_files(path: str | None) -> list[str]:
+    """이 PR 이 추가한 파일 목록. 못 읽으면 빈 목록 — 새 Spec 을 고친 Spec 으로 잘못 보면 위반이 나서 드러난다(조용히 통과하지 않는다)."""
+    if not path:
+        return []
+    try:
+        return [ln.strip() for ln in Path(path).read_text(encoding="utf-8").splitlines() if ln.strip()]
+    except (OSError, UnicodeDecodeError):
+        return []
 
 
 def config_error(message: str) -> int:
@@ -355,7 +369,9 @@ def main_entry(argv: list[str] | None = None) -> int:
         elif wants_drift and switches.get("산출_대조"):
             # 이 PR 이 추가·수정한 산출물(개발사양서·매뉴얼·CTS·Role·단위테스트 …)이 같은 PR 의 작업본으로 다시 만든 것과 같은지 본다(#1125).
             base = os.environ.get("BASE_REF")
-            drift_result = export_drift.for_pr(found, Path.cwd(), f"origin/{base}" if base else "origin/main")
+            drift_result = export_drift.for_pr(
+                found, Path.cwd(), f"origin/{base}" if base else "origin/main", _added_files(os.environ.get(ADDED_FILES_ENV))
+            )
         if wants_version and switches.get("판_겹침") is False:
             version_result = {"status": DISABLED}
         elif wants_version and switches.get("판_겹침"):

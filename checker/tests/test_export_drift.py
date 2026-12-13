@@ -102,7 +102,8 @@ def test_SRS_원본_지도는_대상이_아니다_srs_export_check_가_본다(pr
 
 def test_산출물이_없는_목록은_대상이_아니다(proj):
     assert ed.compare(proj, ["docs/spec/DEV-001-시험.md"]) == {"status": "not_applicable", "files": []}
-    assert ed.for_pr(["docs/spec/DEV-001-시험.md"], proj) is None
+    assert ed.for_pr(["docs/메모.md"], proj) is None
+    assert ed.for_pr(["docs/spec/DEV-001-시험.md"], proj, added=["docs/spec/DEV-001-시험.md"]) is None  # 새 Spec
 
 
 # --- xlsx(개발사양서·CTS·Role·단위테스트 모양) --------------------------------
@@ -344,10 +345,71 @@ def test_PR_검사_다시_만들지_못하면_검사_불능이다(proj, monkeypa
     assert exit2_cause(report) == "config"
 
 
-def test_PR_검사_산출물이_없는_PR_은_키도_없다(proj, monkeypatch, capsys):
-    _edit(proj, SPEC_REL, "| 수량 | 12 |", "| 수량 | 13 |")  # 설계 변경 PR: 작업본만 고치고 산출물은 내지 않는다
-    code, report = _pr(proj, monkeypatch, capsys, [SPEC_REL])
+def test_PR_검사_Spec_만_고치고_개발사양서를_다시_산출하지_않으면_위반(proj, monkeypatch, capsys):
+    """사용자 결정(#1125): 양식이 있는 Spec 을 고치는 PR 은 새 판 개발사양서를 같은 PR 에 올린다."""
+    _edit(proj, SPEC_REL, "| 수량 | 12 |", "| 수량 | 13 |")
+    code, report = _pr(proj, monkeypatch, capsys, [SPEC_REL], added=[])
+    assert code == 1
+    drift = report["export_drift"]
+    assert [v["rule"] for v in drift["violations"]] == ["spec_not_exported"]
+    assert "이미 main 에 있는 판" not in drift["violations"][0]["reason"]  # git 이 없으니 base 에 있는지 모른다 — 없다고 말한다
+    text = render(report, code)
+    assert "Spec 을 고쳤는데 시험양식 를 다시 산출하지 않았습니다" in text and "새 버전 행" in text
+
+
+def test_PR_검사_Spec_과_새_판_산출물을_함께_올리면_통과(proj, monkeypatch, capsys):
+    new = te.SPEC.replace("| 수량 | 12 |", "| 수량 | 13 |").replace(
+        "| 1.1 | 2026-10-08 | 수정<br>두 줄 |", "| 1.1 | 2026-10-08 | 수정<br>두 줄 |\n| 1.2 | 2026-10-09 | 수량 변경 |")
+    (proj / SPEC_REL).write_text(new, encoding="utf-8")
+    new_xlsx = XLSX.replace("v1.1", "v1.2")
+    assert _produce(proj, SPEC_REL) == [new_xlsx]
+    code, report = _pr(proj, monkeypatch, capsys, [SPEC_REL, new_xlsx], added=[new_xlsx])
+    drift = report["export_drift"]
+    assert drift["status"] == "pass" and code == 0, drift
+    assert [s["status"] for s in drift["specs"]] == ["pass"]
+    assert "새 판 산출물이 이 PR 에 있습니다" in render(report, code)
+
+
+def test_PR_검사_Spec_과_새_판을_올렸는데_그_뒤_Spec_을_또_고치면_stale_output(proj, monkeypatch, capsys):
+    new = te.SPEC.replace("| 1.1 | 2026-10-08 | 수정<br>두 줄 |", "| 1.1 | 2026-10-08 | 수정<br>두 줄 |\n| 1.2 | 2026-10-09 | 변경 |")
+    (proj / SPEC_REL).write_text(new, encoding="utf-8")
+    new_xlsx = XLSX.replace("v1.1", "v1.2")
+    _produce(proj, SPEC_REL)
+    _edit(proj, SPEC_REL, "| 수량 | 12 |", "| 수량 | 14 |")
+    code, report = _pr(proj, monkeypatch, capsys, [SPEC_REL, new_xlsx], added=[new_xlsx])
+    assert code == 1 and [v["rule"] for v in report["export_drift"]["violations"]] == ["stale_output"]
+
+
+def test_PR_검사_새_Spec_은_산출을_요구하지_않는다(proj, monkeypatch, capsys):
+    code, report = _pr(proj, monkeypatch, capsys, [SPEC_REL], added=[SPEC_REL])
     assert "export_drift" not in report
+
+
+def test_PR_검사_양식_없는_Spec_은_대상이_아니다(proj, monkeypatch, capsys):
+    _edit(proj, SPEC_REL, "## 양식 항목", "## 메모")
+    code, report = _pr(proj, monkeypatch, capsys, [SPEC_REL], added=[])
+    assert "export_drift" not in report
+
+
+def test_PR_검사_고친_Spec_을_산출할_수_없으면_검사_불능(proj, monkeypatch, capsys):
+    _edit(proj, SPEC_REL, "| 코드 | X-01 |", "| 코드 | 미정 |")
+    code, report = _pr(proj, monkeypatch, capsys, [SPEC_REL], added=[])
+    assert code == 2 and report["export_drift"]["status"] == "cannot_check"
+
+
+def test_PR_검사_다른_작업본만_고친_PR_은_대상이_아니다(proj, monkeypatch, capsys):
+    other = "docs/manual/x.md"
+    (proj / other).parent.mkdir(parents=True)
+    (proj / other).write_text(te.SPEC, encoding="utf-8")
+    code, report = _pr(proj, monkeypatch, capsys, [other], added=[])
+    assert "export_drift" not in report
+
+
+def test_버전을_안_올리면_main_에_있는_판이라고_알린다(proj, monkeypatch):
+    monkeypatch.setattr(ed, "_in_ref", lambda root, rel, ref: True)
+    _edit(proj, SPEC_REL, "| 수량 | 12 |", "| 수량 | 13 |")
+    r = ed.for_pr([SPEC_REL], proj, added=[])
+    assert "이미 main 에 있는 판" in r["violations"][0]["reason"]
 
 
 def test_PR_검사_스위치로_끄면_disabled(proj, monkeypatch, capsys):
