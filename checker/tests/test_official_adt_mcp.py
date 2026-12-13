@@ -546,8 +546,9 @@ import threading  # noqa: E402
 class _FakeAdt:
     """abap_object_read_file 만 답하는 VS Code ADT MCP 흉내. calls 에 받은 인자를 남긴다."""
 
-    def __init__(self, text="", is_error=False, token="tok-123"):
+    def __init__(self, text="", is_error=False, token="tok-123", page=None, raw=False):
         self.text, self.is_error, self.token, self.calls = text, is_error, token, []
+        self.page, self.raw = page, raw
         fake = self
 
         class H(http.server.BaseHTTPRequestHandler):
@@ -566,7 +567,8 @@ class _FakeAdt:
                 elif body.get("method") == "tools/call":
                     fake.calls.append(body["params"])
                     out = {"jsonrpc": "2.0", "id": body["id"], "result": {
-                        "content": [{"type": "text", "text": fake.text}], "isError": fake.is_error}}
+                        "content": [{"type": "text", "text": fake.reply(body["params"]["arguments"])}],
+                        "isError": fake.is_error}}
                 else:
                     self.send_response(202)
                     self.end_headers()
@@ -582,6 +584,18 @@ class _FakeAdt:
         self.server = http.server.HTTPServer(("127.0.0.1", 0), H)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.server.server_port}/mcp"
+
+    def reply(self, args: dict) -> str:
+        """실측 모양(080, 2026-12-13): {"content", "lineRange", "totalLines", "truncated"}. page 가 있으면 그 줄 수씩 자른다."""
+        if self.is_error or self.raw:
+            return self.text
+        lines = self.text.split("\n")
+        start = args.get("offset", 1)
+        size = self.page or len(lines)
+        chunk = lines[start - 1:start - 1 + size]
+        end = start - 1 + len(chunk)
+        return json.dumps({"content": "\n".join(chunk), "lineRange": {"start": start, "end": end},
+                           "totalLines": len(lines), "truncated": end < len(lines)})
 
     def close(self):
         self.server.shutdown()
@@ -688,3 +702,28 @@ def test_활성화_안내는_공식_경로면_공식_도구만_가리킨다():
     assert "inactiveObjects" in community
     both = aa.next_fix([{"server": "adt-vscode"}, {"server": "abap-adt-z5u-dev"}])
     assert "abap_object_activate" in both and "inactiveObjects" in both
+
+
+@needs_uv
+def test_edit_file_SAP_소스가_잘려_오면_이어_받아_전체로_검사한다(hook, tmp_path):
+    """LOOP 와 바꿀 줄이 서로 다른 쪽에 있어도 합쳐서 CR-002 를 본다."""
+    repo = _project(tmp_path, OFFICIAL_YAML)
+    fake = _FakeAdt("LOOP AT lt_order INTO ls_order.\n  \" here\nENDLOOP.\n", page=1)
+    new = "SELECT SINGLE vbeln FROM vbak INTO ls_vbak-vbeln WHERE vbeln = ls_order-vbeln."
+    try:
+        _, out = _run_reg(hook, repo, _edit(old="\" here", new=new), _register(tmp_path, repo, fake.url))
+    finally:
+        fake.close()
+    assert _decision(out) == "deny" and "CR-002" in _reason(out)
+    assert [c["arguments"].get("offset") for c in fake.calls] == [None, 2, 3, 4]
+
+
+@needs_uv
+def test_edit_file_SAP_결과_모양이_다르면_되묻는다(hook, tmp_path):
+    repo = _project(tmp_path, OFFICIAL_YAML)
+    fake = _FakeAdt("DATA lv_a TYPE i.\n", raw=True)  # JSON 이 아닌 글자
+    try:
+        _, out = _run_reg(hook, repo, _edit(), _register(tmp_path, repo, fake.url))
+    finally:
+        fake.close()
+    assert _decision(out) == "ask" and "모양을 읽지 못했다" in _reason(out)

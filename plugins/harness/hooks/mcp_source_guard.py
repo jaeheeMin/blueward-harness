@@ -940,6 +940,7 @@ def _local_source(cwd: object, aff_name: str | None) -> tuple[str | None, str]:
 
 REMOTE_READ_CONNECT_SECONDS = 0.5
 REMOTE_READ_SECONDS = 8.0
+REMOTE_READ_MAX_PAGES = 20
 
 
 def _remote_source(cwd: object, tool_input: dict) -> tuple[str | None, str]:
@@ -961,11 +962,32 @@ def _remote_source(cwd: object, tool_input: dict) -> tuple[str | None, str]:
         return None, "adt-vscode 등록 파일을 읽지 못했다"
     url = entry.get("url") if isinstance(entry.get("url"), str) else adt_vscode.DEFAULT_URL
     token = adt_vscode.bearer_of(entry)
-    call = adt_vscode.call_tool(url, token, "abap_object_read_file",
-                                {"destination": dest.strip(), "objectIdentifier": ident},
-                                REMOTE_READ_CONNECT_SECONDS, REMOTE_READ_SECONDS)
-    if call.state == "ok":
-        return call.text, ""
+    # 결과는 {"content": 소스, "lineRange": {"start","end"}, "totalLines", "truncated"} JSON 글자다(2026-12-13 080 실측).
+    # 잘려 오면 다음 줄부터 이어 받는다. 모양이 다르면 소스로 쓰지 않는다(통과로 뭉개지 않는다).
+    parts, offset = [], None
+    for _ in range(REMOTE_READ_MAX_PAGES):
+        args = {"destination": dest.strip(), "objectIdentifier": ident}
+        if offset is not None:
+            args["offset"] = offset
+        call = adt_vscode.call_tool(url, token, "abap_object_read_file", args,
+                                    REMOTE_READ_CONNECT_SECONDS, REMOTE_READ_SECONDS)
+        if call.state != "ok":
+            break
+        try:
+            page = json.loads(call.text)
+        except ValueError:
+            page = None
+        if not isinstance(page, dict) or not isinstance(page.get("content"), str):
+            return None, "SAP 가 돌려준 소스 모양을 읽지 못했다"
+        parts.append(page["content"])
+        if page.get("truncated") is not True:
+            return "\n".join(parts), ""
+        end = (page.get("lineRange") or {}).get("end") if isinstance(page.get("lineRange"), dict) else None
+        if not isinstance(end, int) or (offset is not None and end < offset):
+            return None, "SAP 가 소스를 잘라 보냈는데 다음 줄 위치를 알 수 없다"
+        offset = end + 1
+    else:
+        return None, f"SAP 소스가 {REMOTE_READ_MAX_PAGES}번에 나눠 받아도 끝나지 않았다"
     why = {
         "not_listening": "VS Code ADT MCP 가 듣지 않는다(VS Code 꺼짐)",
         "unauthorized": "VS Code ADT MCP 가 토큰을 거절했다",

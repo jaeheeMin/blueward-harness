@@ -13,6 +13,7 @@
 - `adt_activation.next_fix()`: 남은 오브젝트가 adt-vscode 것이면 공식 도구만, 예전 서버 것이면 예전 도구만, 섞이면 둘 다 안내한다.
 - `adt_tiers`: destination 판정 거절 문구는 서버 항목 이름 대신 destination(Z5U_080(080 development))으로 말한다.
 
-## 확인 못 한 것
+## 실측 (2026-12-13 080, 재로그온 뒤)
 
-- `abap_object_read_file` 결과 글자가 파일 내용 그대로인지(줄 번호·머리말이 붙는지)는 PR 작성 때 VS Code 로그온이 끊겨 실물로 보지 못했다. 080 재시험에서 확인한다.
+- `abap_object_read_file` 결과는 소스 그대로가 아니라 `{"content", "lineRange", "totalLines", "truncated"}` JSON 글자였다. 이 모양을 풀고, `truncated` 면 `offset` 으로 이어 받는다(최대 20번). 모양이 다르면 되묻는다.
+- public-cloud 에서 고친 훅을 ZCL_MJH_ADT_SMOKE 에 돌림: 메서드 선언 넣기는 묻지 않고 통과, `DATA 주문번호` 는 SAP 전체 소스 기준 7번째 줄 CR-001 로 거절.
