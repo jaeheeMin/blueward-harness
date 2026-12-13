@@ -45,22 +45,7 @@ def _user_action() -> str:
 
 def _registered_entry(cwd: str):
     """(등록된 폴더, 항목) 또는 None. 못 읽으면 ("?", None)."""
-    start = Path(cwd)
-    top = av.repo_top(start)
-    try:
-        start = start.resolve()
-    except OSError:
-        pass
-    chain = [start, *start.parents]
-    if top is not None and top in chain:
-        chain = chain[: chain.index(top) + 1]
-    for folder in chain:
-        readable, entry = av.registration(folder)
-        if not readable:
-            return "?", None
-        if entry is not None:
-            return folder, entry
-    return None
+    return av.registered_entry(cwd)
 
 
 def _expected(folder: Path) -> list[str]:

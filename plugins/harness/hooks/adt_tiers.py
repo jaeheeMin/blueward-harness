@@ -379,6 +379,13 @@ def _server_label(name: str, info: dict) -> str:
     return f"{name}({extra})" if extra else name
 
 
+def _destination_label(tiers: "Tiers", name: str, info: dict) -> str:
+    """공식 ADT MCP 경로의 안내용 이름 — 서버 항목 이름 대신 destination 으로 말한다(#1110). 예: Z5U_080(080 development)."""
+    extra = " ".join(x for x in (info.get("client"), info.get("role")) if x)
+    dests = "/".join(_destination_prefixes(tiers, info)) or name
+    return f"{dests}({extra})" if extra else dests
+
+
 # --- 공식 ADT MCP destination (#1101) ---------------------------------------
 
 def _destination_prefixes(tiers: Tiers, info: dict) -> tuple[str, ...]:
@@ -432,19 +439,19 @@ def _decide_destination_write(tiers: Tiers, tool: str, tool_input: object) -> De
         return Decision("deny", (
             f"harness: 공식 ADT MCP 쓰기 도구 {tool} 에 destination 이 없어 어느 시스템·클라이언트에 "
             "쓰는지 확인할 수 없습니다. 확인되지 않는 상태로 통과시키지 않습니다.\n\n"
-            + _next_for_writable(tiers, extra=(
+            + _next_for_writable(tiers, by_destination=True, extra=(
                 "쓰기가 허용된 클라이언트의 전체 destination ID(예: Z5U_080_USER_KO)를 destination 에 "
                 "담아 다시 호출해도 되는지 사람에게 확인하십시오."
             ))
         ))
     if kind == "system":
-        labels = ", ".join(_server_label(n, tiers.servers[n]) for n in names) or "(없음)"
+        labels = ", ".join(_destination_label(tiers, n, tiers.servers[n]) for n in names) or "(없음)"
         many = " 이 시스템에는 클라이언트가 여럿 있습니다." if len(names) > 1 else ""
         return Decision("deny", (
             f"harness: destination {destination!r} 는 시스템 ID 만 있어 어느 클라이언트인지 훅이 알 수 "
             f"없습니다.{many} 공식 ADT MCP 는 시스템 ID 만 받으면 로그온된 destination 중 첫 번째를 쓰므로 "
             f"쓰기 도구 {tool} 를 허용하지 않습니다.\n"
-            f"이 시스템에 맞는 env/adt-tiers.yaml 항목: {labels}\n\n"
+            f"이 시스템의 destination(env/adt-tiers.yaml): {labels}\n\n"
             "다음: 전체 destination ID(예: Z5U_080_USER_KO, abap_destination_list 로 확인)를 "
             "destination 에 담아 다시 호출하십시오. 쓰기가 허용된 클라이언트인지는 사람이 정합니다"
             "(🚨 직접 해 주세요)."
@@ -458,18 +465,18 @@ def _decide_destination_write(tiers: Tiers, tool: str, tool_input: object) -> De
             f"harness: destination {destination!r} 는 env/adt-tiers.yaml 의 어느 서버 항목에도 맞지 "
             f"않아 쓰기 도구 {tool} 를 허용할 수 없습니다. 모르는 destination 은 쓰기 허용으로 보지 "
             f"않습니다.\n파일에 있는 서버: {known}\n\n"
-            + _next_for_writable(tiers, extra=(
+            + _next_for_writable(tiers, by_destination=True, extra=(
                 "맞는 destination 이라면 env/adt-tiers.yaml 의 최상위 system 과 서버 항목의 client, 또는 "
                 "destinations 를 적으십시오(🚨 직접 해 주세요)."
             ))
         ))
     blocked = [n for n in names if tiers.servers[n]["writes_allowed"] is not True]
     if blocked:
-        labels = ", ".join(_server_label(n, tiers.servers[n]) for n in blocked)
+        labels = ", ".join(_destination_label(tiers, n, tiers.servers[n]) for n in blocked)
         return Decision("deny", (
-            f"harness: destination {destination!r} 는 writes_allowed: false 인 항목 {labels} 에 "
-            f"해당해 쓰기 도구 {tool} 를 부를 수 없습니다(env/adt-tiers.yaml).\n\n"
-            + _next_for_writable(tiers, exclude_names=set(blocked))
+            f"harness: destination {destination!r} 는 쓰기가 허용되지 않은 곳 {labels} 이라 "
+            f"쓰기 도구 {tool} 를 부를 수 없습니다(env/adt-tiers.yaml 의 writes_allowed: false).\n\n"
+            + _next_for_writable(tiers, exclude_names=set(blocked), by_destination=True)
         ))
     return PASS
 
@@ -594,17 +601,19 @@ def decide(
 
 
 def _next_for_writable(tiers: Tiers, exclude: str | None = None, extra: str | None = None,
-                       exclude_names: set[str] | None = None) -> str:
+                       exclude_names: set[str] | None = None, by_destination: bool = False) -> str:
     skip = set(exclude_names or ()) | ({exclude} if exclude else set())
     writable = [
-        _server_label(n, i) for n, i in tiers.servers.items()
+        _destination_label(tiers, n, i) if by_destination else _server_label(n, i)
+        for n, i in tiers.servers.items()
         if i["writes_allowed"] is True and n not in skip
     ]
+    where = "destination" if by_destination else "서버"
     if writable:
         text = (
-            "다음: 멈추고 사람에게 알리십시오. 다른 서버(쓰기 허용: " + ", ".join(writable)
-            + ")에서 해야 하는 작업인지는 사람이 정합니다(🚨 직접 해 주세요). 사람이 정하기 전에는 "
-            "다른 서버로 옮겨 다시 시도하지 마십시오."
+            f"다음: 멈추고 사람에게 알리십시오. 다른 {where}(쓰기 허용: " + ", ".join(writable)
+            + f")에서 해야 하는 작업인지는 사람이 정합니다(🚨 직접 해 주세요). 사람이 정하기 전에는 "
+            f"다른 {'destination 으로' if by_destination else '서버로'} 옮겨 다시 시도하지 마십시오."
         )
     else:
         text = (

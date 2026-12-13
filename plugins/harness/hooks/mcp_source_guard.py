@@ -97,6 +97,7 @@ from urllib.parse import unquote, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import adt_activation  # noqa: E402
 import adt_tiers  # noqa: E402
+import adt_vscode  # noqa: E402
 
 import console_block  # noqa: E402
 import engine_spec as _engine_spec  # noqa: E402
@@ -817,6 +818,9 @@ def _handle_extract_method_execute(tool: str, tool_input: dict) -> None:
 #    - oldString 이 빈 글자면(빈 파일에 넣기) newString 이 곧 파일 전체다.
 #    - 저장소 src/ 아래에 같은 AFF·abapGit 파일 이름이 딱 하나 있고 oldString 이 그 안에 정확히 한 번
 #      (replaceAll 이면 한 번 이상) 있으면 그 파일에 바꾸기를 적용한 결과를 검사한다.
+#    - src/ 에 그 파일이 없으면(방금 abap_object_create 로 만든 오브젝트 등, #1110) 이 폴더에 등록된
+#      adt-vscode 에서 abap_object_read_file 로 같은 destination·objectIdentifier 의 지금 소스(작업 영역 판)를
+#      읽어 거기에 바꾸기를 적용한다. 읽기는 쓰기가 아니라 티어 판정과 상관없다. 토큰은 어디에도 내지 않는다.
 # 3. 만들 수 없으면(파일이 없음·여럿·oldString 을 못 찾음) 통과시키지 않는다. newString 조각만
 #    검사해 위반이면 거절하고, 위반이 없어도 "전체는 검사하지 못했다" 고 사람에게 되묻는다(ask).
 #    통과로도 위반으로도 뭉개지 않는다(CLAUDE.md 원칙 7).
@@ -934,7 +938,66 @@ def _local_source(cwd: object, aff_name: str | None) -> tuple[str | None, str]:
         return None, f"{found[0]} 를 읽지 못했다: {exc}"
 
 
-def _after_source(old: str, new: str, replace_all: bool, local: str | None) -> tuple[str | None, str]:
+REMOTE_READ_CONNECT_SECONDS = 0.5
+REMOTE_READ_SECONDS = 8.0
+REMOTE_READ_MAX_PAGES = 20
+
+
+def _remote_source(cwd: object, tool_input: dict) -> tuple[str | None, str]:
+    """이 폴더에 등록된 adt-vscode 에서 같은 오브젝트의 지금 소스를 읽는다(#1110). (내용 또는 None, 못 읽은 사유)."""
+    if os.environ.get("HARNESS_NO_ADT_REMOTE_READ") == "1":
+        return None, "SAP 에서 읽기가 꺼져 있다(HARNESS_NO_ADT_REMOTE_READ)"
+    dest = tool_input.get("destination")
+    ident = tool_input.get("objectIdentifier")
+    if not isinstance(dest, str) or not dest.strip() or not isinstance(ident, dict):
+        return None, "destination·objectIdentifier 가 없어 SAP 에서 읽지 못했다"
+    try:
+        found = adt_vscode.registered_entry(cwd if isinstance(cwd, str) and cwd else os.getcwd())
+    except Exception as exc:  # noqa: BLE001 — 읽기 실패는 검사 불능으로 되묻는다
+        return None, f"adt-vscode 등록을 읽지 못했다({type(exc).__name__})"
+    if found is None:
+        return None, "이 폴더에 adt-vscode 가 등록돼 있지 않아 SAP 에서 읽지 못했다"
+    folder, entry = found
+    if entry is None:
+        return None, "adt-vscode 등록 파일을 읽지 못했다"
+    url = entry.get("url") if isinstance(entry.get("url"), str) else adt_vscode.DEFAULT_URL
+    token = adt_vscode.bearer_of(entry)
+    # 결과는 {"content": 소스, "lineRange": {"start","end"}, "totalLines", "truncated"} JSON 글자다(2026-12-13 080 실측).
+    # 잘려 오면 다음 줄부터 이어 받는다. 모양이 다르면 소스로 쓰지 않는다(통과로 뭉개지 않는다).
+    parts, offset = [], None
+    for _ in range(REMOTE_READ_MAX_PAGES):
+        args = {"destination": dest.strip(), "objectIdentifier": ident}
+        if offset is not None:
+            args["offset"] = offset
+        call = adt_vscode.call_tool(url, token, "abap_object_read_file", args,
+                                    REMOTE_READ_CONNECT_SECONDS, REMOTE_READ_SECONDS)
+        if call.state != "ok":
+            break
+        try:
+            page = json.loads(call.text)
+        except ValueError:
+            page = None
+        if not isinstance(page, dict) or not isinstance(page.get("content"), str):
+            return None, "SAP 가 돌려준 소스 모양을 읽지 못했다"
+        parts.append(page["content"])
+        if page.get("truncated") is not True:
+            return "\n".join(parts), ""
+        end = (page.get("lineRange") or {}).get("end") if isinstance(page.get("lineRange"), dict) else None
+        if not isinstance(end, int) or (offset is not None and end < offset):
+            return None, "SAP 가 소스를 잘라 보냈는데 다음 줄 위치를 알 수 없다"
+        offset = end + 1
+    else:
+        return None, f"SAP 소스가 {REMOTE_READ_MAX_PAGES}번에 나눠 받아도 끝나지 않았다"
+    why = {
+        "not_listening": "VS Code ADT MCP 가 듣지 않는다(VS Code 꺼짐)",
+        "unauthorized": "VS Code ADT MCP 가 토큰을 거절했다",
+        "tool_error": "SAP 에서 읽기가 실패했다: " + adt_vscode.mask(call.text, token)[:200],
+    }.get(call.state, f"SAP 에서 읽지 못했다({adt_vscode.mask(call.detail, token)})")
+    return None, why
+
+
+def _after_source(old: str, new: str, replace_all: bool, local: str | None,
+                  where: str = "src/ 의 파일") -> tuple[str | None, str]:
     if old == "":
         return new, ""  # 빈 파일에 넣기 — newString 이 파일 전체다
     if local is None:
@@ -943,9 +1006,9 @@ def _after_source(old: str, new: str, replace_all: bool, local: str | None) -> t
     old_n, new_n = old.replace("\r\n", "\n"), new.replace("\r\n", "\n")
     count = text.count(old_n)
     if count == 0:
-        return None, "src/ 의 파일에서 oldString 을 찾지 못했다(서버 소스와 다를 수 있다)"
+        return None, f"{where}에서 oldString 을 찾지 못했다(서버 소스와 다를 수 있다)"
     if count > 1 and not replace_all:
-        return None, f"src/ 의 파일에 oldString 이 {count}번 있다"
+        return None, f"{where}에 oldString 이 {count}번 있다"
     return text.replace(old_n, new_n) if replace_all else text.replace(old_n, new_n, 1), ""
 
 
@@ -972,7 +1035,16 @@ def _handle_official_edit(tool: str, tool_input: dict, cwd: object) -> None:
         allow()  # 코드가 아닌 파일(메타 JSON·텍스트). 티어 판정은 이미 거쳤다.
 
     local, why_local = (None, "") if old == "" else _local_source(cwd, aff_name)
-    after, why_after = _after_source(old, new, tool_input.get("replaceAll") is True, local)
+    where = "src/ 의 파일"
+    no_copy = why_local == "저장소에 src/ 폴더가 없다" or (why_local.startswith("src/ 아래에") and why_local.endswith("가 없다"))
+    if local is None and old != "" and no_copy:
+        # src/ 에 사본이 없다(방금 만든 오브젝트 등) — SAP 의 지금 소스로 만든다(#1110)
+        remote, why_remote = _remote_source(cwd, tool_input)
+        if remote is not None:
+            local, where = remote, "SAP 의 지금 소스"
+        else:
+            why_local = f"{why_local}. {why_remote}"
+    after, why_after = _after_source(old, new, tool_input.get("replaceAll") is True, local, where)
     if after is not None:
         _check_code(label, after, suffix, tool=tool, label="objectIdentifier")
         return
