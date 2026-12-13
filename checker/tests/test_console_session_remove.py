@@ -371,7 +371,9 @@ def test_tidy_mode_checkboxes_and_confirm_dialog(demo):
         left = _wait_js(br, """var l=[].slice.call(document.querySelectorAll('.po-slist [data-sid]')).map(function(e){return e.getAttribute('data-sid');});
           return (l.indexOf('z2')<0&&l.indexOf('z3')<0)?l:null;""")
         assert left and "z1" in left
-        assert _js(br, "return !document.querySelector('.po-tidybar') && !document.querySelector('.po-slist .po-spick');"), "지운 뒤 정리 모드가 끝남"
+        # 서버의 'removed' 이벤트(SSE)가 지우기 요청의 응답보다 먼저 와 목록만 먼저 바뀔 수 있다. 정리 모드는 응답을 받아야
+        # 끝나므로 곧바로 한 번 보지 않고 끝날 때까지 기다린다(#1112 PR 의 Windows CI 에서 응답이 늦어 실패).
+        assert _wait_js(br, "return (!document.querySelector('.po-tidybar') && !document.querySelector('.po-slist .po-spick')) || null;"), "지운 뒤 정리 모드가 끝남"
     finally:
         _restore_all(demo)
 

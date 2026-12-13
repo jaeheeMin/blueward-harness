@@ -373,8 +373,19 @@ FIRST_TIME = ("처음이면 VS Code 명령 팔레트(Ctrl+Shift+P, Mac 은 Cmd+S
               "destination 을 먼저 만든 뒤 「ABAP: Log On to Destination」 으로 로그온하세요.")
 
 
-def describe_probe(result: av.Probe, expected: str) -> tuple[str, str]:
-    """(status, 사용자에게 할 말)."""
+def check_logon(url: str, token: str | None, result: av.Probe, expected: str | None) -> dict:
+    """목록에 있는 쓰기 허용 destination 에 지금 로그온돼 있는지 실제로 묻는다(#1112). destination → on | off | unknown.
+    목록(`abap_destination_list`)은 VS Code 로그온이 끊긴 뒤에도 destination 을 그대로 돌려준다(080 실측)."""
+    if result.state != "ok" or not result.destinations:
+        return {}
+    want = [d.strip().upper() for d in (expected or "").split(",") if d.strip()]
+    picked = [d for d in result.destinations
+              if not want or any(d.upper() == w or d.upper().startswith(w + "_") for w in want)][:2]
+    return {d: av.logon_state(url, token, d, connect_timeout=1.0, timeout=5.0) for d in picked}
+
+
+def describe_probe(result: av.Probe, expected: str, logon: dict | None = None) -> tuple[str, str]:
+    """(status, 사용자에게 할 말). logon 은 check_logon 의 결과(없으면 목록만으로 판정)."""
     want = [d.strip() for d in expected.split(",") if d.strip()]
     if result.state == "not_listening":
         return "action", "VS Code 가 꺼져 있거나 ADT MCP 서버가 아직 안 떴어요. VS Code 를 켜고 「ABAP: Log On to Destination」 으로 " \
@@ -391,6 +402,17 @@ def describe_probe(result: av.Probe, expected: str) -> tuple[str, str]:
     if not ok:
         return "action", (f"VS Code 에 로그온된 곳({', '.join(result.destinations)})에 {expected} 가 없어요. "
                           f"「ABAP: Log On to Destination」 으로 {expected} 에 로그온하세요.")
+    off = [d for d, s in (logon or {}).items() if s == "off"]
+    denied = [d for d, s in (logon or {}).items() if s == "denied"]
+    unknown = [d for d, s in (logon or {}).items() if s not in ("on", "off", "denied")]
+    if denied:
+        return "action", (f"VS Code ADT MCP 가 {', '.join(denied)} 를 쓰지 못하게 막고 있어요(허용 destination 밖). "
+                          "/harness:adt-connect 를 다시 실행하세요.")
+    if off:
+        return "action", (f"VS Code 로그온이 끊겼어요({', '.join(off)}). 「ABAP: Log On to Destination」 으로 다시 로그온하세요.")
+    if unknown:
+        return "action", (f"VS Code ADT MCP 에 {', '.join(unknown)} 가 보이지만 로그온 상태는 확인하지 못했어요. "
+                          "SAP 도구가 'logged off' 로 실패하면 「ABAP: Log On to Destination」 으로 다시 로그온하세요.")
     return "ok", f"연결됐어요. 로그온된 destination: {', '.join(result.destinations)}"
 
 
@@ -472,7 +494,8 @@ def connect(root_arg: str | None, wait: float, install: bool = False) -> tuple[s
         if new_token and new_token != token:
             ensure_registration(root, new_token, url, steps)
             result = av.probe(url, new_token, connect_timeout=1.0, timeout=5.0)
-    status, message = describe_probe(result, expected)
+            token = new_token
+    status, message = describe_probe(result, expected, check_logon(url, token, result, expected))
     if changes and status == "ok":
         message += ". 설정을 바꿔 ADT MCP 서버가 다시 떴다면 VS Code 에서 다시 로그온해야 할 수 있어요"
     message += ". Claude Code 를 새로 열거나 /mcp 에서 adt-vscode 를 다시 연결하면 도구가 보여요."
@@ -560,9 +583,10 @@ def status(root_arg: str | None) -> tuple[str, str, list]:
         # 설정(env/adt-tiers.yaml)이 모자라도 연결 상태는 그대로 알린다. 기대 destination 을 모를 때
         # 「로그온된 곳이 틀렸다」고 지어내지 않는다.
         expected, setting_problem = None, exc
-    result = av.probe(entry.get("url") or av.DEFAULT_URL, av.bearer_of(entry), connect_timeout=1.0, timeout=5.0)
+    url, token = entry.get("url") or av.DEFAULT_URL, av.bearer_of(entry)
+    result = av.probe(url, token, connect_timeout=1.0, timeout=5.0)
     if setting_problem is None:
-        st, message = describe_probe(result, expected)
+        st, message = describe_probe(result, expected, check_logon(url, token, result, expected))
         return st, message, steps
     if result.state == "ok" and result.destinations:
         now = f"VS Code 연결은 돼 있어요(로그온된 destination: {', '.join(result.destinations)}). "

@@ -1604,6 +1604,7 @@ fix/31-broken-link</pre>
       <li>VS Code 가 없으면 Claude 가 "설치할까요?" 라고 먼저 물어. 된다고 하면 Windows 는 winget 으로 내 계정에만(관리자 권한 없이), Mac 은 Homebrew 로 깔아. SAP ABAP 확장(<code>sapse.adt-vscode</code>)이 없으면 묻지 않고 바로 깔아. 회사 정책으로 막혀 못 깔면 깔렸다고 하지 않고, 직접 받을 주소(code.visualstudio.com/download)를 알려 줘.</li>
       <li>처음이면 VS Code 명령 팔레트(Ctrl+Shift+P)에서 「ABAP: New Destination...」 으로 080 destination 을 만들고 「ABAP: Log On to Destination」 으로 로그인해. 본인 계정이라 이건 사람이 해.</li>
       <li>세션을 열 때 VS Code 가 꺼져 있거나 로그인 전이면 "VS Code 를 켜고 로그온하세요" 라고 한 번 알려 줘. 확인하지 못하면 "확인하지 못했어요" 라고 해(됐다고 하지 않아).</li>
+      <li>VS Code 로그온은 한 시간 안에도 끊길 수 있어(12/13 시험 때 두 번). 끊기면 세션을 열 때 "VS Code 로그온이 끊겼어요" 라고 알려 주고, 작업 중에 SAP 도구가 "The user is logged off" 로 실패하면 같은 거야. 「ABAP: Log On to Destination」 으로 다시 로그인하면 돼.</li>
       <li>VS Code 를 다시 켜서 토큰이 바뀌면 다시 <code>/harness:adt-connect</code> 를 하면 돼. 여러 번 해도 괜찮아.</li>
       <li>되돌리려면 "SAP 연결 되돌려줘" — 등록을 지우고 VS Code 설정을 처음 값으로 돌려놔(들여쓰기까지 그대로). 깔아 둔 VS Code·확장은 지우지 않아. 예전 MCP(<code>.mcp.json</code>)는 건드리지 않아.</li>
     </ul>

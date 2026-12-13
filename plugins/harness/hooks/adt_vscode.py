@@ -560,6 +560,41 @@ def probe(url: str, token: str | None, connect_timeout: float = 0.5, timeout: fl
     return Probe("ok", dests)
 
 
+# 로그온 여부를 실제로 묻는 도구(#1112). `abap_destination_list` 는 VS Code 로그온이 끊긴 뒤에도 destination 을 그대로
+# 돌려주고 `abap_repository_list_creatable_types` 는 끊겨도 성공한다(2026-12-13 080 실측). 검색은 SAP 에 요청을 보내므로
+# 끊겼으면 "The user is logged off, a relogon attempt failed or was not yet performed." 로 바로 실패한다.
+LOGON_PROBE_TOOL = "abap_repository_search_object"
+LOGON_PROBE_PATTERN = "CL_ABAP_UNIT_ASSERT"
+
+
+def looks_logged_off(text: str) -> bool:
+    upper = (text or "").upper()
+    return "LOGGED OFF" in upper or "NOT_LOGGED_ON" in upper or "NOT LOGGED ON" in upper
+
+
+def looks_access_denied(text: str) -> bool:
+    """VS Code 설정의 허용 destination 밖이면 "Destination access denied. ... not permitted by the current ADT MCP Server
+    access restrictions preferences." 로 답한다(2026-12-13 실측)."""
+    upper = (text or "").upper()
+    return "DESTINATION ACCESS DENIED" in upper or "ACCESS RESTRICTIONS" in upper
+
+
+def logon_state(url: str, token: str | None, destination: str,
+                connect_timeout: float = 0.5, timeout: float = 2.0) -> str:
+    """destination 에 지금 로그온돼 있는가: on | off | denied | unknown. denied 는 VS Code 의 허용 destination 밖.
+    어떤 실패도 예외로 내지 않고, 모르면 unknown 이다."""
+    call = call_tool(url, token, LOGON_PROBE_TOOL,
+                     {"destination": destination, "pattern": LOGON_PROBE_PATTERN, "maximumResults": 1},
+                     connect_timeout, timeout)
+    if call.state == "ok":
+        return "on"
+    if call.state == "tool_error" and looks_logged_off(call.text):
+        return "off"
+    if call.state == "tool_error" and looks_access_denied(call.text):
+        return "denied"
+    return "unknown"
+
+
 def registered_entry(cwd: str | os.PathLike):
     """cwd 에서 저장소 꼭대기까지 올라가며 찾은 (등록된 폴더, adt-vscode 등록 항목). 없으면 None, 못 읽으면 ("?", None)."""
     start = Path(cwd)
