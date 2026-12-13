@@ -21,7 +21,10 @@ Spec(`docs/spec/DEV-*.md`)에는 개발 건이 만든 Launchpad 타일과 비즈
 - 1 `missing` — 작업본에 없는 카탈로그가 있다. `missing` 에 Spec·타일·카탈로그가 나온다.
 - 2 `error` — 읽지 못한 파일·이름이 있다(작업본, 지도에 없는 이름, Spec 의 Launchpad 표 구조, 열 없음, 이름을 뽑지 못한 카탈로그 칸).
   대조한 Spec 이 하나도 없을 때도 같다. 통과도 위반도 아니다. 읽은 Spec 의 대조 결과(`missing`)는 함께 낸다.
-Launchpad 절이 아예 없는 Spec 은 `skipped` 로 알리고 그것만으로는 오류가 아니다.
+Launchpad 절 안에서 카탈로그 열이 있는 표는 모두 읽는다. 빈 줄로 끊겨 머리글·구분선 없이 이어진 `|` 줄은 앞 표와 열 수가 같으면 그 표의
+뒷부분으로 읽고, 다르면 검사 불능이다(#1126).
+Launchpad 절이 아예 없는 Spec 은 `skipped` 로 알리고 그것만으로는 오류가 아니다. 다만 그 Spec 에 `_BC_` 가 든 카탈로그 모양 이름
+(`--catalog-hint`)이 있으면 카탈로그가 절 밖에 적힌 것이라 `unchecked`(검사 불능)로 올린다(#1126).
 """
 from __future__ import annotations
 
@@ -33,9 +36,11 @@ from pathlib import Path
 
 import yaml
 
-from checker.export import ExportError, _force_utf8, _parse_table, norm, parse_spec
+from checker.export import ExportError, _force_utf8, _is_sep, _parse_table, _split_row, norm, parse_spec
 
 EXIT_OK, EXIT_MISSING, EXIT_ERROR = 0, 1, 2
+DEFAULT_SECTION, DEFAULT_COLUMN, DEFAULT_TILE = "Launchpad 노출", "카탈로그", "타일 제목"
+CATALOG_HINT = r"\b[A-Za-z0-9/]+_BC_[A-Za-z0-9_/]+"  # 절이 없는 Spec 에서 카탈로그가 절 밖에 적혔는지 알아보는 이름 모양(#1126)
 _CATALOG = re.compile(r"[A-Za-z0-9/]+(?:_[A-Za-z0-9/]+)+")
 _NO_CATALOG = {"", "-", "없음", "해당 없음", "미정"}  # 카탈로그가 없는 줄을 뜻하는 칸 값
 
@@ -93,58 +98,85 @@ def workbook_catalogs(path: Path, root: Path, form: str, sheet: str, table: str,
     return {c for r in rows for c in catalogs_in(r[i])}
 
 
-def spec_catalogs(path: Path, section: str, column: str, tile_column: str) -> tuple[list[tuple[str, str]], list[str]] | None:
-    """Spec 의 Launchpad 노출 표 → ([(카탈로그, 타일 제목)], 이름을 뽑지 못한 칸 설명들). 절이 없으면 None. 표 구조가 깨졌거나 열이 없으면 ExportError."""
-    lines = re.split(r"\r\n|\n|\r", _read(path))
+def _split_table(lines: list[str], tables: list[tuple[list[str], list[list[str]]]], where: str) -> None:
+    """`|` 줄 묶음 하나를 (머리글, 행들) 로 `tables` 에 더한다.
+
+    머리글 다음 줄이 구분선이 아니면 빈 줄로 끊긴 앞 표의 뒷부분으로 본다(#1126 — DEV-012 처럼 타일 표 중간에 빈 줄이 든 경우).
+    앞 표가 없거나 셀 수가 앞 표 머리글과 다르면 표로 읽지 못한 것이라 ExportError 다."""
+    if len(lines) > 1 and _is_sep(_split_row(lines[1])):
+        parsed = _parse_table(lines, where)
+        if parsed:
+            tables.append((parsed[0], parsed[1]))
+        return
+    rows = [_split_row(l) for l in lines]
+    if not tables or any(len(r) != len(tables[-1][0]) for r in rows):
+        raise ExportError(f"{where}: 머리글·구분선이 없는 `|` 줄이 있다({lines[0].strip()[:60]!r}) — 앞 표와 열 수가 달라 이어진 줄로도 읽지 못했다")
+    tables[-1][1].extend(rows)
+
+
+def spec_catalogs(path: Path, section: str, column: str, tile_column: str,
+                  hint: str = CATALOG_HINT) -> tuple[list[tuple[str, str]], list[str]] | None:
+    """Spec 의 Launchpad 노출 표 → ([(카탈로그, 타일 제목)], 이름을 뽑지 못한 칸 설명들).
+
+    절 안에서 카탈로그 열이 있는 표를 **모두** 읽는다(#1126). 절이 없으면 None — 다만 Spec 어디에든 `hint` 모양 이름(`ZPP_BC_X`)이
+    있으면 카탈로그가 절 밖에 적힌 것이라 대조하지 못한 것으로 ExportError 를 올린다. 표 구조가 깨졌거나 열 있는 표가 없어도 ExportError."""
+    text = _read(path)
+    lines = re.split(r"\r\n|\n|\r", text)
     start = next((i for i, l in enumerate(lines) if re.match(rf"^##\s+{re.escape(section)}\s*$", l)), None)
     if start is None:
+        names = list(dict.fromkeys(re.findall(hint, text))) if hint else []
+        if names:
+            raise ExportError(
+                f"`## {section}` 절이 없는데 카탈로그로 보이는 이름({', '.join(names[:5])}{' …' if len(names) > 5 else ''})이 있다 — "
+                f"절 밖에 적힌 카탈로그는 대조하지 못한다. Spec 에 `## {section}` 표를 둔다"
+            )
         return None
     end = next((i for i in range(start + 1, len(lines)) if re.match(r"^##\s", lines[i])), len(lines))
-    # 절 안의 표는 여럿일 수 있다(타일 표 뒤에 객체 표). 카탈로그 열이 있는 첫 표를 쓴다.
+    where = f"{path.name} · {section}"
+    blocks: list[list[str]] = []
     block: list[str] = []
-    tables: list[list[str]] = []
     for l in lines[start + 1:end] + [""]:
         if l.lstrip().startswith("|"):
             block.append(l)
         elif block:
-            tables.append(block)
+            blocks.append(block)
             block = []
-    for tb in tables:
+    tables: list[tuple[list[str], list[list[str]]]] = []
+    for b in blocks:
         try:
-            parsed = _parse_table(tb, f"{path.name} · {section}")
+            _split_table(b, tables, where)
         except ExportError as e:
             raise ExportError(e.reason) from None
-        if parsed and norm(column) in parsed[0]:
-            header, rows, _ = parsed
-            ci = header.index(norm(column))
-            ti = header.index(norm(tile_column)) if norm(tile_column) in header else None
-            found: list[tuple[str, str]] = []
-            unparsed: list[str] = []
-            for r in rows:
-                tile = r[ti] if ti is not None else ""
-                cats = catalogs_in(r[ci])
-                found += [(c, tile) for c in cats]
-                if not cats and r[ci].strip().strip("`").strip() not in _NO_CATALOG:
-                    unparsed.append(f"타일 {tile!r} 의 카탈로그 칸 {r[ci].strip()!r} 에서 이름을 뽑지 못했다")
-            return found, unparsed
-    raise ExportError(f"{path.name} 의 `## {section}` 에 `{column}` 열이 있는 표가 없다")
+    found: list[tuple[str, str]] = []
+    unparsed: list[str] = []
+    seen = False
+    for header, rows in tables:
+        if norm(column) not in header:
+            continue
+        seen = True
+        ci = header.index(norm(column))
+        ti = header.index(norm(tile_column)) if norm(tile_column) in header else None
+        for r in rows:
+            tile = r[ti] if ti is not None else ""
+            cats = catalogs_in(r[ci])
+            found += [(c, tile) for c in cats]
+            if not cats and r[ci].strip().strip("`").strip() not in _NO_CATALOG:
+                unparsed.append(f"타일 {tile!r} 의 카탈로그 칸 {r[ci].strip()!r} 에서 이름을 뽑지 못했다")
+    if not seen:
+        raise ExportError(f"{path.name} 의 `## {section}` 에 `{column}` 열이 있는 표가 없다")
+    return found, unparsed
 
 
-def run(args) -> tuple[int, dict]:
-    specs = [Path(p) for p in args.spec or []]
-    if args.spec_dir:
-        d = Path(args.spec_dir)
-        if not d.is_dir():
-            raise ExportError(f"--spec-dir {d} 가 폴더가 아니다")
-        specs += sorted(d.glob("DEV-*.md"))
-    have = workbook_catalogs(Path(args.workbook), Path(args.root).resolve(), args.form, args.sheet, args.table, args.column)
+def compare(have: set[str], specs: list[Path], section: str = DEFAULT_SECTION, column: str = DEFAULT_COLUMN,
+            tile_column: str = DEFAULT_TILE, hint: str = CATALOG_HINT) -> dict:
+    """작업본 카탈로그 집합과 Spec 들을 대조한 결과(`status`·`specs_checked`·`missing`·`skipped`·`unchecked`). 산출(export)도 부른다."""
     missing: list[dict] = []
     skipped: list[str] = []
     unchecked: list[dict] = []
     checked = 0
     for sp in specs:
         try:
-            found = spec_catalogs(sp, args.spec_section, args.spec_column, args.tile_column)
+            found = spec_catalogs(sp, section, column, tile_column, hint)
         except ExportError as e:
             unchecked.append({"spec": sp.name, "reason": e.reason})
             continue
@@ -158,15 +190,30 @@ def run(args) -> tuple[int, dict]:
             if cat not in have:
                 missing.append({"spec": sp.name, "catalog": cat, "tile": tile})
     if not checked and not unchecked:
-        unchecked.append({"spec": "", "reason": "대조한 Spec 이 하나도 없다(Spec 이 없거나 모두 `## Launchpad 노출` 절이 없다)"})
+        unchecked.append({"spec": "", "reason": f"대조한 Spec 이 하나도 없다(Spec 이 없거나 모두 `## {section}` 절이 없다)"})
     status = "error" if unchecked else ("missing" if missing else "ok")
-    report = {
-        "status": status, "specs_checked": checked, "missing": missing, "skipped": skipped, "unchecked": unchecked,
-        "next": (
-            "다음: 읽지 못한 Spec 을 고친 뒤 다시 대조한다. 대조하지 못했다 — 통과가 아니다." if unchecked
-            else "다음: 빠진 카탈로그를 어느 Role 에 배정할지 정해 작업본 메뉴 배정 표에 더한다." if missing else ""
-        ),
-    }
+    return {"status": status, "specs_checked": checked, "missing": missing, "skipped": skipped, "unchecked": unchecked}
+
+
+def spec_files(spec: list[str] | None, spec_dir: str | None) -> list[Path]:
+    specs = [Path(p) for p in spec or []]
+    if spec_dir:
+        d = Path(spec_dir)
+        if not d.is_dir():
+            raise ExportError(f"--spec-dir {d} 가 폴더가 아니다")
+        specs += sorted(d.glob("DEV-*.md"))
+    return specs
+
+
+def run(args) -> tuple[int, dict]:
+    specs = spec_files(args.spec, args.spec_dir)
+    have = workbook_catalogs(Path(args.workbook), Path(args.root).resolve(), args.form, args.sheet, args.table, args.column)
+    report = compare(have, specs, args.spec_section, args.spec_column, args.tile_column, args.catalog_hint)
+    status = report["status"]
+    report["next"] = (
+        "다음: 읽지 못한 Spec 을 고친 뒤 다시 대조한다. 대조하지 못했다 — 통과가 아니다." if report["unchecked"]
+        else "다음: 빠진 카탈로그를 어느 Role 에 배정할지 정해 작업본 메뉴 배정 표에 더한다." if report["missing"] else ""
+    )
     return {"ok": EXIT_OK, "missing": EXIT_MISSING, "error": EXIT_ERROR}[status], report
 
 
@@ -181,9 +228,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--root", default=".", help="Project Repository 루트(양식 지도 templates/forms/ 를 찾는다)")
     p.add_argument("--spec", action="append", help="대조할 Spec(여러 번 줄 수 있다)")
     p.add_argument("--spec-dir", help="이 폴더의 DEV-*.md 를 모두 대조한다")
-    p.add_argument("--spec-section", default="Launchpad 노출")
-    p.add_argument("--spec-column", default="카탈로그")
-    p.add_argument("--tile-column", default="타일 제목")
+    p.add_argument("--spec-section", default=DEFAULT_SECTION)
+    p.add_argument("--spec-column", default=DEFAULT_COLUMN)
+    p.add_argument("--tile-column", default=DEFAULT_TILE)
+    p.add_argument("--catalog-hint", default=CATALOG_HINT,
+                   help="절이 없는 Spec 에서 이 정규식에 맞는 이름이 있으면 검사 불능으로 올린다(빈 글자면 끈다)")
     args = p.parse_args(argv)
     try:
         if not args.spec and not args.spec_dir:
