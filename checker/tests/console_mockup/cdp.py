@@ -134,12 +134,49 @@ class WebSocket:
             pass
 
 
+PROFILE_PREFIX = "console-check-"
+
+
+def reap_orphans(ps_output: str | None = None) -> list[int]:
+    """앞선 시험이 강제로 끊겨 남긴 시험용 브라우저를 끈다(POSIX).
+
+    시험 작업자가 시간 초과 등으로 죽으면 __exit__ 가 안 돌아 브라우저가 부모 없이(ppid 1) 남는다.
+    쌓이면 기계 부하가 올라 다른 시험이 시간 초과로 실패하고, 그 시험이 또 브라우저를 남긴다(2026-12-13, 25개).
+    이 모듈이 만든 프로필(PROFILE_PREFIX)을 쓰고 부모가 없는 브라우저 본 프로세스만 고른다.
+    살아 있는 다른 작업자의 브라우저는 부모가 있으므로 건드리지 않는다. Windows 는 부모 재지정이 없어 건너뛴다.
+    """
+    if os.name != "posix":
+        return []
+    if ps_output is None:
+        try:
+            ps_output = subprocess.run(["ps", "-Ao", "pid=,ppid=,command="], capture_output=True, text=True,
+                                       timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            return []
+    marker = os.path.join(tempfile.gettempdir(), PROFILE_PREFIX)
+    killed = []
+    for line in ps_output.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) < 3 or not parts[0].isdigit() or parts[1] != "1":
+            continue
+        cmd = parts[2]
+        if "--type=" in cmd or f"--user-data-dir={marker}" not in cmd:
+            continue
+        pid = int(parts[0])
+        try:
+            os.kill(pid, 15)
+            killed.append(pid)
+        except OSError:
+            pass
+    return killed
+
+
 class Browser:
     """headless 브라우저 하나와 탭 하나. with 로 쓰면 끝날 때 프로세스와 임시 프로필을 지운다."""
 
     def __init__(self, exe: str):
         self.exe = exe
-        self.profile = Path(tempfile.mkdtemp(prefix="console-check-"))
+        self.profile = Path(tempfile.mkdtemp(prefix=PROFILE_PREFIX))
         self.proc = None
         self.ws: WebSocket | None = None
         self._id = 0
@@ -152,6 +189,7 @@ class Browser:
             raise
 
     def _start(self) -> "Browser":
+        reap_orphans()
         args = [self.exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--remote-debugging-port=0",
                 f"--user-data-dir={self.profile}", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
                 "--disable-background-networking", "--force-device-scale-factor=1", "--lang=ko-KR", "about:blank"]
