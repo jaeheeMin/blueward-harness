@@ -43,8 +43,8 @@ SAP 테넌트에서 ATC 를 돌려 지적(finding)을 모으고, 고칠 수 있�
 | 실행 | `atcCheckVariant` → `createAtcRun` | `abap_atc_run_start`(`objects[].uri`, `checkVariant` = variant 이름, `destination`) → `worklistId` |
 | 결과 | `atcWorklists` | `abap_atc_run_get_result`(`worklistId`, `destination`, `cursor`). 끝나지 않았으면 다시 부른다. 우선순위별 건수와 다음 `cursor` 를 끝까지 읽기 전에는 "전부" 라고 말하지 않는다 |
 | 소스 읽기 | `getObjectSource` | `abap_object_read_file`(`objectIdentifier`) |
-| 문법 확인 | `syntaxCheckCode` | `abap_object_check`(`objectIdentifiers`) |
-| 소스 쓰기 | `lock` / `setObjectSource` / `unLock` | `abap_object_edit_file`(쓰기 허용 destination 에서만, 훅이 소스를 대조한다). 쓴 뒤 활성화는 사용자에게 알린다 |
+| 문법 확인 | `syntaxCheckCode` | `abap_object_check`(`objectIdentifiers`). 저장된 소스만 검사한다 |
+| 소스 쓰기 | `lock` / `setObjectSource` / `unLock` | `abap_object_edit_file`(쓰기 허용 destination 에서만, 훅이 소스를 대조한다). 저장은 비활성이라 6단계 순서대로 `abap_object_check` → `abap_object_activate` 를 잇는다 |
 | 빠른 수정 | (쓰지 않음) | `abap_atc_quickfixes_apply` — 쓰기다. 자동 분류 묶음이라도 사용자 확인 뒤에만, 끝나면 오브젝트가 비활성이 된다 |
 | exemption | `atcExemptProposal` / `atcRequestExemption` | `abap_atc_exemption_list_approvers`(읽기)까지만. `abap_atc_exemption_request` 는 사람이 승인자·사유를 정한 뒤 사람이 제출하게 한다(5단계와 같다) |
 
@@ -129,12 +129,19 @@ SAP 테넌트에서 ATC 를 돌려 지적(finding)을 모으고, 고칠 수 있�
    본문에 남긴다. `atcRequestExemption` 은 사람이 승인하는 절차를 여는 도구라
    Claude 가 단독으로 제출하지 않는다 — 필요하면 `atcExemptProposal`(`markerId`)로
    제안서까지만 만들어 보여 주고 제출은 사람이 하게 한다.
-6. **수정과 재실행.** 승인된 묶음만 고친다. 고치기 전 소스(`getObjectSource`)를
-   그대로 보관해 두고, 되돌릴 때 그 소스를 다시 쓴다. 쓰기 허용 서버에서 `lock` →
-   `setObjectSource`(`lockHandle`) → `unLock` 으로 쓴다. 쓰기 가드가 거절하면
-   우회하지 않고 사유를 보고한다. 쓴 뒤 `syntaxCheckCode`(`url`)로 문법을 확인하고,
-   오류가 있으면 되돌린다. 그다음 **같은 서버·같은 variant·같은 대상**으로 2단계를
-   다시 돌려 전후 개수를 표로 보고한다.
+6. **수정과 재실행.** 승인된 묶음만 고친다. 고치기 전 소스(`abap_object_read_file`)를
+   그대로 보관해 두고, 되돌릴 때 그 소스를 다시 쓴다. 쓰기 허용 destination 에서 공식 도구
+   순서대로 한다.
+   1. `abap_object_edit_file` 로 저장한다. 저장한 소스는 **비활성**이다.
+   2. `abap_object_check`(`objectIdentifiers`)로 확인한다. 저장된 소스만 검사하므로 1을 먼저 한다.
+      오류가 있으면 보관한 소스를 다시 저장해 되돌린다.
+   3. `abap_object_activate` 로 활성화한다(되돌렸을 때도 활성화해 비활성 오브젝트를 남기지 않는다).
+
+   커뮤니티 MCP 예비 기간에만, 그 서버를 쓰는 저장소는 `getObjectSource` 로 보관하고 `lock` →
+   `setObjectSource`(`lockHandle`) → `unLock` 으로 쓴 뒤 `syntaxCheckCode`(`url`)로 확인하고, 오류가 있으면 되돌린다.
+
+   쓰기 가드가 거절하면 우회하지 않고 사유를 보고한다. 고친 뒤 **같은 서버·같은 variant·같은 대상**으로
+   2단계를 다시 돌려 전후 개수를 표로 보고한다.
 
    | 구분 | 이전 | 이후 | 증감 |
    |---|---|---|---|
