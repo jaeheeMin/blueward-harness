@@ -607,3 +607,180 @@ def test_catalogs_in은_밑줄이_든_이름만_취한다():
 
 def test_expand_split_values():
     assert expand.split_values("A, B<br>C\nD") == ["A", "B", "C", "D"]
+
+
+# ---------------------------------------------------------------- #1126: 표 여럿·절 없는 Spec·사람 행·산출 때 대조
+
+SPEC_SPLIT = """\
+# DEV-012 생산계획 보드
+
+## Launchpad 노출
+
+| 타일 제목 | 부제 | 카탈로그 | 배치 |
+|---|---|---|---|
+| 생산계획 보드 | - | ZPP_BC_PRODPLANBOARD | 배정 완료 |
+| 혼류 라인 마스터 | - | ZPP_BC_LINEGROUP | 배정 완료 |
+
+| 반제 계획 방식 | - | ZPP_BC_PRODMASTER | 아직 |
+| 완제 안전재고 | - | ZPP_BC_PRODMASTER | 위와 같음 |
+
+080 에서 만든 객체:
+
+| 객체 | 종류 | 상태 |
+|---|---|---|
+| `ZPP_BC_PRODMASTER` | 비즈니스 카탈로그 | 생성 |
+
+## 사용 객체
+"""
+
+SPEC_TWO_TABLES = """\
+# DEV-030
+
+## Launchpad 노출
+
+| 타일 제목 | 카탈로그 |
+|---|---|
+| 생산계획 보드 | ZPP_BC_PRODPLANBOARD |
+
+조회 앱은 따로 적는다.
+
+| 타일 제목 | 카탈로그 |
+|---|---|
+| 조회 앱 | ZPP_BC_SECOND |
+"""
+
+SPEC_NO_SECTION = """\
+# DEV-005 GL 속성 조회
+
+## 상세 설계
+
+### 10. Launchpad 타일
+
+| # | 객체 | 이름 | 상태 |
+|---|---|---|---|
+| 4 | Business Catalog | `ZMJH_BC_GLATTR` | 게시됨 |
+
+## 사용 객체
+"""
+
+
+def test_빈_줄로_끊긴_타일_표의_뒷부분_카탈로그도_대조한다(proj, capsys):
+    _write(proj, _worknote())
+    (proj / "docs" / "spec" / "DEV-012-생산계획보드.md").write_text(SPEC_SPLIT, encoding="utf-8")
+    code, rep = _role_check(capsys, proj, "--spec-dir", str(proj / "docs" / "spec"))
+    assert code == 1 and rep["status"] == "missing", rep
+    assert [m["catalog"] for m in rep["missing"]] == ["ZPP_BC_PRODMASTER", "ZPP_BC_PRODMASTER"]
+    assert {m["tile"] for m in rep["missing"]} == {"반제 계획 방식", "완제 안전재고"}
+
+
+def test_카탈로그_열이_있는_표를_모두_읽는다(proj, capsys):
+    _write(proj, _worknote())
+    (proj / "docs" / "spec" / "DEV-030-a.md").write_text(SPEC_TWO_TABLES, encoding="utf-8")
+    code, rep = _role_check(capsys, proj, "--spec-dir", str(proj / "docs" / "spec"))
+    assert code == 1 and rep["missing"] == [{"spec": "DEV-030-a.md", "catalog": "ZPP_BC_SECOND", "tile": "조회 앱"}]
+
+
+def test_끊긴_뒤_열_수가_다른_표_줄은_검사_불능이다(proj, capsys):
+    _write(proj, _worknote())
+    spec = SPEC_SPLIT.replace("| 완제 안전재고 | - | ZPP_BC_PRODMASTER | 위와 같음 |", "| 완제 안전재고 | ZPP_BC_PRODMASTER |")
+    (proj / "docs" / "spec" / "DEV-012-a.md").write_text(spec, encoding="utf-8")
+    code, rep = _role_check(capsys, proj, "--spec-dir", str(proj / "docs" / "spec"))
+    assert code == 2 and rep["unchecked"] and rep["unchecked"][0]["spec"] == "DEV-012-a.md", rep
+
+
+def test_Launchpad_절이_없는데_카탈로그_이름이_있으면_검사_불능이다(proj, capsys):
+    _write(proj, _worknote())
+    (proj / "docs" / "spec" / "DEV-005-GL속성조회.md").write_text(SPEC_NO_SECTION, encoding="utf-8")
+    (proj / "docs" / "spec" / "DEV-012-a.md").write_text(SPEC.replace("ZPP_BC_NEW", "SAP_MM_BC_PO"), encoding="utf-8")
+    code, rep = _role_check(capsys, proj, "--spec-dir", str(proj / "docs" / "spec"))
+    assert code == 2 and rep["status"] == "error", rep
+    [u] = rep["unchecked"]
+    assert u["spec"] == "DEV-005-GL속성조회.md" and "ZMJH_BC_GLATTR" in u["reason"]
+    assert rep["skipped"] == [] and rep["specs_checked"] == 1
+
+
+PERSON_REASON = "사람 정보는 저장소에 두지 않는다. 고객 담당자가 산출된 엑셀에서 채운다"
+MAP_PERSON = MAP.replace(
+    "        열: {사원 번호: A, 이름: B}\n",
+    f"        열: {{사원 번호: A, 이름: B}}\n        행_금지: {PERSON_REASON}\n",
+)
+
+
+def _person_note(rows: list[dict]) -> str:
+    return _worknote(id_section=False) + (
+        f"### {FORM} · ID-Role Mapping\n\n#### 사용자\n\n{_table(['사원 번호', '이름'], rows)}"
+    )
+
+
+def test_행_금지_표에_사람_행이_있으면_doc_guard가_거절한다(proj, capsys):
+    (proj / "templates" / "forms" / f"{FORM}.yaml").write_text(MAP_PERSON, encoding="utf-8")
+    code, out = _check_rules(capsys, _write(proj, _person_note([{"사원 번호": "A1001", "이름": "홍길동"}])))
+    assert code == EXIT_VIOLATION, out
+    [v] = [v for v in out["files"][0]["violations"] if v["rule"] == "form_columns"]
+    assert "사용자" in v["message"] and PERSON_REASON in v["message"]
+
+
+def test_행_금지_표에_사람_행이_있으면_산출을_거부한다(proj, capsys):
+    (proj / "templates" / "forms" / f"{FORM}.yaml").write_text(MAP_PERSON, encoding="utf-8")
+    _write(proj, _person_note([{"사원 번호": "A1001", "이름": "홍길동"}]))
+    code, report = _export(proj, capsys)
+    assert code == 1 and report["status"] == "rejected", report
+    assert any(p["item"] == "사용자" and PERSON_REASON in p["reason"] for p in report["problems"])
+    assert not _xlsx(proj).exists()
+
+
+def test_행_금지_표는_머리글만_있으면_통과하고_산출된다(proj, capsys):
+    (proj / "templates" / "forms" / f"{FORM}.yaml").write_text(MAP_PERSON, encoding="utf-8")
+    path = _write(proj, _person_note([]))
+    code, out = _check_rules(capsys, path)
+    assert code == EXIT_PASS, out
+    code, report = _export(proj, capsys)
+    assert code == 0, report
+
+
+def test_행_금지는_사유_글자여야_한다(proj, capsys):
+    (proj / "templates" / "forms" / f"{FORM}.yaml").write_text(MAP_PERSON.replace(f"행_금지: {PERSON_REASON}", "행_금지: true"), encoding="utf-8")
+    _write(proj, _worknote())
+    code, report = _export(proj, capsys)
+    assert code == 2 and "행_금지" in json.dumps(report, ensure_ascii=False)
+
+
+MAP_SPEC_CHECK = MAP.replace(
+    "          표시: {열: Role, 값: O}\n",
+    "          표시: {열: Role, 값: O}\n        Spec_대조: {열: Catalog}\n",
+)
+
+
+def test_Spec_대조를_단_지도면_산출이_빠진_카탈로그를_경고한다(proj, capsys):
+    (proj / "templates" / "forms" / f"{FORM}.yaml").write_text(MAP_SPEC_CHECK, encoding="utf-8")
+    _write(proj, _worknote())
+    (proj / "docs" / "spec" / "DEV-012-생산계획보드.md").write_text(SPEC_SPLIT, encoding="utf-8")
+    code, report = _export(proj, capsys, "--check")
+    assert code == 3 and report["status"] == "warning", report
+    miss = [w for w in report["warnings"] if w.get("type") == "catalog-missing"]
+    assert miss and all("ZPP_BC_PRODMASTER" in w["reason"] for w in miss)
+
+
+def test_Spec_대조를_못_하면_산출이_검사_불능_경고를_낸다(proj, capsys):
+    (proj / "templates" / "forms" / f"{FORM}.yaml").write_text(MAP_SPEC_CHECK, encoding="utf-8")
+    _write(proj, _worknote())
+    (proj / "docs" / "spec" / "DEV-005-GL속성조회.md").write_text(SPEC_NO_SECTION, encoding="utf-8")
+    code, report = _export(proj, capsys, "--check")
+    assert code == 3, report
+    assert any(w.get("type") == "catalog-unchecked" and "ZMJH_BC_GLATTR" in w["reason"] for w in report["warnings"])
+
+
+def test_Spec_대조가_모두_맞으면_경고가_없다(proj, capsys):
+    (proj / "templates" / "forms" / f"{FORM}.yaml").write_text(MAP_SPEC_CHECK, encoding="utf-8")
+    _write(proj, _worknote())
+    (proj / "docs" / "spec" / "DEV-012-a.md").write_text(SPEC.replace("ZPP_BC_NEW", "SAP_MM_BC_PO"), encoding="utf-8")
+    code, report = _export(proj, capsys, "--check")
+    assert code == 0, report
+
+
+def test_Spec_대조의_열은_지도_표의_열이어야_한다(proj, capsys):
+    (proj / "templates" / "forms" / f"{FORM}.yaml").write_text(
+        MAP_SPEC_CHECK.replace("Spec_대조: {열: Catalog}", "Spec_대조: {열: Catalogue}"), encoding="utf-8")
+    _write(proj, _worknote())
+    code, report = _export(proj, capsys, "--check")
+    assert code == 2 and "Spec_대조" in json.dumps(report, ensure_ascii=False)

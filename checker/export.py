@@ -1215,6 +1215,8 @@ def build_form(
                 + f". {NEXT_FIX_MAP}",
                 form=form, sheet=sname, item=off[0][1],
             )
+        for tname, n, reason in forbidden_rows(subs, smap):
+            problem(sname, tname, forbidden_rows_message(tname, n, reason))
 
         # 칸
         for name, f in fields.items():
@@ -1239,6 +1241,7 @@ def build_form(
             chk, rchk = make_check(sname)
             _write_table(form, sname, tname, t, tables, subs, ed, md_values, problem, sheet_tops, put,
                          check=chk, row_check=rchk, sections=spec_sections)
+            warnings += spec_check_warnings(form, sname, tname, t, subs, root)
 
         # 서술: 한 셀이면 줄바꿈 포함 한 셀, 범위면 줄마다 범위 첫 열의 한 행씩
         for name, n in texts.items():
@@ -1835,6 +1838,96 @@ def spec_offenders(
     return out
 
 
+ROWS_FORBIDDEN = "행_금지"  # 지도 표 키: 작업본에 행을 쓰면 안 되는 표(사람 정보 등). 값은 사유 글자(#1126)
+SPEC_CHECK = "Spec_대조"  # 지도 표 키: 산출할 때 이 표의 카탈로그 열을 Spec 의 Launchpad 카탈로그와 대조한다(#1126)
+_SPEC_CHECK_KEYS = {"열", "폴더"}
+
+
+def table_key_problems(t: dict) -> list[str]:
+    """표의 `행_금지`·`Spec_대조` 오류(지도 오류)."""
+    out: list[str] = []
+    rf = t.get(ROWS_FORBIDDEN)
+    if rf is not None and not (isinstance(rf, str) and rf.strip()):
+        out.append(f"`{ROWS_FORBIDDEN}` 은 행을 쓰면 안 되는 사유 글자여야 한다")
+    sc = t.get(SPEC_CHECK)
+    if sc is None:
+        return out
+    if not isinstance(sc, dict):
+        return out + [f"`{SPEC_CHECK}` 는 {{열: <카탈로그 열>, 폴더: <Spec 폴더>}} 사전이어야 한다"]
+    stray = [str(k) for k in sc if k not in _SPEC_CHECK_KEYS]
+    if stray:
+        out.append(f"`{SPEC_CHECK}` 에 모르는 키가 있다: {', '.join(stray)}(쓸 수 있는 키: 열, 폴더)")
+    cols = [norm(str(k)) for k in (t.get("열") or {})] if isinstance(t.get("열"), dict) else []
+    if not isinstance(sc.get("열"), str) or norm(sc["열"]) not in cols:
+        out.append(f"`{SPEC_CHECK}.열` {sc.get('열')!r} 이 이 표의 `열` 에 없다(열: {', '.join(cols)})")
+    folder = sc.get("폴더", "docs/spec")
+    if not isinstance(folder, str) or not folder.strip() or Path(folder).is_absolute() or ".." in Path(folder).parts:
+        out.append(f"`{SPEC_CHECK}.폴더` {folder!r} 는 저장소 안 상대 경로여야 한다")
+    return out
+
+
+def forbidden_rows(subs: dict, smap: dict) -> list[tuple[str, int, str]]:
+    """`행_금지` 표에 값이 있는 행 → [(표 이름, 행 수, 사유)]. 머리글만 있는 표는 통과다.
+
+    표가 아닌 글이 들어 있어도 한 행으로 센다(사람 정보를 글로 적어 피해 가지 않게). 표 구조 오류는 spec_offenders 가 먼저 알린다."""
+    out: list[tuple[str, int, str]] = []
+    for t in smap.get("표") or []:
+        reason = t.get(ROWS_FORBIDDEN)
+        if not isinstance(reason, str) or not reason.strip():
+            continue
+        name = norm(t["이름"])
+        body = subs.get(name)
+        if not body:
+            continue
+        try:
+            parsed = _parse_table(body, name)
+        except ExportError:
+            parsed = None
+        if parsed:
+            n = sum(1 for r in parsed[1] if any(_clean(c) for c in r))
+            n += sum(1 for l in body if l.strip() and not l.lstrip().startswith("|"))
+        else:
+            n = sum(1 for l in body if l.strip())
+        if n:
+            out.append((name, n, reason.strip()))
+    return out
+
+
+def forbidden_rows_message(tname: str, n: int, reason: str) -> str:
+    return f"작업본에 행을 쓰지 않는 표에 값이 있는 줄이 {n}개 있다 — {reason}. 다음: 그 줄을 지우고 머리글만 남긴다(지도 `{ROWS_FORBIDDEN}`)."
+
+
+def spec_check_warnings(form: str, sname: str, tname: str, t: dict, subs: dict, root: Path) -> list[dict]:
+    """지도 `Spec_대조` 가 있는 표의 카탈로그를 Spec 의 Launchpad 카탈로그와 대조한 경고들(#1126).
+
+    빠진 카탈로그는 `catalog-missing`, 대조하지 못한 Spec 은 `catalog-unchecked`(검사 불능 — 통과 아님)다. 배정하지 않기로 한
+    카탈로그가 있을 수 있어 거부하지 않는다."""
+    from checker import role_check  # role_check 가 이 모듈을 불러 순환하므로 호출할 때 가져온다
+
+    sc = t.get(SPEC_CHECK)
+    if not isinstance(sc, dict):
+        return []
+    have: set[str] = set()
+    body = subs.get(tname)
+    parsed = _parse_table(body, f"{form} · {sname} · {tname}") if body else None
+    if parsed and norm(sc["열"]) in parsed[0]:
+        i = parsed[0].index(norm(sc["열"]))
+        have = {c for r in parsed[1] for c in role_check.catalogs_in(r[i])}
+    folder = root / str(sc.get("폴더", "docs/spec"))
+    base = {"form": form, "sheet": sname, "item": tname}
+    if not folder.is_dir():
+        return [dict(base, type="catalog-unchecked",
+                     reason=f"Spec 폴더 {sc.get('폴더', 'docs/spec')} 가 없어 카탈로그를 대조하지 못했다 — 통과가 아니다")]
+    rep = role_check.compare(have, sorted(folder.glob("DEV-*.md")))
+    out = [dict(base, type="catalog-missing", spec=m["spec"], catalog=m["catalog"],
+                reason=f"{m['spec']} 의 카탈로그 {m['catalog']}(타일 {m['tile']!r})이 {tname} 표에 없다 — 어느 Role 에도 배정되지 않는다")
+           for m in rep["missing"]]
+    out += [dict(base, type="catalog-unchecked", spec=u["spec"],
+                 reason=(f"{u['spec']}: " if u["spec"] else "") + f"{u['reason']} — 대조하지 못했다(통과 아님)")
+            for u in rep["unchecked"]]
+    return out
+
+
 def _srs_table_rows(form, sname, tname, t, srs: SrsDoc, problem) -> tuple[list[dict[str, str]], list[str]]:
     """SRS 요구사항 표 + 상세 절 → ({열 문자: 값} 행들, 행 이름(REQ-xxx)들).
 
@@ -2280,9 +2373,10 @@ def run(spec: Path, root: Path, only_form: str | None, check_only: bool = False,
     review = any(w.get("type") == "leftover-review" for w in warnings)
     layout = any(w.get("type") == "layout-unchecked" for w in warnings)  # pptx: 글 넘침·겹침은 화면 없이 확인 못 한다(#561)
     date_text = any(w.get("type") == "date-text" for w in warnings)
-    flagged = outside or unchecked or tall or review or layout or date_text
-    note = _warning_note(outside, unchecked, tall, review, layout, date_text)
-    only_layout = layout and not (outside or unchecked or tall or review or date_text)  # pptx: 고칠 것이 아니라 사람이 눈으로 볼 일만 남은 경우
+    catalog = any(w.get("type") in ("catalog-missing", "catalog-unchecked") for w in warnings)
+    flagged = outside or unchecked or tall or review or layout or date_text or catalog
+    note = _warning_note(outside, unchecked, tall, review, layout, date_text, catalog)
+    only_layout = layout and not (outside or unchecked or tall or review or date_text or catalog)  # pptx: 고칠 것이 아니라 사람이 눈으로 볼 일만 남은 경우
     layout_next = (
         "산출은 됐다. 글 넘침·겹침·그림 위치는 화면 없이 확인하지 못했다(`type: layout-unchecked`, 검사 불능 — 통과 아님). "
         "PowerPoint 로 열어 쪽마다 사람이 확인한다."
@@ -2334,7 +2428,7 @@ def run(spec: Path, root: Path, only_form: str | None, check_only: bool = False,
 
 
 def _warning_note(outside: bool, unchecked: bool, tall: bool = False, review: bool = False, layout: bool = False,
-                  date_text: bool = False) -> str:
+                  date_text: bool = False, catalog: bool = False) -> str:
     parts = []
     if layout:
         parts.append("pptx 의 글 넘침·겹침·그림 위치를 화면 없이 확인하지 못했다(`type: layout-unchecked`, 검사 불능 — 통과 아님). PowerPoint 로 열어 쪽마다 눈으로 확인한다.")
@@ -2348,6 +2442,8 @@ def _warning_note(outside: bool, unchecked: bool, tall: bool = False, review: bo
         parts.append("머리글·바닥글이나 직접 적은 드롭다운 목록이 견본인지 엔진이 가르지 못했다(`type: leftover-review`) — 통과가 아니니 사람이 확인한다.")
     if date_text:
         parts.append("날짜 서식 칸에 날짜가 아닌 값이 글자로 들어갔다(`type: date-text`) — 작업본에서 YYYY-MM-DD 로 고친다.")
+    if catalog:
+        parts.append("Spec 의 Launchpad 카탈로그가 작업본에 없거나(`type: catalog-missing`) 대조하지 못한 Spec 이 있다(`type: catalog-unchecked`, 검사 불능 — 통과 아님) — 배정할 Role 을 정하거나 Spec 을 고친다.")
     return " ".join(parts)
 
 
