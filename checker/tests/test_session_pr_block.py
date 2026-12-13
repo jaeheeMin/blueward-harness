@@ -33,7 +33,9 @@ FAKE_UVX = """#!/bin/sh
 case "$*" in
   *checker.pr_queue*)
     echo "run: $*" >> "$FAKE_DIR/calls"
-    if [ -f "$FAKE_DIR/sleep" ]; then exec sleep "$(cat "$FAKE_DIR/sleep")"; fi
+    # hold: 시험이 release 파일을 만들 때까지(또는 시간 제한으로 죽을 때까지) 끝나지 않는다. 훅이 엔진을 기다리면
+    # 훅도 끝나지 않으므로 고정 초 대신 이것으로 "기다리지 않음" 을 본다(부하에 따라 훅 시간이 10배까지 늘어 #1113).
+    if [ -f "$FAKE_DIR/hold" ]; then while [ ! -f "$FAKE_DIR/release" ]; do sleep 1; done; fi
     if [ -f "$FAKE_DIR/out" ]; then cat "$FAKE_DIR/out"; fi
     if [ -f "$FAKE_DIR/rc" ]; then exit "$(cat "$FAKE_DIR/rc")"; fi
     exit 0
@@ -141,15 +143,15 @@ def _start(tmp_path: Path, repo: Path, bin_dir: Path, fake: Path | None = None, 
     return done.stdout, time.monotonic() - started
 
 
-def _fake(tmp_path: Path, out: str | None = None, rc: int | None = None, sleep: int | None = None) -> Path:
+def _fake(tmp_path: Path, out: str | None = None, rc: int | None = None, hold: bool = False) -> Path:
     fake = tmp_path / "fake"
     fake.mkdir()
     if out is not None:
         (fake / "out").write_text(out, encoding="utf-8", newline="\n")
     if rc is not None:
         (fake / "rc").write_text(str(rc), encoding="utf-8", newline="\n")
-    if sleep is not None:
-        (fake / "sleep").write_text(str(sleep), encoding="utf-8", newline="\n")
+    if hold:
+        (fake / "hold").write_text("1", encoding="utf-8", newline="\n")
     return fake
 
 
@@ -228,14 +230,13 @@ def test_pr_block_runs_in_background_and_writes_result_file(tmp_path):
 
 def test_pr_block_does_not_wait_for_engine(tmp_path):
     repo = _repo(tmp_path, "github")
-    # 엔진이 20초 걸려도 훅은 먼저 끝난다. Windows 에서는 git 프로세스 기동만으로 몇 초가 걸리므로
-    # 한계를 엔진 시간보다 한참 아래로 잡는다(기다렸다면 20초를 넘는다).
-    fake = _fake(tmp_path, out="o/r 내 PR 1개\n", rc=0, sleep=20)
-    out, elapsed = _start(tmp_path, repo, _shim_dir(tmp_path), fake)
+    # 엔진은 release 파일이 생길 때까지 끝나지 않는다. 훅이 엔진을 기다렸다면 _start 가 끝나지 않는다(시간 제한 120초로 실패).
+    fake = _fake(tmp_path, out="o/r 내 PR 1개\n", rc=0, hold=True)
+    out, _ = _start(tmp_path, repo, _shim_dir(tmp_path), fake)
     assert "내 PR 상태를 뒤에서 확인하는 중입니다" in out
-    assert elapsed < 15, f"훅이 엔진을 기다렸다: {elapsed:.1f}초"
     assert not _result_file(repo).exists()  # 아직 진행 중
-    assert _wait_result(repo, seconds=40).startswith("rc=")
+    (fake / "release").write_text("1", encoding="utf-8")
+    assert _wait_result(repo, seconds=40).startswith("rc=0\n")
 
 
 def test_pr_block_empty_output_is_recorded_as_rc0_without_body(tmp_path):
@@ -254,9 +255,8 @@ def test_pr_block_records_engine_failure_code_and_output(tmp_path):
 
 def test_pr_block_timeout_is_recorded_as_rc124(tmp_path):
     repo = _repo(tmp_path, "github")
-    fake = _fake(tmp_path, sleep=30)
-    _, elapsed = _start(tmp_path, repo, _shim_dir(tmp_path), fake, HARNESS_PR_TIMEOUT="1")
-    assert elapsed < 15
+    fake = _fake(tmp_path, hold=True)  # 풀어 주지 않으므로 시간 제한(1초)으로만 끝난다
+    _start(tmp_path, repo, _shim_dir(tmp_path), fake, HARNESS_PR_TIMEOUT="1")
     assert _wait_result(repo).startswith("rc=124\n")
 
 
@@ -272,10 +272,8 @@ def test_pr_block_without_timeout_command_still_runs_with_own_limit(tmp_path):
 
 def test_pr_block_without_timeout_command_limit_is_recorded_as_rc124(tmp_path):
     repo = _repo(tmp_path, "github")
-    fake = _fake(tmp_path, sleep=30)
-    _, elapsed = _start(tmp_path, repo, _shim_dir(tmp_path, timeout=False), fake, hide_timeout=True,
-                        HARNESS_PR_TIMEOUT="1")
-    assert elapsed < 15
+    fake = _fake(tmp_path, hold=True)  # 풀어 주지 않으므로 훅의 감시 프로세스(1초)로만 끝난다
+    _start(tmp_path, repo, _shim_dir(tmp_path, timeout=False), fake, hide_timeout=True, HARNESS_PR_TIMEOUT="1")
     assert _wait_result(repo).startswith("rc=124\n")
 
 
