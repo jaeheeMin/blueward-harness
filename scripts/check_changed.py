@@ -79,6 +79,7 @@ from checker.naming_rules import evaluate_files as _evaluate_naming
 from checker import srs_export_check, srs_split, ui5_rules
 from checker.cross_switches import DISABLED, SwitchError, load_switches
 from checker.overlap import check_overlap
+from checker.spec_notes import check_spec_notes
 from checker.pairing import CANNOT_CHECK, LEDGER_DIR, SKIPPED, SPEC_DIR, SRS_PATH, check_pairing
 from checker.pairing import exit_code_for as _pairing_exit_code
 from checker.version_overlap import NOT_NEEDED, check_version_overlap, read_failure, touches_version
@@ -333,10 +334,25 @@ def main_entry(argv: list[str] | None = None) -> int:
         elif wants_version and switches.get("판_겹침"):
             version_result = _check_version_overlap(Path(open_prs_path))
 
+    # 바뀐 Spec 의 미정·빈 사용 객체 표·개발 ID 를 경고한다(#1128). 경고만 하는 검사라 스위치 없이 돈다. 알릴 것이 없으면 None.
+    notes_result = check_spec_notes(
+        Path.cwd(), [Path(n).as_posix() for n in found if Path(n).as_posix().startswith(SPEC_DIR + "/")]
+    )
     naming_result = _check_naming_for_added(os.environ.get(ADDED_FILES_ENV))
     ui5_result = _check_ui5_for_diff(os.environ.get(DIFF_FILE_ENV), found)
+    # 목록 일부가 실제 파일이 아니다(#1128). 지워진 파일은 목록 단계에서 빠지므로(--diff-filter=d) 여기 남은 것은
+    # 경로가 깨졌거나 작업 디렉터리가 어긋난 것이다. 남은 파일은 검사하되 끝은 통과가 아니라 검사 불능이다(원칙 7).
+    missing_result = (
+        {
+            "status": CANNOT_CHECK,
+            "message": f"바뀐 파일 목록의 경로 {len(missing)}건이 실제 파일이 아니라 검사하지 못했습니다.",
+            "paths": missing,
+        }
+        if missing else None
+    )
     extras = [
-        r for r in (pairing_result, overlap_result, version_result, split_result, switch_error, naming_result, ui5_result)
+        r for r in (pairing_result, overlap_result, version_result, split_result, switch_error, naming_result, ui5_result,
+                    notes_result, missing_result)
         if r is not None
     ]
     if not code_files and not extras:
@@ -378,6 +394,10 @@ def main_entry(argv: list[str] | None = None) -> int:
         combined["naming"] = naming_result
     if ui5_result:
         combined["ui5"] = ui5_result
+    if notes_result:
+        combined["spec_notes"] = notes_result
+    if missing_result:
+        combined["missing_paths"] = missing_result
     extra_exits = [_pairing_exit_code(r) for r in extras]  # 겹침은 위반이 없어 0 또는 2
     print(json.dumps(combined, ensure_ascii=False))
 
