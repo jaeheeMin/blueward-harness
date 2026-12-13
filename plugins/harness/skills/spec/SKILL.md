@@ -127,8 +127,15 @@ REQ 가 병합된 SRS 부터 있어야 한다.
    받고 추측하지 않는다. 모르면 묻고, 그래도 모르면 그 행을 쓰지 않고 `## 상세 설계` 에 "미정" 으로 남긴다.
    앱 디스크립터를 쓸 때 SAPUI5 App ID(SAP 필수값, 표에는 열이 없다)를 사용자에게 묻고 추측하지 않는다.
    새 시맨틱 오브젝트는 영문자·숫자로 짓고(SAP 문서 규칙. 이미 있는 밑줄 값은 그대로 적는다), 액션은 소문자로 시작한다.
-   띄우지 않으면 틀의 이 절을 지운다. 개발 단계에서 080 에 앱 디스크립터(UIAD)를 `setObjectSource` 로 쓸 때
-   Claude 는 이 표를 근거로 JSON 을 채우고, 표에 없는 값은 추측하지 않고 묻는다.
+   띄우지 않으면 틀의 이 절을 지운다. UIAD 는 UI5 앱을 배포할 때 manifest.json 의 `sap.app.crossNavigation.inbounds`
+   로 자동으로 생기고(`<BSP 이름>_UI5R`), 읽기 전용이라 고칠 수 없다(SAP 문서 "SAP Fiori Applications in the ABAP
+   Environment", 080 실측 DEV-007·009). 그래서 Claude 는 이 표의 값(시맨틱 오브젝트·액션·타일 제목·부제·아이콘·
+   파라미터)을 앱의 manifest.json inbound 로 옮기고, UIAD 를 따로 만들지 않는다. 타일을 바꾸려면 manifest 를 고쳐
+   다시 배포한다. inbound ID 를 바꾸면 이미 걸린 참조가 깨지니 바꾸기 전에 사용자에게 알린다. 이미 배포한 앱에
+   다른 타일이 더 필요할 때만 UIAD 를 따로 만드는데, 080 의 공식 ADT MCP 생성 가능 목록에 UIAD 가 없어(2026-12-13
+   실측) 사람이 편집기에서 만들게 `<이 스킬의 base directory>/../../rules/sap-handoff.md` 형식으로 맡긴다.
+   IAM 앱에 UIAD 를 넣고 Publish Locally 하는 일과 카탈로그 게시도 공식 ADT MCP 로 안 되니(080: "Object type
+   'SIA6' does not support actions in agentic flow") 같은 형식으로 맡긴다.
    **데이터를 바꾸는 동작이 있는지 묻는다**(#361). 이 개발 건에 생성·변경·삭제·전기·액션처럼 데이터를 바꾸는
    동작이 있는지 SRS·설계로 판단하고, 불분명하면 사용자에게 묻는다. 있으면 `## 권한` 표
    (`| 동작 | 검사 방식 | 권한 객체 | 활동 | 검사 기준 필드 | 비고 |`)를 동작마다 한 행씩 채운다. 검사 방식은
