@@ -156,3 +156,25 @@ def test_바뀐_것이_없으면_규칙_폴더가_없어도_통과다(tmp_path, 
     monkeypatch.chdir(tmp_path)
     assert main_entry(["changed.txt"]) == EXIT_PASS
     assert '"scoped": 0' in capsys.readouterr().out
+
+
+def test_목록_일부가_실제_파일이_아니면_검사불능이다(tmp_path, monkeypatch, capsys):
+    """나머지가 통과여도 못 본 경로가 있으면 통과가 아니다(#1128, 원칙 7)."""
+    (tmp_path / "대한물산" / "templates").mkdir(parents=True)
+    (tmp_path / "대한물산" / "rules").mkdir()
+    (tmp_path / "README.md").write_text("# 안내\n", encoding="utf-8")
+    (tmp_path / "changed.txt").write_text("README.md\n\"docs/\\353\\260\\234.md\"\n", encoding="utf-8")
+
+    monkeypatch.chdir(tmp_path)
+    code = main_entry(["changed.txt"])
+    report = json.loads(capsys.readouterr().out)
+    assert code == EXIT_CONFIG_ERROR
+    assert report["summary"]["out_of_scope"] == 1  # 있는 파일은 그대로 검사했다
+    assert report["missing_paths"]["status"] == "cannot_check"
+    assert report["missing_paths"]["paths"] == ['"docs/\\353\\260\\234.md"']
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    import render_report
+
+    assert render_report.exit2_cause(report) == "config"
+    assert "실제 파일이 아닌 경로 1건" in render_report.render(report, code)

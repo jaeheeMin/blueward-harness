@@ -208,7 +208,8 @@ uv run --no-project python "${CLAUDE_PLUGIN_ROOT}/hooks/run_engine.py" export --
 - `0` `status: ok` — `files` 의 경로를 알린다. 엑셀로 한 번 열어 머리글·서식이 양식대로인지, 방금 더한 행의 날짜·번호 칸이 맞는지
   확인하라고 권한다. 이 확인은 사람 몫이다. `warnings` 가 있으면 항목별로 그대로 보여 준다.
 - `3` `status: warning` — 파일은 만들었다. `warnings` 를 그대로 보여 주고, `type: dropdown-unchecked`·`leftover-review` 는 검사를 못 한 것이라
-  통과가 아니니 그렇다고 알린다. `type: date-text` 는 날짜 칸에 날짜가 아닌 값이 들어간 것이라 작업본을 `YYYY-MM-DD` 로 고쳐 다시 산출한다.
+  통과가 아니니 그렇다고 알린다. `type: date-text` 는 날짜 칸에 날짜가 아닌 값이 들어간 것이라 작업본을 `YYYY-MM-DD` 로 고쳐 다시 산출한다. 다만
+  `cause: template` 이면 글 칸에 템플릿이 날짜 서식을 걸어 둔 양식 문제라 작업본은 고치지 않고 그렇다고 알린다.
 - `1` `status: rejected` — 파일을 만들지 않았다. `problems` 의 시트·항목·사유를 그대로 보이고 작업본을 고친 뒤 다시 돈다. 같은 이름
   파일이 main 에 있어 거부된 것이면 위 "버전 올리기". 사유가 "main 에 있는 판인지 판단하지 못해" 이면 검사 불능이니 fetch 한 뒤 다시 한다.
 - `2` `status: error` — 작업본·지도·템플릿을 읽지 못했거나 작업본이 지도에 없는 시트·표·열을 가리킨다(양식 밖 항목을 모두 모아 알린다).

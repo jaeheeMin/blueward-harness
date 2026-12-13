@@ -560,3 +560,81 @@ def test_지도_대응표_모양이_틀리면_경고로_알리고_통과로_뭉�
     bad = TYPE_MAP.replace("          열: Type\n", "          열: Kind\n")
     r = _tsetup(tmp_path, [_treq(1, "SSCUI", "개발", "DEV-001")], text=bad)
     assert "type_map_invalid" in _kinds(r["warnings"])
+
+
+# --- SRS 드롭다운 값을 내용 PR 에서 미리 본다(#1128) ---
+
+DD_MAP = """\
+양식: Backlog
+템플릿: ../Backlog.xlsx
+산출:
+  폴더: docs/srs
+  파일명: "Backlog_v{버전}.xlsx"
+  자리:
+    버전: {메타: 버전}
+시트:
+  - 이름: Backlog
+    표:
+      - 이름: Backlog
+        원본: SRS
+        머리글_행: 1
+        시작_행: 2
+        번호_열: Backlog ID
+        열:
+          Backlog ID: A
+          Title: B
+          Status: C
+          Priority (PO): D
+"""
+
+
+def _dd_template(path: Path, enforced: bool = True) -> None:
+    import openpyxl
+    from openpyxl.worksheet.datavalidation import DataValidation
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Backlog"
+    for c, h in zip("ABCD", ["Backlog ID", "Title", "Status", "Priority (PO)"]):
+        ws[f"{c}1"] = h
+    dv = DataValidation(type="list", formula1='"New,Planned,Done"', showErrorMessage=enforced)
+    dv.add("C2:C50")
+    ws.add_data_validation(dv)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    wb.save(path)
+
+
+def _dd_setup(tmp: Path, status: str, enforced: bool = True, template: bool = True) -> dict:
+    _srs(tmp, [_req(1, "설정", status=status)])
+    _ledger(tmp, [])
+    _tmap(tmp, DD_MAP)
+    if template:
+        _dd_template(tmp / "templates" / "Backlog.xlsx", enforced)
+    return check_pairing(tmp)
+
+
+def test_SRS_드롭다운_값이_허용_값_밖이면_내용_PR_에서_경고한다(tmp_path):
+    r = _dd_setup(tmp_path, "신규")
+    assert r["status"] == PASS
+    [w] = [x for x in r["warnings"] if x["kind"] == "srs_dropdown"]
+    assert "REQ-001" in w["message"] and "`신규`" in w["message"] and "`New`" in w["message"]
+
+
+def test_SRS_드롭다운_값이_허용_값_안이면_경고가_없다(tmp_path):
+    r = _dd_setup(tmp_path, "Planned")
+    assert not {"srs_dropdown", "srs_dropdown_unchecked"} & _kinds(r["warnings"])
+
+
+def test_대소문자만_다르면_알려_준다(tmp_path):
+    [w] = [x for x in _dd_setup(tmp_path, "new")["warnings"] if x["kind"] == "srs_dropdown"]
+    assert "대소문자" in w["message"]
+
+
+def test_엑셀이_목록_밖_값을_받는_열은_산출처럼_건너뛴다(tmp_path):
+    r = _dd_setup(tmp_path, "신규", enforced=False)
+    assert "srs_dropdown" not in _kinds(r["warnings"])
+
+
+def test_템플릿을_읽지_못하면_통과로_뭉개지_않고_대조_못_함으로_알린다(tmp_path):
+    r = _dd_setup(tmp_path, "신규", template=False)
+    assert "srs_dropdown_unchecked" in _kinds(r["warnings"]) and "srs_dropdown" not in _kinds(r["warnings"])
