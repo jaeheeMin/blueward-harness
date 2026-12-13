@@ -226,7 +226,7 @@ claude -p --input-format stream-json --output-format stream-json --verbose
 
 | 증거 | 뜻 | 판정에 쓰는 것 |
 |---|---|---|
-| `skill_done` | 그 스킬이 시작된 뒤 턴이 끝났다 | Skill 이벤트(`PreToolUse` Skill, `UserPromptExpansion`)로 `진행`, Stop 으로 끝 표시 |
+| `skill_done` | 그 스킬이 시작된 뒤 턴이 끝났다. 작업 브랜치를 만드는 스킬 단계(`on_work_branch` 도 요구하는 start)는 스킬이 도는 동안 기본 브랜치에 있는 것을 본 뒤 작업 브랜치로 옮겼을 때도 끝이다(#1121) | Skill 이벤트(`PreToolUse` Skill, `UserPromptExpansion`)로 `진행`, Stop 으로 끝 표시. start 가 도는 동안은 Bash 가 끝날 때마다(PostToolUse) git 을 다시 읽는다 |
 | `has_changes` | 커밋 안 된 변경이나 원격보다 앞선 커밋이 있다 | `gitstate.inspect` 의 `changedFiles`·`ahead` |
 | `on_work_branch` | 지금 브랜치가 기본 브랜치가 아니다(start 단계: 새 작업 브랜치가 생겼다) | `gitstate.inspect` 의 `onBase` |
 
@@ -235,7 +235,7 @@ claude -p --input-format stream-json --output-format stream-json --verbose
 | `pr_merged` | 그 PR 이 병합됐다 | 같은 조회, 한 번 본 PR 은 번호로 `gh pr view` (브랜치를 옮겨도 본다) |
 | `manual` | 사람이 화면에서 끝났다고 눌렀다 | `POST .../flow/done` |
 
-단계 상태는 `pending`(대기) / `active`(진행) / `done`(끝) / `skipped`(건너뜀 + 이유) 이다. 스킬 단계는 그 스킬이 시작되면 `active`, 그 밖의 단계는 지금 단계가 되면 바로 `active` 다. 단계에 `onlyIf`(조건 이름)가 있고 조건이 거짓이면 이유("조건에 맞지 않아 건너뜀")와 함께 자동으로 건너뛴다. 판정은 Stop·SessionStart 의 git 갱신 때, `flow/refresh` 때, 갈래를 지정할 때 돈다. **PR 이 열렸거나 병합됐으면(#1027 D-1) 병합을 기다리는 단계(`pr_merged`) 앞의 단계는 [끝났어] 를 안 눌러도 끝으로 넘긴다** — 올리기까지 끝난 것이다. 그래서 판정은 지금 단계와 무관하게 PR 을 한 번 읽어 `flowPr` 를 채우고, 홈·상태 칸·단계가 같은 값을 쓴다(`workflow.json` 의 단계 정의는 그대로고 `flows.evaluate` 가 처리한다). 닫힌 PR 은 넘기지 않는다. **gh 로 근거를 못 읽으면 끝으로도 아님으로도 두지 않고** 단계를 그대로 둔 채 `flowUnknown` 에 사유를 넣는다("판정 불능"). 조건 판정도 같다 — 못 읽은 조건은 `unknown` 이고 숨기지 않는다.
+단계 상태는 `pending`(대기) / `active`(진행) / `done`(끝) / `skipped`(건너뜀 + 이유) 이다. 스킬 단계는 그 스킬이 시작되면 `active`, 그 밖의 단계는 지금 단계가 되면 바로 `active` 다. 단계에 `onlyIf`(조건 이름)가 있고 조건이 거짓이면 이유("조건에 맞지 않아 건너뜀")와 함께 자동으로 건너뛴다. 판정은 Stop·SessionStart 의 git 갱신 때, `flow/refresh` 때, 갈래를 지정할 때, start 가 도는 동안의 Bash 끝(PostToolUse) 때, 이 세션이 `gh pr create` 로 PR 을 만든 때 돈다(#1121: 콘솔 세션이 start 부터 PR 까지 한 턴에 하면 턴 끝까지 「작업 시작하기」 에 멈춰 있었다). **PR 이 열렸거나 병합됐으면(#1027 D-1) 병합을 기다리는 단계(`pr_merged`) 앞의 단계는 [끝났어] 를 안 눌러도 끝으로 넘긴다** — 올리기까지 끝난 것이다. 그래서 판정은 지금 단계와 무관하게 PR 을 한 번 읽어 `flowPr` 를 채우고, 홈·상태 칸·단계가 같은 값을 쓴다(`workflow.json` 의 단계 정의는 그대로고 `flows.evaluate` 가 처리한다). 닫힌 PR 은 넘기지 않는다. **gh 로 근거를 못 읽으면 끝으로도 아님으로도 두지 않고** 단계를 그대로 둔 채 `flowUnknown` 에 사유를 넣는다("판정 불능"). 조건 판정도 같다 — 못 읽은 조건은 `unknown` 이고 숨기지 않는다.
 
 **순서.** 갈래가 있는 세션은 지금 단계의 스킬(`wait` 단계는 `helperSkill`)만 `POST .../skills/:skill/run`·예약으로 실행할 수 있고, 다른 스킬은 409 다. 단계를 건너뛰려면 `POST .../flow/skip {reason}` 이 필요하고 이유가 없으면 400 이다. 이유는 단계와 세션 로그에 남는다. **도구**(`tools`: version, sync, update, handoff, wrapup, prs, reload, approvals, atc, role, cts, manual, scaffold, open)는 갈래와 상관없이 언제나 실행된다. `reload`(콘솔 세션 전용)의 동작은 §7b 다. 도구에 `requires`(조건 이름)가 있으면 그 조건이 거짓일 때만 숨기고(판정 불능은 보인다), `hidden: true`(`open`)는 화면에 단추를 내지 않는다. 버튼에 안 내는 `scaffold`·`update` 도 도구 데이터에 있으면 실행된다. 권한·CTS 양식은 "준비 중" 다음 갈래가 아니라 `role`·`cts`·`manual` 도구다.
 
