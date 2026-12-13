@@ -33,7 +33,7 @@ def _no_previous_spec(monkeypatch):
     git 으로 지난 판을 읽는 시험(test_screen_diff.py)은 같은 이름의 fixture 로 이것을 덮어쓴다."""
     from checker import export
 
-    monkeypatch.setattr(export, "_origin_main_text", lambda root, rel: ("first", ""))
+    monkeypatch.setattr(export, "_origin_main_text", lambda root, rel, ref="origin/main": ("first", ""))
 
 
 @pytest.fixture(autouse=True)
