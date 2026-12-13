@@ -272,8 +272,9 @@ def test_connect_rerun_token_change_and_undo_roundtrip(env):
         assert TOKEN not in raw
         data = av.read_jsonc(settings)
         assert data[av.ENABLED_KEY] is True and data[av.RESTRICT_ON_KEY] is True and data[av.EDIT_TOOL_KEY] is True
-        assert data[av.RESTRICT_KEY] == {"destinations": "Z5U_080,Z5U_080_*", "packages-objectChanges": "ZDEV*,ZTEST"}
-        assert "Z5U_100" not in json.dumps(data)  # 읽기 전용 100 은 넣지 않는다
+        # #1117: 읽기 전용 100 의 destination 도 넣고(읽기), 패키지는 쓰기 허용 080 에서만 정한다
+        assert data[av.RESTRICT_KEY] == {"destinations": "Z5U_080,Z5U_080_*,Z5U_100,Z5U_100_*",
+                                         "packages-objectChanges": "ZDEV*,ZTEST"}
         assert "// 내 글꼴 — 지우면 안 된다" in settings.read_text(encoding="utf-8")
         backup = (tmp / "backup" / "backup.json").read_text(encoding="utf-8")
         assert TOKEN not in backup
@@ -626,7 +627,8 @@ def test_packages_가_없으면_naming_object_prefixes_로_허용_패키지를_�
     values, expected = mod.wanted_settings(tmp_path)
     flat = json.dumps(values, ensure_ascii=False)
     assert "Z*,Y*" in flat
-    assert "Z5U_080" in expected and "Z5U_100" not in flat
+    assert expected == "Z5U_080"  # 연결 확인이 로그온을 요구하는 곳은 쓰기 허용 항목뿐
+    assert values[av.RESTRICT_KEY]["destinations"] == "Z5U_080,Z5U_080_*,Z5U_100,Z5U_100_*"
 
 
 
@@ -830,7 +832,7 @@ def test_connect_then_undo_is_byte_identical(env):
     rc, out, raw = _run("connect", env["repo"], wait="0")
     assert rc == 1 and out["status"] == "action", raw
     connected = env["settings"].read_text(encoding="utf-8")
-    assert '"destinations": "Z5U_080,Z5U_080_*"' in connected
+    assert '"destinations": "Z5U_080,Z5U_080_*,Z5U_100,Z5U_100_*"' in connected
     assert '\n    "destinations"' in connected  # 2칸 파일이면 안쪽도 2칸 더
     assert "ABAP: New Destination" in out["message"]
     rc, out, raw = _run("undo", env["repo"])
@@ -875,3 +877,109 @@ def test_connect_status_does_not_call_a_logged_off_destination_connected():
         assert mod.check_logon(server.url, TOKEN, av.Probe("not_listening"), "Z5U_080") == {}
     finally:
         server.close()
+
+
+# --- 100(커스터마이징) 읽기 전용 연결 (#1117) ---------------------------------------
+
+def test_읽기_전용_항목_destination_은_넣고_패키지는_쓰기_허용_항목에서만_정한다(tmp_path):
+    """12/13 결정(안 A): 모든 서버 항목의 destination 을 허용 목록에 넣는다. 읽기 전용 항목의 packages 는 쓰지 않는다."""
+    mod = _load_connect("adt_connect_1117")
+    (tmp_path / "env").mkdir()
+    (tmp_path / "env" / "adt-tiers.yaml").write_text(
+        "system: Z5U\nservers:\n"
+        "  cust:\n    client: \"100\"\n    writes_allowed: false\n    packages: [ZREAD*]\n"
+        "  dev:\n    client: \"080\"\n    writes_allowed: true\n    packages: [ZDEV*]\n"
+        "  other:\n    client: \"200\"\n    writes_allowed: false\n    destinations: [Z5U_200_RO]\n"
+        "write_tools:\n  - abap_object_create\n", encoding="utf-8")
+    values, expected = mod.wanted_settings(tmp_path)
+    restrict = values[av.RESTRICT_KEY]
+    assert restrict["destinations"] == "Z5U_080,Z5U_080_*,Z5U_100,Z5U_100_*,Z5U_200_RO,Z5U_200_RO_*"
+    assert restrict["packages-objectChanges"] == "ZDEV*"  # 읽기 전용 항목의 ZREAD* 는 들어가지 않는다
+    assert expected == "Z5U_080"
+
+
+def test_읽기_전용_항목만_있으면_여전히_멈춘다(tmp_path):
+    mod = _load_connect("adt_connect_1117_ro")
+    (tmp_path / "env").mkdir()
+    (tmp_path / "env" / "adt-tiers.yaml").write_text(
+        "system: Z5U\nservers:\n  cust:\n    client: \"100\"\n    writes_allowed: false\n"
+        "write_tools:\n  - abap_object_create\n", encoding="utf-8")
+    with pytest.raises(mod.Stop) as exc:
+        mod.wanted_settings(tmp_path)
+    assert "writes_allowed: true" in exc.value.message
+
+
+def test_session_check_100_로그온은_조용하고_080_만_묻는다(hook_env, monkeypatch):
+    """080+100 로그온: 알리지 않는다. 로그온 상태는 080 만 묻는다(100 은 묻지 않는다)."""
+    repo, sub, env, tmp = hook_env
+    _register(tmp, repo)
+    asked = []
+
+    def on(url, token, dest, **k):
+        asked.append(dest)
+        return "on"
+
+    out = _hook(env, sub, lambda *a, **k: av.Probe("ok", ("Z5U_080", "Z5U_100")), monkeypatch=monkeypatch, logon=on)
+    assert "systemMessage" not in out
+    assert asked == ["Z5U_080"]
+
+
+def test_session_check_100_이_없어도_080_이면_조용하다(hook_env, monkeypatch):
+    """080 만 로그온: 100 은 쓰는 사람만 로그온하므로 없다고 알리지 않는다."""
+    repo, sub, env, tmp = hook_env
+    _register(tmp, repo)
+    out = _hook(env, sub, lambda *a, **k: av.Probe("ok", ("Z5U_080",)), monkeypatch=monkeypatch)
+    assert "systemMessage" not in out
+    assert "Z5U_100" not in json.dumps(out, ensure_ascii=False)
+
+
+def test_session_check_100_만_로그온이면_080_로그온을_요구한다(hook_env, monkeypatch):
+    repo, sub, env, tmp = hook_env
+    _register(tmp, repo)
+    asked = []
+    out = _hook(env, sub, lambda *a, **k: av.Probe("ok", ("Z5U_100",)), monkeypatch=monkeypatch,
+                logon=lambda url, token, dest, **k: asked.append(dest) or "on")
+    assert "Z5U_080" in out["systemMessage"] and "로그온하세요" in out["systemMessage"]
+    assert asked == []  # 080 이 목록에 없으니 100 의 로그온 상태는 묻지 않는다
+
+
+def test_connect_status_100_이_없거나_있어도_080_기준으로_판정한다():
+    mod = _load_connect("adt_connect_1117_status")
+    assert mod.describe_probe(av.Probe("ok", ("Z5U_080",)), "Z5U_080", {"Z5U_080": "on"})[0] == "ok"
+    assert mod.describe_probe(av.Probe("ok", ("Z5U_080", "Z5U_100")), "Z5U_080", {"Z5U_080": "on"})[0] == "ok"
+    st, msg = mod.describe_probe(av.Probe("ok", ("Z5U_100",)), "Z5U_080", {})
+    assert st == "action" and "Z5U_080" in msg
+    assert mod.describe_probe(av.Probe("ok", ()), "Z5U_080", {})[0] == "action"
+    server = FakeMcp(lambda: TOKEN)
+    try:
+        # 로그온 확인은 쓰기 허용 destination(080)만 묻는다
+        assert mod.check_logon(server.url, TOKEN, av.Probe("ok", ("Z5U_100", "Z5U_080")), "Z5U_080") == {"Z5U_080": "on"}
+    finally:
+        server.close()
+
+
+@pytest.mark.parametrize("tool, tool_input", [
+    ("abap_object_edit_file", {"objectIdentifier": {"affFileName": "zcl_x.clas.abap"}, "oldString": "a", "newString": "b"}),
+    ("abap_object_create", {"objectType": "CLAS/OC", "objectName": "ZCL_X", "packageName": "ZDEV"}),
+    ("abap_object_activate", {"objectIdentifiers": [{"objectName": "ZCL_X"}]}),
+])
+def test_허용_목록에_넣은_100_도_쓰기는_가드가_막는다(tmp_path, tool, tool_input):
+    """#1117: 100 을 VS Code 허용 destination 에 넣어도 하네스 가드(mcp_source_guard.py)가 쓰기를 SAP 에 닿기 전에 막는다."""
+    repo = tmp_path / "proj"
+    (repo / ".git").mkdir(parents=True)
+    (repo / "env").mkdir()
+    (repo / "env" / "adt-tiers.yaml").write_text(
+        TIERS.replace("  - abap_object_edit_file\n", "  - abap_object_edit_file\n  - abap_object_create\n  - abap_object_activate\n"),
+        encoding="utf-8")
+    mod = _load_connect("adt_connect_1117_guard")
+    values, _ = mod.wanted_settings(repo)
+    assert "Z5U_100" in values[av.RESTRICT_KEY]["destinations"].split(",")
+    payload = {"hook_event_name": "PreToolUse", "tool_name": f"mcp__adt-vscode__{tool}",
+               "tool_input": {"destination": "Z5U_100", **tool_input}, "cwd": str(repo)}
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(repo), "CLAUDE_PLUGIN_ROOT": str(PLUGIN)}
+    proc = subprocess.run([sys.executable, str(HOOKS / "mcp_source_guard.py")], input=json.dumps(payload),
+                          capture_output=True, text=True, encoding="utf-8", cwd=str(repo), env=env, timeout=60)
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)["hookSpecificOutput"]
+    assert out["permissionDecision"] == "deny"
+    assert "Z5U_100" in out["permissionDecisionReason"] and "writes_allowed: false" in out["permissionDecisionReason"]

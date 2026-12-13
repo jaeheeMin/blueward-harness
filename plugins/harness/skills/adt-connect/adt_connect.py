@@ -9,8 +9,10 @@ stdout 은 JSON 한 줄(`status`, `message`, `steps`)이다. 종료코드 0 = �
 2 = 하지 않았거나 못 함(파일 없음, 설정을 안전하게 못 고침, claude 명령 실패 등. 무엇을 손으로 할지 message 에 있다).
 
 - 바꾸는 VS Code 키: `adt.mcpServer.enabled`, `adt.mcpServer.accessRestrictionsEnabled`, `adt.mcpServer.accessRestrictions`
-  (`destinations` = `env/adt-tiers.yaml` 의 `writes_allowed: true` 항목이 맡는 destination, `packages-objectChanges` = 그 항목의
-  `packages`), `adt.mcpServer.enableEditFileToolForABAPObjects`. 읽기 전용 항목(100 등)은 넣지 않는다.
+  (`destinations` = `env/adt-tiers.yaml` 의 모든 서버 항목이 맡는 destination, `packages-objectChanges` = `writes_allowed: true`
+  항목의 `packages`), `adt.mcpServer.enableEditFileToolForABAPObjects`. 읽기 전용 항목(100 등)도 destination 은 넣어 읽을 수
+  있게 하고(#1117), 그 항목의 쓰기는 하네스 가드(writes_allowed: false)가 막는다. VS Code 로는 destination 하나만 읽기 전용으로
+  만들 수 없다. 연결 확인이 로그온을 요구하는 곳은 쓰기 허용 항목뿐이다(읽기 전용은 쓰는 사람만 로그온한다).
 - 처음 쓰기 전에 네 키의 원래 값(없었는지 포함)을 저장소 밖 `<CLAUDE_CONFIG_DIR 또는 ~/.claude>/harness-adt-connect/backup.json`
   에 남긴다. 다시 실행해도 백업은 덮지 않는다(처음 값이 정본). `undo` 는 이 값을 그대로 되돌리고 없던 키는 지운다.
   같은 PC 의 다른 저장소도 연결돼 있으면 VS Code 설정은 그 저장소까지 끊길 때 되돌린다.
@@ -296,13 +298,26 @@ def wanted_settings(root: Path) -> tuple[dict, str]:
         for x in pk:
             if x.strip() not in packages:
                 packages.append(x.strip())
+    # 읽기 전용 항목(100 등)의 destination 도 허용 목록에 넣는다(#1117, 12/13 결정). VS Code 는 destination 하나를 읽기 전용으로
+    # 만들 수 없어(packages-objectChanges 는 허용 destination 모두에 걸린다) 쓰기는 하네스 가드(mcp_source_guard.py →
+    # adt_tiers.py 의 writes_allowed: false)가 SAP 에 닿기 전에 막는다. 패키지는 쓰기 허용 항목에서만 정한다.
+    # destination 을 정할 수 없는 읽기 전용 항목은 건너뛴다(그 항목은 공식 경로로 읽지 못할 뿐, 쓰기 연결에는 상관없다).
+    for name in tiers.servers:
+        if name in writable:
+            continue
+        for p in adt_tiers.destination_prefixes(tiers, name):
+            for pattern in (p, p + "_*"):
+                if pattern not in dests:
+                    dests.append(pattern)
+    write_dests = [p for n in writable for p in adt_tiers.destination_prefixes(tiers, n)]
     values = {
         av.ENABLED_KEY: True,
         av.RESTRICT_ON_KEY: True,
         av.RESTRICT_KEY: {"destinations": ",".join(dests), "packages-objectChanges": ",".join(packages)},
         av.EDIT_TOOL_KEY: True,
     }
-    return values, ", ".join(d for d in dests if not d.endswith("_*"))
+    # 두 번째 값은 연결 확인이 꼭 로그온돼 있어야 하는 곳(쓰기 허용 항목)만이다. 읽기 전용(100)은 쓰는 사람만 로그온한다.
+    return values, ", ".join(dict.fromkeys(write_dests))
 
 
 def _hand_settings(values: dict) -> str:
