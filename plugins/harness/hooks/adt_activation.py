@@ -50,14 +50,35 @@ _STOP_SEGMENTS = ("source", "includes")
 ACTIVE = "active"
 PENDING_STATUSES = ("written", "failed", "unknown")
 
-NEXT_FIX = (
-    "다음: 공식 ADT MCP(abap_ 도구)를 쓰고 있으면 abap_object_activate 로 활성화하면 기록이 닫힙니다. "
-    "활성화할 것이 없어 보이면(이미 활성인 오브젝트 등) inactiveObjects 로 확인하십시오 — "
+OFFICIAL_SERVER = "adt-vscode"  # SAP 공식 ADT MCP(VS Code ADT 확장) 등록 이름
+
+# 공식 ADT MCP 에는 inactiveObjects·activateObjects·activateByName·deleteObject 가 없다(#1110). 그 경로는 따로 안내한다.
+NEXT_FIX_OFFICIAL = (
+    "다음: abap_object_activate 로 위 오브젝트를 활성화하면 기록이 닫힙니다. 이미 활성이거나 다른 도구(Eclipse 등)로 "
+    "활성화했어도 abap_object_activate 를 한 번 불러 성공을 받으면 닫힙니다. 활성화 오류가 있으면 abap_object_check 로 "
+    "오류를 읽고 abap_object_edit_file 로 고친 뒤 다시 활성화하십시오. 오브젝트를 버릴 거면 공식 MCP 에는 삭제 도구가 "
+    "없으니 사람에게 Eclipse 에서 지워 달라고 하십시오(🚨 직접 해 주세요). 로그온이 끊겨 실패하면 사람에게 VS Code 의 "
+    "「ABAP: Log On to Destination」 으로 다시 로그온해 달라고 하십시오."
+)
+NEXT_FIX_COMMUNITY = (
+    "다음: 활성화할 것이 없어 보이면(이미 활성인 오브젝트 등) inactiveObjects 로 확인하십시오 — "
     "목록에 없으면 기록이 닫힙니다. 활성화 오류가 있으면 위 오브젝트의 오류 메시지를 읽고 소스를 고친 뒤 activateObjects 또는 activateByName 으로 "
     "다시 활성화하십시오. 다른 도구(Eclipse 등)로 이미 활성화했다면 inactiveObjects 를 호출해 "
     "기록을 맞추십시오. 오브젝트를 버릴 거면 deleteObject 로 지우십시오. ADT 호출이 401·세션 만료로 "
     "실패하면 그 서버에 다시 로그인(env/adt-tiers.yaml 의 login_skill)한 뒤 진행하십시오."
 )
+NEXT_FIX = NEXT_FIX_COMMUNITY  # 예전 이름. 남은 오브젝트를 알면 next_fix() 를 쓴다
+
+
+def next_fix(entries: list[dict]) -> str:
+    """남은 오브젝트가 어느 경로(공식·커뮤니티)에서 왔는지에 맞춘 안내. 둘 다면 둘 다 낸다."""
+    servers = {str(e.get("server")) for e in entries}
+    official = OFFICIAL_SERVER in servers
+    community = bool(servers - {OFFICIAL_SERVER})
+    if official and community:
+        return (NEXT_FIX_OFFICIAL + "\n[" + OFFICIAL_SERVER + " 가 아닌 서버의 오브젝트] "
+                + NEXT_FIX_COMMUNITY.removeprefix("다음: "))
+    return NEXT_FIX_OFFICIAL if official else NEXT_FIX_COMMUNITY
 
 
 class ActivationError(Exception):
@@ -541,9 +562,9 @@ def gate(cwd: str | os.PathLike) -> tuple[bool, str]:
         return False, (
             "활성화 기록을 남기지 못한 적이 있어 ABAP 오브젝트의 활성화 성공을 확인할 수 없습니다(검사 불능).\n"
             f"표식: {marker}\n{detail}\n확인되지 않는 상태로 통과시키지 않습니다.\n\n"
-            "다음: inactiveObjects 로 서버의 비활성 오브젝트를 확인해 남은 것이 없음을 본 뒤, 사람이 "
-            f"표식 파일 {marker} 를 지우십시오. 남은 것이 있으면 activateObjects 또는 activateByName 으로 "
-            "활성화한 뒤 다시 확인하십시오."
+            "다음: 서버에 비활성 오브젝트가 남지 않았는지 확인한 뒤(공식 ADT MCP 면 abap_object_activate 로 다시 활성화, "
+            "커뮤니티 MCP 면 inactiveObjects 로 확인하고 남은 것은 activateObjects·activateByName 으로 활성화), 사람이 "
+            f"표식 파일 {marker} 를 지우십시오."
         )
     if not path.exists():
         return True, ""
@@ -554,12 +575,12 @@ def gate(cwd: str | os.PathLike) -> tuple[bool, str]:
             "활성화 기록을 읽지 못해 ABAP 오브젝트의 활성화 성공을 확인할 수 없습니다(검사 불능).\n"
             f"사유: {exc}\n확인되지 않는 상태로 통과시키지 않습니다.\n\n"
             "다음: 🚨 직접 해 주세요: 기록 파일을 확인하십시오. 오브젝트가 모두 활성화된 것이 확실하면 "
-            "파일을 지우고 inactiveObjects 로 다시 확인한 뒤 같은 작업을 시도하십시오."
+            "파일을 지우고(커뮤니티 MCP 면 inactiveObjects 로 다시 확인) 같은 작업을 시도하십시오."
         )
     pend = pending_entries(data)
     if not pend:
         return True, ""
     return False, (
         "활성화가 확인되지 않은 ABAP 오브젝트가 있어 막습니다.\n\n"
-        + describe(pend) + "\n\n" + NEXT_FIX
+        + describe(pend) + "\n\n" + next_fix(pend)
     )

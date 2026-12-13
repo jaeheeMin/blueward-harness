@@ -79,7 +79,7 @@ def _run(ctx: dict) -> None:
     if pend:
         context = (
             "활성화가 확인되지 않은 ABAP 오브젝트가 남아 있다. 이대로는 푸시와 src/ 쓰기가 막힌다.\n"
-            + aa.describe(pend) + "\n" + aa.NEXT_FIX
+            + aa.describe(pend) + "\n" + aa.next_fix(pend)
         )
         json.dump(
             {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": context}},

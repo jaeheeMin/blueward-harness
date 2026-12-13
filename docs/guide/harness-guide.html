@@ -1595,7 +1595,7 @@ fix/31-broken-link</pre>
     <tr><td><code>abap-adt-z5u-dev</code></td><td>080 개발</td><td>오브젝트 만들기·고치기·활성화, ATC(ABAP Test Cockpit)</td><td><code>/c080</code></td><td><span class="pill g">가능</span></td></tr>
     <tr><td><code>abap-adt-z5u</code></td><td>100 커스터마이징</td><td>소스 조회, 문법 검사</td><td><code>/c100</code></td><td><span class="pill r">쓰지 않음</span></td></tr>
   </table></div>
-  <p class="small" style="margin-top:8px">SAP 공식 ADT MCP(VS Code ADT 확장 안의 MCP 서버, 도구 이름이 <code>abap_</code> 로 시작)를 붙여 써도 훅이 같은 걸 지켜. 공식 서버는 하나라서 서버 이름 대신 도구에 넣는 destination 으로 080 인지 100 인지 가려: <code>Z5U_080_USER_KO</code> 처럼 080 이면 쓰기가 되고, 100 이거나 destination 이 없거나 <code>Z5U</code> 처럼 시스템 ID 만 주면 막아(어느 클라이언트인지 알 수 없어서). 어떤 도구가 쓰기인지는 <code>env/adt-tiers.yaml</code> 의 <code>write_tools</code> 에 적힌 대로야. 소스 고치기(<code>abap_object_edit_file</code>)는 바꿀 부분만 보내서, 훅이 저장소 <code>src/</code> 의 같은 파일에 바꾸기를 적용해 CR 검사를 해. 그 파일이 없거나 바꿀 글자를 못 찾으면 바꾸는 조각만 검사하고 "전체는 검사하지 못했어" 라고 사람에게 물어. 피드 조회(<code>abap_feed_query</code>)는 데이터 조회처럼 되묻고, AI 를 부르는 도구(<code>abap_explain_object</code> 등)는 <code>deny_tools</code> 에 적힌 동안 막아. 예전 MCP 도구도 그대로 지켜.</p>
+  <p class="small" style="margin-top:8px">SAP 공식 ADT MCP(VS Code ADT 확장 안의 MCP 서버, 도구 이름이 <code>abap_</code> 로 시작)를 붙여 써도 훅이 같은 걸 지켜. 공식 서버는 하나라서 서버 이름 대신 도구에 넣는 destination 으로 080 인지 100 인지 가려: <code>Z5U_080_USER_KO</code> 처럼 080 이면 쓰기가 되고, 100 이거나 destination 이 없거나 <code>Z5U</code> 처럼 시스템 ID 만 주면 막아(어느 클라이언트인지 알 수 없어서). 어떤 도구가 쓰기인지는 <code>env/adt-tiers.yaml</code> 의 <code>write_tools</code> 에 적힌 대로야. 소스 고치기(<code>abap_object_edit_file</code>)는 바꿀 부분만 보내서, 훅이 저장소 <code>src/</code> 의 같은 파일에 바꾸기를 적용해 CR 검사를 해. 그 파일이 아직 없으면(방금 만든 오브젝트 등) VS Code ADT 에서 SAP 의 지금 소스를 읽어 거기에 적용해 검사해. 그래도 못 만들면(VS Code 꺼짐·로그온 끊김·바꿀 글자를 못 찾음) 바꾸는 조각만 검사하고 "전체는 검사하지 못했어" 라고 사람에게 물어. 피드 조회(<code>abap_feed_query</code>)는 데이터 조회처럼 되묻고, AI 를 부르는 도구(<code>abap_explain_object</code> 등)는 <code>deny_tools</code> 에 적힌 동안 막아. 예전 MCP 도구도 그대로 지켜.</p>
 
   <section>
     <h3>VS Code 로 SAP 에 붙기 (/harness:adt-connect)</h3>
@@ -1652,8 +1652,8 @@ fix/31-broken-link</pre>
       <h3>활성화 관문</h3>
       <p style="font-size:14.5px">080 에 썼는데 활성화를 안 한 오브젝트가 있으면, 경비원이 <b>푸시와 <code>src/</code> 쓰기를 막아</b>. 반쯤 지은 건물 사진을 올리지 못하게 하는 거야.</p>
       <ul class="plain" style="margin-top:8px;font-size:14px">
-        <li>풀기: <code>activateObjects</code> 나 <code>activateByName</code>(공식 ADT MCP 면 <code>abap_object_activate</code>)으로 활성화</li>
-        <li>Eclipse 로 활성화했으면: <code>inactiveObjects</code> 로 기록을 서버에 맞춤</li>
+        <li>풀기: 공식 ADT MCP 면 <code>abap_object_activate</code>, 예전 MCP 면 <code>activateObjects</code> 나 <code>activateByName</code> 으로 활성화</li>
+        <li>Eclipse 로 활성화했으면: 공식 ADT MCP 는 <code>abap_object_activate</code> 를 한 번 더, 예전 MCP 는 <code>inactiveObjects</code> 로 기록을 서버에 맞춤</li>
       </ul>
     </section>
   </div>

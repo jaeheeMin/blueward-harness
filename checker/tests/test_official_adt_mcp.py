@@ -85,8 +85,10 @@ def test_080_destination_의_공식_쓰기는_통과한다(dest):
 def test_100_destination_의_공식_쓰기는_거절한다(dest):
     d = _decide("abap_object_create", {"destination": dest}, _tiers())
     assert d.kind == "deny"
-    assert "writes_allowed: false" in d.reason and "abap-adt-z5u(100 customizing)" in d.reason
-    assert "abap-adt-z5u-dev" in d.reason  # 쓰기 허용 항목을 알린다
+    assert "writes_allowed: false" in d.reason and "Z5U_100(100 customizing)" in d.reason
+    # 공식 경로 안내는 예전 서버 이름이 아니라 destination 으로 말한다(#1110)
+    assert "abap-adt-z5u" not in d.reason and "Z5U_080(080 development)" in d.reason
+    # 쓰기 허용 destination 을 알린다(위 Z5U_080 확인)
     assert "다음: 멈추고 사람에게 알리십시오" in d.reason
 
 
@@ -95,7 +97,7 @@ def test_시스템_id_만_주면_클라이언트가_둘이라_거절하고_전�
     assert d.kind == "deny"
     assert "시스템 ID 만" in d.reason and "클라이언트가 여럿" in d.reason
     assert "전체 destination ID" in d.reason
-    assert "abap-adt-z5u(100 customizing)" in d.reason and "abap-adt-z5u-dev(080 development)" in d.reason
+    assert "Z5U_100(100 customizing)" in d.reason and "Z5U_080(080 development)" in d.reason
 
 
 def test_시스템_id_만_주면_항목이_하나여도_거절한다():
@@ -532,3 +534,157 @@ def test_예시_yaml_이_해석되고_ai_unit_도구를_막는다():
     assert set(AI_TOOLS) <= tiers.deny_tools
     assert {"abap_object_edit_file", "abap_object_create", "abap_object_activate"} <= tiers.write_tools
     assert "abap_feed_query" in tiers.data_tools
+
+
+# --- #1110 src/ 에 사본이 없으면 SAP 의 지금 소스로 검사 ---------------------
+
+import http.server  # noqa: E402
+import os  # noqa: E402
+import threading  # noqa: E402
+
+
+class _FakeAdt:
+    """abap_object_read_file 만 답하는 VS Code ADT MCP 흉내. calls 에 받은 인자를 남긴다."""
+
+    def __init__(self, text="", is_error=False, token="tok-123"):
+        self.text, self.is_error, self.token, self.calls = text, is_error, token, []
+        fake = self
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])) or b"{}")
+                if self.headers.get("Authorization") != "Bearer " + fake.token:
+                    self.send_response(400)
+                    self.end_headers()
+                    self.wfile.write(b"invalid bearer token")
+                    return
+                if body.get("method") == "initialize":
+                    out = {"jsonrpc": "2.0", "id": body["id"], "result": {}}
+                elif body.get("method") == "tools/call":
+                    fake.calls.append(body["params"])
+                    out = {"jsonrpc": "2.0", "id": body["id"], "result": {
+                        "content": [{"type": "text", "text": fake.text}], "isError": fake.is_error}}
+                else:
+                    self.send_response(202)
+                    self.end_headers()
+                    return
+                data = json.dumps(out).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Mcp-Session-Id", "s1")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+        self.server = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.server.server_port}/mcp"
+
+    def close(self):
+        self.server.shutdown()
+
+
+def _register(tmp_path: Path, repo: Path, url: str, token: str = "tok-123") -> Path:
+    cfg = tmp_path / "claude.json"
+    cfg.write_text(json.dumps({"projects": {str(repo): {"mcpServers": {SERVER: {
+        "type": "http", "url": url, "headers": {"Authorization": f"Bearer {token}"}}}}}}), encoding="utf-8")
+    return cfg
+
+
+def _run_reg(hook: Path, repo: Path, tool_input: dict, cfg: Path | None):
+    env = {**os.environ, "DOC_GUARD_ENGINE": str(ENGINE_ROOT)}
+    env["HARNESS_CLAUDE_JSON"] = str(cfg) if cfg else str(repo / "no-claude.json")
+    done = subprocess.run(
+        [sys.executable, str(hook)],
+        input=json.dumps({"tool_name": _tool("abap_object_edit_file"), "tool_input": tool_input, "cwd": str(repo)}),
+        capture_output=True, text=True, encoding="utf-8", env=env, timeout=180,
+    )
+    return done.returncode, (json.loads(done.stdout) if done.stdout.strip() else None)
+
+
+@needs_uv
+def test_edit_file_src_에_없으면_SAP_소스에_적용해_검사하고_깨끗하면_통과한다(hook, tmp_path):
+    """방금 abap_object_create 로 만든 오브젝트 — src/ 사본이 없어도 되묻지 않는다."""
+    repo = _project(tmp_path, OFFICIAL_YAML)
+    fake = _FakeAdt("DATA lv_a TYPE i.\n")
+    try:
+        code, out = _run_reg(hook, repo, _edit(), _register(tmp_path, repo, fake.url))
+    finally:
+        fake.close()
+    assert code == 0 and out is None
+    assert fake.calls and fake.calls[0]["name"] == "abap_object_read_file"
+    assert fake.calls[0]["arguments"] == {"destination": "Z5U_080_USER_KO",
+                                          "objectIdentifier": {"affFileName": "zcl_x.clas.abap"}}
+
+
+@needs_uv
+def test_edit_file_SAP_소스와_합쳐_cr002_도_본다(hook, tmp_path):
+    repo = _project(tmp_path, OFFICIAL_YAML)
+    fake = _FakeAdt("LOOP AT lt_order INTO ls_order.\n  \" here\nENDLOOP.\n")
+    new = "SELECT SINGLE vbeln FROM vbak INTO ls_vbak-vbeln WHERE vbeln = ls_order-vbeln."
+    try:
+        _, out = _run_reg(hook, repo, _edit(old="\" here", new=new), _register(tmp_path, repo, fake.url))
+    finally:
+        fake.close()
+    assert _decision(out) == "deny" and "CR-002" in _reason(out)
+
+
+@needs_uv
+def test_edit_file_SAP_에서_못_읽으면_사유와_함께_되묻고_토큰은_내지_않는다(hook, tmp_path):
+    repo = _project(tmp_path, OFFICIAL_YAML)
+    fake = _FakeAdt("[IO_ERROR] logged off Bearer tok-123", is_error=True)
+    try:
+        _, out = _run_reg(hook, repo, _edit(), _register(tmp_path, repo, fake.url))
+    finally:
+        fake.close()
+    reason = _reason(out)
+    assert _decision(out) == "ask" and "검사 불능" in reason and "SAP 에서 읽기가 실패했다" in reason
+    assert "tok-123" not in reason
+
+
+@needs_uv
+def test_edit_file_등록이_없거나_VS_Code_가_꺼져_있으면_되묻는다(hook, tmp_path):
+    repo = _project(tmp_path, OFFICIAL_YAML)
+    _, out = _run_reg(hook, repo, _edit(), None)
+    assert _decision(out) == "ask" and "등록돼 있지 않아" in _reason(out)
+    cfg = _register(tmp_path, repo, "http://127.0.0.1:9/mcp")  # 아무도 듣지 않는 포트
+    _, out = _run_reg(hook, repo, _edit(), cfg)
+    assert _decision(out) == "ask" and "듣지 않는다" in _reason(out)
+
+
+@needs_uv
+def test_edit_file_SAP_소스에서_oldstring_을_못_찾으면_되묻는다(hook, tmp_path):
+    repo = _project(tmp_path, OFFICIAL_YAML)
+    fake = _FakeAdt("DATA lv_c TYPE i.\n")
+    try:
+        _, out = _run_reg(hook, repo, _edit(), _register(tmp_path, repo, fake.url))
+    finally:
+        fake.close()
+    assert _decision(out) == "ask" and "SAP 의 지금 소스에서 oldString 을 찾지 못했다" in _reason(out)
+
+
+@needs_uv
+def test_edit_file_src_에_사본이_있으면_SAP_에서_읽지_않는다(hook, tmp_path):
+    repo = _project(tmp_path, OFFICIAL_YAML)
+    _with_src(repo, "zcl_x.clas.abap", "DATA lv_a TYPE i.\n")
+    fake = _FakeAdt("DATA lv_a TYPE i.\n")
+    try:
+        code, out = _run_reg(hook, repo, _edit(), _register(tmp_path, repo, fake.url))
+    finally:
+        fake.close()
+    assert code == 0 and out is None and fake.calls == []
+
+
+def test_활성화_안내는_공식_경로면_공식_도구만_가리킨다():
+    import adt_activation as aa  # noqa: PLC0415
+    official = aa.next_fix([{"server": "adt-vscode", "type": "CLAS", "name": "ZCL_X", "status": "written"}])
+    assert "abap_object_activate" in official
+    for old in ("inactiveObjects", "activateObjects", "activateByName", "deleteObject"):
+        assert old not in official
+    community = aa.next_fix([{"server": "abap-adt-z5u-dev", "type": "CLAS", "name": "ZCL_X", "status": "written"}])
+    assert "inactiveObjects" in community
+    both = aa.next_fix([{"server": "adt-vscode"}, {"server": "abap-adt-z5u-dev"}])
+    assert "abap_object_activate" in both and "inactiveObjects" in both

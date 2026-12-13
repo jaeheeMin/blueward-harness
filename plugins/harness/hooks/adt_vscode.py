@@ -474,8 +474,18 @@ def parse_destination_list(text: str) -> tuple[str, ...] | None:
     return None
 
 
-def probe(url: str, token: str | None, connect_timeout: float = 0.5, timeout: float = 2.0) -> Probe:
-    """`abap_destination_list` 까지 불러 본다. 어떤 실패도 예외로 내지 않는다."""
+@dataclass
+class ToolCall:
+    state: str  # ok | tool_error | not_listening | unauthorized | error
+    text: str = ""
+    detail: str = ""
+
+
+def call_tool(url: str, token: str | None, name: str, arguments: dict,
+              connect_timeout: float = 0.5, timeout: float = 2.0) -> ToolCall:
+    """VS Code ADT MCP 도구 하나를 부른다(initialize → initialized → tools/call). 어떤 실패도 예외로 내지 않는다.
+
+    `ok` 면 text 가 도구 결과 글자, `tool_error` 면 도구가 isError 로 돌려준 글자다. 토큰은 detail 에 넣지 않는다."""
     try:
         parts = urlsplit(url)
         host = parts.hostname or "127.0.0.1"
@@ -484,15 +494,15 @@ def probe(url: str, token: str | None, connect_timeout: float = 0.5, timeout: fl
         port = parts.port or (443 if parts.scheme == "https" else 80)
         path = parts.path or "/"
         if parts.scheme != "http":
-            return Probe("error", detail="http 가 아닌 주소라 확인하지 않았어요")
+            return ToolCall("error", detail="http 가 아닌 주소라 확인하지 않았어요")
     except ValueError:
-        return Probe("error", detail="등록된 주소를 읽지 못했어요")
+        return ToolCall("error", detail="등록된 주소를 읽지 못했어요")
     try:
         sock = socket.create_connection((host, port), timeout=connect_timeout)
     except (ConnectionRefusedError, socket.timeout, TimeoutError):
-        return Probe("not_listening")
+        return ToolCall("not_listening")
     except OSError as exc:
-        return Probe("not_listening", detail=type(exc).__name__)
+        return ToolCall("not_listening", detail=type(exc).__name__)
     conn = http.client.HTTPConnection(host, port, timeout=timeout)
     conn.sock = sock
     sock.settimeout(timeout)
@@ -505,38 +515,66 @@ def probe(url: str, token: str | None, connect_timeout: float = 0.5, timeout: fl
             "params": {"protocolVersion": "2025-06-18", "capabilities": {},
                        "clientInfo": {"name": "harness-adt-check", "version": "1"}}}, headers)
         if _rejected(status, body):
-            return Probe("unauthorized", detail=f"HTTP {status}")
+            return ToolCall("unauthorized", detail=f"HTTP {status}")
         if status != 200:
-            return Probe("error", detail=f"initialize HTTP {status}")
+            return ToolCall("error", detail=f"initialize HTTP {status}")
         if sid:
             headers["Mcp-Session-Id"] = sid
         _post(conn, path, {"jsonrpc": "2.0", "method": "notifications/initialized"}, headers)
         status, _, body = _post(conn, path, {
             "jsonrpc": "2.0", "id": 2, "method": "tools/call",
-            "params": {"name": "abap_destination_list", "arguments": {}}}, headers)
+            "params": {"name": name, "arguments": arguments}}, headers)
         if _rejected(status, body):
-            return Probe("unauthorized", detail=f"HTTP {status}")
+            return ToolCall("unauthorized", detail=f"HTTP {status}")
         if status != 200:
-            return Probe("error", detail=f"tools/call HTTP {status}")
+            return ToolCall("error", detail=f"tools/call HTTP {status}")
         for msg in _messages(body):
             if msg.get("id") != 2:
                 continue
             result = msg.get("result")
             if not isinstance(result, dict):
-                return Probe("error", detail="도구가 오류를 돌려줬어요")
+                return ToolCall("error", detail="도구가 오류를 돌려줬어요")
             text = "".join(c.get("text", "") for c in result.get("content") or [] if isinstance(c, dict))
-            if result.get("isError"):
-                if "NOT_LOGGED_ON" in text.upper():
-                    return Probe("ok", ())
-                return Probe("error", detail="도구가 오류를 돌려줬어요")
-            dests = parse_destination_list(text)
-            if dests is None:
-                return Probe("error", detail="destination 목록 모양을 읽지 못했어요")
-            return Probe("ok", dests)
-        return Probe("error", detail="응답에 결과가 없어요")
+            return ToolCall("tool_error" if result.get("isError") else "ok", text=text)
+        return ToolCall("error", detail="응답에 결과가 없어요")
     except (socket.timeout, TimeoutError):
-        return Probe("error", detail="응답이 늦어 기다리지 않았어요")
+        return ToolCall("error", detail="응답이 늦어 기다리지 않았어요")
     except (OSError, http.client.HTTPException, ValueError) as exc:
-        return Probe("error", detail=type(exc).__name__)
+        return ToolCall("error", detail=type(exc).__name__)
     finally:
         conn.close()
+
+
+def probe(url: str, token: str | None, connect_timeout: float = 0.5, timeout: float = 2.0) -> Probe:
+    """`abap_destination_list` 까지 불러 본다. 어떤 실패도 예외로 내지 않는다."""
+    call = call_tool(url, token, "abap_destination_list", {}, connect_timeout, timeout)
+    if call.state in ("not_listening", "unauthorized", "error"):
+        return Probe(call.state, detail=call.detail)
+    if call.state == "tool_error":
+        if "NOT_LOGGED_ON" in call.text.upper():
+            return Probe("ok", ())
+        return Probe("error", detail="도구가 오류를 돌려줬어요")
+    dests = parse_destination_list(call.text)
+    if dests is None:
+        return Probe("error", detail="destination 목록 모양을 읽지 못했어요")
+    return Probe("ok", dests)
+
+
+def registered_entry(cwd: str | os.PathLike):
+    """cwd 에서 저장소 꼭대기까지 올라가며 찾은 (등록된 폴더, adt-vscode 등록 항목). 없으면 None, 못 읽으면 ("?", None)."""
+    start = Path(cwd)
+    top = repo_top(start)
+    try:
+        start = start.resolve()
+    except OSError:
+        pass
+    chain = [start, *start.parents]
+    if top is not None and top in chain:
+        chain = chain[: chain.index(top) + 1]
+    for folder in chain:
+        readable, entry = registration(folder)
+        if not readable:
+            return "?", None
+        if entry is not None:
+            return folder, entry
+    return None
