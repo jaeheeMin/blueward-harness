@@ -17,6 +17,11 @@
 - `checker/tests/conftest.py` 에 autouse fixture `_no_auto_install` — 시험 전체 기본 `HARNESS_NO_AUTO_INSTALL=1`.
   설치를 시험하는 `test_ensure_tools.py` 는 자기 환경에서 이 값을 지운다(그대로 통과).
 
-## 따로 본 것(이 이슈 밖)
-- `test_session_pr_block.py::test_pr_block_without_timeout_command_limit_is_recorded_as_rc124` 가 로컬에서 훅 시험 8개 파일을
-  -n auto 로 함께 돌리면 main 에서도 3번 중 2번 `elapsed < 15` 로 실패(16.9초, 18.8초). CI 실패 기록은 없음. 부하 때 앞단 훅이 느려지는 원인은 미조사.
+## 같이 고친 것: 세션 시작 PR 블록 시험의 고정 시간 판정
+- `test_session_pr_block.py` 의 rc124 시험이 로컬에서 훅 시험 8개 파일을 -n auto(15작업자)로 함께 돌리면 main 에서도 3번 중 2번
+  `elapsed < 15` 로 실패(16.9초, 18.8초).
+- 원인: 부하가 없으면 훅 앞단은 약 2초인데, 병렬 부하에서는 프로세스 기동이 느려져 이 파일의 모든 시험에서 훅이 12~22초로 늘었다
+  (엔진을 부르지 않는 fetch 실패 시험도 18초). 훅이 엔진을 기다린 것이 아니라 "15초" 라는 고정 시간이 기계 상태에 달려 있었다.
+- 고침: 가짜 엔진이 `release` 파일이 생길 때까지 끝나지 않게(`hold`) 하고 시간 비교를 없앴다. 훅이 엔진을 기다리면 훅이 끝나지 않아
+  시험이 실패한다. 확인: 훅의 백그라운드 `&` 를 지운 변이로 `test_pr_block_does_not_wait_for_engine` 이 시간 초과로 실패했다.
+  고친 뒤 같은 부하 실행 3번 모두 통과.
