@@ -111,9 +111,12 @@ def test_removing_a_last_key_with_a_comment_before_it_is_refused(tmp_path):
 # --- 가짜 ADT MCP 서버 -----------------------------------------------------------
 
 class FakeMcp:
-    def __init__(self, token_ref, destinations="[Z5U_080]"):
+    def __init__(self, token_ref, destinations="[Z5U_080]", search=None):
         self.token_ref = token_ref
         self.destinations = destinations
+        # 로그온 확인 검색(#1112)의 답: None 이면 성공, 글자면 그 글자로 isError.
+        self.search = search
+        self.calls: list[str] = []
         fake = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -136,8 +139,13 @@ class FakeMcp:
                     self.send_header("Mcp-Session-Id", "s1")
                     self.send_header("Content-Type", "application/json")
                 elif body.get("method") == "tools/call":
+                    name = body["params"]["name"]
+                    fake.calls.append(name)
+                    text, err = fake.destinations, False
+                    if name == "abap_repository_search_object":
+                        text, err = (fake.search, True) if fake.search else ('{"results": []}', False)
                     msg = {"jsonrpc": "2.0", "id": body["id"],
-                           "result": {"content": [{"type": "text", "text": fake.destinations}], "isError": False}}
+                           "result": {"content": [{"type": "text", "text": text}], "isError": err}}
                     data = ("event: message\ndata: " + json.dumps(msg) + "\n\n").encode()
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream")
@@ -376,10 +384,10 @@ def hook_env(tmp_path):
     return repo.resolve(), sub.resolve(), env, tmp_path
 
 
-def _hook(env, cwd, probe, session="s1", limit=3.0, monkeypatch=None):
+def _hook(env, cwd, probe, session="s1", limit=3.0, monkeypatch=None, logon=lambda *a, **k: "on"):
     for k, v in env.items():
         monkeypatch.setenv(k, v)
-    out = check.run({"cwd": str(cwd), "session_id": session}, env=env, prober=probe, limit=limit)
+    out = check.run({"cwd": str(cwd), "session_id": session}, env=env, prober=probe, limit=limit, logon_checker=logon)
     return json.loads(out) if out else None
 
 
@@ -439,7 +447,7 @@ def test_session_check_against_a_real_http_server(hook_env, monkeypatch):
     server = FakeMcp(lambda: TOKEN, destinations="[]")
     try:
         _register(tmp, repo, url=server.url)
-        out = _hook(env, sub, av.probe, monkeypatch=monkeypatch)
+        out = _hook(env, sub, av.probe, monkeypatch=monkeypatch, logon=av.logon_state)
         assert "로그온하세요" in out["systemMessage"]
         _register(tmp, repo, token="stale", url=server.url)
         out = _hook(env, sub, av.probe, session="s2", monkeypatch=monkeypatch)
@@ -455,6 +463,70 @@ def test_session_check_hook_is_registered_and_never_blocks():
     commands = [h["command"] for e in hooks["hooks"]["SessionStart"] for h in e["hooks"]]
     cmd = next(c for c in commands if "adt_vscode_check.py" in c)
     assert cmd.endswith("|| exit 0")
+
+
+LOGGED_OFF = ('Execution of request "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch" for destination '
+              "Z5U_080 (system https://example.invalid) failed: The user is logged off, a relogon attempt failed or was not yet performed.")
+
+
+def test_session_check_listed_but_logged_off_asks_to_log_on_again(hook_env, monkeypatch):
+    # #1112: 로그온이 끊긴 뒤에도 abap_destination_list 는 Z5U_080 을 그대로 돌려준다(080 실측). 검색이 logged off 로 답하면 다시 로그온하라고 한다.
+    repo, sub, env, tmp = hook_env
+    _register(tmp, repo)
+    asked = []
+
+    def off(url, token, dest, **k):
+        asked.append(dest)
+        return "off"
+
+    out = _hook(env, sub, lambda *a, **k: av.Probe("ok", ("Z5U_080", "Z5U_100")), monkeypatch=monkeypatch, logon=off)
+    assert asked == ["Z5U_080"]  # 쓰기 허용 destination 만 묻는다
+    assert "로그온이 끊겼어요" in out["systemMessage"] and "Z5U_080" in out["systemMessage"]
+    assert "logged off" in out["hookSpecificOutput"]["additionalContext"]
+
+
+def test_session_check_logon_unknown_is_not_ok(hook_env, monkeypatch):
+    repo, sub, env, tmp = hook_env
+    _register(tmp, repo)
+    out = _hook(env, sub, lambda *a, **k: av.Probe("ok", ("Z5U_080",)), monkeypatch=monkeypatch,
+                logon=lambda *a, **k: "unknown")
+    assert "확인하지 못했어요" in out["systemMessage"]
+
+    def slow(*a, **k):
+        time.sleep(2)
+        return "on"
+
+    started = time.monotonic()
+    out = _hook(env, sub, lambda *a, **k: av.Probe("ok", ("Z5U_080",)), session="s2", limit=0.3,
+                monkeypatch=monkeypatch, logon=slow)
+    assert time.monotonic() - started < 1.5
+    assert "로그온 상태를 확인하지 못했어요" in out["systemMessage"]
+
+
+def test_session_check_logon_against_a_real_http_server(hook_env, monkeypatch):
+    repo, sub, env, tmp = hook_env
+    server = FakeMcp(lambda: TOKEN, search=LOGGED_OFF)
+    try:
+        _register(tmp, repo, url=server.url)
+        out = _hook(env, sub, av.probe, monkeypatch=monkeypatch, logon=av.logon_state)
+        assert "로그온이 끊겼어요" in out["systemMessage"]
+        assert server.calls == ["abap_destination_list", "abap_repository_search_object"]
+        server.search = None
+        out = _hook(env, sub, av.probe, session="s2", monkeypatch=monkeypatch, logon=av.logon_state)
+        assert "systemMessage" not in out
+        server.search = "Some other failure"
+        out = _hook(env, sub, av.probe, session="s3", monkeypatch=monkeypatch, logon=av.logon_state)
+        assert "확인하지 못했어요" in out["systemMessage"]  # logged off 가 아닌 실패는 끊김으로도 통과로도 치지 않는다
+        assert TOKEN not in json.dumps(out, ensure_ascii=False)
+    finally:
+        server.close()
+
+
+def test_logon_targets_pick_writable_destinations():
+    assert check.logon_targets(("Z5U_100", "Z5U_080_USER_KO"), ["Z5U_080"]) == ["Z5U_080_USER_KO"]
+    assert check.logon_targets(("A", "B", "C"), []) == ["A", "B"]
+    assert check.logon_targets((), ["Z5U_080"]) == []
+    assert av.looks_logged_off(LOGGED_OFF) and not av.looks_logged_off("Some other failure")
 
 
 def test_probe_parses_destination_lists():
@@ -768,3 +840,20 @@ def test_dump_follows_the_file_indent_unit():
     text = '{\n\t"a": 1\n}\n'
     out = av.edit_jsonc(text, {"k": {"x": 1}})
     assert '\t"k": {\n\t\t"x": 1\n\t}' in out
+
+
+def test_connect_status_does_not_call_a_logged_off_destination_connected():
+    """#1112: 목록에 Z5U_080 이 있어도 로그온이 끊겼으면 「연결됐어요」 라고 하지 않는다."""
+    mod = _load_connect("adt_connect_logon")
+    listed = av.Probe("ok", ("Z5U_080",))
+    st, msg = mod.describe_probe(listed, "Z5U_080", {"Z5U_080": "off"})
+    assert st == "action" and "로그온이 끊겼어요" in msg
+    st, msg = mod.describe_probe(listed, "Z5U_080", {"Z5U_080": "unknown"})
+    assert st == "action" and "확인하지 못했어요" in msg
+    assert mod.describe_probe(listed, "Z5U_080", {"Z5U_080": "on"})[0] == "ok"
+    server = FakeMcp(lambda: TOKEN, search=LOGGED_OFF)
+    try:
+        assert mod.check_logon(server.url, TOKEN, listed, "Z5U_080") == {"Z5U_080": "off"}
+        assert mod.check_logon(server.url, TOKEN, av.Probe("not_listening"), "Z5U_080") == {}
+    finally:
+        server.close()

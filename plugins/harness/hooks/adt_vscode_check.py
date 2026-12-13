@@ -6,6 +6,9 @@
 - **확인**: 등록된 주소·토큰으로 `abap_destination_list` 를 부른다(연결 0.5초, 응답 2초, 전체 3초 제한).
   - 서버가 듣지 않음 → 「VS Code 를 켜고 로그온하세요」
   - 듣지만 로그온된 destination 이 없음(또는 `env/adt-tiers.yaml` 의 쓰기 허용 destination 이 없음) → 「로그온하세요」
+  - 목록에는 있지만 로그온이 끊김 → 「다시 로그온하세요」. 목록(`abap_destination_list`)은 끊긴 뒤에도 destination 을 그대로
+    돌려주므로(#1112, 080 실측) 쓰기 허용 destination 에 `abap_repository_search_object` 를 한 번 불러 "logged off" 인지 본다.
+    제한 안에 답을 못 받으면 「로그온 상태를 확인하지 못했어요」(통과로 치지 않는다)
   - 토큰 거절 → 「/harness:adt-connect 를 다시 실행하세요」
   - 그 밖(시간 초과, 모양이 다름, 설정 파일을 못 읽음) → 「확인하지 못했어요」. 통과로 치지 않는다(CLAUDE.md 원칙 7).
   - 정상 → 사용자에게는 말하지 않고, Claude 에게 Eclipse 로 넘길 일(`rules/sap-handoff.md`)만 한 줄 알린다.
@@ -65,8 +68,14 @@ def _expected(folder: Path) -> list[str]:
         return []
 
 
-def decide(probe: av.Probe | None, expected: list[str]) -> tuple[str | None, str]:
-    """(사용자에게 띄울 말 또는 None, Claude 에게 줄 말)."""
+def logon_targets(destinations, expected: list[str], most: int = 2) -> list[str]:
+    """로그온을 실제로 물어볼 destination: 쓰기 허용 destination 에 맞는 것, 쓰기 허용을 모르면 목록 앞에서부터. 많아야 most 개."""
+    picked = [d for d in destinations if not expected or any(d.upper() == w or d.upper().startswith(w + "_") for w in expected)]
+    return picked[:most]
+
+
+def decide(probe: av.Probe | None, expected: list[str], logon: dict | None = None) -> tuple[str | None, str]:
+    """(사용자에게 띄울 말 또는 None, Claude 에게 줄 말). logon 은 destination → on | off | unknown."""
     want = ", ".join(expected) if expected else "개발 클라이언트"
     act = _user_action()
     if probe is None:
@@ -93,6 +102,20 @@ def decide(probe: av.Probe | None, expected: list[str]) -> tuple[str | None, str
         msg = f"{act} VS Code 에서 「ABAP: Log On to Destination」 으로 {want} 에 로그온하세요. 지금 로그온된 곳: {now}."
         return msg, (f"[harness] adt-vscode 는 듣지만 {want} 에 로그온돼 있지 않다(지금: {now}). 로그온 전에는 abap_ 도구가 "
                      "PROJECT_NOT_LOGGED_ON 으로 실패한다. " + HANDOFF_HINT)
+    logon = logon or {}
+    off = [d for d, s in logon.items() if s == "off"]
+    unknown = [d for d, s in logon.items() if s not in ("on", "off")]
+    if off:
+        names = ", ".join(off)
+        msg = f"{act} VS Code 로그온이 끊겼어요. 「ABAP: Log On to Destination」 으로 {names} 에 다시 로그온하세요."
+        return msg, (f"[harness] adt-vscode 목록에는 {names} 가 있지만 로그온이 끊겼다({av.LOGON_PROBE_TOOL} 가 logged off 로 답함). "
+                     "다시 로그온하기 전에는 abap_ 도구가 'The user is logged off' 로 실패한다. " + HANDOFF_HINT)
+    if unknown:
+        names = ", ".join(unknown)
+        return (f"harness: VS Code ADT MCP 의 {names} 로그온 상태를 확인하지 못했어요. SAP 도구가 'logged off' 로 실패하면 "
+                "「ABAP: Log On to Destination」 으로 다시 로그온하세요.",
+                f"[harness] adt-vscode 목록에는 {names} 가 있지만 로그온 상태는 확인하지 못했다. 로그온됐다고 가정하지 않고, "
+                "abap_ 도구가 'logged off' 로 실패하면 사용자에게 VS Code 에서 다시 로그온하라고 알린다. " + HANDOFF_HINT)
     return None, f"[harness] adt-vscode 연결 확인: 로그온된 destination {', '.join(probe.destinations)}. " + HANDOFF_HINT
 
 
@@ -121,7 +144,8 @@ def _already_told(env, session: str) -> bool:
     return False
 
 
-def run(payload: dict, env=None, prober=av.probe, limit: float = TOTAL_LIMIT) -> str | None:
+def run(payload: dict, env=None, prober=av.probe, limit: float = TOTAL_LIMIT,
+        logon_checker=av.logon_state) -> str | None:
     env = os.environ if env is None else env
     if env.get("HARNESS_NO_ADT_CHECK") == "1":
         return None
@@ -141,13 +165,23 @@ def run(payload: dict, env=None, prober=av.probe, limit: float = TOTAL_LIMIT) ->
     token = av.bearer_of(entry)
     box: dict = {}
 
+    targets: list[str] = []
+    box["logon"] = {}
+
     def work():
-        box["probe"] = prober(url, token, connect_timeout=0.5, timeout=2.0)
+        probe = prober(url, token, connect_timeout=0.5, timeout=2.0)
+        box["probe"] = probe
+        if probe.state != "ok":
+            return
+        targets.extend(logon_targets(probe.destinations, expected))
+        for name in list(targets):
+            box["logon"][name] = logon_checker(url, token, name, connect_timeout=0.5, timeout=2.0)
 
     thread = threading.Thread(target=work, daemon=True)
     thread.start()
     thread.join(limit)
-    system, context = decide(box.get("probe"), expected)
+    logon = {name: box["logon"].get(name, "unknown") for name in list(targets)}
+    system, context = decide(box.get("probe"), expected, logon)
     out: dict = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": av.mask(context, token)}}
     if system:
         out["systemMessage"] = av.mask(system, token)
