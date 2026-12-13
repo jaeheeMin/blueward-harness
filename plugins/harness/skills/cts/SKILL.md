@@ -109,8 +109,9 @@ Project Repository 의 `templates/` 에 있고 양식 지도는 `templates/forms
 위 "요청 건 더하기" 1~2 로 종류를 정하고 작업본을 만든다(0단계 브랜치 확인 포함). `Request NO` 가 이미 있는 행은 건드리지 않는다.
 
 1. **읽을 서버와 사용자.** 읽을 테넌트·클라이언트는 `env/adt-tiers.yaml` 의 `servers` 기준이다(서버 이름 → 호스트·클라이언트·티어).
-   커스터마이징 요청은 커스터마이징 테넌트(예: 커뮤니티 서버 `abap-adt-z5u`, 클라이언트 100), 워크벤치 요청은 개발 테넌트(`abap-adt-z5u-dev`,
-   080)에서 읽는 것이 보통이다(공식 ADT MCP 만 쓰는 저장소는 아래 "공식 ADT MCP(adt-vscode) 경로"). 어느 서버에서 읽을지, 어느 SAP 사용자(트랜스포트 소유자)의 것을 읽을지는 사용자에게 확인한다 — 모르면
+   커스터마이징 요청은 커스터마이징 테넌트(클라이언트 100), 워크벤치 요청은 개발 테넌트(080)에서 읽는 것이 보통이다. 공식 ADT MCP
+   (`adt-vscode`)에 붙은 저장소는 아래 "공식 ADT MCP(adt-vscode) 경로" 로 읽는다(100 은 `destination` = `Z5U_100`, 080 은 `Z5U_080`).
+   아래 2~3 은 공식 경로가 없는 저장소에서 커뮤니티 서버(예: 100 은 `abap-adt-z5u`, 080 은 `abap-adt-z5u-dev`)로 읽을 때만 쓴다. 어느 서버에서 읽을지, 어느 SAP 사용자(트랜스포트 소유자)의 것을 읽을지는 사용자에게 확인한다 — 모르면
    지어내지 않는다. 그 파일이 없으면 멈추고 알린다.
 2. **읽기 도구만 쓴다.** 먼저 `mcp__<서버>__userTransports`(`user`, `targets: true`)를 부른다. 080 실측(2026-11-03)에서 이것은
    workbench·customizing 모두 빈 배열이었으니, **비면** `transportConfigurations` 응답의 `configurations[0].link` 를
@@ -157,6 +158,12 @@ Project Repository 의 `templates/` 에 있고 양식 지도는 `templates/forms
 `transportConfigurations` 에 맞는 도구(사용자별 요청 목록)가 없다. 위 1~3 대신 다음으로 한다. 커뮤니티 ADT MCP 서버가 있는
 저장소는 위 절차를 그대로 쓴다.
 
+0. **읽을 클라이언트의 destination.** 커스터마이징 요청(100)은 `destination` = `Z5U_100`, 워크벤치 요청(080)은 `Z5U_080` 으로 읽는다.
+   `/harness:adt-connect` 가 `env/adt-tiers.yaml` 의 읽기 전용 항목(100)도 VS Code 허용 destination 에 넣는다(#1117). 100 도구가
+   "Destination access denied" 로 실패하면 사용자에게 `/harness:adt-connect` 를 다시 실행하라고 하고, "not logged on"·"logged off" 면
+   VS Code 에서 `Z5U_100` destination 을 만들고(HTTP, `https://my406600.s4hana.cloud.sap`) 로그온하라고 알린다. 100 에서는 읽기 도구만
+   부른다. 쓰기 도구는 harness 가드가 막는다(`writes_allowed: false`). 공식 경로가 안 될 때만 커뮤니티 서버 `abap-adt-z5u` 가 남아 있으면
+   위 1~3 으로 읽는다(그 서버를 철거한 저장소에는 없다).
 1. 요청 번호를 사람에게 받는다(Eclipse 의 Transport Organizer 에서 본 번호와 설명). 오브젝트 이름을 알면 공식 읽기 도구
    `abap_transport_get_request`(`destination` = 전체 destination ID, `objectIdentifier`)로 그 오브젝트의 요청 번호·설명·소유자를
    읽어 사람이 준 값과 맞춰 본다. 요청에 든 오브젝트는 `abap_transport_get_unified_diff`(`transportNumber`)로 볼 수 있다. 둘 다 읽기다.

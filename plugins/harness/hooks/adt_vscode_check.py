@@ -9,6 +9,8 @@
   - 목록에는 있지만 로그온이 끊김 → 「다시 로그온하세요」. 목록(`abap_destination_list`)은 끊긴 뒤에도 destination 을 그대로
     돌려주므로(#1112, 080 실측) 쓰기 허용 destination 에 `abap_repository_search_object` 를 한 번 불러 "logged off" 인지 본다.
     제한 안에 답을 못 받으면 「로그온 상태를 확인하지 못했어요」(통과로 치지 않는다)
+  - 읽기 전용 항목의 destination(100 등)은 VS Code 허용 목록에는 들어가지만(#1117) 쓰는 사람만 로그온하므로, 로그온돼 있지
+    않아도 알리지 않고 로그온 상태를 묻지도 않는다. 꼭 로그온해야 하는 곳은 쓰기 허용 destination 뿐이다.
   - 토큰 거절 → 「/harness:adt-connect 를 다시 실행하세요」
   - 그 밖(시간 초과, 모양이 다름, 설정 파일을 못 읽음) → 「확인하지 못했어요」. 통과로 치지 않는다(CLAUDE.md 원칙 7).
   - 정상 → 사용자에게는 말하지 않고, Claude 에게 Eclipse 로 넘길 일(`rules/sap-handoff.md`)만 한 줄 알린다.
