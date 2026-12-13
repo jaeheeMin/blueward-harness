@@ -5,11 +5,13 @@
 """
 from __future__ import annotations
 
+import os
 import threading
 import time
 
 import pytest
 
+from checker.tests.console_mockup import cdp
 from checker.tests.console_mockup.cdp import _read_devtools_port
 
 
@@ -45,3 +47,21 @@ def test_old_read_style_reproduces_index_error(tmp_path):
     port_file.write_text("")
     with pytest.raises(IndexError):  # 고치기 전 코드의 읽기 방식
         port_file.read_text().split()[0]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="부모 재지정(ppid 1)은 POSIX 에만 있다")
+def test_reap_orphans_kills_only_parentless_test_browsers(monkeypatch):
+    """강제로 끊긴 시험이 남긴 브라우저(ppid 1, 시험 프로필)만 끄고, 살아 있는 작업자의 브라우저·도우미·사용자 크롬은 둔다."""
+    import tempfile as _t
+    prof = os.path.join(_t.gettempdir(), cdp.PROFILE_PREFIX)
+    ps = "\n".join([
+        f"101 1 /Applications/Chrome --headless=new --user-data-dir={prof}abc about:blank",   # 고아: 끈다
+        f"102 555 /Applications/Chrome --headless=new --user-data-dir={prof}def about:blank",  # 작업자가 살아 있음
+        f"103 1 /Applications/Chrome Helper --type=renderer --user-data-dir={prof}abc",        # 도우미: 본 프로세스와 같이 꺼진다
+        "104 1 /Applications/Google Chrome",                                                   # 사용자 크롬
+        "105 1 /Applications/Chrome --user-data-dir=/Users/x/other-profile",
+    ])
+    sent = []
+    monkeypatch.setattr(cdp.os, "kill", lambda pid, sig: sent.append((pid, sig)))
+    assert cdp.reap_orphans(ps) == [101]
+    assert sent == [(101, 15)]
