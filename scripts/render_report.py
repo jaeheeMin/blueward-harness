@@ -53,6 +53,11 @@ def render(report: dict, code: int) -> str:
         text += "\n" + "\n".join(
             _render_disabled("SRS 고치기·주기 분리") if split.get("status") == "disabled" else _render_srs_split(split)
         )
+    drift = report.get("export_drift")
+    if drift:
+        text += "\n" + "\n".join(
+            _render_disabled("산출물 대조") if drift.get("status") == "disabled" else _render_export_drift(drift)
+        )
     naming = report.get("naming")
     if naming:
         text += "\n" + "\n".join(_render_naming(naming))
@@ -87,6 +92,38 @@ def _render_srs_split(result: dict) -> list[str]:
         out.append(f"- {_cell(str(item.get('reason') or ''))}")
         if item.get("fix"):
             out.append(f"  - 고치기: {_cell(str(item['fix']))}")
+    return out
+
+
+def _render_export_drift(result: dict) -> list[str]:
+    """산출물 대조 절(#1125). `result` 는 `checker.export_drift.for_pr` 의 결과다."""
+    out = ["", "---", "", "## 산출물 대조(작업본과 같은가)", ""]
+    violations = result.get("violations") or []
+    if violations:
+        out += [
+            "### ❌ 산출물이 옛 내용입니다", "",
+            f"**{len(violations)}건**입니다. 이 PR 이 올린 산출물이 같은 PR 의 작업본으로 다시 만든 것과 다릅니다.", "",
+        ]
+        for item in violations:
+            out.append(f"- {_cell(str(item.get('reason') or ''))}")
+            for diff in (item.get("items") or [])[:5]:
+                out.append(
+                    f"  - {_cell(str(diff.get('where')))}: 산출물 `{_cell(str(diff.get('repo') or '(빈 칸)'))}` → "
+                    f"작업본 `{_cell(str(diff.get('regenerated') or '(빈 칸)'))}`"
+                )
+            if item.get("fix"):
+                out.append(f"  - 고치기: {_cell(str(item['fix']))}")
+        out.append("")
+    if result.get("status") == "cannot_check":
+        out += [
+            "### ⚠️ 검사 불능", "",
+            "```", str(result.get("message") or "산출물이 작업본과 같은지 확인하지 못했습니다.").strip(), "```", "",
+            "산출물이 작업본과 같은지 확인하지 못했습니다. 통과도 위반도 아닙니다.",
+        ]
+        return out
+    if not violations:
+        n = sum(1 for f in result.get("files") or [] if f.get("status") == "same")
+        out.append(f"이 PR 이 올린 산출물 {n}개가 작업본으로 다시 만든 것과 같습니다.")
     return out
 
 
@@ -521,7 +558,7 @@ def exit2_cause(report: dict) -> str:
     code_rules = report.get("code_rules")
     if code_rules and code_rules.get("exit") not in (0, 1):
         return "config"
-    for key in ("pairing", "overlap", "srs_split", "naming", "ui5"):
+    for key in ("pairing", "overlap", "srs_split", "export_drift", "naming", "ui5"):
         if (report.get(key) or {}).get("status") == "cannot_check":
             return "config"
     if report.get("cross_checks"):

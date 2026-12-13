@@ -51,6 +51,11 @@ PR, 판이 base + 0.1 이 아니거나 그 판 Backlog 엑셀이 없는 PR, 엑�
 이 PR 이 Backlog 엑셀을 **추가**했으면(산출 PR) 같은 `srs_split` 키에서 `checker.srs_export_check` 로 그 엑셀이 병합 뒤 SRS 내용과 같은 칸 값인지도 본다(#976).
 PR 검사는 병합 결과(`refs/pull/N/merge`)를 체크아웃하므로 검사 시점 main 의 내용이 들어 있다. 다르면 위반 `stale_xlsx`(1), 다시 만들거나 읽지 못하면 검사 불능(2)이다.
 
+**산출물 대조(#1125)**: 환경변수 `DOC_GUARD_ADDED_FILES` 가 있고(PR 이벤트) 바뀐(추가·수정) 파일에 원본이 SRS 가 아닌 양식 지도의 산출물 모양
+(개발사양서·매뉴얼 pptx·CTS·Role·단위테스트 …)이 있으면 `checker.export_drift` 로 그 산출물이 같은 PR 의 작업본으로 다시 만든 것과 같은지 보고
+`export_drift` 키로 합친다. 다르면 위반 `stale_output`(1), 다시 만들거나 작업본을 찾거나 읽지 못하면 검사 불능(2)이다. 작업본만 고친 PR 은 대상이 아니다.
+화면 그림 변경 표시의 지난 판은 `origin/$BASE_REF`(없으면 origin/main)에서 읽는다. 스위치 `산출_대조` 로 끌 수 있다.
+
 **개발 표준 이름 검사(#943)**: 환경변수 `DOC_GUARD_ADDED_FILES`(PR 이벤트에서 워크플로가 `--diff-filter=A` 로 만든
 추가 파일 목록 경로)가 있고 프로젝트에 `conventions/naming.yaml` 이 있으면, `src/` 에 새로 생긴 객체 이름만
 `checker.naming_rules` 로 검사해 `naming` 키로 합친다. 이미 있는 객체를 고치는 PR 은 막지 않는다. 설정이
@@ -76,7 +81,7 @@ from checker.code_rules import exit_code_for as _code_exit_code
 from checker.code_rules import language_for_suffix
 from checker.model import ConfigError
 from checker.naming_rules import evaluate_files as _evaluate_naming
-from checker import srs_export_check, srs_split, ui5_rules
+from checker import export_drift, srs_export_check, srs_split, ui5_rules
 from checker.cross_switches import DISABLED, SwitchError, load_switches
 from checker.overlap import check_overlap
 from checker.pairing import CANNOT_CHECK, LEDGER_DIR, SKIPPED, SPEC_DIR, SRS_PATH, check_pairing
@@ -210,6 +215,21 @@ def has_standards_root(root: Path, depth: int = 2) -> bool:
     return False
 
 
+def _wants_drift(found: list[str]) -> bool:
+    """PR 이벤트(추가 파일 목록이 있다)이고 바뀐 파일에 양식 지도 모양의 산출물(xlsx·pptx)이 있으면 산출물 대조(#1125) 대상이다.
+
+    지도를 읽지 못하면 대상으로 본다 — `export_drift.for_pr` 가 검사 불능으로 알린다.
+    """
+    if not os.environ.get(ADDED_FILES_ENV):
+        return False
+    if not any(Path(n).suffix.lower() in (".xlsx", ".pptx") for n in found):
+        return False
+    try:
+        return bool(export_drift.outputs_in(found, Path.cwd()))
+    except export_drift._CannotCheck:
+        return True
+
+
 def config_error(message: str) -> int:
     """검사할 수 없는 상태를 알린다. 통과라고도 위반이라고도 답하지 않는다."""
     print(json.dumps({"status": "config_error", "message": message}, ensure_ascii=False))
@@ -294,7 +314,9 @@ def main_entry(argv: list[str] | None = None) -> int:
     wants_version = bool(open_prs_path) and any(touches_version(n) for n in found + missing)
     split_result = None
     wants_split = bool(os.environ.get(DIFF_FILE_ENV) and os.environ.get(ADDED_FILES_ENV)) and any(srs_split.touches(found + missing))
-    if wants_pairing or wants_overlap or wants_version or wants_split:
+    drift_result = None
+    wants_drift = _wants_drift(found)
+    if wants_pairing or wants_overlap or wants_version or wants_split or wants_drift:
         try:
             switches = load_switches(Path.cwd())
         except SwitchError as exc:
@@ -328,6 +350,12 @@ def main_entry(argv: list[str] | None = None) -> int:
             )
             # 이 PR 이 Backlog 엑셀을 추가했으면 그 엑셀이 병합 뒤 SRS 내용과 같은지도 본다(#976).
             split_result = srs_export_check.merge_into_split(split_result, os.environ.get(ADDED_FILES_ENV), Path.cwd())
+        if wants_drift and switches.get("산출_대조") is False:
+            drift_result = {"status": DISABLED}
+        elif wants_drift and switches.get("산출_대조"):
+            # 이 PR 이 추가·수정한 산출물(개발사양서·매뉴얼·CTS·Role·단위테스트 …)이 같은 PR 의 작업본으로 다시 만든 것과 같은지 본다(#1125).
+            base = os.environ.get("BASE_REF")
+            drift_result = export_drift.for_pr(found, Path.cwd(), f"origin/{base}" if base else "origin/main")
         if wants_version and switches.get("판_겹침") is False:
             version_result = {"status": DISABLED}
         elif wants_version and switches.get("판_겹침"):
@@ -336,7 +364,7 @@ def main_entry(argv: list[str] | None = None) -> int:
     naming_result = _check_naming_for_added(os.environ.get(ADDED_FILES_ENV))
     ui5_result = _check_ui5_for_diff(os.environ.get(DIFF_FILE_ENV), found)
     extras = [
-        r for r in (pairing_result, overlap_result, version_result, split_result, switch_error, naming_result, ui5_result)
+        r for r in (pairing_result, overlap_result, version_result, split_result, drift_result, switch_error, naming_result, ui5_result)
         if r is not None
     ]
     if not code_files and not extras:
@@ -372,6 +400,8 @@ def main_entry(argv: list[str] | None = None) -> int:
         combined["version_overlap"] = version_result
     if split_result:
         combined["srs_split"] = split_result
+    if drift_result:
+        combined["export_drift"] = drift_result
     if switch_error:
         combined["cross_checks"] = switch_error
     if naming_result:

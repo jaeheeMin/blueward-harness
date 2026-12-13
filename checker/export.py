@@ -876,48 +876,48 @@ def resolve_form(root: Path, form: str) -> str:
     return name
 
 
-def _in_origin_main(root: Path, rel: str) -> tuple[bool | None, str]:
-    """root 기준 상대 경로 rel 이 origin/main 트리에 있는지. 판단 불능이면 (None, 사유). fetch 는 하지 않는다."""
+def _in_origin_main(root: Path, rel: str, ref: str = "origin/main") -> tuple[bool | None, str]:
+    """root 기준 상대 경로 rel 이 origin/main(또는 `ref`) 트리에 있는지. 판단 불능이면 (None, 사유). fetch 는 하지 않는다."""
     def git(*args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
             ["git", "-c", "core.quotepath=false", "-C", str(root), *args],
             capture_output=True, text=True, encoding="utf-8", timeout=30,
         )
     try:
-        head = git("rev-parse", "--verify", "--quiet", "origin/main^{commit}")
+        head = git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
         if head.returncode != 0:
-            return None, "git 저장소가 아니거나 origin/main 을 읽지 못했다(fetch 가 필요할 수 있다)"
-        ls = git("ls-tree", "-r", "--name-only", "origin/main", "--", rel)
+            return None, f"git 저장소가 아니거나 {ref} 을 읽지 못했다(fetch 가 필요할 수 있다)"
+        ls = git("ls-tree", "-r", "--name-only", ref, "--", rel)
     except FileNotFoundError:
         return None, "git 을 실행하지 못했다(git 이 없다)"
     except (OSError, subprocess.SubprocessError) as e:
         return None, f"git 실행이 실패했다: {e}"
     if ls.returncode != 0:
-        return None, f"origin/main 트리를 읽지 못했다: {(ls.stderr or '').strip()}"
+        return None, f"{ref} 트리를 읽지 못했다: {(ls.stderr or '').strip()}"
     return bool(ls.stdout.strip()), ""
 
 
-def _origin_main_text(root: Path, rel: str) -> tuple[str, str]:
-    """origin/main 의 rel 파일 내용. ("first", "") 면 main 에 그 파일이 없는 첫 판, ("text", 내용), ("unreadable", 사유) 면 읽지 못해 비교 불능.
+def _origin_main_text(root: Path, rel: str, ref: str = "origin/main") -> tuple[str, str]:
+    """origin/main(또는 `ref`)의 rel 파일 내용. ("first", "") 면 main 에 그 파일이 없는 첫 판, ("text", 내용), ("unreadable", 사유) 면 읽지 못해 비교 불능.
     fetch 는 하지 않는다(`_in_origin_main` 과 같은 git 호출)."""
-    in_main, why = _in_origin_main(root, rel)
+    in_main, why = _in_origin_main(root, rel, ref)
     if in_main is None:
         return "unreadable", why
     if not in_main:
         return "first", ""
     try:
         shown = subprocess.run(
-            ["git", "-c", "core.quotepath=false", "-C", str(root), "show", f"origin/main:{rel}"],
+            ["git", "-c", "core.quotepath=false", "-C", str(root), "show", f"{ref}:{rel}"],
             capture_output=True, timeout=30,
         )
     except (OSError, subprocess.SubprocessError) as e:
         return "unreadable", f"git show 가 실패했다: {e}"
     if shown.returncode != 0:
-        return "unreadable", f"origin/main 의 {rel} 를 읽지 못했다: {shown.stderr.decode('utf-8', 'replace').strip()}"
+        return "unreadable", f"{ref} 의 {rel} 를 읽지 못했다: {shown.stderr.decode('utf-8', 'replace').strip()}"
     try:
         return "text", shown.stdout.decode("utf-8")
     except UnicodeDecodeError as e:
-        return "unreadable", f"origin/main 의 {rel} 가 UTF-8 이 아니다: {e}"
+        return "unreadable", f"{ref} 의 {rel} 가 UTF-8 이 아니다: {e}"
 
 
 def load_map(root: Path, form: str) -> tuple[dict, Path]:
@@ -1021,18 +1021,21 @@ def is_srs_map(fmap: dict) -> bool:
 def build_form(
     form: str, spec_sections: dict, root: Path, srs: SrsDoc | None = None, replaced: list | None = None,
     spec_rel: str | None = None, meta: dict[str, str] | None = None, out_file: Path | None = None,
+    compare_ref: str | None = None,
 ) -> tuple[list[tuple[Path, bytes]], list[dict], list[dict]]:
     """한 양식을 산출한다. (쓸 파일, 거부 사유들, 경고들) 을 낸다. 못 읽으면 ExportError.
 
     `srs` 가 있으면 지도의 `원본: SRS` 표를 SRS.md 요구사항 표·상세 절로 채운다(작업본 `## 양식 항목` 은 쓰지 않는다).
     `spec_rel` 은 작업본의 root 기준 상대 경로다. 화면 그림이 있으면 origin/main 의 같은 경로 작업본과 비교해 바뀐 곳을 표시한다(#347).
     `out_file` 은 미리보기 경로(`--out`, #974)다. 있으면 판 이름 계산·파일명 패턴·"main 에 있는 판" 거부를 하지 않고 이 경로에 쓴다(이미 있으면 덮는다).
+    `compare_ref` 는 작업본·산출물 대조(`checker.export_drift`, #1125)용이다. 있으면 화면 그림의 지난 판을 origin/main 대신 이 git ref 에서 읽고,
+    판 이름 경로는 계산하되 "이미 있다·main 에 있는 판" 거부를 하지 않는다(파일을 쓰지 않고 그 경로와 바이트만 돌려받는다).
     """
     fmap, map_path = load_map(root, form)
     if "쪽" in fmap and "시트" not in fmap:
         if out_file is not None:
             raise ExportError("--out(미리보기 경로)은 xlsx 양식에만 쓴다 — pptx 양식은 판 이름으로만 산출한다", form=form)
-        return _build_pptx(form, fmap, map_path, spec_sections, root, replaced, meta, spec_rel)
+        return _build_pptx(form, fmap, map_path, spec_sections, root, replaced, meta, spec_rel, compare_ref is not None)
     if is_srs_map(fmap) != (srs is not None):
         raise ExportError(
             "이 지도는 원본이 SRS 다 — SRS.md 를 `--spec` 으로 주고 `--form` 으로 이 지도를 고른다"
@@ -1320,7 +1323,7 @@ def build_form(
         if "forms" not in previous:
             if spec_rel is None:
                 raise ExportError("작업본이 저장소(--root) 밖에 있어 지난 판(origin/main)과 비교하지 못했다 — 저장소 안의 작업본으로 다시 산출한다(검사 불능, 통과 아님)", form=form)
-            state, got = _origin_main_text(root, spec_rel)
+            state, got = _origin_main_text(root, spec_rel, compare_ref or "origin/main")
             if state == "unreadable":
                 raise ExportError(f"{spec_rel} 의 지난 판과 비교하지 못했다 — git fetch 뒤 다시 산출한다(검사 불능, 통과 아님): {got}", form=form)
             if state == "first":
@@ -1453,7 +1456,7 @@ def build_form(
             problem("", "파일명", f"미리보기 파일 이름 {out_name!r} 에 쓸 수 없는 문자 {' '.join(bad)} 가 있다")
         out_path = None if bad else out_file
     else:
-        out_path = _out_path(form, fmap, map_path, root, out_name, problem, replaced) if out_name else None
+        out_path = _out_path(form, fmap, map_path, root, out_name, problem, replaced, compare_ref is not None) if out_name else None
 
     unique: list[dict] = []
     for p in problems:
@@ -1971,8 +1974,9 @@ def _file_name(form, fmap, map_sheets, spec_sections, md_values, problem, meta=N
     return name if ok else None
 
 
-def _out_path(form, fmap, map_path, root, out_name, problem, replaced) -> Path | None:
-    """산출 파일의 최종 경로. 금지 문자·파일명 패턴·이미 있는 판(main 에 있으면 덮지 않음)이면 problem 을 내고 None."""
+def _out_path(form, fmap, map_path, root, out_name, problem, replaced, allow_existing: bool = False) -> Path | None:
+    """산출 파일의 최종 경로. 금지 문자·파일명 패턴·이미 있는 판(main 에 있으면 덮지 않음)이면 problem 을 내고 None.
+    `allow_existing` 이면(대조용, #1125) 이미 있는 판도 거부하지 않고 그 경로를 돌려준다."""
     bad = [c for c in FORBIDDEN_NAME_CHARS if c in out_name]
     pattern = _filename_pattern(fmap, map_path, root, form)
     folder = _inside(root, root / str(fmap["산출"]["폴더"]), "산출.폴더", form)
@@ -1983,7 +1987,7 @@ def _out_path(form, fmap, map_path, root, out_name, problem, replaced) -> Path |
         problem("", "파일명", f"파일 이름 {out_name!r} 이 검사 규칙의 파일명 패턴 {pattern} 과 맞지 않는다")
         return None
     out_path = folder / out_name
-    if out_path.exists():
+    if out_path.exists() and not allow_existing:
         rel = out_path.relative_to(root.resolve()).as_posix()
         in_main, why = _in_origin_main(root, rel)
         if in_main is False:
@@ -2058,7 +2062,7 @@ def _slot_folder(form, fmap, tpl, pages, sections, meta, spec_rel, problem) -> s
     return folder
 
 
-def _build_pptx(form, fmap, map_path, spec_sections, root, replaced, meta, spec_rel=None):
+def _build_pptx(form, fmap, map_path, spec_sections, root, replaced, meta, spec_rel=None, allow_existing=False):
     """지도의 `템플릿` 이 pptx 인 양식을 산출한다(#561). 읽기·파일명·덮어쓰기 방지는 xlsx 와 같고 쓰기만 export_pptx 가 한다."""
     from checker import export_pptx
 
@@ -2082,7 +2086,7 @@ def _build_pptx(form, fmap, map_path, spec_sections, root, replaced, meta, spec_
     tpl = _inside(root, map_path.parent / str(fmap["템플릿"]), "템플릿", form)
     data, rp, warnings = export_pptx.render(form, fmap, tpl, sections, root)
     problems += rp
-    out_path = _out_path(form, out_map, map_path, root, out_name, problem, replaced) if out_name else None
+    out_path = _out_path(form, out_map, map_path, root, out_name, problem, replaced, allow_existing) if out_name else None
     unique: list[dict] = []
     for p in problems:
         if p not in unique:

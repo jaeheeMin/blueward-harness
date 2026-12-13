@@ -1803,7 +1803,7 @@ def test_out_미리보기는_버전_줄이_없어도_쓰고_이미_있으면_덮
 
 
 def test_out_미리보기는_main_에_있는_판_이름이어도_거부하지_않는다(bproj, capsys, tmp_path_factory, monkeypatch):
-    monkeypatch.setattr(export, "_in_origin_main", lambda root, rel: (True, ""))
+    monkeypatch.setattr(export, "_in_origin_main", lambda root, rel, ref="origin/main": (True, ""))
     out = tmp_path_factory.mktemp("preview") / "BW_Backlog List_미리보기.xlsx"
     code, _ = _srs_run(bproj, capsys, SRS_MD, "--out", str(out))
     assert code == 0 and out.is_file()
