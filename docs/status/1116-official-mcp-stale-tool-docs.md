@@ -19,3 +19,6 @@
 ## 확인 못 한 것
 - 새 세션에서 ATC 지적을 실제로 고치게 해 공식 순서를 따르는지(080 필요).
 - researcher 가 공식 쓰기 도구를 부르지 않는지 실제 세션 확인.
+
+## UIAD 문장 고침 (12/13 저녁)
+처음 문장("UIAD 는 사람이 Eclipse 에서 만든다")은 틀렸다. SAP 문서("SAP Fiori Applications in the ABAP Environment")와 080 기록(DEV-007·009 의 `_UI5R`)대로 UIAD 는 UI5 배포 때 manifest.json inbound 로 자동 생성되고 읽기 전용이다. spec 은 표 값을 manifest 로 옮기게 고쳤다. 080 실측: 생성 가능 목록에 UIAD 없음, SIA6 액션은 "does not support actions in agentic flow". UI5 공식 배포 길은 따로 다룬다.
