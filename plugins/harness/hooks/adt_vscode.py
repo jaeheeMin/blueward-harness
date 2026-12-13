@@ -572,9 +572,17 @@ def looks_logged_off(text: str) -> bool:
     return "LOGGED OFF" in upper or "NOT_LOGGED_ON" in upper or "NOT LOGGED ON" in upper
 
 
+def looks_access_denied(text: str) -> bool:
+    """VS Code 설정의 허용 destination 밖이면 "Destination access denied. ... not permitted by the current ADT MCP Server
+    access restrictions preferences." 로 답한다(2026-12-13 실측)."""
+    upper = (text or "").upper()
+    return "DESTINATION ACCESS DENIED" in upper or "ACCESS RESTRICTIONS" in upper
+
+
 def logon_state(url: str, token: str | None, destination: str,
                 connect_timeout: float = 0.5, timeout: float = 2.0) -> str:
-    """destination 에 지금 로그온돼 있는가: on | off | unknown. 어떤 실패도 예외로 내지 않고, 모르면 unknown 이다."""
+    """destination 에 지금 로그온돼 있는가: on | off | denied | unknown. denied 는 VS Code 의 허용 destination 밖.
+    어떤 실패도 예외로 내지 않고, 모르면 unknown 이다."""
     call = call_tool(url, token, LOGON_PROBE_TOOL,
                      {"destination": destination, "pattern": LOGON_PROBE_PATTERN, "maximumResults": 1},
                      connect_timeout, timeout)
@@ -582,6 +590,8 @@ def logon_state(url: str, token: str | None, destination: str,
         return "on"
     if call.state == "tool_error" and looks_logged_off(call.text):
         return "off"
+    if call.state == "tool_error" and looks_access_denied(call.text):
+        return "denied"
     return "unknown"
 
 

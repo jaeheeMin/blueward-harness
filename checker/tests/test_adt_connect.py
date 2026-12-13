@@ -469,6 +469,10 @@ LOGGED_OFF = ('Execution of request "GET /sap/bc/adt/repository/informationsyste
               "Z5U_080 (system https://example.invalid) failed: The user is logged off, a relogon attempt failed or was not yet performed.")
 
 
+DENIED = ("Destination access denied. The MCP tool cannot be invoked for destinationId 'Z5U_080'; it is not permitted by the "
+          "current ADT MCP Server access restrictions preferences. Stop all actions and inform the user.")
+
+
 def test_session_check_listed_but_logged_off_asks_to_log_on_again(hook_env, monkeypatch):
     # #1112: 로그온이 끊긴 뒤에도 abap_destination_list 는 Z5U_080 을 그대로 돌려준다(080 실측). 검색이 logged off 로 답하면 다시 로그온하라고 한다.
     repo, sub, env, tmp = hook_env
@@ -527,6 +531,18 @@ def test_logon_targets_pick_writable_destinations():
     assert check.logon_targets(("A", "B", "C"), []) == ["A", "B"]
     assert check.logon_targets((), ["Z5U_080"]) == []
     assert av.looks_logged_off(LOGGED_OFF) and not av.looks_logged_off("Some other failure")
+    assert av.looks_access_denied(DENIED) and not av.looks_logged_off(DENIED)
+
+
+def test_session_check_access_denied_destination_asks_to_reconnect(hook_env, monkeypatch):
+    repo, sub, env, tmp = hook_env
+    server = FakeMcp(lambda: TOKEN, search=DENIED)
+    try:
+        _register(tmp, repo, url=server.url)
+        out = _hook(env, sub, av.probe, monkeypatch=monkeypatch, logon=av.logon_state)
+        assert "/harness:adt-connect" in out["systemMessage"] and "허용 destination 밖" in out["systemMessage"]
+    finally:
+        server.close()
 
 
 def test_probe_parses_destination_lists():
@@ -848,6 +864,8 @@ def test_connect_status_does_not_call_a_logged_off_destination_connected():
     listed = av.Probe("ok", ("Z5U_080",))
     st, msg = mod.describe_probe(listed, "Z5U_080", {"Z5U_080": "off"})
     assert st == "action" and "로그온이 끊겼어요" in msg
+    st, msg = mod.describe_probe(listed, "Z5U_080", {"Z5U_080": "denied"})
+    assert st == "action" and "/harness:adt-connect" in msg
     st, msg = mod.describe_probe(listed, "Z5U_080", {"Z5U_080": "unknown"})
     assert st == "action" and "확인하지 못했어요" in msg
     assert mod.describe_probe(listed, "Z5U_080", {"Z5U_080": "on"})[0] == "ok"

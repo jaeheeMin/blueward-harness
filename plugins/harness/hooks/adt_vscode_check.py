@@ -104,7 +104,13 @@ def decide(probe: av.Probe | None, expected: list[str], logon: dict | None = Non
                      "PROJECT_NOT_LOGGED_ON 으로 실패한다. " + HANDOFF_HINT)
     logon = logon or {}
     off = [d for d, s in logon.items() if s == "off"]
-    unknown = [d for d, s in logon.items() if s not in ("on", "off")]
+    denied = [d for d, s in logon.items() if s == "denied"]
+    unknown = [d for d, s in logon.items() if s not in ("on", "off", "denied")]
+    if denied:
+        names = ", ".join(denied)
+        msg = f"{act} VS Code ADT MCP 가 {names} 를 쓰지 못하게 막고 있어요(허용 destination 밖). /harness:adt-connect 를 다시 실행하세요."
+        return msg, (f"[harness] adt-vscode 가 {names} 를 'Destination access denied' 로 거절했다(VS Code 설정의 허용 destination 밖). "
+                     "사용자가 /harness:adt-connect 를 다시 실행해야 한다. " + HANDOFF_HINT)
     if off:
         names = ", ".join(off)
         msg = f"{act} VS Code 로그온이 끊겼어요. 「ABAP: Log On to Destination」 으로 {names} 에 다시 로그온하세요."

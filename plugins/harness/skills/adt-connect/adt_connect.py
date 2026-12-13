@@ -403,7 +403,11 @@ def describe_probe(result: av.Probe, expected: str, logon: dict | None = None) -
         return "action", (f"VS Code 에 로그온된 곳({', '.join(result.destinations)})에 {expected} 가 없어요. "
                           f"「ABAP: Log On to Destination」 으로 {expected} 에 로그온하세요.")
     off = [d for d, s in (logon or {}).items() if s == "off"]
-    unknown = [d for d, s in (logon or {}).items() if s not in ("on", "off")]
+    denied = [d for d, s in (logon or {}).items() if s == "denied"]
+    unknown = [d for d, s in (logon or {}).items() if s not in ("on", "off", "denied")]
+    if denied:
+        return "action", (f"VS Code ADT MCP 가 {', '.join(denied)} 를 쓰지 못하게 막고 있어요(허용 destination 밖). "
+                          "/harness:adt-connect 를 다시 실행하세요.")
     if off:
         return "action", (f"VS Code 로그온이 끊겼어요({', '.join(off)}). 「ABAP: Log On to Destination」 으로 다시 로그온하세요.")
     if unknown:
