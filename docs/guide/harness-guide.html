@@ -1301,12 +1301,12 @@ claude plugin update harness@blueward-harness --scope project</pre><span class="
   <section class="diagram">
     <div class="flow">
       <div class="node"><b>범위 받기</b><span>스코프 아이템 목록</span></div><div class="arrow"></div>
-      <div class="node hl"><b>공식 스크립트 읽기</b><span>SAP Best Practices</span></div><div class="arrow"></div>
+      <div class="node hl"><b>공식 스크립트 받기</b><span>네가 내려받아 폴더에</span></div><div class="arrow"></div>
       <div class="node hl"><b>초안 → 확인</b><span>docs/unittest/&lt;LoB&gt;.md</span></div><div class="arrow"></div>
       <div class="node hl"><b>버전 올리기</b><span>버전: 0.1 → 0.2</span></div><div class="arrow"></div>
       <div class="node ok"><b>xlsx 산출</b><span>BW_단위테스트 List_&lt;LoB&gt;_v0.2.xlsx</span></div>
     </div>
-    <div class="cap">양식 지도(<code>templates/forms/단위테스트 List.yaml</code>)가 없으면 만들지 않고 멈춰. 문서를 읽지 못한 스코프 아이템은 "확인 불능" 으로 알리고 초안을 만들지 않아.</div>
+    <div class="cap">양식 지도(<code>templates/forms/단위테스트 List.yaml</code>)가 없으면 만들지 않고 멈춰. 테스트 스크립트는 SAP 로그인이 있어야 받을 수 있어서 스킬이 직접 못 받아. 스크립트를 못 받은 스코프 아이템은 "확인 불능" 으로 알리고 초안을 만들지 않아.</div>
   </section>
 
   <div class="cols">
@@ -1314,6 +1314,7 @@ claude plugin update harness@blueward-harness --scope project</pre><span class="
       <h3>내가 할 일</h3>
       <ul class="todo">
         <li>LoB 이름과 이 LoB 에서 시험할 스코프 아이템 목록을 알려 줘. 어떤 아이템이 프로젝트 범위인지는 스킬이 추측하지 않아</li>
+        <li>SAP 계정으로 SAP Signavio Process Navigator 에 로그인해 스코프 아이템마다 테스트 스크립트(Test Script)를 내려받아 <code>docs/unittest-scripts/&lt;스코프 아이템 ID&gt;/</code> 에 넣어 줘. 파일 이름은 바꾸지 마</li>
         <li>계층 번호(Process·Sub Process·Task 번호) 체계가 있으면 알려 줘. 없으면 안을 보여 주니 확인해</li>
         <li>초안(Test Case 와 단계)을 보고 고칠 곳을 알려 줘. 안 할 단계는 <code>Test 대상 여부</code> 를 <code>No</code> 로 바꿔</li>
         <li><code>확인 필요</code> 로 남은 칸은 공식 문서에서 못 찾은 것이니 네가 채우거나 문서를 알려 줘</li>
@@ -1332,7 +1333,7 @@ claude plugin update harness@blueward-harness --scope project</pre><span class="
 
   <div class="callouts">
     <div class="callout warn"><span class="k">사람 칸은 비어 있어</span><div>담당자(KU·컨설턴트·연계 담당자)·Test 담당자·예정일·완료일·상태·Test 결과·이슈, Document Control 의 작성자·결재는 비워서 나가고, 알려 줘도 작업본에 적지 않아. 컨설턴트가 엑셀에서 채워.</div></div>
-    <div class="callout warn"><span class="k">짝은 네가 챙겨</span><div>List 의 Test Case ID 마다 단계 시트 소절이 하나씩 있어야 해. 이 짝은 어느 검사도 안 봐서, 스킬이 산출 전에 알려 주고 사람이 확인해. 계층 칸은 처음 한 번만 적고 이어지는 줄은 비워(양식 1행의 개수 세기 때문).</div></div>
+    <div class="callout warn"><span class="k">짝이 틀리면 안 뽑혀</span><div>List 의 Test Case ID 마다 단계 시트 소절이 하나씩 있어야 하고, ID 는 같은 줄의 Task Variant No(없으면 Task No)와 같고, 단계의 모듈은 ID 첫 글자 묶음(<code>PP</code> 등)과 같아야 해. <code>Test 대상 여부</code> 가 <code>Yes</code>/<code>No</code> 가 아니어도 안 뽑혀. <code>근거</code> 가 비었거나 <code>확인 필요</code> 로 남은 줄은 엑셀은 나오지만 경고로 알려 줘. 이 검사는 양식 지도에 대조 설정이 있어야 걸려. 계층 칸은 처음 한 번만 적고 이어지는 줄은 비워(양식 1행의 개수 세기 때문).</div></div>
     <div class="callout warn"><span class="k">버전 올리기</span><div>한 번 main 에 병합된 엑셀은 같은 이름으로 다시 만들 수 없어. 새로 뽑으려면 작업본 머리의 <code>버전:</code> 을 0.1 올려. 이전 판 엑셀은 지우지 않고 남아.</div></div>
     <div class="callout warn"><span class="k">산출 ≠ 통과</span><div>엑셀이 나왔다고 문서 검사를 통과한 건 아니야. 파일 이름은 PR 의 doc-guard 단계가 <code>rules/unittest-output.yaml</code> 로 검사해. 근거가 공식 문서와 맞는지는 아무 검사도 안 봐서 사람이 확인해.</div></div>
     <div class="callout ok"><span class="k">처음 쓸 때</span><div>Project Repository 에 <code>rules/unittest.yaml</code>, <code>rules/unittest-output.yaml</code>, <code>templates/harness/unittest.md</code> 가 없으면 스킬이 복사할 파일을 알려 줘. 규칙을 바꾸는 PR 은 승인자의 Approve 가 필요해.</div></div>
