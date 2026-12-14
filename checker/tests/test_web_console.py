@@ -5386,6 +5386,37 @@ def test_checks_summary_does_not_count_human_approval_gates_as_failures():
     assert gitstate._pr_item(pr_json("OPEN"))["awaitApproval"] is False
 
 
+def test_just_opened_pr_without_checks_waits_then_becomes_unknown_not_pass():
+    """2026-12-14 실물(public-cloud PR #911): gh pr create 바로 뒤에는 statusCheckRollup 이 빈 목록이라 「확인 못 함」으로 보였다.
+    만든 지 CHECKS_START_WINDOW 안이면 검사 시작을 기다리는 중(pending)이고, 그 뒤에도 검사가 없으면 통과가 아니라 none(확인 못 함)이다."""
+    assert "createdAt" in gitstate.PR_FIELDS.split(",")
+    created = "2026-12-14T04:50:00Z"
+    t0 = 1797223800.0  # 2026-12-14T04:50:00Z
+    fresh = dict(pr_json("OPEN", []), createdAt=created)
+    for age in (0, 6, 60, gitstate.CHECKS_START_WINDOW - 1):
+        item = gitstate._pr_item(fresh, now=t0 + age)
+        assert (item["checks"], item["checksStarting"]) == ("pending", True), age
+    late = gitstate._pr_item(fresh, now=t0 + gitstate.CHECKS_START_WINDOW + 1)
+    assert (late["checks"], late["checksStarting"]) == ("none", False)  # 몇 분이 지나도 검사가 없으면 확인 못 함(통과로 치지 않는다)
+    # 검사가 하나라도 잡히면 그 값 그대로, 닫히거나 합쳐진 PR·만든 시각을 못 읽은 PR 은 기다림으로 치지 않는다
+    assert gitstate._pr_item(dict(pr_json("OPEN"), createdAt=created), now=t0)["checks"] == "pass"
+    assert gitstate._pr_item(dict(pr_json("OPEN", [{"status": "COMPLETED", "conclusion": "FAILURE"}]), createdAt=created), now=t0)["checks"] == "fail"
+    assert gitstate._pr_item(dict(pr_json("CLOSED", []), createdAt=created), now=t0)["checks"] == "none"
+    assert gitstate._pr_item(dict(pr_json("MERGED", []), createdAt=created), now=t0)["checks"] == "none"
+    assert gitstate._pr_item(pr_json("OPEN", []), now=t0)["checks"] == "none"
+    assert gitstate._pr_item(dict(pr_json("OPEN", []), createdAt="x"), now=t0)["checks"] == "none"
+    # 내 열린 PR 목록도 같은 기준이다
+    listed = json.dumps([dict(pr_json("OPEN", []), headRefName="b", createdAt=created)])
+    calls = []
+
+    def run(args, cwd):
+        calls.append(" ".join(args))
+        return (0, "origin\tgit@github.com:a/b.git (fetch)\n") if args[:1] == ["git"] else (0, listed)
+    assert gitstate.my_open_prs(run, "/x", now=t0 + 5)["items"][0]["checks"] == "pending"
+    assert gitstate.my_open_prs(run, "/x", now=t0 + gitstate.CHECKS_START_WINDOW + 1)["items"][0]["checks"] == "none"
+    assert any("createdAt" in c for c in calls if c.startswith("gh "))
+
+
 def test_open_pr_moves_a_work_step_to_waiting_for_merge_without_pressing_done(tmp_path, monkeypatch):
     """#1027 D-1: fix 플로우가 '고치기'(has_changes+manual)에 머물러도 PR 이 열리면 병합 기다리기로, 병합되면 끝으로 간다."""
     listed = {"data": []}
@@ -7777,7 +7808,9 @@ def test_risk_cd_is_safe_only_as_leading_cd_and_and_into_a_real_work_folder(tmp_
     cwd = str(tmp_path)
     c = lambda cmd: risk_mod.classify("Bash", {"command": cmd}, cwd)[0]  # noqa: E731
     assert c("cd sub && git status") == "safe" and c("cd sub && git status | head -5") == "safe" and c("cd sub && ls && git diff --stat") == "safe"
-    assert c("cd sub; git status") == "unknown" and c("cd sub | cat a") == "unknown" and c("cd sub || ls") == "unknown" and c("cd sub") == "unknown"
+    # `cd 폴더;` 는 cd 한 폴더와 원래 폴더 두 곳에서 모두 safe 일 때만 safe(2026-12-14, test_web_console_risk 8번)
+    assert c("cd sub; git status") == "safe" and c("cd sub; cat ../file.txt") == "unknown"
+    assert c("cd sub | cat a") == "unknown" and c("cd sub || ls") == "unknown" and c("cd sub") == "unknown"
     assert c("ls && cd sub && ls") == "unknown" and c("git status; cd sub && ls") == "unknown" and c("cd sub && cd sub && ls") == "unknown"
     assert c("cd nope && ls") == "unknown" and c("cd file.txt && ls") == "unknown" and c("cd .. && ls") == "unknown" and c("cd / && ls") == "unknown"
     assert c("cd ~ && ls") == "unknown" and c("cd $HOME && ls") == "unknown" and c("cd && ls") == "unknown" and c("cd -- sub && ls") == "unknown"

@@ -28,3 +28,9 @@ public-cloud `.claude/rules/abap-src.md:28` 수정 순서 1단계는 "harness �
   지시하는 문장이 없어 고칠 곳이 없었다. public-cloud 쪽에서 1단계에 `run_engine.py code_rules` 경로를 적어야 한다.
 - Windows(Git Bash) 실기 시험은 CI(Windows) 의 `test_run_engine.py` 로 대신한다(가짜 uvx 는 `.cmd`).
   팀원 PC 실물 확인은 릴리즈 뒤 한다. 릴리즈 전까지 팀원의 플러그인(stable)에는 이 변경이 없다.
+
+## 실물 확인 (2026-12-14, 웹 콘솔)
+- main 의 플러그인으로 콘솔 세션이 public-cloud 에서 `run_engine.py code_rules` 를 돌려 통과했다(파일 1개, 위반 0).
+- 그 세션은 승인 카드가 11번 떴다. 대부분은 세션이 하네스 플러그인 경로를 찾느라 친 명령이다. public-cloud `abap-src.md` 1단계에
+  경로를 적는 일이 아직 남았다(위 「남은 것」). 한 번은 `cd …;` 로 이은 명령이 `&&` 와 달리 판정 못 함이 된 탓이고,
+  `fix/console-pr-card-pending-and-cd-semicolon` 에서 고쳤다(`docs/status/1121-console-flow-follows-start-and-pr.md`).
