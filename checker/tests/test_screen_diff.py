@@ -250,7 +250,7 @@ def test_캡처로_그리는_화면은_비교하지_않는다(proj, capsys, monk
     """그림 절이 없고 캡처 절만 있는 화면은 이 비교의 대상이 아니다 — 지난 판을 읽으려 git 을 부르지도 않는다."""
     from checker import export
 
-    def boom(root, rel):
+    def boom(root, rel, ref="origin/main"):
         raise AssertionError("git 을 부르면 안 된다")
 
     monkeypatch.setattr(export, "_origin_main_text", boom)
@@ -287,7 +287,7 @@ def test_git_저장소가_아니어도_검사_불능이다(proj, capsys):
 def test_그릴_화면이_없으면_git을_부르지_않는다(proj, capsys, monkeypatch):
     from checker import export
 
-    def boom(root, rel):
+    def boom(root, rel, ref="origin/main"):
         raise AssertionError("git 을 부르면 안 된다")
 
     monkeypatch.setattr(export, "_origin_main_text", boom)

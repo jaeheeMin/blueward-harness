@@ -324,15 +324,41 @@ Project Repository `rules/ssot.yaml`·`rules/spec.yaml` 에 켠다. 먼저 켜�
 
 양식 지도를 못 읽거나 엑셀이 없거나 다시 만들지 못하면(SRS 내용이 산출 규칙에 걸림 등) cannot_check 다 — 같다고도 다르다고도 하지 않는다.
 
+### `export_drift` — PR 이 올린 산출물이 작업본과 같은지(#1125)
+
+`srs_export_check` 와 같은 생각을 `## 양식 항목` 을 가진 작업본에서 나오는 나머지 산출물(개발사양서·인터페이스 매핑 스펙·매뉴얼 pptx·CTS 관리대장·
+사용자권한관리·단위테스트 List)로 넓혔다(`checker/export_drift.py`). 12/13 점검에서 Spec 작업본의 Purpose 를 고치고 산출을 다시 하지 않은 PR 이
+옛 개발사양서로 doc-guard 를 통과했다.
+
+- 대상: PR 이벤트(`DOC_GUARD_ADDED_FILES` 가 있다)에서 바뀐(추가·수정) 파일 중, 원본이 SRS 가 아닌 양식 지도의 `산출.폴더`/`산출.파일명` 모양
+  (`{자리}` 는 `/` 없는 아무 글자)에 맞는 xlsx·pptx. 리포트 키 `export_drift`.
+- **고친 Spec**(`docs/spec/DEV-*.md`, 이 PR 이 새로 만든 것이 아니고 `## 양식 항목` 과 원본이 SRS 가 아닌 산출 지도가 있음): 그 Spec 으로 다시 만든 산출물 경로가
+  이 PR 의 바뀐 파일에 없으면 위반 `spec_not_exported`(「Spec 을 고쳤는데 개발사양서를 다시 산출하지 않음」, 그 경로가 base 에 이미 있으면 "버전이 그대로" 라고 말한다).
+  spec 스킬 "고치기" 2단계가 Spec 을 고치는 PR 마다 새 버전 행을 더해 같은 PR 에서 다시 산출하게 한다(사용자 결정, #1125). 다시 만들 수 없으면(필수 `미정` 등) 검사 불능.
+  새 Spec(만들기는 산출을 묻기만 한다)·양식 없는 Spec 은 대상이 아니다. 매뉴얼·CTS·Role·단위테스트 작업본만 고친 PR 도 대상이 아니다.
+- 산출물마다 그 양식 소절을 가진 작업본(md, `templates/`·`src/`·`audit/`·숨은 폴더 제외)을 찾아 `export.build_form(..., compare_ref=)` 로 **메모리에서**
+  다시 만들고(파일을 쓰지 않는다, "main 에 있는 판" 거부를 하지 않는다), 다시 만든 경로가 산출물 경로와 같은 작업본과 비교한다. 바뀐 md 를 먼저 본다.
+- 화면 그림(`#### … 그림`)의 변경 표시는 지난 판 작업본에 따라 달라진다. 산출물이 base 에 없으면 base(`origin/$BASE_REF`)를, 있으면 그 산출물이
+  base 이력에 처음 들어온 커밋의 부모를 지난 판으로 쓴다.
+- 비교: zip 항목이 바이트까지 같으면 same. 아니면 xlsx 는 시트 이름 목록·모든 시트의 값 있는 칸(수식은 `=식`, 공유 문자열·인라인 글자, openpyxl 없이
+  XML 로 읽는다 — 개발사양서 템플릿의 11MB styles.xml 을 열지 않는다)·`xl/media` 수와 내용, pptx 는 쪽 수·쪽마다 도형 글자(표·묶음 포함)·그림 수와 내용.
+  pptx 배치(넘침·위치)는 비교하지 않는다(작업본에서 오지 않고 산출이 `layout-unchecked` 로 사람 확인을 맡긴다).
+- 판정: 글자·칸·그림 수가 다르면 위반 `stale_output`(1). 그것들이 같고 그림 바이트만 다르면 검사 불능(2) — 엑셀·PowerPoint 는 저장할 때 그림을 다시 압축할 수 있어
+  캡처가 바뀐 것인지 열어 저장한 것인지 가리지 못한다. 작업본이 지금 산출할 수 없는 상태(필수 `미정` 등), 그 이름을 내는 작업본이 없음(파일명 항목을 고친 뒤
+  다시 산출하지 않음·옛 판), 지도·산출물을 못 읽음도 검사 불능이다.
+- 산출 플러그인 버전과 검사 엔진(stable)의 산출 결과가 다르면(엔진이 산출 모양을 바꾼 릴리즈 사이) 작업본을 안 고쳐도 differ 가 날 수 있다. 고치는 법은 같다(갱신 뒤 다시 산출).
+- 스위치 `산출_대조` 로 끈다. 직접: `python -m checker.export_drift compare --root . <산출물>...` (same 0 / differ 1 / cannot_check 2).
+
 ### 교차 검사 스위치
 
-`pairing`·`overlap`·`version_overlap`·`srs_split` 은 Project Repository 의 `rules/cross-checks/switches.yaml` 로 각각 끈다(`checker/cross_switches.py`).
+`pairing`·`overlap`·`version_overlap`·`srs_split`·`export_drift` 는 Project Repository 의 `rules/cross-checks/switches.yaml` 로 각각 끈다(`checker/cross_switches.py`).
 
 ```yaml
 번호_짝: true      # false 면 번호 짝 검사를 돌리지 않는다
 객체_겹침: true    # false 면 객체 겹침 검사를 돌리지 않는다
 판_겹침: true      # false 면 열린 PR 끼리 판 번호 겹침 검사를 돌리지 않는다
 SRS_분리: true     # false 면 SRS 고치기·주기 분리 검사를 돌리지 않는다
+산출_대조: true    # false 면 산출물 대조(#1125)를 돌리지 않는다
 ```
 
 꺼져 있으면 리포트에 `{"status": "disabled"}` 를 싣고 코멘트에 "꺼져 있음" 한 줄이 남는다(종료코드 0). 파일이나 키가 없으면 켠다. 모르는 키나 불린이 아닌 값은 검사 불능(종료코드 2, 리포트 키 `cross_checks`)이다. 엔진 로더가
