@@ -160,7 +160,7 @@ REQ-001
 DRAWING = b'<?xml version="1.0"?><xdr:wsDr xmlns:xdr="x"><xdr:sp/><xdr:pic></xdr:pic></xdr:wsDr>'
 
 
-def _make_template(path: Path) -> None:
+def _make_template(path: Path, desc_date: bool = False) -> None:
     wb = openpyxl.Workbook()
     info = wb.active
     info.title = "Info"
@@ -171,6 +171,8 @@ def _make_template(path: Path) -> None:
         info.cell(r, 1, v)
         info.cell(r, 2, dt.date(2020, 1, r)).number_format = "yyyy-mm-dd"
         info.cell(r, 3, "샘플 내용")
+        if desc_date:  # 글 칸(Desc)에 날짜 서식이 잘못 걸린 템플릿(#1128)
+            info.cell(r, 3).number_format = "yyyy-mm-dd"
     info["A8"], info["B8"], info["C8"] = "Ver", "Date", "Desc"
     info["A14"], info["A15"] = "샘플1", "샘플2"
     info["A20"] = "손대지 않을 칸"
@@ -1827,3 +1829,33 @@ def test_out_xlsx_가_아니거나_폴더면_거부한다(bproj, capsys, tmp_pat
 def test_out_없는_산출은_예전처럼_판_이름으로_쓴다(bproj, capsys):
     code, report = _srs_run(bproj, capsys)
     assert code == 0 and report["files"] == ["docs/out/BW_Backlog List_v0.2.xlsx"]
+
+
+# --- 날짜 서식 칸 안내·미리보기 확인(#1128) ---
+
+def test_날짜_열에_글을_쓰면_작업본을_고치라고_한다(proj, capsys):
+    code, report = _run(proj, capsys, SPEC.replace("| 1.1 | 2026-10-08 |", "| 1.1 | 미확정 |"))
+    [w] = [x for x in report["warnings"] if x.get("type") == "date-text"]
+    assert code == 3 and w["cause"] == "value" and w["value"] == "미확정"
+    assert "YYYY-MM-DD 로 고친다" in report["next"] and "양식 문제" not in report["next"]
+
+
+def test_글_칸에_날짜_서식이_걸린_템플릿은_양식_문제로_안내한다(proj, capsys):
+    _make_template(proj / "templates" / "시험.xlsx", desc_date=True)
+    code, report = _run(proj, capsys)
+    ws = [x for x in report["warnings"] if x.get("type") == "date-text"]
+    assert code == 3 and ws and all(w["cause"] == "template" for w in ws)
+    assert "양식 문제" in report["next"] and "YYYY-MM-DD 로 고친다" not in report["next"]
+
+
+def test_경고_뒤_다시_산출_안내는_실제로_덮어쓰는_동작과_맞다(proj, capsys):
+    """이 브랜치에서 만든 판은 다시 산출하면 덮어쓴다(replaced). 「덮지 않는다」 고 하면 틀린 안내다."""
+    code, report = _run(proj, capsys, SPEC.replace("| 1.1 | 2026-10-08 |", "| 1.1 | 미확정 |"))
+    assert code == 3 and "덮지 않으므로" not in report["next"] and "덮어쓴다" in report["next"]
+
+
+def test_check_와_저장소_밖_out_을_같이_줘도_죽지_않는다(bproj, capsys, tmp_path_factory):
+    out = tmp_path_factory.mktemp("preview") / "BW_Backlog List_미리보기.xlsx"
+    code, report = _srs_run(bproj, capsys, SRS_MD, "--check", "--out", str(out))
+    assert code == 0 and report["dry_run"] is True
+    assert report["files"] == [out.resolve().as_posix()] and not out.exists()

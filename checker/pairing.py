@@ -347,6 +347,45 @@ def _load_type_map(root: Path) -> tuple[tuple[str, dict[str, str]] | None, str |
     return found[0], None
 
 
+def _dropdown_findings(root: Path, reqs: dict[int, dict]) -> list[tuple[str, str]]:
+    """SRS 요구사항 표 값이 SRS 원본 양식 지도 템플릿의 드롭다운 허용 값 안인지 본다(#1128). [(kind, 문구)].
+
+    산출(`export`)이 같은 허용 값(`export.list_values`)으로 경고하지만 그때는 산출 PR 이라 내용을 못 고친다(srs_split).
+    내용 PR 에서 미리 알린다. 위반이 아니라 경고다 — 산출도 경고만 한다. 허용 값을 읽지 못하면 통과로 뭉개지 않고
+    `srs_dropdown_unchecked` 로 알린다. 드롭다운이 있어도 엑셀이 목록 밖 값을 받는 열(`enforced: false`)은 산출처럼 건너뛴다.
+    """
+    from checker import export
+
+    out: list[tuple[str, str]] = []
+    for form in export._srs_map_names(root):
+        try:
+            report = export.list_values(root, form)
+        except export.ExportError as exc:
+            out.append(("srs_dropdown_unchecked",
+                        f"SRS 원본 양식 지도 `{form}` 의 드롭다운 허용 값을 읽지 못해 SRS 값을 대조하지 못했습니다(통과가 아닙니다): {exc.reason}"))
+            continue
+        for sheet in report["sheets"]:
+            for c in sheet["columns"]:
+                col = c["column"]
+                if not c["enforced"] or c.get("empty") or not any(col in r["row"] for r in reqs.values()):
+                    continue
+                if c["allowed"] is None:
+                    out.append(("srs_dropdown_unchecked",
+                                f"`{form}` 의 {col} 열 드롭다운 허용 값을 읽지 못해 SRS 의 {col} 값을 대조하지 못했습니다(통과가 아닙니다)."))
+                    continue
+                for n, req in sorted(reqs.items()):
+                    val = (req["row"].get(col) or "").strip()
+                    if val in EMPTY_VALUES or val in c["allowed"]:
+                        continue
+                    same = [a for a in c["allowed"] if a.lower() == val.lower()]
+                    hint = f" 대소문자만 다릅니다(`{same[0]}`)." if same else ""
+                    shown = ", ".join(f"`{a}`" for a in c["allowed"][:30]) + (" …" if len(c["allowed"]) > 30 else "")
+                    out.append(("srs_dropdown",
+                                f"REQ-{_fmt(n)} 의 {col} `{val}` 는 고객 양식(`{form}`) 드롭다운 허용 값 밖입니다.{hint} "
+                                f"허용 값: {shown}. 산출 PR 에서는 고칠 수 없으니 이 PR 에서 SRS 를 고치십시오(/harness:srs)."))
+    return out
+
+
 def check_pairing(root: Path) -> dict:
     """저장소 루트를 받아 번호 짝을 맞춘다. 결과는 `status`·`violations`·`warnings`·`message`."""
     root = Path(root)
@@ -405,6 +444,10 @@ def check_pairing(root: Path) -> dict:
                 w("type_next_step_mismatch", SRS_PATH,
                   f"{t('REQ', n)} 는 {col} 이 `{typ}` 라 다음 단계는 {shown} 인데 `{step}` 로 적혀 있습니다. "
                   f"{col} 과 다음 단계 중 맞는 쪽으로 SRS 요구사항 표를 고치십시오(/harness:srs 로 고칠 수 있습니다).")
+
+    if reqs:
+        for kind, msg in _dropdown_findings(root, reqs):
+            w(kind, SRS_PATH, msg)
 
     if reqs is not None and no_step_column:
         w("srs_no_next_step", SRS_PATH, "`다음 단계` 열이 없어 모두 개발로 보고 대조했습니다.")

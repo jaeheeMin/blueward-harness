@@ -62,7 +62,43 @@ def render(report: dict, code: int) -> str:
     cross = report.get("cross_checks")
     if cross:
         text += "\n" + "\n".join(_render_cross_checks(cross))
+    notes = report.get("spec_notes")
+    if notes:
+        text += "\n" + "\n".join(_render_spec_notes(notes))
+    missing = report.get("missing_paths")
+    if missing:
+        text += "\n" + "\n".join(_render_missing_paths(missing))
     return text
+
+
+def _render_spec_notes(result: dict) -> list[str]:
+    """바뀐 Spec 의 확인할 곳(#1128). 경고만 — 막지 않는다."""
+    out = ["", "---", "", "## Spec 확인할 곳", ""]
+    if result.get("status") == "cannot_check":
+        out += ["### ⚠️ 검사 불능", ""]
+        out += [f"- `{c['file']}`: {c['message']}" for c in result.get("cannot_check") or []]
+        out += ["", "읽지 못한 Spec 은 확인하지 못했습니다. 통과도 위반도 아닙니다.", ""]
+    warnings = result.get("warnings") or []
+    if warnings:
+        out += ["막지는 않습니다. 승인 전에 확인하십시오.", ""]
+        for w in warnings:
+            out.append(f"- `{w['file']}`: {w['message']}")
+            for line in w.get("lines") or []:
+                out.append(f"  - {_cell(line)}")
+    return out
+
+
+def _render_missing_paths(result: dict) -> list[str]:
+    """바뀐 파일 목록 일부가 실제 파일이 아니었던 경우(#1128). 나머지는 검사했어도 이 PR 은 검사 불능이다."""
+    paths = [str(p) for p in result.get("paths") or []]
+    shown = "\n".join(paths[:20]) + ("\n..." if len(paths) > 20 else "")
+    return [
+        "", "---", "", "## 바뀐 파일 목록", "",
+        "### ⚠️ 검사 불능", "",
+        f"목록에 있으나 실제 파일이 아닌 경로 {len(paths)}건은 검사하지 못했습니다. 통과도 위반도 아닙니다.", "",
+        "```", shown, "```", "",
+        "경로가 이스케이프되었거나 작업 디렉터리가 어긋났을 수 있습니다. 담당자에게 알립니다.",
+    ]
 
 
 def _render_srs_split(result: dict) -> list[str]:
@@ -521,10 +557,10 @@ def exit2_cause(report: dict) -> str:
     code_rules = report.get("code_rules")
     if code_rules and code_rules.get("exit") not in (0, 1):
         return "config"
-    for key in ("pairing", "overlap", "srs_split", "naming", "ui5"):
+    for key in ("pairing", "overlap", "srs_split", "naming", "ui5", "spec_notes"):
         if (report.get(key) or {}).get("status") == "cannot_check":
             return "config"
-    if report.get("cross_checks"):
+    if report.get("cross_checks") or report.get("missing_paths"):
         return "config"
     if version.get("no_version_line"):
         # 문서 내용 문제라 다시 돌려도 같다. 다른 PR 쪽이면 그 번호를 붙여 이 PR 탓이 아님을 드러낸다.
