@@ -477,6 +477,10 @@ const cases = {
     const lines = L.prLines({ number: 6, state: 'OPEN', checks: 'none' });
     assert.deepStrictEqual(lines.map(l => [l.id, l.state]), [['doc', 'unk'], ['secret', 'unk'], ['team', 'wait']]);
     assert.deepStrictEqual(lines.map(l => l.name), ['문서 검사', '비밀값 검사', '팀 승인']);
+    // 막 연 PR(서버가 checksStarting 을 단다)은 확인 못 함이 아니라 검사 시작을 기다리는 중(2026-12-14 실물, PR #911)
+    const starting = L.prLines({ number: 6, state: 'OPEN', checks: 'pending', checksStarting: true });
+    assert.deepStrictEqual(starting.map(l => [l.state, l.text]).slice(0, 2), [['wait', '검사 시작을 기다리는 중'], ['wait', '검사 시작을 기다리는 중']]);
+    assert.deepStrictEqual(L.prLines({ number: 6, state: 'OPEN', checks: 'pending' }).map(l => l.text).slice(0, 2), ['검사 중', '검사 중']);
     // 합친 값이 통과면 둘 다 통과, 실패인데 어느 쪽인지 모르면 지어내지 않는다, status 이름(doc-guard·gitleaks)이 읽히면 그대로
     assert.deepStrictEqual(L.prLines({ number: 6, state: 'OPEN', checks: 'pass' }).map(l => l.state), ['ok', 'ok', 'wait']);
     assert.deepStrictEqual(L.prLines({ number: 6, state: 'MERGED', checks: 'fail' }).map(l => l.state), ['unk', 'unk', 'ok']);

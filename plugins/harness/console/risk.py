@@ -681,6 +681,7 @@ def _cd(args: list[str], ctx: dict):
 _ENGINE_ANY = re.compile(r'(?:^|&&|;|\n|\|\|)(\s*)([A-Za-z_][A-Za-z0-9_]*)="\$\(uv run --no-project python "([^"`$\n]+)"\)"')
 _ENGINE_MARK = "@@engine@@"
 _CD_LEAD = re.compile(r'\s*cd[ \t]+(?:"[^"`$\n]*"|[^\s;&|"\'`$<>()\\]+)[ \t]*&&[ \t]*\n?\s*')
+_CD_SEMI = re.compile(r'(\s*cd[ \t]+(?:"[^"`$\n]*"|[^\s;&|"\'`$<>()\\]+)[ \t]*);(?!;)[ \t]*')  # 맨 앞 `cd 폴더;` (2026-12-14)
 _VAR_ASSIGN = re.compile(r'\s*([A-Za-z_][A-Za-z0-9_]*)="([^"\n]*)"[ \t]*(?:;|&&|\n)\s*')
 
 
@@ -912,6 +913,21 @@ def classify_bash(command: str, cwd: str = "", powershell: bool = False, harness
         return UNKNOWN, "빈 명령이에요"
     if len(command) > MAX_WITH_HEREDOC:
         return UNKNOWN, "명령이 너무 길어서 읽지 못했어요"
+    # 맨 앞 `cd 폴더; 명령`: `;` 는 cd 가 실패해도 뒤 명령을 원래 폴더에서 돌린다. `cd 폴더 && 명령`(cd 한 폴더)과
+    # cd 를 뺀 `명령`(원래 폴더) 두 가지로 판정해 둘 다 safe 일 때만 safe 다. 위험은 어느 쪽이든 위험이다. 그 밖의 ; 는 그대로다
+    semi = None if powershell else _CD_SEMI.match(command)
+    if semi and command[semi.end():].strip():
+        rest = command[semi.end():]
+        moved = classify_bash(semi.group(1) + " && " + rest, cwd, harness_roots=harness_roots)
+        stayed = classify_bash(rest, cwd, harness_roots=harness_roots)
+        for verdict, why in (moved, stayed):
+            if verdict == IRREVERSIBLE:
+                return verdict, why
+        if moved[0] != SAFE:
+            return moved
+        if stayed[0] != SAFE:
+            return UNKNOWN, "cd 뒤가 ; 라 cd 가 안 되면 원래 폴더에서 돌아요 · " + stayed[1]
+        return moved
     ctx = {"base": cwd, "cur": [cwd], "bs": True, "ops": [], "idx": 0, "harness_roots": tuple(harness_roots or ())}  # bs: 경로 인자에 \ 가 있으면 그 경로는 판정하지 않는다
     # 맨 앞의 e="$(uv run --no-project python "<설치본>/hooks/engine_spec.py")" 만 따로 읽어 표지로 바꾼다. 따옴표 안의 따옴표라 토크나이저가 못 읽는다(#1018)
     # 대입은 명령 맨 앞이거나 맨 앞 `cd <폴더> &&` 바로 다음 조각일 때만 받는다(한 번만). cd 자체는 아래에서 따로 판정한다(작업 폴더 안일 때만 safe)
