@@ -590,6 +590,9 @@ def test_run_engine_wrapper_follows_harness_modules_rules(plugin_root, tmp_path)
     assert run(inline)[0] != "safe"
     # 설치본 밖 스크립트는 안 된다
     assert run(f'uv run --no-project python "{tmp_path}/x/hooks/run_engine.py" pr_queue')[0] != "safe"
+    # SAP 코드 초안 검사(code_rules, #1120)는 읽기만 한다 — 작업 폴더 안 초안이면 safe, 밖이거나 목록 밖 옵션이면 묻는다
+    assert eng(' code_rules --json "drafts/zcl_주문 초안.clas.abap"') == "safe" and eng(" --timeout 60 code_rules a.abap b.abap") == "safe"
+    assert eng(" code_rules /etc/passwd") != "safe" and eng(" code_rules --fix a.abap") != "safe" and eng(" code_rules $X") != "safe"
 
 
 def test_gh_api_reads_only_repository_settings_paths():
