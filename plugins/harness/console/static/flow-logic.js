@@ -678,6 +678,8 @@
   function stepLine(key, pr, overall) {
     var def = STEP_LINES[key], got = pr.stepChecks && pr.stepChecks[key], res = got || (overall === 'pass' ? 'pass' : overall === 'pending' ? 'pending' : '');
     if (!res) return { id: def.id, name: def.name, state: 'unk', text: overall === 'fail' ? '어느 검사가 실패했는지 확인 못 함' : '검사 결과를 확인 못 함' };
+    // 막 연 PR 은 GitHub 이 검사를 아직 안 달았다(서버 gitstate.checks_starting, 몇 분 지나도 없으면 서버가 none 으로 돌려 확인 못 함이 된다)
+    if (res === 'pending' && !got && pr.checksStarting) return { id: def.id, name: def.name, state: 'wait', text: '검사 시작을 기다리는 중' };
     return { id: def.id, name: def.name, state: STEP_STATE[res], text: def.text[res] };
   }
   var TEAM_WAIT = { srs: '요구사항 문서라 승인자 확인이 필요해요', spec: '개발 Spec 이라 승인자 확인이 필요해요' };
