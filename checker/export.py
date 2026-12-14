@@ -19,6 +19,9 @@ zip 수준에서 바뀐 시트의 XML 만 고치고 나머지 항목은 같은 �
        날짜 서식 칸에 YYYY-MM-DD 가 아닌 값이 글자로 들어가면 `type: date-text` 경고(칸·값)를 내고 종료코드는 3 이다(#577).
        쓴 셀이 엑셀 행 높이 상한(409pt)을 넘어 잘릴 것으로 추정되면 `type: cell-too-tall` 경고(행·열·REQ·추정
        줄 수)를 내고 종료코드는 3 이다(내용이 잘려 보이는 건 산출물 품질 문제라 파일은 쓰되 고치라고 알린다).
+       지도 표의 `근거_열` 이 비었거나 `확인 필요` 가 남은 행은 `type: basis-missing` 경고이고 종료코드는 3 이다(#1127).
+       지도 최상위 `드롭다운_위반: 거부` 면 `type: dropdown` 은 경고가 아니라 거부(1)의 problems 로 간다(#1127).
+       지도 반복 시트의 `목록_대조` 가 틀리면(목록 행·견본 소절 짝, ID 와 번호 열, 모듈) 거부(1)다(`checker.list_match`).
 
 화면 그림(#335 C2, `checker.screen_draw`): 지도 시트의 `화면:` 영역에 작업본 `#### <화면> 그림` 을 셀·병합으로 그린다.
 그림이 영역을 넘거나 영역 안에 값이 남아 있으면 거부(1), 지도에 없는 그림 이름·소절·표 머리와 병합 겹침은 읽지 못함(2).
@@ -1065,6 +1068,15 @@ def build_form(
         if sheet not in map_sheets and sheet_repeat.resolve(map_sheets, sheet) is None:
             raise ExportError(f"작업본의 시트 {sheet!r} 이 양식 지도에 없다", form=form, sheet=sheet)
 
+    if srs is None:  # 목록 표와 반복 견본 소절의 짝·ID·모듈 대조, 근거 열(#1127, `checker.list_match`)
+        from checker import list_match  # list_match 가 export 를 불러 순환하므로 호출할 때 가져온다
+
+        def warn_basis(sheet: str, table: str, row: int, column: str, value: str, reason: str) -> None:
+            warnings.append({"form": form, "sheet": sheet, "item": table, "type": "basis-missing",
+                             "row": row, "column": column, "value": value, "reason": reason})
+
+        list_match.check(form, fmap, spec_sections, problem, warn_basis)
+
     infos, raw, paths, date_styles, wb_xml = _read_template(root, map_path, fmap, form)
     if srs is None:  # 반복 견본 시트(`반복: true`)를 작업본 소절 수만큼 복제하고 견본·`빼기` 시트를 뺀다(#830)
         fmap, spec_sections, infos, raw, paths, wb_xml = sheet_repeat.expand(
@@ -1431,6 +1443,10 @@ def build_form(
                     "요약만 남기고 세부 내용은 다른 열(Acceptance Criteria 등)로 나눈다"
                 ),
             })
+
+    if fmap.get("드롭다운_위반") == "거부":  # 목록 밖 값을 경고가 아니라 거부로 본다(#1127). 검사 불능(dropdown-unchecked)은 경고 그대로
+        problems += [w for w in warnings if w.get("type") == "dropdown"]
+        warnings = [w for w in warnings if w.get("type") != "dropdown"]
 
     # 파일명
     if srs is not None:
@@ -2374,9 +2390,10 @@ def run(spec: Path, root: Path, only_form: str | None, check_only: bool = False,
     layout = any(w.get("type") == "layout-unchecked" for w in warnings)  # pptx: 글 넘침·겹침은 화면 없이 확인 못 한다(#561)
     date_text = any(w.get("type") == "date-text" for w in warnings)
     catalog = any(w.get("type") in ("catalog-missing", "catalog-unchecked") for w in warnings)
-    flagged = outside or unchecked or tall or review or layout or date_text or catalog
-    note = _warning_note(outside, unchecked, tall, review, layout, date_text, catalog)
-    only_layout = layout and not (outside or unchecked or tall or review or date_text or catalog)  # pptx: 고칠 것이 아니라 사람이 눈으로 볼 일만 남은 경우
+    basis = any(w.get("type") == "basis-missing" for w in warnings)  # 근거 열이 비었거나 `확인 필요`(#1127)
+    flagged = outside or unchecked or tall or review or layout or date_text or catalog or basis
+    note = _warning_note(outside, unchecked, tall, review, layout, date_text, catalog, basis)
+    only_layout = layout and not (outside or unchecked or tall or review or date_text or catalog or basis)  # pptx: 고칠 것이 아니라 사람이 눈으로 볼 일만 남은 경우
     layout_next = (
         "산출은 됐다. 글 넘침·겹침·그림 위치는 화면 없이 확인하지 못했다(`type: layout-unchecked`, 검사 불능 — 통과 아님). "
         "PowerPoint 로 열어 쪽마다 사람이 확인한다."
@@ -2428,7 +2445,7 @@ def run(spec: Path, root: Path, only_form: str | None, check_only: bool = False,
 
 
 def _warning_note(outside: bool, unchecked: bool, tall: bool = False, review: bool = False, layout: bool = False,
-                  date_text: bool = False, catalog: bool = False) -> str:
+                  date_text: bool = False, catalog: bool = False, basis: bool = False) -> str:
     parts = []
     if layout:
         parts.append("pptx 의 글 넘침·겹침·그림 위치를 화면 없이 확인하지 못했다(`type: layout-unchecked`, 검사 불능 — 통과 아님). PowerPoint 로 열어 쪽마다 눈으로 확인한다.")
@@ -2444,6 +2461,8 @@ def _warning_note(outside: bool, unchecked: bool, tall: bool = False, review: bo
         parts.append("날짜 서식 칸에 날짜가 아닌 값이 글자로 들어갔다(`type: date-text`) — 작업본에서 YYYY-MM-DD 로 고친다.")
     if catalog:
         parts.append("Spec 의 Launchpad 카탈로그가 작업본에 없거나(`type: catalog-missing`) 대조하지 못한 Spec 이 있다(`type: catalog-unchecked`, 검사 불능 — 통과 아님) — 배정할 Role 을 정하거나 Spec 을 고친다.")
+    if basis:
+        parts.append("근거 열이 비었거나 `확인 필요` 가 남은 행이 있다(`type: basis-missing`) — 출처를 확인해 적거나, 확인 못 한 채로 낼지 사람이 정한다.")
     return " ".join(parts)
 
 

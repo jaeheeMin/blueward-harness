@@ -32,6 +32,7 @@ MAP = """\
     LoB: {메타: LoB}
     버전: {메타: 버전}
 견본_검사: true
+드롭다운_위반: 거부
 시트:
   - 이름: Document Control
     표:
@@ -50,6 +51,7 @@ MAP = """\
         시작_행: 5
         필수: true
         md_전용: [근거]
+        근거_열: 근거
         열:
           Mega No: A
           Mega Name: B
@@ -66,6 +68,12 @@ MAP = """\
     유지: [A1:R4, S2:V4]
   - 이름: TC.견본
     반복: true
+    목록_대조:
+      시트: 단위테스트 List
+      표: 단위테스트 List
+      ID_열: Test Case ID
+      번호_열: [Task Variant No, Task No]
+      모듈_열: 모듈
     칸:
       - 항목: Test Case 명
         위치: A3
@@ -77,6 +85,7 @@ MAP = """\
         시작_행: 9
         필수: true
         md_전용: [근거]
+        근거_열: 근거
         열: {모듈: A, 순서: B, 수행업무 (Step): C, App(T-Code): D, Input: E, Output: F, 주요 점검 Point: G, Test 대상 여부: J}
     비우기: [H9:I20, L9:N20]
     유지: [J1:L5, A7:N8, J9:K50]
@@ -134,7 +143,7 @@ ROWS = [
      "Task Variant Name": "A", "App(T-code)": "앱 A", "Test Case ID": "PP.01.01.01.01", "Test Case 명": "시험 A",
      "Description": "설명 A", "근거": "스코프 아이템 X · 시험 문서"},
     {"Task Variant No": "PP.01.01.01.02", "Task Variant Name": "B", "App(T-code)": "앱 B", "Test Case ID": "PP.01.01.01.02",
-     "Test Case 명": "시험 B", "Description": "설명 B", "연계 모듈/타 시스템": "MM", "근거": "확인 필요: App"},
+     "Test Case 명": "시험 B", "Description": "설명 B", "연계 모듈/타 시스템": "MM", "근거": "스코프 아이템 X · 시험 문서 2"},
 ]
 STEP = [{"모듈": "PP", "순서": "01", "수행업무 (Step)": "첫 단계", "App(T-Code)": "앱 A", "Input": "입력", "Output": "출력",
          "주요 점검 Point": "저장", "Test 대상 여부": "Yes", "근거": "시험 문서 1"}]
@@ -331,15 +340,103 @@ def test_ID가_시트_이름_규칙을_어기면_산출을_거부한다(proj, ca
     assert code == 1 and report["status"] == "rejected"
 
 
-def test_Test_대상_여부가_Yes_No_밖이면_경고한다(proj, capsys):
+def test_Test_대상_여부가_Yes_No_밖이면_산출을_거부한다(proj, capsys):
+    """#1127: 드롭다운 밖 값(`예`)은 경고만 내고 파일을 만들던 것을, 지도 `드롭다운_위반: 거부` 면 거부한다."""
+    _write(proj, _note().replace("| Yes |", "| 예 |", 1))
+    code, report = _export(proj, capsys)
+    assert code == 1 and report["status"] == "rejected", report
+    assert any(p.get("type") == "dropdown" and p.get("value") == "예" for p in report["problems"])
+    assert not (proj / "docs" / "unittest" / OUT_NAME).exists()
+
+
+def test_드롭다운_위반_키가_없으면_예전처럼_경고만_낸다(proj, capsys):
+    m = proj / "templates" / "forms" / f"{FORM}.yaml"
+    m.write_text(m.read_text(encoding="utf-8").replace("드롭다운_위반: 거부\n", ""), encoding="utf-8")
     _write(proj, _note().replace("| Yes |", "| 예 |", 1))
     code, report = _export(proj, capsys)
     assert code == 3 and any(w.get("type") == "dropdown" and w.get("value") == "예" for w in report["warnings"])
 
 
-def test_Test_Case_소절이_하나도_없으면_견본이_빠지고_경고한다(proj, capsys):
+def test_Test_Case_소절이_하나도_없으면_List_행과_짝이_없어_거부한다(proj, capsys):
     _write(proj, _note(ids=()))
     code, report = _export(proj, capsys)
-    assert any("복제본 없음" in w["reason"] for w in report["warnings"]), report  # 경고만 있고 종료코드는 엔진이 정한 대로
-    wb = openpyxl.load_workbook(proj / "docs" / "unittest" / OUT_NAME)
-    assert wb.sheetnames == ["Document Control", "단위테스트 List"]
+    assert code == 1, report
+    reasons = " ".join(p["reason"] for p in report["problems"])
+    assert "PP.01.01.01.01" in reasons and "PP.01.01.01.02" in reasons and "소절이 없다" in reasons
+
+
+# ---------------------------------------------------------------- 목록 대조(#1127)
+
+def _reasons(report: dict) -> str:
+    return " ".join(p["reason"] for p in report.get("problems", []))
+
+
+def test_List_행에_Test_Case_소절이_없으면_거부한다(proj, capsys):
+    _write(proj, _note(ids=("PP.01.01.01.01",)))
+    code, report = _export(proj, capsys)
+    assert code == 1 and "PP.01.01.01.02" in _reasons(report) and "소절이 없다" in _reasons(report), report
+
+
+def test_List_행이_없는_Test_Case_소절은_거부한다(proj, capsys):
+    _write(proj, _note(ids=("PP.01.01.01.01", "PP.01.01.01.02", "PP.09.09.09")))
+    code, report = _export(proj, capsys)
+    assert code == 1 and "PP.09.09.09" in _reasons(report) and "행이 없다" in _reasons(report), report
+
+
+def test_Test_Case_ID가_Task_No와_다르면_거부한다(proj, capsys):
+    rows = [{"Mega No": "PP", "Mega Name": "생산", "Task No": "PP.01.01.02", "Task Name": "실적", "Test Case ID": "PP.01.01.03",
+             "Test Case 명": "시험", "Description": "설명", "근거": "스코프 아이템 X · 시험 문서"}]
+    _write(proj, _note(rows=rows, ids=("PP.01.01.03",)))
+    code, report = _export(proj, capsys)
+    assert code == 1 and "PP.01.01.02" in _reasons(report) and "Task No" in _reasons(report), report
+
+
+def test_Task_Variant_No가_있으면_그것과_ID를_맞춘다(proj, capsys):
+    rows = [dict(ROWS[0], **{"Test Case ID": "PP.01.01.01"})]
+    _write(proj, _note(rows=rows, ids=("PP.01.01.01",)))
+    code, report = _export(proj, capsys)
+    assert code == 1 and "Task Variant No" in _reasons(report), report
+
+
+def test_단계_모듈이_ID_첫_토큰과_다르면_거부한다(proj, capsys):
+    _write(proj, _note().replace("| PP | 01 | 첫 단계", "| FI | 01 | 첫 단계", 1))
+    code, report = _export(proj, capsys)
+    assert code == 1 and "'FI'" in _reasons(report) and "모듈" in _reasons(report), report
+
+
+@pytest.mark.parametrize("basis", ["", "확인 필요: App", "스코프 아이템 X · 확인 필요: Input"])
+def test_근거가_비거나_확인_필요면_경고한다(proj, capsys, basis):
+    _write(proj, _note().replace("| 시험 문서 1 |", f"| {basis} |", 1))
+    code, report = _export(proj, capsys)
+    assert code == 3, report
+    assert any(w.get("type") == "basis-missing" and w.get("column") == "근거" for w in report["warnings"]), report
+    assert (proj / "docs" / "unittest" / OUT_NAME).exists()
+
+
+def test_List_근거가_확인_필요면_경고한다(proj, capsys):
+    _write(proj, _note().replace("스코프 아이템 X · 시험 문서 2", "확인 필요: App", 1))
+    code, report = _export(proj, capsys)
+    assert code == 3 and any(w.get("type") == "basis-missing" and w.get("sheet") == "단위테스트 List" for w in report["warnings"]), report
+
+
+@pytest.mark.parametrize("old,new,needle", [
+    ("드롭다운_위반: 거부", "드롭다운_위반: 막기", "`드롭다운_위반`"),
+    ("      ID_열: Test Case ID\n", "      ID_열: 없는 열\n", "'없는 열'"),
+    ("      모듈_열: 모듈\n", "      모듈_열: 모듈\n      딴키: 1\n", "모르는 키"),
+    ("        근거_열: 근거\n        열:\n          Mega No", "        근거_열: [근거]\n        열:\n          Mega No", "`근거_열`"),
+])
+def test_목록_대조_지도_모양이_틀리면_읽지_못함이다(proj, capsys, old, new, needle):
+    m = proj / "templates" / "forms" / f"{FORM}.yaml"
+    text = m.read_text(encoding="utf-8")
+    assert old in text
+    m.write_text(text.replace(old, new, 1), encoding="utf-8")
+    _write(proj, _note())
+    code, report = _export(proj, capsys)
+    assert code == 2 and needle in report["problems"][0]["reason"], report
+
+
+def test_목록_표에_ID_열이_없으면_검사_불능이다(proj, capsys):
+    cols = [c for c in LIST_COLS if c != "Test Case ID"]
+    _write(proj, _note(list_cols=cols))
+    code, report = _export(proj, capsys)
+    assert code == 2 and "검사 불능" in report["problems"][0]["reason"], report
