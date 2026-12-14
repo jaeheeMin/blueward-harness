@@ -1,6 +1,6 @@
 ---
 name: role
-description: User Role Mapping(사용자권한관리) 작업본에 Role 목록과 Role 별 Launchpad 메뉴 배정을 정리하고, Spec 에 있는데 작업본에 빠진 카탈로그를 알리고, 고객 양식 xlsx 로 산출할 때 쓴다. 사용자가 "Role 정리해줘", "Role 매핑", "사용자 권한 관리 만들어줘", "메뉴 배정", "Role 엑셀로 뽑아줘" 라고 말할 때 사용한다. 이럴 땐 쓰지 않는다 — SAP 에서 Role 이나 사용자를 만들고 배정하는 일, 사람(사번·이름)을 Role 에 매핑하는 일은 이 스킬이 하지 않는다(사람 행은 고객 담당자가 채운다). 개발 Spec 이나 CTS 관리대장이면 spec·cts 스킬로.
+description: User Role Mapping(사용자권한관리) 작업본에 Role 목록과 Role 별 Launchpad 메뉴 배정을 정리하고, Spec 에 있는데 작업본에 빠진 카탈로그를 알리고, 고객 양식 xlsx 로 산출할 때 쓴다. 사용자가 "Role 정리해줘", "Role 매핑", "사용자 권한 관리 만들어줘", "메뉴 배정", "Role 엑셀로 뽑아줘", "고객이 채운 Role 엑셀 확인해줘" 라고 말할 때 사용한다. 이럴 땐 쓰지 않는다 — SAP 에서 Role 이나 사용자를 만들고 배정하는 일, 사람(사번·이름)을 Role 에 매핑하는 일은 이 스킬이 하지 않는다(사람 행은 고객 담당자가 채운다). 개발 Spec 이나 CTS 관리대장이면 spec·cts 스킬로.
 ---
 
 # /harness:role
@@ -159,6 +159,7 @@ uv run --no-project python "${CLAUDE_PLUGIN_ROOT}/hooks/run_engine.py" role_chec
 이 작업본은 계속 고쳐지고, 한 번 main 에 병합된 같은 이름의 xlsx 는 엔진이 덮어쓰지도 지우지도 않는다(거부 사유 "main 에 이미 있는
 판이다"). 고쳐 새 xlsx 를 내려면 판을 올려야 한다.
 
+0. 고객이 이전 버전 xlsx 에 칸을 채워 돌려줬으면 버전을 올리기 전에 아래 "고객이 채운 칸 확인" 를 먼저 한다(#1123).
 1. `git fetch origin` 으로 `origin/main` 을 최신으로 맞춘다. 엔진은 fetch 하지 않는다.
 2. 지금 `버전:` 의 파일(`사용자권한관리_User_Role Mapping_v<버전>.xlsx`)이 `origin/main` 에 있는지 본다:
    `git -c core.quotepath=false ls-tree --name-only origin/main docs/권한관리/` 의 목록에서 찾는다(`core.quotepath=false` 가 없으면
@@ -168,6 +169,21 @@ uv run --no-project python "${CLAUDE_PLUGIN_ROOT}/hooks/run_engine.py" role_chec
    - **없다** — 이 브랜치에서 만든(병합 전) 판이다. 버전을 올리지 않아도 같은 버전으로 다시 산출되고, 결과 JSON 에 `replaced: true` 가 붙는다.
    - 목록을 읽지 못하면(git 없음, `origin/main` 못 읽음) 판단하지 못한 것이다. 통과로 넘기지 않고 그렇다고 알린 뒤 fetch 를 다시 한다.
 3. 판의 기록은 git 이력과 남아 있는 이전 판 xlsx 다. 작업본 md 는 판마다 따로 두지 않는다.
+
+## 고객이 채운 칸 확인
+
+다른 산출물(단위테스트·CTS)은 고객이 채운 칸을 이전 버전에서 작업본으로 가져온다(#1123, 지도 `되가져오기`). Role 양식에서 고객이 채우는 칸은
+`ID-Role Mapping` 의 사람 행과 `App List` 의 Selected 뿐이다. 사람 행은 이 저장소에 둘 수 없고(지도 `행_금지`), App List 는 작업본 표가 아니라
+**가져오지 않는다.** 그래서 새 버전에서는 그 칸이 빈칸이 된다. 고객이 채워 돌려준 이전 버전이 있으면 산출하기 전에 몇 칸이 비게 되는지만 확인해 알린다.
+
+```bash
+uv run --no-project python "${CLAUDE_PLUGIN_ROOT}/hooks/run_engine.py" import_xlsx --workbook "docs/권한관리/사용자권한관리_User_Role Mapping.md" --form "사용자권한관리" --from "<고객이 채운 xlsx>" --root "$(git rev-parse --show-toplevel)" --check
+```
+
+- `not_carried` 의 시트·행 수·칸 수를 그대로 알리고, 새 버전을 받으면 이전 버전의 사람 행·Selected 를 옮겨 적어 달라고 고객 담당자에게 전하라고 한다.
+  값은 결과에 실리지 않는다(사람 정보를 화면·대화에 옮기지 않는다). 사용자가 사람 값을 알려 줘도 작업본에 적지 않는다.
+- `unchecked` 에 "지도에 `되가져오기` 가 있는 표가 없어" 가 나오는 것은 Role 지도에서 정상이다. 종료코드 `3` 이어도 작업본은 고치지 않았다(`written: false`).
+- 종료코드 `2` 이거나 stdout 이 JSON 이 아니면 확인을 못 한 것이다. 비게 될 칸이 없다는 뜻이 아니다.
 
 ## 산출
 

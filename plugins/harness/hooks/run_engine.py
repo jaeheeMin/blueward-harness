@@ -28,6 +28,7 @@ import engine_spec  # noqa: E402
 MODULES = frozenset({
     "pr_queue", "pr_approvals", "branch_growth", "srs_automerge", "srs_export_check", "export", "export_pptx",
     "blank_template", "manual_capture", "import_pptx", "cts_fill", "role_check", "cli",
+    "import_xlsx",  # 이전 판 산출물 xlsx 에서 고객이 채운 칸을 작업본으로 되가져오기(#1123)
     "code_rules",  # SAP 코드 초안을 사용자에게 보여 주기 전 공통 개발 규칙 검사(읽기만, #1120)
 })
 

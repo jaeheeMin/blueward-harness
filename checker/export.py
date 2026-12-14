@@ -1881,8 +1881,10 @@ _SPEC_CHECK_KEYS = {"열", "폴더"}
 
 
 def table_key_problems(t: dict) -> list[str]:
-    """표의 `행_금지`·`Spec_대조` 오류(지도 오류)."""
-    out: list[str] = []
+    """표의 `행_금지`·`Spec_대조`·`되가져오기`(#1123) 오류(지도 오류)."""
+    from checker import import_xlsx  # import_xlsx 가 export 를 불러 순환하므로 호출할 때 가져온다
+
+    out: list[str] = import_xlsx.map_problems(t)
     rf = t.get(ROWS_FORBIDDEN)
     if rf is not None and not (isinstance(rf, str) and rf.strip()):
         out.append(f"`{ROWS_FORBIDDEN}` 은 행을 쓰면 안 되는 사유 글자여야 한다")
