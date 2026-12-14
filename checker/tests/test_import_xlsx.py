@@ -1,7 +1,7 @@
 """고객이 산출물 엑셀에 채운 칸을 작업본으로 되가져오기(`checker.import_xlsx`, #1123)를 검증한다.
 
 시험 양식은 openpyxl 로 코드에서 만든다. 단위테스트 List 를 본뜬다: 목록 시트(키 Test Case ID, 고객 칸 예정일(날짜)·상태,
-사람 이름 칸 O 는 `비우기`), 반복 견본 TC(키 순서, 고객 칸 Test 결과), 사람 행 표(`행_금지`).
+지도가 가져오지 않는 칸 O 는 `비우기`), 반복 견본 TC(키 순서, 고객 칸 Test 결과), 사람 행 표(`행_금지`).
 흐름: v0.1 산출 → 고객이 엑셀에 채움 → 되가져오기 → v0.2 산출에 남는지, 작업본·산출물 대조가 같은지.
 """
 from __future__ import annotations
@@ -277,6 +277,26 @@ def test_비우기_칸과_행_금지_표의_값은_가져오지_않고_수만_�
     assert nc[("목록", "O2:O50")]["cells"] == 1
     assert nc[("사람", "사용자")]["rows"] == 2
     assert "김사원" not in _md(proj).read_text(encoding="utf-8")
+
+
+def test_비우기에서_되가져오기로_옮긴_담당자_칸은_v0_2_에_남는다(proj, capsys):
+    """단위테스트 담당자 이름 칸은 작업본에 둘 수 있다(2026-12-14 결정). 지도에서 `비우기` 를 빼고 `열`·`되가져오기` 로 옮긴 모양."""
+    m = proj / "templates" / "forms" / "시험목록.yaml"
+    data = yaml.safe_load(m.read_text(encoding="utf-8"))
+    t = data["시트"][0]["표"][0]
+    t["열"]["KU"] = "O"
+    t["되가져오기"]["열"].append("KU")
+    data["시트"][0].pop("비우기")
+    m.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    _export(proj, capsys)
+    _fill(_xlsx(proj, "0.1"), {"목록": {"O2": "김KU"}})
+    code, report = _import(proj, capsys)
+    assert code == 0 and report["not_carried"] == []
+    assert [(c["column"], c["new"]) for c in report["changes"]] == [("KU", "김KU")]
+    _bump(proj, "0.2")
+    _export(proj, capsys)
+    assert openpyxl.load_workbook(_xlsx(proj, "0.2"))["목록"]["O2"].value == "김KU"
+    assert export_drift.compare(proj, ["docs/unittest/시험목록_v0.2.xlsx"])["status"] == "same"
 
 
 # ---------------------------------------------------------------- 읽지 못함은 검사 불능(2)

@@ -1298,7 +1298,7 @@ claude plugin update harness@blueward-harness --scope project</pre><span class="
 
   <div class="eli5"><div class="tag">쉽게<br>말하면</div><div>
     <p>시험 시간표와 시험지 묶음 같은 거야. 시간표(List)에 어떤 시험을 보는지 한 줄씩 적고, 시험마다 시험지(Test Case 시트)가 한 장씩 붙어. 시험지 이름은 시험 번호(ID)야.</p>
-    <p>시험지 초안은 SAP 가 공식으로 내놓은 테스트 스크립트(Best Practices, 스코프 아이템별)에서만 가져와. 그 문서에 없는 단계는 짐작해서 채우지 않고 비워 둔 채 "확인 필요" 라고 적어 둬. 누가 언제 시험하는지, 결과가 어땠는지는 사람 몫이라 비워서 내보내. 고객이 일정·상태·결과를 채워 돌려주면 다음 판을 뽑기 전에 작업본으로 옮겨 와서 다시 비지 않게 해.</p>
+    <p>시험지 초안은 SAP 가 공식으로 내놓은 테스트 스크립트(Best Practices, 스코프 아이템별)에서만 가져와. 그 문서에 없는 단계는 짐작해서 채우지 않고 비워 둔 채 "확인 필요" 라고 적어 둬. 담당자 이름은 네가 알려 주면 적고, 언제 시험하는지와 결과는 고객 몫이라 비워서 내보내. 고객이 담당자·일정·상태·결과를 채워 돌려주면 다음 판을 뽑기 전에 작업본으로 옮겨 와서 다시 비지 않게 해.</p>
   </div></div>
 
   <section class="diagram">
@@ -1322,7 +1322,8 @@ claude plugin update harness@blueward-harness --scope project</pre><span class="
         <li>초안(Test Case 와 단계)을 보고 고칠 곳을 알려 줘. 안 할 단계는 <code>Test 대상 여부</code> 를 <code>No</code> 로 바꿔</li>
         <li><code>확인 필요</code> 로 남은 칸은 공식 문서에서 못 찾은 것이니 네가 채우거나 문서를 알려 줘</li>
         <li>엑셀이 나오면 열어서 계층 칸·시트 이름·서식을 눈으로 확인해</li>
-        <li>고객이 엑셀에 일정·상태·Test 결과를 채워 돌려줬으면 새 판을 뽑기 전에 그 파일 경로를 알려 줘. 바뀔 값을 먼저 보여 주니 확인해</li>
+        <li>담당자(KU·컨설턴트·연계 담당자·Test 담당자)와 작성자·결재 이름을 알면 알려 줘. 작업본에 적어</li>
+        <li>고객이 엑셀에 담당자·일정·상태·Test 결과를 채워 돌려줬으면 새 판을 뽑기 전에 그 파일 경로를 알려 줘. 바뀔 값을 먼저 보여 주니 확인해</li>
       </ul>
     </section>
     <section class="box">
@@ -1336,8 +1337,8 @@ claude plugin update harness@blueward-harness --scope project</pre><span class="
   </div>
 
   <div class="callouts">
-    <div class="callout warn"><span class="k">사람 칸은 비어 있어</span><div>담당자(KU·컨설턴트·연계 담당자)·Test 담당자, Document Control 의 작성자·결재는 이름 칸이라 비워서 나가고, 알려 줘도 작업본에 적지 않아. 다음 판에서도 다시 비니 고객이 이전 판에서 옮겨 적어야 해(몇 칸인지는 알려 줘).</div></div>
-    <div class="callout"><span class="k">고객이 채운 칸 가져오기</span><div>예정일·완료일·상태·비고, Test Case 시트의 Test 결과·이슈·처리방안·Status 는 고객이 엑셀에 채우는 칸이야. 새 판을 뽑기 전에 고객이 돌려준 엑셀에서 작업본으로 옮겨(<code>import_xlsx</code>). Test Case ID 와 단계 순서로 줄을 맞추고, 맞추지 못한 줄은 버리지 않고 알려 줘. 작업본에 그 열이 없으면 표 끝에 열을 더해. 어느 칸을 옮길지는 양식 지도의 <code>되가져오기</code> 가 정해.</div></div>
+    <div class="callout"><span class="k">담당자 이름은 적어</span><div>담당자(KU·컨설턴트·연계 담당자)·Test 담당자, Document Control 의 작성자·결재는 알려 주면 작업본에 적어서 엑셀에도 나가. 모르는 이름은 지어내지 않고 비워 둬.</div></div>
+    <div class="callout"><span class="k">고객이 채운 칸 가져오기</span><div>담당자 이름, 예정일·완료일·상태·비고, Test Case 시트의 Test 담당자·Test 결과·이슈·처리방안·Status, 작성자·결재는 고객이 엑셀에 채울 수 있는 칸이야. 새 판을 뽑기 전에 고객이 돌려준 엑셀에서 작업본으로 옮겨(<code>import_xlsx</code>). Test Case ID 와 단계 순서로 줄을 맞추고, 맞추지 못한 줄은 버리지 않고 알려 줘. 작업본에 그 열이 없으면 표 끝에 열을 더해. 어느 칸을 옮길지는 양식 지도의 <code>되가져오기</code> 가 정해.</div></div>
     <div class="callout warn"><span class="k">짝이 틀리면 안 뽑혀</span><div>List 의 Test Case ID 마다 단계 시트 소절이 하나씩 있어야 하고, ID 는 같은 줄의 Task Variant No(없으면 Task No)와 같고, 단계의 모듈은 ID 첫 글자 묶음(<code>PP</code> 등)과 같아야 해. <code>Test 대상 여부</code> 가 <code>Yes</code>/<code>No</code> 가 아니어도 안 뽑혀. <code>근거</code> 가 비었거나 <code>확인 필요</code> 로 남은 줄은 엑셀은 나오지만 경고로 알려 줘. 이 검사는 양식 지도에 대조 설정이 있어야 걸려. 계층 칸은 처음 한 번만 적고 이어지는 줄은 비워(양식 1행의 개수 세기 때문).</div></div>
     <div class="callout warn"><span class="k">버전 올리기</span><div>한 번 main 에 병합된 엑셀은 같은 이름으로 다시 만들 수 없어. 새로 뽑으려면 작업본 머리의 <code>버전:</code> 을 0.1 올려. 이전 판 엑셀은 지우지 않고 남아.</div></div>
     <div class="callout warn"><span class="k">산출 ≠ 통과</span><div>엑셀이 나왔다고 문서 검사를 통과한 건 아니야. 파일 이름은 PR 의 doc-guard 단계가 <code>rules/unittest-output.yaml</code> 로 검사해. 근거가 공식 문서와 맞는지는 아무 검사도 안 봐서 사람이 확인해.</div></div>
