@@ -73,7 +73,21 @@ def render(report: dict, code: int) -> str:
     missing = report.get("missing_paths")
     if missing:
         text += "\n" + "\n".join(_render_missing_paths(missing))
+    layout = report.get("layout_unchecked")
+    if layout:
+        text += "\n" + "\n".join(_render_layout_unchecked(layout))
     return text
+
+
+def _render_layout_unchecked(result: dict) -> list[str]:
+    """바뀐 pptx 의 글 넘침·겹침은 PR 검사가 보지 못한다(#1124). 파일 이름 통과와 따로 검사 불능으로 알린다. 막지는 않는다."""
+    out = ["", "---", "", "## pptx 레이아웃", "", "### ⚠️ 레이아웃 검사 불능", ""]
+    out += [f"- `{f}`" for f in result.get("files") or []]
+    out += [
+        "", "PR 검사는 pptx 의 파일 이름만 봅니다. 글 넘침·겹침·그림 위치는 그려 볼 앱이 없어 검사하지 못했습니다. **통과도 위반도 아닙니다.**",
+        "산출한 사람이 `/harness:manual` 의 렌더 검사 결과와 PowerPoint 로 쪽마다 확인했는지 승인 전에 확인하십시오. 병합을 막지는 않습니다.",
+    ]
+    return out
 
 
 def _render_spec_notes(result: dict) -> list[str]:
@@ -436,6 +450,8 @@ def _render_doc(report: dict, code: int) -> str:
 
     if violations == 0:
         line = f"문서 {scoped}건을 검사했고 모두 템플릿을 따릅니다."
+        if report.get("layout_unchecked"):  # pptx 는 파일 이름만 봤다 — 통과로 뭉개지 않는다(#1124)
+            line = f"문서 {scoped}건을 검사했고 템플릿 위반은 없습니다. pptx 는 파일 이름만 검사했고 레이아웃은 검사 불능입니다(아래)."
         if skipped:
             line += f" / 건너뛴 파일 {skipped}건"
         out += [line]

@@ -334,7 +334,7 @@ def test_harness_scripts_and_modules_refuse_everything_outside_the_lists(plugin_
     assert uvx("git+ssh://github.com/jaeheeMin/blueward-harness@v0.10.299", "checker.pr_queue") != "safe"
     assert uvx("$e", "checker.pr_queue") != "safe" and uvx("$HOME", "checker.pr_queue") != "safe"  # e 를 engine_spec.py 로 정하지 않았으면 변수는 못 믿는다
     assert uvx("evil-package", "checker.pr_queue") != "safe"
-    for mod in ("export", "export_pptx", "import_pptx", "cts_fill", "manual_capture", "srs_automerge", "srs_export_check", "ledger_complete", "ssot_approval",
+    for mod in ("export", "export_pptx", "pptx_render", "import_pptx", "cts_fill", "manual_capture", "srs_automerge", "srs_export_check", "ledger_complete", "ssot_approval",
                 "blank_template", "pr_queue_actions", "ai_review", "risk_gate", "cleaner", "locate", "os", "../x"):
         assert uvx(url, f"checker.{mod}") != "safe", mod
     assert uvx(url, "evil.pr_queue") != "safe" and uvx(url, "pr_queue") != "safe" and uvx(url, "checker.pr_queue.x") != "safe"

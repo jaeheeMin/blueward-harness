@@ -538,6 +538,9 @@ python -m checker.export --spec docs/spec/DEV-001-요약.md --root <Project Repo
 
 지도의 `템플릿` 이 `.pptx` 이면 `export_pptx.py`(python-pptx)가 쓴다(#561). 읽기·파일명·버전·덮어쓰기 방지·종료코드는 xlsx 와 공통이고,
 지도가 도형을 예시 글자 앞부분으로 가리킨다. 글 넘침·겹침은 화면 없이 확인할 수 없어 산출은 항상 `layout-unchecked` 경고(종료코드 3, 검사 불능)를 낸다.
+글 칸마다(업무명·화면 제목·기능 설명·순번·표지 칸·목차) 글자 수로 넘침을 추정해 `est-overflow`, 목차 번호·제목 어긋남을 `toc-wrap`·`toc-misaligned` 로 경고한다(#1124).
+산출한 pptx 를 실제로 그려 재는 것은 `python -m checker.pptx_render <pptx>` 다(Mac 은 Keynote, Windows 는 PowerPoint COM. 앱이 없으면 검사 불능 2,
+넘침 3, 없음 0). 번호 동그라미를 복제할 때 안쪽 여백을 0 으로 둔다(양식 파일은 그대로).
 양식의 도형 목록은 `python -m checker.export_pptx --dump <양식.pptx>` 로 본다(쓰기 없음). 지도 형식은 `form-map.md` 의 "pptx 지도".
 
 사용자 매뉴얼 화면 캡처(#533): `python -P -m checker.manual_capture --list docs/manual/<LoB>/<번호>.<업무 제목>.capture.yaml --root <루트> [--check]`.
