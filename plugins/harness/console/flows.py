@@ -245,6 +245,29 @@ def skill_started(s: dict, skill: str) -> None:
     st = current(s.get("flowState"))
     if st and st["kind"] == "skill" and st["skill"] == skill and st["state"] == PENDING:
         st["state"] = ACTIVE
+        st["baseSeen"] = False  # 스킬이 시작된 뒤 기본 브랜치에 있는 것을 본 적이 있는가(_left_base)
+
+
+def watches_branch(s: dict) -> bool:
+    """지금 단계가 작업 브랜치를 만드는 스킬(start)이 도는 중이라 브랜치가 바뀌면 바로 다시 판정해야 하는가(#1121).
+    Bash 가 끝날 때마다 git 을 다시 읽을지 훅 쪽이 이것으로 정한다."""
+    st = current(s.get("flowState"))
+    return bool(st and st["kind"] == "skill" and st["state"] == ACTIVE and not st["skillDone"] and "on_work_branch" in st["done"])
+
+
+def _left_base(st: dict, fetch: Fetch) -> bool:
+    """작업 브랜치를 만드는 스킬 단계(done 에 on_work_branch)는, 스킬이 시작된 뒤 기본 브랜치에 있는 것을 보았고 지금 작업 브랜치로
+    옮겼으면 그 스킬이 할 일(이슈·브랜치)을 마친 것으로 본다(#1121). 콘솔 세션은 시작부터 PR 까지 한 턴에 하기도 해서,
+    턴 끝(Stop)만 기다리면 고치는 동안에도 진행 칸이 「작업 시작하기」 에 멈춰 있었다. 브랜치를 못 읽으면 아니라고 본다(턴 끝 판정이 남는다)."""
+    if "on_work_branch" not in st["done"] or st["state"] != ACTIVE:
+        return False
+    ev = fetch("branch")
+    if ev is None or ev.get("state") != "ok":
+        return False
+    if not ev.get("value"):
+        st["baseSeen"] = True
+        return False
+    return bool(st.get("baseSeen"))
 
 
 def turn_ended(s: dict, asking: bool = False) -> None:
@@ -257,7 +280,7 @@ def turn_ended(s: dict, asking: bool = False) -> None:
 
 def _token(state: dict, st: dict, token: str, fetch: Fetch):
     if token == "skill_done":
-        return st["skillDone"]
+        return st["skillDone"] or _left_base(st, fetch)
     if token == "manual":
         return st["confirmed"]
     if token in ("has_changes", "on_work_branch"):

@@ -9802,3 +9802,50 @@ def test_server_accepts_a_burst_of_connections():
         assert len(socks) == 40
     finally:
         srv.server_close()
+
+
+def test_1121_fix_flow_follows_start_branch_and_pr_within_one_turn(tmp_path, monkeypatch):
+    """#1121 실사용 시험: 콘솔 「작은 수정」 세션이 /harness:start 부터 PR 까지 한 턴(Stop 없이)에 했는데 진행 칸이 「작업 시작하기」 에 멈췄다.
+    start 가 기본 브랜치에서 작업 브랜치를 만들면 그 단계를 끝내고, 이 세션이 gh pr create 로 PR 을 만들면 턴 끝을 기다리지 않고 따라간다."""
+    run = FakeRun(gh_pr_view=lambda a: (0, json.dumps(pr_json("OPEN"))), gh_pr_list=lambda a: (0, json.dumps([pr_json("OPEN")])))
+    c = flow_console(tmp_path, monkeypatch, run=run, info={"branch": "main", "onBase": True})
+    try:
+        turn(c, "f1")
+        set_flow(c, "f1", "fix")
+        c.event("f1", "UserPromptExpansion", command_name="harness:start", expansion_type="slash_command")
+        assert states(sess(c, "f1"))[0] == "active"
+        c.event("f1", "PostToolUse", tool_name="Bash", tool_input={"command": "git pull --rebase origin main"}, tool_response={"stdout": ""})
+        m = sess(c, "f1")
+        assert m["stepIndex"] == 0 and states(m)[0] == "active"  # 아직 기본 브랜치다
+        c.git.update(branch="test/906-x", onBase=False)
+        c.event("f1", "PostToolUse", tool_name="Bash", tool_input={"command": "git checkout -b test/906-x"}, tool_response={"stdout": ""})
+        m = sess(c, "f1")
+        assert m["stepIndex"] == 1 and states(m) == ["done", "active", "pending", "pending"]  # 고치는 동안 「고치기」 가 지금이다
+        c.git["changedFiles"] = ["src/a.abap"]
+        skill_event(c, "f1", "deliver")
+        c.event("f1", "PostToolUse", tool_name="Bash", tool_input={"command": "gh pr create --title t --body b"},
+                tool_response={"stdout": PR_URL + "\n"})
+        m = sess(c, "f1")
+        assert m["stepIndex"] == 3 and states(m) == ["done", "done", "done", "active"] and m["flowPr"]["number"] == 7
+    finally:
+        c.close()
+
+
+def test_1121_start_on_a_work_branch_waits_for_the_turn_end():
+    """기본 브랜치에 있는 것을 보지 못했으면(이미 작업 브랜치에서 start 를 시작) 브랜치만으로 start 를 끝내지 않는다.
+    start 1단계가 앞 작업을 deliver 로 정리하는 중일 수 있다. 그때는 예전처럼 턴 끝(skillDone)을 기다린다."""
+    state = {"finished": False, "unknown": [], "pr": None, "stepIndex": 0,
+             "steps": [{"name": "작업 시작하기", "kind": "skill", "skill": "start", "state": "pending", "done": ["skill_done", "on_work_branch"],
+                        "confirmed": False, "skillDone": False}]}
+    s = {"flowState": state}
+    flows.skill_started(s, "start")
+    assert flows.watches_branch(s)
+    on_work = lambda kind: {"state": "ok", "value": True} if kind == "branch" else None
+    flows.evaluate(state, on_work, lambda name: None, 0.0)
+    assert state["stepIndex"] == 0 and state["steps"][0]["state"] == "active"
+    flows.evaluate(state, lambda kind: {"state": "unknown", "reason": "x"}, lambda name: None, 0.0)  # 브랜치를 못 읽으면 기본 브랜치를 본 것으로 치지 않는다
+    assert state["steps"][0]["baseSeen"] is False
+    flows.turn_ended(s)
+    assert not flows.watches_branch(s)
+    flows.evaluate(state, on_work, lambda name: None, 0.0)
+    assert state["finished"] is True

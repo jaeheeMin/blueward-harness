@@ -112,6 +112,7 @@
     "pr_approvals": {"options": ["--json", "--quiet-empty"], "value_patterns": {"--repo": "[\\w.-]+/[\\w.-]+"}},
     "branch_growth": {"options": ["--json"], "value_patterns": {"--base": "[A-Za-z0-9][A-Za-z0-9._/-]*"}, "path_options": ["--repo"]},
     "cli": {"options": ["--auto"], "path_options": ["--rules", "--root"], "max_positional": 50, "paths": true},
+    "code_rules": {"options": ["--json"], "max_positional": 50, "paths": true},
     "role_check": {"path_options": ["--workbook", "--root", "--spec", "--spec-dir"], "value_options": ["--form", "--sheet", "--table", "--column", "--spec-section", "--spec-column", "--tile-column"]}
   },
   "gh_write": {

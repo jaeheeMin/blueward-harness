@@ -364,6 +364,10 @@ Spec 의 선택 절 `## 권한` 표가 검사 방식·권한 객체·활동·검
 `checker/code_rules.py` 이고, `pre_write_guard.py` 훅이 코드를 저장할 때,
 MCP ADT 도구 경로는 `mcp_source_guard.py` 가, `pr-checks` 의 doc-guard 단계가
 PR 마다 각각 부른다 — doc-guard 와 같은 엔진 저장소, 같은 관문 구조를 그대로 쓴다.
+세션이 SAP 코드 초안을 사용자에게 보여 주기 전에 같은 엔진으로 미리 검사할 때는(public-cloud
+`.claude/rules/abap-src.md` 수정 순서 1단계) 하네스 사본 없이
+`uv run --no-project python "<플러그인>/hooks/run_engine.py" code_rules --json <초안 파일>` 로 부른다(#1120).
+종료 코드는 엔진 그대로(0 통과, 1 위반, 2 검사 불능)이고, 작업 폴더 안 초안이면 웹 콘솔이 읽기로 판정해 묻지 않는다.
 CR-005(표준 객체 수정)는 기본 대상인 Public Cloud(ABAP Cloud)에서 플랫폼이
 막으므로 하네스가 검사하지 않는다. CR-004 는 아래 gitleaks 가 잡고, 나머지 CR-006, CR-008 은 사람이
 리뷰로만 본다 — CR-006(하드코딩)은 프로젝트별 도메인 지식이 있어야 하고, CR-008 은
