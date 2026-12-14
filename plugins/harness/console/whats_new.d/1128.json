@@ -1,4 +1,5 @@
 {
+  "version": "0.14.0",
   "lines": [
     "SRS 의 Status·Priority·Type 값이 고객 양식 드롭다운에 없으면 내용 PR 에서 미리 알려 줘요. 산출 PR 까지 가지 않아도 돼요.",
     "Spec PR 에 상세 설계 미정 개수, 빈 사용 객체 표, 개발 ID 에 적은 DEV 번호나 다른 Spec 과 겹친 개발 ID 를 참고로 띄워요.",
