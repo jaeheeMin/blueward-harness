@@ -211,7 +211,8 @@ def test_SKILL_은_사람_칸과_공식_문서_원칙을_적고_엔진_판을_en
     text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     assert "blueward-harness@" + "main" not in text and "hooks/run_engine.py" in text
     assert "공식 문서" in text and "확인 필요" in text and "블로그와" in text
-    assert "사람 정보는 이 저장소에 두지 않는다" in text and "다른 스킬이 부르는 브랜치 확인" in text
+    assert "담당자 이름은 작업본에 적는다" in text and "다른 스킬이 부르는 브랜치 확인" in text  # 2026-12-14 결정(#1123)
+    assert "사람 정보는 이 저장소에 두지 않는다" not in text and "고객이 채운 칸 가져오기" in text
 
 
 # ---------------------------------------------------------------- 작업본 규칙
