@@ -2414,9 +2414,10 @@ def run(spec: Path, root: Path, only_form: str | None, check_only: bool = False,
     date_tmpl = any(w.get("type") == "date-text" and w.get("cause") == "template" for w in warnings)
     catalog = any(w.get("type") in ("catalog-missing", "catalog-unchecked") for w in warnings)
     basis = any(w.get("type") == "basis-missing" for w in warnings)  # 근거 열이 비었거나 `확인 필요`(#1127)
-    flagged = outside or unchecked or tall or review or layout or date_text or date_tmpl or catalog or basis
-    note = _warning_note(outside, unchecked, tall, review, layout, date_text, date_tmpl, catalog, basis)
-    only_layout = layout and not (outside or unchecked or tall or review or date_text or date_tmpl or catalog or basis)  # pptx: 고칠 것이 아니라 사람이 눈으로 볼 일만 남은 경우
+    est = any(w.get("type") in ("est-overflow", "toc-wrap", "toc-misaligned") for w in warnings)  # pptx 글 칸 넘침 추정(#1124)
+    flagged = outside or unchecked or tall or review or layout or date_text or date_tmpl or catalog or basis or est
+    note = _warning_note(outside, unchecked, tall, review, layout, date_text, date_tmpl, catalog, basis, est)
+    only_layout = layout and not (outside or unchecked or tall or review or date_text or date_tmpl or catalog or basis or est)  # pptx: 고칠 것이 아니라 사람이 눈으로 볼 일만 남은 경우
     layout_next = (
         "산출은 됐다. 글 넘침·겹침·그림 위치는 화면 없이 확인하지 못했다(`type: layout-unchecked`, 검사 불능 — 통과 아님). "
         "PowerPoint 로 열어 쪽마다 사람이 확인한다."
@@ -2472,10 +2473,15 @@ def run(spec: Path, root: Path, only_form: str | None, check_only: bool = False,
 
 
 def _warning_note(outside: bool, unchecked: bool, tall: bool = False, review: bool = False, layout: bool = False,
-                  date_text: bool = False, date_tmpl: bool = False, catalog: bool = False, basis: bool = False) -> str:
+                  date_text: bool = False, date_tmpl: bool = False, catalog: bool = False, basis: bool = False,
+                  est: bool = False) -> str:
     parts = []
+    if est:
+        parts.append("pptx 글 칸이 상자를 넘치거나 목차 번호와 제목이 어긋날 것으로 추정된다(`type: est-overflow`·`toc-wrap`·`toc-misaligned`, 어림값) — "
+                     "작업본 글을 줄이거나 나눈다.")
     if layout:
-        parts.append("pptx 의 글 넘침·겹침·그림 위치를 화면 없이 확인하지 못했다(`type: layout-unchecked`, 검사 불능 — 통과 아님). PowerPoint 로 열어 쪽마다 눈으로 확인한다.")
+        parts.append("pptx 의 글 넘침·겹침·그림 위치를 화면 없이 확인하지 못했다(`type: layout-unchecked`, 검사 불능 — 통과 아님). "
+                     "렌더 검사(`checker.pptx_render`)로 그려 재고 PowerPoint 로 열어 쪽마다 눈으로 확인한다.")
     if outside:
         parts.append("`type: dropdown` 경고의 값이 템플릿 드롭다운 목록 밖이다 — 허용 값 중에서 고른다.")
     if unchecked:

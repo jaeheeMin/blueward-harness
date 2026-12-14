@@ -58,6 +58,11 @@ PR 검사는 병합 결과(`refs/pull/N/merge`)를 체크아웃하므로 검사 
 `spec_not_exported`(1)다(spec 스킬 "고치기"). 새 Spec·양식 없는 Spec 은 대상이 아니다. 다른 작업본만 고친 PR 은 대상이 아니다.
 화면 그림 변경 표시의 지난 판은 `origin/$BASE_REF`(없으면 origin/main)에서 읽는다. 스위치 `산출_대조` 로 끌 수 있다.
 
+**pptx 레이아웃 검사 불능(#1124)**: 바뀐 파일에 `.pptx` 가 있으면(`templates/` 아래 고객 양식은 빼고) `layout_unchecked` 키에 그 목록을 싣는다.
+doc-guard 는 pptx 의 파일 이름만 보고, 글 넘침·겹침·그림 위치는 Actions 에서 그릴 앱이 없어 검사하지 못한다. 파일 이름 통과를 레이아웃 통과로
+뭉개지 않게 PR 코멘트가 「레이아웃 검사 불능」 으로 따로 알린다(원칙 7). 종료코드는 바꾸지 않는다 — 검사 불능(2)으로 두면 매뉴얼 PR 이 늘
+막혀 담당자 문제로 보이는데, 이것은 설정 오류가 아니라 PR 검사가 원래 못 하는 일이다. 렌더 검사는 산출 때 `checker.pptx_render` 가 한다.
+
 **개발 표준 이름 검사(#943)**: 환경변수 `DOC_GUARD_ADDED_FILES`(PR 이벤트에서 워크플로가 `--diff-filter=A` 로 만든
 추가 파일 목록 경로)가 있고 프로젝트에 `conventions/naming.yaml` 이 있으면, `src/` 에 새로 생긴 객체 이름만
 `checker.naming_rules` 로 검사해 `naming` 키로 합친다. 이미 있는 객체를 고치는 PR 은 막지 않는다. 설정이
@@ -235,6 +240,13 @@ def _wants_drift(found: list[str]) -> bool:
         return True
 
 
+def _layout_unchecked(found: list[str]) -> dict | None:
+    """바뀐 pptx(양식 폴더 `templates/` 밖) 목록. 글 넘침·겹침은 PR 검사가 그려 볼 수 없어 검사 불능으로 알린다(#1124)."""
+    files = [Path(n).as_posix() for n in found
+             if Path(n).suffix.lower() == ".pptx" and "templates" not in Path(n).parts]
+    return {"status": "layout_unchecked", "files": files} if files else None
+
+
 def _added_files(path: str | None) -> list[str]:
     """이 PR 이 추가한 파일 목록. 못 읽으면 빈 목록 — 새 Spec 을 고친 Spec 으로 잘못 보면 위반이 나서 드러난다(조용히 통과하지 않는다)."""
     if not path:
@@ -394,8 +406,9 @@ def main_entry(argv: list[str] | None = None) -> int:
         }
         if missing else None
     )
+    layout_result = _layout_unchecked(found)
     extras = [
-        r for r in (pairing_result, overlap_result, version_result, split_result, drift_result, switch_error, naming_result,
+        r for r in (layout_result, pairing_result, overlap_result, version_result, split_result, drift_result, switch_error, naming_result,
                     ui5_result, notes_result, missing_result)
         if r is not None
     ]
@@ -444,6 +457,8 @@ def main_entry(argv: list[str] | None = None) -> int:
         combined["spec_notes"] = notes_result
     if missing_result:
         combined["missing_paths"] = missing_result
+    if layout_result:
+        combined["layout_unchecked"] = layout_result
     extra_exits = [_pairing_exit_code(r) for r in extras]  # 겹침은 위반이 없어 0 또는 2
     print(json.dumps(combined, ensure_ascii=False))
 

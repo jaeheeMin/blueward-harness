@@ -8,8 +8,9 @@
 쓰기는 python-pptx 로 한다(왕복해도 도형·그림·글꼴이 보존되는 것을 시험했다). 견본 쪽을 복제할 때 관계(그림 등)를 새 쪽에
 다시 이어 주고, 쓰지 않는 그림 관계는 끊어 예시 그림이 파일에 남지 않게 한다.
 
-글 넘침·겹침·그림 위치는 화면 없이 확인할 수 없다. 번호 설명의 높이는 글자 수·상자 폭·글꼴 크기로 **추정**한 값이라서
-산출은 항상 `layout-unchecked` 경고(화면 확인 필요, 검사 불능)를 낸다 — 통과가 아니다.
+글 넘침·겹침·그림 위치는 화면 없이 확인할 수 없다. 글 칸마다(업무명·화면 제목·기능 설명·순번·목차) 글자 수·상자 폭·글꼴 크기로
+넘침을 **추정**해 `est-overflow` 로 경고하고(#1124), 번호 설명의 높이도 그 추정으로 정한다. 추정이라 산출은 항상
+`layout-unchecked` 경고(화면 확인 필요, 검사 불능)를 낸다 — 통과가 아니다. 실제로 그려 재는 일은 `checker.pptx_render` 가 한다.
 
     python -m checker.export_pptx --dump <양식.pptx>    쪽마다 도형 목록(종류·글자·위치·찾기로 유일한지)을 낸다. 쓰기 없음.
 """
@@ -40,8 +41,8 @@ EMU_PT = 12700
 GAP = 60000  # 번호 설명 사이 간격(EMU)
 SECTION_EXT_URI = "{521415D9-36F7-43E2-AB2F-B90AF26B5E84}"  # PowerPoint 구역 목록. 쪽을 빼거나 늘리면 어긋나므로 걷어 낸다
 LAYOUT_NOTE = (
-    "글 넘침·겹침·그림 위치는 화면으로 확인하지 못했다(검사 불능, 통과 아님). PowerPoint 로 열어 쪽마다 눈으로 확인한다. "
-    "번호 설명의 높이는 글자 수·상자 폭·글꼴 크기로 추정한 값이다"
+    "글 넘침·겹침·그림 위치는 화면으로 확인하지 못했다(검사 불능, 통과 아님). 렌더 검사(`checker.pptx_render`)로 그려 재고, "
+    "PowerPoint 로 열어 쪽마다 눈으로 확인한다. 글 칸 넘침(`est-overflow`)과 번호 설명의 높이는 글자 수·상자 폭·글꼴 크기로 추정한 값이다"
 )
 
 
@@ -220,27 +221,92 @@ def _wide(ch: str) -> bool:
     return unicodedata.east_asian_width(ch) in ("W", "F")
 
 
-def estimate_height(shape, text: str) -> int:
-    """글이 들어갈 상자 높이(EMU)의 **추정**. 한글·전각은 글꼴 크기 1칸, 그 밖은 0.6칸으로 세어 상자 폭에서 줄바꿈한다.
-    줄 높이는 글꼴 크기 × 1.2 × 줄간격 비율. 실제 렌더링과 다를 수 있어 화면 확인이 필요하다."""
+_NARROW = set(" .,:;!|'()[]-/")
+
+
+def _em(ch: str) -> float:
+    """글자 폭(글꼴 크기 배수) 어림값. 한글·전각 1, 숫자 0.56, 대문자 0.67, 소문자 0.5, 공백·문장부호 0.33, 그 밖 0.6.
+    숫자·문장부호를 0.6 으로 세면 양식이 딱 맞게 만든 날짜 칸(`2025-10-02`)도 넘친다고 나와 나눴다(#1124)."""
+    if _wide(ch):
+        return 1.0
+    if ch in _NARROW:
+        return 0.33
+    if ch.isdigit():
+        return 0.56
+    if ch.isascii() and ch.isupper():
+        return 0.67
+    if ch.isascii() and ch.islower():
+        return 0.5
+    return 0.6
+
+
+def _insets(shape) -> tuple[int, int, int, int]:
     body = shape._element.find(".//" + qn("a:bodyPr"))
-    li = int(body.get("lIns", 91440)) if body is not None else 91440
-    ri = int(body.get("rIns", 91440)) if body is not None else 91440
-    ti = int(body.get("tIns", 45720)) if body is not None else 45720
-    bi = int(body.get("bIns", 45720)) if body is not None else 45720
+    get = (lambda k, d: int(body.get(k, d))) if body is not None else (lambda k, d: d)
+    return get("lIns", 91440), get("rIns", 91440), get("tIns", 45720), get("bIns", 45720)
+
+
+def _line_h(shape) -> float:
+    """한 줄 높이(EMU) 추정: 글꼴 크기 × 1.2 × 줄간격 비율 + 문단 앞뒤 간격(spcPts)."""
+    gap = 0
+    for tag in ("a:spcBef", "a:spcAft"):
+        e = shape._element.find(".//" + qn(tag) + "/" + qn("a:spcPts"))
+        if e is not None:
+            gap += int(e.get("val", 0)) / 100 * EMU_PT
+    return _font_pt(shape) * EMU_PT * 1.2 * _line_pct(shape) + gap
+
+
+def estimate_lines(shape, text: str) -> list[int]:
+    """문단마다 몇 줄로 접힐지 **추정**한다. 글자 폭(`_em`)을 더해 상자 폭에서 줄바꿈한다(낱말 단위가 아니라 글자 단위).
+    상자가 줄바꿈을 하지 않으면(`wrap="none"`) 문단마다 1줄이다."""
+    li, ri, _, _ = _insets(shape)
     em = _font_pt(shape) * EMU_PT
     avail = max(shape.width - li - ri, em)
-    lines = 0
+    body = shape._element.find(".//" + qn("a:bodyPr"))
+    nowrap = body is not None and body.get("wrap") == "none"
+    out = []
     for para in text.split("\n"):
         x, n = 0.0, 1
         for ch in para:
-            w = em * (1.0 if _wide(ch) else 0.6)
-            if x + w > avail:
+            w = em * _em(ch)
+            if x + w > avail and not nowrap:
                 n += 1
                 x = 0.0
             x += w
-        lines += n
-    return int(lines * em * 1.2 * _line_pct(shape) + ti + bi)
+        out.append(n)
+    return out
+
+
+def _text_width(shape, text: str) -> float:
+    em = _font_pt(shape) * EMU_PT
+    return max((sum(em * _em(c) for c in para) for para in text.split("\n")), default=0.0)
+
+
+def estimate_height(shape, text: str) -> int:
+    """글이 들어갈 상자 높이(EMU)의 **추정**. 줄 수(`estimate_lines`) × 한 줄 높이 + 위아래 여백.
+    실제 렌더링과 다를 수 있어 화면 확인(`checker.pptx_render`)이 필요하다."""
+    _, _, ti, bi = _insets(shape)
+    return int(sum(estimate_lines(shape, text)) * _font_pt(shape) * EMU_PT * 1.2 * _line_pct(shape) + ti + bi)
+
+
+def fit_lines(shape) -> int:
+    """상자에 들어갈 줄 수 추정(최소 1 — 한 줄도 못 담는 상자는 양식이 그렇게 만든 것이라 넘침으로 보지 않는다)."""
+    _, _, ti, bi = _insets(shape)
+    return max(int((shape.height - ti - bi) / _line_h(shape) + 0.05), 1)
+
+
+def overflow_reason(shape, text: str) -> str | None:
+    """글이 상자를 넘칠 것으로 추정되면 사유, 아니면 None. 어림값이다(#1124)."""
+    li, ri, _, _ = _insets(shape)
+    body = shape._element.find(".//" + qn("a:bodyPr"))
+    if body is not None and body.get("wrap") == "none":
+        w, avail = _text_width(shape, text), shape.width - li - ri
+        if w > avail * 1.05:
+            return f"글 폭이 상자보다 넓을 것으로 추정된다(추정 {round(w / EMU_PT)}pt, 자리 {round(avail / EMU_PT)}pt) — 글을 줄인다"
+    lines, fit = sum(estimate_lines(shape, text)), fit_lines(shape)
+    if lines > fit:
+        return f"글이 {lines}줄로 접힐 것으로 추정되는데 상자에는 {fit}줄 자리뿐이다(추정) — 글을 줄이거나 나눈다"
+    return None
 
 
 # ---------------------------------------------------------------- 쪽 복제·정리
@@ -491,20 +557,28 @@ def _fill_page(slide, loc_pmap: dict, prs, ctx: dict) -> None:
         raise _PageRejected(loc.problems)
     values, seq, titles = ctx["values"], ctx.get("seq"), ctx.get("titles")
     warn, page = ctx["warn"], norm(loc_pmap["이름"])
+    label = ctx.get("label") or page
 
     def put(shape, text: str, item: str) -> None:
         if has_mixed_runs(shape):
             warn(page, item, "format-merged", f"{item} 도형의 글에 서식이 다른 run 이 여럿이라 첫 run 의 서식 하나로 합쳐졌다(글꼴·굵기·색 확인)")
         set_text(shape, text)
 
+    def put_fit(shape, text: str, item: str) -> None:
+        put(shape, text, item)
+        why = overflow_reason(shape, text)
+        if why:
+            warn(label, item, "est-overflow", f"{item}: {why}")
+
     for f, shape in loc.fields:
         v = values[norm(f["항목"])]
-        put(shape, str(f["틀"]).replace("{값}", v) if f.get("틀") else v, str(f["항목"]))
+        put_fit(shape, str(f["틀"]).replace("{값}", v) if f.get("틀") else v, str(f["항목"]))
     if loc.seq is not None:
-        put(loc.seq, f"{seq:02d}", "순번")
+        put_fit(loc.seq, f"{seq:02d}", "순번")
     if loc.list_text is not None:
         put(loc.list_text, "\n".join(titles), "목록.글")
         put(loc.list_num, "\n".join(str(i) for i in range(1, len(titles) + 1)), "목록.번호")
+        _check_toc(loc.list_text, loc.list_num, titles, lambda item, kind, why: warn(label, item, kind, why))
     for s in loc.erase:
         _remove(s)
     cloned: list = []
@@ -525,6 +599,10 @@ def _fill_page(slide, loc_pmap: dict, prs, ctx: dict) -> None:
             t0.addprevious(t)
             for el in (b, t):
                 el.find(".//" + qn("p:cNvPr")).set("id", str(_next_id(slide)))
+            body = b.find(".//" + qn("a:bodyPr"))
+            if body is not None:  # 동그라미 폭이 작아 기본 여백(양쪽 7.2pt)이면 숫자 자리가 없어 Keynote 가 그리지 않는다(#1124)
+                for k in ("lIns", "tIns", "rIns", "bIns"):
+                    body.set(k, "0")
             sb, st = [s for s in slide.shapes if s._element is b][0], [s for s in slide.shapes if s._element is t][0]
             put(sb, num, "번호_설명.번호")
             put(st, text, "번호_설명.글")
@@ -547,6 +625,31 @@ def _fill_page(slide, loc_pmap: dict, prs, ctx: dict) -> None:
         slide._element.remove(timing)
         warn(page, "애니메이션", "animation-removed", f"쪽 {page!r} 은 도형을 지우므로 애니메이션(p:timing)을 지웠다")
     _drop_unused_rels(slide)
+
+
+def _check_toc(text_shape, num_shape, titles: list[str], warn) -> None:
+    """목차는 번호와 제목이 다른 상자라 한 줄씩 맞아야 한다(#1124). 어긋날 곳을 추정해 경고한다.
+    제목이 두 줄로 접히면 그 뒤 번호가 한 줄씩 밀리고(`toc-wrap`), 두 상자의 줄 높이가 다르면 아래로 갈수록 벌어지며
+    (`toc-misaligned`), 줄이 상자 높이를 넘으면 아래가 칸 밖으로 나간다(`est-overflow`)."""
+    if not titles:
+        return
+    per = estimate_lines(text_shape, "\n".join(titles))
+    wrapped = [f"{i}번({t[:20]!r})" for i, (t, n) in enumerate(zip(titles, per), 1) if n > 1]
+    if wrapped:
+        warn("목록.글", "toc-wrap", "목차 제목이 한 줄을 넘어 번호와 줄이 어긋날 것으로 추정된다(번호·제목이 다른 상자): "
+             + ", ".join(wrapped[:5]) + (" 외" if len(wrapped) > 5 else "") + " — 화면 제목을 줄인다")
+    a, b = _line_h(text_shape), _line_h(num_shape)
+    if abs(a - b) > 0.02 * max(a, b):
+        warn("목록.번호", "toc-misaligned", f"목차 번호 상자와 제목 상자의 줄 높이가 달라(번호 {round(b / EMU_PT, 1)}pt, "
+             f"제목 {round(a / EMU_PT, 1)}pt) 아래로 갈수록 번호와 제목이 어긋난다(추정) — 양식의 두 상자 글꼴 크기·줄간격을 맞춘다")
+    for shape, counts, item in ((text_shape, per, "목록.글"), (num_shape, [1] * len(titles), "목록.번호")):
+        fit, used = fit_lines(shape), 0
+        for i, n in enumerate(counts, 1):
+            used += n
+            if used > fit:
+                warn(item, "est-overflow", f"목차가 칸 아래로 넘칠 것으로 추정된다: {i}번부터 칸 밖({len(titles)}개 중, "
+                     f"칸에는 약 {fit}줄) — 목차를 두 쪽으로 나누거나 화면 수를 줄인다")
+                break
 
 
 def _order_slides(prs, ordered: list) -> list[int]:
