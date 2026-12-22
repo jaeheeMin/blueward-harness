@@ -23,8 +23,13 @@ from store import (CHECK_DONE, RequestLimit, Store, TITLE_PROMPT, chat_clean, el
 SIMPLE_COMMANDS_PROMPT = ("셸 명령은 짧고 단순하게 하나씩 실행해. 명령 치환, 반복문, 여러 명령을 잇는 대신 도구 호출을 나눠 써. "
                           "기다릴 일은 반복문으로 재지 말고 한 번 확인한 뒤 결과를 보고 다시 확인해. "
                           "이렇게 해야 사용자가 승인 없이 빨리 진행할 수 있어.")
+# 콘솔 화면에 보이는 AI 글을 한국어로(#1141). 12/21 Windows 시험에서 도구 호출 사이의 짧은 설명 한 줄이 영어로 나왔다
+# (「Now read the generated source to add an empty method.」). 팀원 대부분이 비개발자라 영어 한 줄이 섞이면 무슨 일인지 놓친다.
+KOREAN_PROMPT = ("사용자에게 보이는 글은 도구를 부르기 전후에 쓰는 짧은 설명까지 모두 한국어로 써. "
+                 "코드, 명령, 파일 이름, 오류 원문은 그대로 둬.")
+APPEND_PROMPT = SIMPLE_COMMANDS_PROMPT + " " + KOREAN_PROMPT
 FLAGS = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-         "--permission-prompt-tool", "stdio", "--append-system-prompt", SIMPLE_COMMANDS_PROMPT]
+         "--permission-prompt-tool", "stdio", "--append-system-prompt", APPEND_PROMPT]
 # 별칭 말고 정식 이름을 직접 적을 때 받는 모양. 인자로만 넘기고 셸을 거치지 않으며, 맨 앞이 영문·숫자라 옵션으로 읽히지 않는다.
 MODEL_NAME = re.compile(r"^claude-[a-z0-9][a-z0-9.\-]{0,62}(\[1m\])?$")
 # 화면에서 고를 수 있는 모델(claude --model 별칭). 빈 값은 Claude Code 설정을 따른다는 뜻이다.
