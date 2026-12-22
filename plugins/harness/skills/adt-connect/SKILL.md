@@ -14,7 +14,7 @@ compatibility: Project Repository 의 env/adt-tiers.yaml(writes_allowed true 인
 | 어디 | 무엇 |
 |---|---|
 | VS Code 사용자 설정(`settings.json`) | `adt.mcpServer.enabled` = true, `adt.mcpServer.accessRestrictionsEnabled` = true, `adt.mcpServer.accessRestrictions` = `destinations`(env/adt-tiers.yaml 의 모든 서버 항목이 맡는 destination, 예: `Z5U_080,Z5U_080_*,Z5U_100,Z5U_100_*`)·`packages-objectChanges`(`writes_allowed: true` 항목의 `packages`, 없으면 최상위 `naming.object_prefixes` 로 시작하는 패키지, 예: `Z*,Y*`), `adt.mcpServer.enableEditFileToolForABAPObjects` = true |
-| Claude Code 이 폴더 등록(local 범위, 저장소에 안 남음) | `adt-vscode` = `http://localhost:2236/mcp`, 헤더 `Authorization: Bearer <확장이 쓴 토큰>` |
+| Claude Code 이 폴더 등록(local 범위, 저장소에 안 남음) | `adt-vscode` = `http://localhost:2236/mcp`, 헤더 `Authorization: Bearer <확장이 쓴 토큰>`. git worktree 에서 실행하면 Claude Code 가 본 저장소 폴더로 등록하므로 본 저장소와 그 worktree 들이 이 등록을 함께 쓴다(#1138) |
 | 백업(저장소 밖) | `<CLAUDE_CONFIG_DIR 또는 ~/.claude>/harness-adt-connect/backup.json` — 처음 연결 전 네 키의 원래 값과 원래 글자 |
 | 프로그램(없을 때만) | VS Code(사용자가 된다고 한 뒤에만), ABAP 확장 `sapse.adt-vscode` |
 
@@ -74,6 +74,7 @@ uv run --no-project python "<이 스킬의 base directory>/adt_connect.py" undo
 
 `claude mcp remove adt-vscode --scope local` 로 이 폴더 등록을 지우고, 백업한 VS Code 값을 원래 글자(들여쓰기 포함) 그대로
 되돌린다(연결 전에 없던 키는 지운다). 설치한 VS Code·ABAP 확장은 지우지 않는다. 같은 PC 의 다른 저장소도 연결돼 있으면 VS Code 설정은 그 저장소까지 되돌릴 때 원래대로 돌린다.
+worktree 에서 되돌리면 본 저장소와 다른 worktree 의 연결도 함께 끊긴다(등록을 함께 쓴다).
 커뮤니티 ADT MCP(.mcp.json 의 서버)는 건드리지 않는다 — 되돌아갈 길로 남아 있다.
 
 ## 공식 경로로 못 하는 일

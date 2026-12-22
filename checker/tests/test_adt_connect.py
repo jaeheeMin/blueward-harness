@@ -175,9 +175,13 @@ try:
     data = json.load(open(path, encoding="utf-8"))
 except FileNotFoundError:
     data = {}
-proj = data.setdefault("projects", {}).setdefault(os.getcwd(), {})
+# 진짜 Claude Code 는 worktree 에서도 본 저장소 키에 남긴다(#1138) — 시험은 FAKE_CLAUDE_KEY 로 그 키를 준다
+proj = data.setdefault("projects", {}).setdefault(os.environ.get("FAKE_CLAUDE_KEY") or os.getcwd(), {})
 servers = proj.setdefault("mcpServers", {})
 args = sys.argv[1:]
+if args[:2] == ["mcp", "add"] and any(a in servers for a in args[2:]):
+    print("MCP server adt-vscode already exists in local config", file=sys.stderr)
+    sys.exit(1)
 if args[:2] == ["mcp", "add"]:
     header = args[args.index("--header") + 1]
     name, url = [a for a in args[2:] if not a.startswith("-") and a not in ("local", "http", header)][:2]
@@ -600,7 +604,7 @@ def test_status_설정이_모자라도_맞게_로그온된_곳을_틀렸다고_�
     spec = _u.spec_from_file_location("adt_connect_t", _R / "skills" / "adt-connect" / "adt_connect.py")
     mod = _u.module_from_spec(spec); spec.loader.exec_module(mod)
     monkeypatch.setattr(mod, "project_root", lambda _a: tmp_path)
-    monkeypatch.setattr(mod.av, "registration", lambda _r: (True, {"url": "http://x", "headers": {}}))
+    monkeypatch.setattr(mod.av, "registration", lambda _r, env=None: (True, {"url": "http://x", "headers": {}}))
     monkeypatch.setattr(mod.av, "bearer_of", lambda _e: "t")
     def _stop(_root):
         raise mod.Stop("refused", "env/adt-tiers.yaml 의 abap-adt-z5u-dev 항목에 packages 가 없어요.")
@@ -983,3 +987,145 @@ def test_허용_목록에_넣은_100_도_쓰기는_가드가_막는다(tmp_path,
     out = json.loads(proc.stdout)["hookSpecificOutput"]
     assert out["permissionDecision"] == "deny"
     assert "Z5U_100" in out["permissionDecisionReason"] and "writes_allowed: false" in out["permissionDecisionReason"]
+
+
+# --- worktree 등록(#1138) --------------------------------------------------------
+
+def _worktree(tmp: Path, name="wt", relative=True) -> tuple[Path, Path]:
+    """git 이 만드는 것과 같은 모양의 worktree. (본 저장소, worktree) — 둘 다 resolve 한 경로."""
+    main = tmp / "main"
+    (main / ".git" / "worktrees" / name).mkdir(parents=True)
+    wt = tmp / name
+    (wt / "env").mkdir(parents=True)
+    (wt / "env" / "adt-tiers.yaml").write_text(TIERS, encoding="utf-8")
+    gitdir = main / ".git" / "worktrees" / name
+    (wt / ".git").write_text(f"gitdir: {gitdir.as_posix()}\n", encoding="utf-8")
+    (gitdir / "commondir").write_text("../..\n" if relative else str(main / ".git") + "\n", encoding="utf-8")
+    (gitdir / "gitdir").write_text(str(wt / ".git") + "\n", encoding="utf-8")
+    return main.resolve(), wt.resolve()
+
+
+@pytest.mark.parametrize("relative", [True, False])
+def test_main_checkout_follows_worktree_git_file(tmp_path, relative):
+    main, wt = _worktree(tmp_path, relative=relative)
+    assert av.main_checkout(wt) == main
+    assert av.registration_keys(wt) == [main, wt]
+    assert av.main_checkout(main) is None and av.registration_keys(main) == [main]
+
+
+def test_main_checkout_with_a_relative_gitdir(tmp_path):
+    main, wt = _worktree(tmp_path)
+    (wt / ".git").write_text("gitdir: ../main/.git/worktrees/wt\n", encoding="utf-8")
+    assert av.main_checkout(wt) == main
+
+
+def test_real_git_worktree_is_followed(tmp_path):
+    git = __import__("shutil").which("git")
+    if not git:
+        pytest.skip("git 이 없다")
+    main = tmp_path / "real"
+    main.mkdir()
+    run = lambda *a, cwd=main: subprocess.run([git, *a], cwd=cwd, check=True, capture_output=True)  # noqa: E731
+    run("init", "-q")
+    run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "init")
+    run("worktree", "add", "-q", str(tmp_path / "real-wt"))
+    assert av.main_checkout(tmp_path / "real-wt") == main.resolve()
+
+
+@pytest.mark.parametrize("shape", ["submodule", "main-gone", "bare", "garbage"])
+def test_not_a_followable_worktree_keeps_the_old_lookup(tmp_path, shape):
+    main, wt = _worktree(tmp_path)
+    gitdir = main / ".git" / "worktrees" / "wt"
+    if shape == "submodule":  # .git/modules/<이름> 에는 commondir 가 없다
+        (gitdir / "commondir").unlink()
+    elif shape == "main-gone":
+        __import__("shutil").rmtree(main)
+    elif shape == "bare":
+        (gitdir / "commondir").write_text(str(tmp_path / "bare.git"), encoding="utf-8")
+        (tmp_path / "bare.git").mkdir()
+    else:
+        (wt / ".git").write_text("뭔가 다른 글", encoding="utf-8")
+    assert av.main_checkout(wt) is None
+    assert av.registration_keys(wt) == [wt]
+
+
+def test_find_registration_prefers_the_main_checkout_key(tmp_path, monkeypatch):
+    main, wt = _worktree(tmp_path)
+    path = tmp_path / "claude.json"
+    monkeypatch.setenv("HARNESS_CLAUDE_JSON", str(path))
+    entry = lambda t: {"mcpServers": {"adt-vscode": {"type": "http", "url": "u", "headers": {"Authorization": "Bearer " + t}}}}  # noqa: E731
+    # Claude Code 가 쓰는 모양(Windows 면 C:/… 슬래시)으로 키를 남긴다
+    path.write_text(json.dumps({"projects": {main.as_posix(): entry(TOKEN), str(wt): entry(TOKEN2)}}), encoding="utf-8")
+    readable, found, key = av.find_registration(wt)
+    assert readable and av.bearer_of(found) == TOKEN and key == main
+    # 예전 판이 worktree 키에만 남겼으면 그것을 찾는다
+    path.write_text(json.dumps({"projects": {str(wt): entry(TOKEN2)}}), encoding="utf-8")
+    readable, found, key = av.find_registration(wt)
+    assert av.bearer_of(found) == TOKEN2 and key == wt
+    # 아무 데도 없으면 Claude Code 가 새로 남길 곳(본 저장소)
+    path.write_text(json.dumps({"projects": {}}), encoding="utf-8")
+    assert av.find_registration(wt) == (True, None, main)
+
+
+def test_session_check_in_a_worktree_finds_the_main_checkout_registration(tmp_path, monkeypatch):
+    """12/14 실측: worktree 에서 080 로그온이 끊긴 채 세션이 열렸는데 훅이 등록을 못 찾아 말이 없었다."""
+    main, wt = _worktree(tmp_path)
+    sub = wt / "src"
+    sub.mkdir()
+    _register(tmp_path, main)
+    env = {"HARNESS_CLAUDE_JSON": str(tmp_path / "claude.json"), "CLAUDE_PLUGIN_DATA": str(tmp_path / "data")}
+    out = _hook(env, sub, lambda *a, **k: av.Probe("ok", ("Z5U_080",)), monkeypatch=monkeypatch,
+                logon=lambda *a, **k: "off")
+    assert "다시 로그온" in out["systemMessage"] and "Z5U_080" in out["systemMessage"]
+    # 같은 등록을 mcp_source_guard 의 SAP 소스 읽기(#1110)도 쓴다 — 폴더는 worktree(그 env/adt-tiers.yaml 을 읽는다)
+    monkeypatch.setenv("HARNESS_CLAUDE_JSON", env["HARNESS_CLAUDE_JSON"])
+    folder, entry = av.registered_entry(sub)
+    assert folder == wt and av.bearer_of(entry) == TOKEN
+
+
+def test_connect_status_undo_in_a_worktree(env, monkeypatch):
+    tmp, settings = env["tmp"], env["settings"]
+    main, wt = _worktree(tmp)
+    monkeypatch.setenv("FAKE_CLAUDE_KEY", str(main))
+    stop = threading.Event()
+    ext = threading.Thread(target=_extension, args=(settings, env["token"], stop), daemon=True)
+    ext.start()
+    try:
+        rc, out, raw = _run("connect", wt)
+        assert rc == 0, raw
+        assert any("함께 써요" in s for s in out["steps"])
+        assert av.bearer_of(av.registration(main)[1]) == TOKEN
+        assert json.loads((tmp / "backup" / "backup.json").read_text(encoding="utf-8"))["projects"] == [str(main)]
+        # 다시 실행해도 add 를 또 하지 않는다(예전에는 「already exists」 로 실패했다)
+        rc, out, raw = _run("connect", wt)
+        assert rc == 0, raw
+        assert len([c for c in _calls(tmp) if c[:2] == ["mcp", "add"]]) == 1
+        rc, out, raw = _run("status", wt)
+        assert rc == 0 and "등록돼 있지 않아요" not in out["message"], raw
+    finally:
+        stop.set()
+        ext.join()
+    rc, out, raw = _run("undo", wt)
+    assert rc == 0, raw
+    assert any("함께 끊겼어요" in s for s in out["steps"])
+    assert av.find_registration(wt)[1] is None
+    assert not (tmp / "backup" / "backup.json").exists()
+
+
+def test_add_already_exists_where_we_cannot_see_says_so(env, monkeypatch):
+    tmp, settings = env["tmp"], env["settings"]
+    main, wt = _worktree(tmp)
+    hidden = tmp / "elsewhere"
+    monkeypatch.setenv("FAKE_CLAUDE_KEY", str(hidden))
+    (tmp / "claude.json").write_text(json.dumps({"projects": {str(hidden): {"mcpServers": {"adt-vscode": {
+        "type": "http", "url": "u", "headers": {}}}}}}), encoding="utf-8")
+    stop = threading.Event()
+    ext = threading.Thread(target=_extension, args=(settings, env["token"], stop), daemon=True)
+    ext.start()
+    try:
+        rc, out, raw = _run("connect", wt)
+    finally:
+        stop.set()
+        ext.join()
+    assert rc == 2 and out["status"] == "cannot", raw
+    assert "등록 위치를 확인하지 못했어요" in out["message"] and "already exists" not in out["message"]

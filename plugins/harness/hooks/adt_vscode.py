@@ -78,6 +78,55 @@ def repo_top(cwd: str | os.PathLike | None) -> Path | None:
     return None
 
 
+def main_checkout(top: Path | str) -> Path | None:
+    """git worktree 꼭대기(top)의 본 저장소 폴더(#1138). worktree 가 아니면 None.
+
+    worktree 의 `.git` 은 `gitdir: <본 저장소>/.git/worktrees/<이름>` 한 줄짜리 파일이고, 그 폴더의 `commondir` 가 본
+    저장소의 `.git` 을 가리킨다(보통 상대 경로 `../..`). git 을 부르지 않고 이 두 파일만 읽는다 — 세션 시작 훅은 빨라야
+    한다. 경로는 상대·절대, Windows(`C:/…`)·macOS·Linux 어느 모양이든 그대로 푼다.
+    `.git` 이 폴더(일반 저장소), `commondir` 가 없음(서브모듈), 본 저장소가 bare 이거나 옮겨져 따라갈 수 없음 → None."""
+    git = Path(top) / ".git"
+    try:
+        if not git.is_file():
+            return None
+        first = git.read_text(encoding="utf-8", errors="replace").splitlines()[0]
+    except (OSError, IndexError):
+        return None
+    match = re.match(r"\s*gitdir:\s*(.+?)\s*$", first)
+    if not match:
+        return None
+    gitdir = Path(match.group(1))
+    if not gitdir.is_absolute():
+        gitdir = Path(top) / gitdir
+    try:
+        common_text = (gitdir / "commondir").read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return None
+    if not common_text:
+        return None
+    common = Path(common_text)
+    if not common.is_absolute():
+        common = gitdir / common
+    try:
+        common = common.resolve()
+    except OSError:
+        return None
+    if common.name != ".git" or not common.is_dir():
+        return None
+    return common.parent
+
+
+def registration_keys(top: Path | str) -> list[Path]:
+    """저장소 꼭대기 top 의 local 등록이 `.claude.json` 에 남는 폴더 키를 찾을 순서대로(#1138).
+
+    worktree 에서 `claude mcp add --scope local` 을 하면 Claude Code 는 본 저장소 폴더를 키로 남기고 거기서 읽는다(2026-12-14
+    Windows 실측). 그래서 local 등록은 본 저장소와 그 worktree 모두가 함께 쓴다. 본 저장소 키를 먼저 보고, 예전 판이 worktree
+    키로 남겼을 때를 대비해 worktree 키를 다음에 본다. worktree 가 아니면 top 하나."""
+    top = Path(top)
+    main = main_checkout(top)
+    return [main, top] if main is not None and _norm(str(main)) != _norm(str(top)) else [top]
+
+
 def _norm(path: str) -> str:
     text = str(path).replace("\\", "/").rstrip("/")
     return text.lower() if (os.name == "nt" or re.match(r"^[A-Za-z]:/", text)) else text
@@ -391,6 +440,20 @@ def registration(project: Path | str, env=None) -> tuple[bool, dict | None]:
     return True, None
 
 
+def find_registration(top: Path | str, env=None) -> tuple[bool, dict | None, Path]:
+    """저장소 꼭대기 top 의 adt-vscode 등록(#1138). (읽었는가, 등록 항목, 등록 키 폴더).
+
+    `registration_keys` 순서로 찾는다. 못 찾으면 키 폴더는 Claude Code 가 새로 남길 곳(본 저장소 또는 top)이다."""
+    keys = registration_keys(top)
+    for folder in keys:
+        readable, entry = registration(folder, env)
+        if not readable:
+            return False, None, folder
+        if entry is not None:
+            return True, entry, folder
+    return True, None, keys[0]
+
+
 def bearer_of(entry: dict | None) -> str | None:
     """등록 항목의 Authorization 헤더에서 토큰만. 없으면 None."""
     headers = entry.get("headers") if isinstance(entry, dict) else None
@@ -596,7 +659,10 @@ def logon_state(url: str, token: str | None, destination: str,
 
 
 def registered_entry(cwd: str | os.PathLike):
-    """cwd 에서 저장소 꼭대기까지 올라가며 찾은 (등록된 폴더, adt-vscode 등록 항목). 없으면 None, 못 읽으면 ("?", None)."""
+    """cwd 에서 저장소 꼭대기까지 올라가며 찾은 (등록된 폴더, adt-vscode 등록 항목). 없으면 None, 못 읽으면 ("?", None).
+
+    저장소 꼭대기에서는 `registration_keys` 로 찾는다(worktree 면 본 저장소 키 먼저, #1138). 본 저장소 키로 찾았어도 돌려주는
+    폴더는 지금 작업 중인 worktree 꼭대기다 — 부르는 쪽이 그 폴더의 `env/adt-tiers.yaml` 을 읽는다."""
     start = Path(cwd)
     top = repo_top(start)
     try:
@@ -605,11 +671,16 @@ def registered_entry(cwd: str | os.PathLike):
         pass
     chain = [start, *start.parents]
     if top is not None and top in chain:
-        chain = chain[: chain.index(top) + 1]
+        chain = chain[: chain.index(top)]
     for folder in chain:
         readable, entry = registration(folder)
         if not readable:
             return "?", None
         if entry is not None:
             return folder, entry
-    return None
+    if top is None:
+        return None
+    readable, entry, _key = find_registration(top)
+    if not readable:
+        return "?", None
+    return (top, entry) if entry is not None else None
