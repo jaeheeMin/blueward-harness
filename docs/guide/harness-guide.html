@@ -1619,7 +1619,7 @@ fix/31-broken-link</pre>
       <li>git worktree(herdr·Orca 로 연 폴더 등)에서도 돼. 등록은 본 저장소 하나에 남아서 본 저장소와 그 worktree 들이 함께 써. 그래서 한 곳에서 연결하면 다 되고, 한 곳에서 되돌리면 다 끊겨.</li>
       <li>되돌리려면 "SAP 연결 되돌려줘" — 등록을 지우고 VS Code 설정을 처음 값으로 돌려놔(들여쓰기까지 그대로). 깔아 둔 VS Code·확장은 지우지 않아. 예전 MCP(<code>.mcp.json</code>)는 건드리지 않아.</li>
     </ul>
-    <div class="callout warn"><span class="k">Eclipse 로 넘기는 일</span><div>공식 MCP 로는 IAM 앱 게시(Publish Locally), 비즈니스 카탈로그 만들기·앱 배정·게시, ABAP 오브젝트 삭제가 안 되고, 전송요청 릴리스는 개발 시스템이 2702 가 되는 2027-02-13 전까지 안 돼. 새 Fiori 앱 하나면 Claude 가 UI5 배포와 IAM 앱 만들기까지 하고, 사람은 Eclipse 에서 IAM 앱 Publish Locally(1번) → 카탈로그 Apps 탭에 앱 배정 + 카탈로그 Publish Locally(약 5번)를 해. 그 모듈에 카탈로그가 아직 없으면 처음 한 번 카탈로그 만들기(약 5번)가 더 있어. UI5 앱을 지우는 건 Claude 가 undeploy 로 해. 이 일이 필요한 순간에 Claude 가 "Eclipse 에서 IAM App ZDEV001_EXT 를 열고 Publish Locally 를 눌러 주세요" 처럼 대상과 순서를 짚어 줘. 하고 나서 "했어" 라고 하면 Claude 가 조회 도구로 확인해. Claude 는 다른 길(ADT API 직접 호출 등)로 대신 하지 않아(SAP API 정책).</div></div>
+    <div class="callout warn"><span class="k">Eclipse 로 넘기는 일</span><div>공식 MCP 로는 IAM 앱 게시(Publish Locally), 비즈니스 카탈로그 만들기·앱 배정·게시, ABAP 오브젝트 삭제가 안 되고, 전송요청 릴리스는 개발 시스템이 2702 가 되는 2027-02-13 전까지 안 돼. 새 Fiori 앱 하나면 Claude 가 UI5 배포와 IAM 앱 만들기까지 하고, 사람은 Eclipse 에서 IAM 앱 Publish Locally(1번) → 카탈로그 Apps 탭에 앱 배정 + 카탈로그 Publish Locally(약 5번)를 해. 그 모듈에 카탈로그가 아직 없으면 처음 한 번 카탈로그 만들기(약 5번)가 더 있어. UI5 앱을 지우는 건 Claude 가 undeploy 로 해. 배포·undeploy 뒤 Chrome 에 「Authentication Successful」 탭이 뜨는데 저절로 안 닫혀 — 직접 닫아. 그 탭 주소창에 reentrance-ticket 이 보이니 이슈·PR·메신저에 올리는 캡처에 들어가지 않게 해. 이 일이 필요한 순간에 Claude 가 "Eclipse 에서 IAM App ZDEV001_EXT 를 열고 Publish Locally 를 눌러 주세요" 처럼 대상과 순서를 짚어 줘. 하고 나서 "했어" 라고 하면 Claude 가 조회 도구로 확인해. Claude 는 다른 길(ADT API 직접 호출 등)로 대신 하지 않아(SAP API 정책).</div></div>
   </section>
 
   <section>

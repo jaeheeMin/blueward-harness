@@ -20,7 +20,12 @@ SAP 공식 ADT MCP(VS Code ADT 확장 안의 `abap_*` 도구)로 할 수 없는 
 
 **Claude 가 하는 일(넘기지 않는다).** IAM 앱(SIA6) 만들기는 공식 MCP(`abap_object_create`)로 된다. UI5 앱 지우기는
 앱 폴더에서 프로젝트의 undeploy 스크립트(`npm run undeploy`, 안에서 `fiori undeploy` 를 부른다)로 Claude 가 하고, BSP·SICF 노드·UIAD 가 함께 지워진다
-(2026-12-21 080 확인). 배포·undeploy 때 뜨는 브라우저 인증 탭은 사람이 닫는다.
+(2026-12-21 080 확인).
+
+**배포 뒤 뜨는 브라우저 탭.** Windows 에서 UI5 배포(`npm run deploy`)·undeploy 를 하면 Chrome 이 열려 「Authentication Successful ·
+You can close this tab now」 가 뜨고 탭이 저절로 닫히지 않는다(2026-12-21 실측). SAP 배포 도구가 띄우는 페이지라 하네스가 고칠 수
+없다. Claude 는 배포·undeploy 가 끝나면 "Chrome 에 뜬 인증 탭은 닫아 주세요" 라고 한 줄 알린다. 그 탭 주소창에는
+`reentrance-ticket` 이 보이니, 이슈·PR·메신저에 올리는 캡처에 그 탭(주소창)이 들어가지 않게 하라고 함께 알린다.
 
 ## 새 Fiori 앱 하나에 사람이 하는 일
 
