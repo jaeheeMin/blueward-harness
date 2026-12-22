@@ -1,7 +1,8 @@
 """세션 시작 때 VS Code ADT MCP(공식 경로) 연결을 한 번 확인한다(#1102).
 
 - **공식 경로를 쓰는 저장소인가**: 이 폴더(저장소 꼭대기까지 위로)에 `adt-vscode` 가 local 범위로 등록돼 있는가
-  (`/harness:adt-connect` 가 등록한다. `.claude.json` 의 `projects.<폴더>.mcpServers.adt-vscode`). 아니면 아무 말도 하지 않는다
+  (`/harness:adt-connect` 가 등록한다. `.claude.json` 의 `projects.<폴더>.mcpServers.adt-vscode`. git worktree 면 본 저장소 폴더 키도
+  본다 — #1138). 아니면 아무 말도 하지 않는다
   — 커뮤니티 ADT MCP 를 쓰는 저장소, SAP 를 안 쓰는 저장소는 이 훅과 상관없다.
 - **확인**: 등록된 주소·토큰으로 `abap_destination_list` 를 부른다(연결 0.5초, 응답 2초, 전체 3초 제한).
   - 서버가 듣지 않음 → 「VS Code 를 켜고 로그온하세요」

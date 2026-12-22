@@ -364,11 +364,23 @@ def _read_token(settings: Path) -> str | None:
     return token if isinstance(token, str) and token.strip() else None
 
 
-def ensure_registration(root: Path, token: str, url: str, steps: list) -> None:
-    readable, entry = av.registration(root)
+WHERE_UNKNOWN = ("adt-vscode 등록 위치를 확인하지 못했어요. 이 폴더에서 `claude mcp get adt-vscode` 로 등록이 있는지 "
+                 "확인하고, 있으면 `claude mcp remove adt-vscode --scope local` 로 지운 뒤 다시 실행하세요.")
+
+
+def shared_note(root: Path, key: Path) -> str:
+    """worktree 라 등록을 본 저장소와 함께 쓰면 그 안내(#1138). 아니면 빈 글자."""
+    if av._norm(str(key)) == av._norm(str(root)):
+        return ""
+    return f"이 등록은 본 저장소({key})와 그 worktree 들이 함께 써요"
+
+
+def ensure_registration(root: Path, token: str, url: str, steps: list) -> Path:
+    """등록을 맞추고 등록 키 폴더를 돌려준다. worktree 면 Claude Code 가 본 저장소 키로 남긴다(#1138)."""
+    readable, entry, key = av.find_registration(root)
     if readable and entry and av.bearer_of(entry) == token and entry.get("url") == url:
         steps.append("adt-vscode 등록: 이미 같은 토큰으로 등록돼 있어 그대로 뒀어요")
-        return
+        return key
     if entry or not readable:
         rc, out = run_claude(["mcp", "remove", av.SERVER_NAME, "--scope", "local"], root, (token,))
         if rc != 0 and entry:
@@ -376,12 +388,16 @@ def ensure_registration(root: Path, token: str, url: str, steps: list) -> None:
     rc, out = run_claude(["mcp", "add", "--scope", "local", "--transport", "http", av.SERVER_NAME, url,
                           "--header", f"Authorization: Bearer {token}"], root, (token,))
     if rc != 0:
+        if "already exists" in out.lower():
+            # 등록은 있는데 어느 키인지 우리가 못 찾았다 — 원문 대신 확인할 방법을 알린다(검사 불능)
+            raise Stop("cannot", WHERE_UNKNOWN, steps)
         raise Stop("cannot", f"claude mcp add 가 실패했어요: {out}")
-    readable, entry = av.registration(root)
+    readable, entry, key = av.find_registration(root)
     if readable and (entry is None or av.bearer_of(entry) != token):
-        raise Stop("cannot", "claude mcp add 는 끝났는데 이 폴더의 등록이 보이지 않아요. Claude Code 를 이 폴더에서 연 뒤 "
-                             "다시 실행하세요.")
-    steps.append("adt-vscode 를 이 폴더(local 범위)에 등록했어요")
+        raise Stop("cannot", "claude mcp add 는 끝났는데 " + WHERE_UNKNOWN, steps)
+    note = shared_note(root, key)
+    steps.append("adt-vscode 를 이 폴더(local 범위)에 등록했어요" + (f". {note}" if note else ""))
+    return key
 
 
 FIRST_TIME = ("처음이면 VS Code 명령 팔레트(Ctrl+Shift+P, Mac 은 Cmd+Shift+P)에서 「ABAP: New Destination...」 으로 "
@@ -498,16 +514,17 @@ def connect(root_arg: str | None, wait: float, install: bool = False) -> tuple[s
         return "action", ("VS Code 가 아직 ADT MCP 토큰을 쓰지 않았어요. VS Code 를 켜 두고 /harness:adt-connect 를 다시 "
                           "실행하세요. " + FIRST_TIME), steps
 
-    ensure_registration(root, token, url, steps)
-    projects = [p for p in backup.get("projects", []) if av._norm(p) != av._norm(str(root))]
-    backup["projects"] = projects + [str(root)]
+    key = ensure_registration(root, token, url, steps)
+    # 백업의 projects 는 등록 키(worktree 면 본 저장소)로 남긴다 — 같은 등록을 두 번 세지 않게(#1138)
+    projects = [p for p in backup.get("projects", []) if av._norm(p) not in (av._norm(str(root)), av._norm(str(key)))]
+    backup["projects"] = projects + [str(key)]
     save_backup(directory, backup)
 
     result = av.probe(url, token, connect_timeout=1.0, timeout=5.0)
     if result.state == "unauthorized":
         new_token = _read_token(settings)
         if new_token and new_token != token:
-            ensure_registration(root, new_token, url, steps)
+            key = ensure_registration(root, new_token, url, steps)
             result = av.probe(url, new_token, connect_timeout=1.0, timeout=5.0)
             token = new_token
     status, message = describe_probe(result, expected, check_logon(url, token, result, expected))
@@ -520,13 +537,16 @@ def connect(root_arg: str | None, wait: float, install: bool = False) -> tuple[s
 def undo(root_arg: str | None) -> tuple[str, str, list]:
     steps: list[str] = []
     root = project_root(root_arg)
-    readable, entry = av.registration(root)
+    readable, entry, key = av.find_registration(root)
     if entry or not readable:
         rc, out = run_claude(["mcp", "remove", av.SERVER_NAME, "--scope", "local"], root, (av.bearer_of(entry),))
-        readable, entry = av.registration(root)
+        readable, entry, _ = av.find_registration(root)
         if entry is not None:
             raise Stop("cannot", f"adt-vscode 등록을 지우지 못했어요: {out}")
-        steps.append("adt-vscode 등록을 지웠어요" if rc == 0 else "지울 adt-vscode 등록이 없었어요")
+        shared = av._norm(str(key)) != av._norm(str(root))
+        steps.append(("adt-vscode 등록을 지웠어요" + (f". 본 저장소({key})와 그 worktree 들이 함께 쓰던 등록이라 그쪽 연결도 "
+                                                      "함께 끊겼어요" if shared else ""))
+                     if rc == 0 else "지울 adt-vscode 등록이 없었어요")
     else:
         steps.append("지울 adt-vscode 등록이 없었어요")
 
@@ -534,7 +554,8 @@ def undo(root_arg: str | None) -> tuple[str, str, list]:
     backup = load_backup(directory)
     if backup is None:
         return "ok", "되돌릴 VS Code 설정 백업이 없어요(이 PC 에서 연결한 적이 없거나 이미 되돌렸어요).", steps
-    others = [p for p in backup.get("projects", []) if av._norm(p) != av._norm(str(root))]
+    mine = {av._norm(str(root)), av._norm(str(key))}
+    others = [p for p in backup.get("projects", []) if av._norm(p) not in mine]
     if others:
         backup["projects"] = others
         save_backup(directory, backup)
@@ -586,7 +607,7 @@ def _already(key: str, value, current: dict, current_text: str) -> bool:
 def status(root_arg: str | None) -> tuple[str, str, list]:
     steps: list[str] = []
     root = project_root(root_arg)
-    readable, entry = av.registration(root)
+    readable, entry, _key = av.find_registration(root)
     if not readable:
         return "cannot", "Claude Code 설정(.claude.json)을 읽지 못해 등록 여부를 확인하지 못했어요.", steps
     if entry is None:

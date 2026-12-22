@@ -1616,6 +1616,7 @@ fix/31-broken-link</pre>
       <li>세션을 열 때 VS Code 가 꺼져 있거나 로그인 전이면 "VS Code 를 켜고 로그온하세요" 라고 한 번 알려 줘. 확인하지 못하면 "확인하지 못했어요" 라고 해(됐다고 하지 않아).</li>
       <li>VS Code 로그온은 한 시간 안에도 끊길 수 있어(12/13 시험 때 두 번). 끊기면 세션을 열 때 "VS Code 로그온이 끊겼어요" 라고 알려 주고, 작업 중에 SAP 도구가 "The user is logged off" 로 실패하면 같은 거야. 「ABAP: Log On to Destination」 으로 다시 로그인하면 돼.</li>
       <li>VS Code 를 다시 켜서 토큰이 바뀌면 다시 <code>/harness:adt-connect</code> 를 하면 돼. 여러 번 해도 괜찮아.</li>
+      <li>git worktree(herdr·Orca 로 연 폴더 등)에서도 돼. 등록은 본 저장소 하나에 남아서 본 저장소와 그 worktree 들이 함께 써. 그래서 한 곳에서 연결하면 다 되고, 한 곳에서 되돌리면 다 끊겨.</li>
       <li>되돌리려면 "SAP 연결 되돌려줘" — 등록을 지우고 VS Code 설정을 처음 값으로 돌려놔(들여쓰기까지 그대로). 깔아 둔 VS Code·확장은 지우지 않아. 예전 MCP(<code>.mcp.json</code>)는 건드리지 않아.</li>
     </ul>
     <div class="callout warn"><span class="k">Eclipse 로 넘기는 일</span><div>공식 MCP 로는 IAM 앱·비즈니스 카탈로그 게시(Publish Locally)가 안 되고, 전송요청 릴리스는 개발 시스템이 2702 가 되는 2027-02-13 전까지 안 돼. 이 일이 필요한 순간에 Claude 가 "Eclipse 에서 IAM App ZDEV001_EXT 를 열고 Publish Locally 를 눌러 주세요" 처럼 대상과 순서를 짚어 줘. 하고 나서 "했어" 라고 하면 Claude 가 조회 도구로 확인해. Claude 는 다른 길(ADT API 직접 호출 등)로 대신 하지 않아(SAP API 정책).</div></div>
