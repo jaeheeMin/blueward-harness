@@ -342,9 +342,15 @@ def mcp_view(s: dict) -> dict:
     if not s.get("managed_alive") or not servers:
         return {"state": "none", "servers": [], "canReconnect": False}
     items = []
+    dropped = s.get("mcpDropped") if isinstance(s.get("mcpDropped"), dict) else {}
     for sv in servers:
         if sv.get("status") == "needs-auth" and mcp_is_connector(sv):
             continue  # claude.ai 커넥터(Gmail·Slack 등)의 로그인 전은 이 작업과 무관하다. 문제로 치지도, 보이지도 않는다(2026-12-10 사용자 지적, #1042 는 접기만 했다)
+        if sv.get("status") == "connected" and sv["name"] in dropped:
+            # 상태는 연결됨인데 도구 호출이 연결 실패로 끝났다(#1147, VS Code 를 다시 켜면 adt-vscode 가 이렇게 끊긴다). 연결됨이라 하지 않는다
+            items.append({"name": sv["name"], "status": "dropped", "label": "도구 호출이 연결 실패로 끝났어요(VS Code 를 다시 켰다면 다시 연결하세요)",
+                          "problem": True, "error": str(dropped[sv["name"]])[:200], "canReconnect": True})
+            continue
         text, bad = MCP_STATUS_TEXT.get(sv.get("status"), (f"상태를 확인하지 못했어요({sv.get('status') or '비어 있어요'})", True))
         items.append({"name": sv["name"], "status": sv.get("status", ""), "label": text, "problem": bad, "error": sv.get("error", ""),
                       "canReconnect": sv.get("status") == "failed" or text.startswith("상태를")})  # 로그인은 다시 연결로 안 풀린다

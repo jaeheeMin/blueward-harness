@@ -2291,6 +2291,17 @@ def test_session_screen_mcp_reconnect_button_posts_server_name(tmp_path):
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
+def test_session_screen_shows_reconnect_for_a_server_dropped_mid_session(tmp_path):
+    """#1147: 상태는 연결됨이어도 도구 호출이 연결 실패로 끝난 서버(VS Code 재시작 뒤 adt-vscode)는 다시 연결하기를 띄운다."""
+    dropped = {"state": "problem", "canReconnect": True, "servers": [
+        {"name": "adt-vscode", "status": "dropped", "label": "도구 호출이 연결 실패로 끝났어요(VS Code 를 다시 켰다면 다시 연결하세요)",
+         "problem": True, "error": "fetch failed: connect ECONNREFUSED 127.0.0.1:2236", "canReconnect": True}]}
+    got = _smoke(tmp_path, "s/s1", [_session("s1", mcp=dropped)])
+    assert "연결이 안 된 도구가 있어요" in got["text"] and "adt-vscode · 도구 호출이 연결 실패로 끝났어요" in got["text"]
+    assert "다시 연결하기" in got["text"] and "<details.mcp-more>" in got["dump"]
+
+
+@pytest.mark.skipif(not NODE, reason="node 없음")
 def test_permission_card_for_mcp_tool_speaks_plainly_and_folds_raw_name(tmp_path):
     req = {"id": "m1", "sessionId": "s1", "kind": "permission", "status": "pending", "toolName": "mcp__abap-adt__getObjectSource",
            "toolInput": {"objectSourceUrl": "/sap/bc/adt/x"}, "hasSuggestions": False,
