@@ -161,7 +161,8 @@ REQ 가 병합된 SRS 부터 있어야 한다.
      권한 객체를 넣는다(빼면 개발 테넌트에서 시험이 안 된다,
      https://help.sap.com/docs/SAP_S4HANA_CLOUD/6aa39f1ac05441e5a23f484f31e477e7/964057839dc3401b91d03fabaa567c79.html,
      https://help.sap.com/docs/SAP_S4HANA_CLOUD/6aa39f1ac05441e5a23f484f31e477e7/266999e6b9244e728583e10dbbffc8bd.html)
-     → UI5 배포(BSP·LADI 자동 생성) → IAM App(Services 탭, UI5 Application ID 에 LADI) Publish Locally → (선택) Restriction
+     → UI5 배포(BSP·LADI 자동 생성. 배포 뒤 Chrome 에 뜬 인증 탭은 사람이 닫는다 — `sap-handoff.md`) → IAM App(Services 탭,
+     UI5 Application ID 에 LADI) Publish Locally → (선택) Restriction
      → Business Catalog(Apps 탭) Publish Locally → (선택) Business Role Template Publish Locally.
      이 중 IAM App·Business Catalog·Business Role Template 의 Publish Locally, Business Catalog 만들기(모듈마다 처음 한 번)와
      Apps 탭의 앱 배정은 SAP 공식 ADT MCP 로 할 수 없어(공식 MCP 가 거절한다) 개발 단계에서 사람이 Eclipse 에서 한다고 Spec 에
