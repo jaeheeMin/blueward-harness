@@ -1,4 +1,5 @@
 {
+  "version": "0.14.1",
   "lines": [
     "git worktree 폴더에서도 /harness:adt-connect 와 세션 시작 SAP 로그온 확인이 돼요. 등록은 본 저장소와 그 worktree 들이 함께 써요."
   ]
