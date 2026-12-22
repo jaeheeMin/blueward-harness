@@ -1615,7 +1615,8 @@ fix/31-broken-link</pre>
       <li>100(커스터마이징)을 읽어야 하면(CTS 커스터마이징 요청, 설정값 조회) destination 을 하나 더 만들어: 「ABAP: New Destination...」 에서 HTTP, <code>https://my406600.s4hana.cloud.sap</code>, 이름 <code>Z5U_100</code> 으로 만들고 로그인해. 100 을 안 쓰면 안 만들어도 되고, 세션을 열 때도 080 로그인만 확인해. 100 은 읽기만 돼. 쓰기 도구는 하네스가 막아.</li>
       <li>세션을 열 때 VS Code 가 꺼져 있거나 로그인 전이면 "VS Code 를 켜고 로그온하세요" 라고 한 번 알려 줘. 확인하지 못하면 "확인하지 못했어요" 라고 해(됐다고 하지 않아).</li>
       <li>VS Code 로그온은 한 시간 안에도 끊길 수 있어(12/13 시험 때 두 번). 끊기면 세션을 열 때 "VS Code 로그온이 끊겼어요" 라고 알려 주고, 작업 중에 SAP 도구가 "The user is logged off" 로 실패하면 같은 거야. 「ABAP: Log On to Destination」 으로 다시 로그인하면 돼.</li>
-      <li>VS Code 를 다시 켜서 토큰이 바뀌면 다시 <code>/harness:adt-connect</code> 를 하면 돼. 여러 번 해도 괜찮아.</li>
+      <li>ABAP 확장을 막 설치했으면 VS Code 를 완전히 껐다 켠 뒤 다시 로그인해. 설치 직후에는 화면에 로그인돼 보여도 SAP 도구는 "로그온 안 됨" 으로 실패할 수 있어.</li>
+      <li>VS Code 를 다시 켜면 열려 있던 Claude 세션의 SAP 연결이 끊겨. 터미널이면 <code>/mcp</code> 에서 adt-vscode 를 Reconnect, 웹 콘솔이면 「다시 연결하기」 를 눌러. 세션을 열 때 VS Code 가 꺼져 있었으면 켠 뒤에 똑같이 해. 그래도 안 되면(토큰이 바뀐 거야) 다시 <code>/harness:adt-connect</code> 를 하면 돼. 여러 번 해도 괜찮아.</li>
       <li>git worktree(herdr·Orca 로 연 폴더 등)에서도 돼. 등록은 본 저장소 하나에 남아서 본 저장소와 그 worktree 들이 함께 써. 그래서 한 곳에서 연결하면 다 되고, 한 곳에서 되돌리면 다 끊겨.</li>
       <li>되돌리려면 "SAP 연결 되돌려줘" — 등록을 지우고 VS Code 설정을 처음 값으로 돌려놔(들여쓰기까지 그대로). 깔아 둔 VS Code·확장은 지우지 않아. 예전 MCP(<code>.mcp.json</code>)는 건드리지 않아.</li>
     </ul>

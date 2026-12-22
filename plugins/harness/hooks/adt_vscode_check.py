@@ -39,6 +39,18 @@ HANDOFF_HINT = (
     "ABAP 오브젝트 삭제, (2702 전까지) 전송요청 릴리스는 공식 MCP 로 할 수 없으니, 그 일이 필요해지면 harness 규칙 rules/sap-handoff.md 대로 "
     "사람에게 Eclipse 에서 할 일을 짚어 맡기고 끝난 뒤 abap_ 조회 도구로 확인한다. ADT API 직접 호출 같은 다른 길로 대신 하지 않는다."
 )
+# VS Code 를 다시 켜면 열려 있던 세션의 adt-vscode 연결이 끊긴다(ECONNREFUSED, 2026-12-14 Windows 실측, #1139). 세션 시작 확인으로는
+# 도중의 끊김을 못 잡으니, 그 순간 Claude 가 알리게 한다.
+RECONNECT_HINT = (
+    "세션 도중 abap_ 도구가 연결 거부(ECONNREFUSED, fetch failed 등)로 실패하면 VS Code 를 다시 켠 것이다. 사용자에게 터미널은 "
+    "/mcp 에서 adt-vscode 를 Reconnect, 웹 콘솔 세션은 「다시 연결하기」 를 누르라고 알린다. 그래도 토큰 거절로 실패하면 "
+    "/harness:adt-connect 를 다시 실행하게 한다."
+)
+NEW_EXTENSION = ("ABAP 확장을 막 설치했다면 VS Code 를 완전히 껐다 켠 뒤 다시 로그온하세요(화면에는 로그온돼 보여도 SAP 도구는 "
+                 "로그온 안 됨으로 실패할 수 있어요).")
+RECONNECT_USER = ("VS Code 를 켠 뒤에도 이 세션에서 SAP 도구가 안 되면 터미널은 /mcp 에서 adt-vscode 를 Reconnect, "
+                  "웹 콘솔은 「다시 연결하기」 를 누르세요.")
+CLAUDE_HINT = HANDOFF_HINT + " " + RECONNECT_HINT
 
 
 def _user_action() -> str:
@@ -87,24 +99,25 @@ def decide(probe: av.Probe | None, expected: list[str], logon: dict | None = Non
                 "[harness] 세션 시작 때 adt-vscode 연결을 확인하지 못했다(시간 초과). 연결됐다고 가정하지 말고, abap_ 도구가 "
                 "실패하면 사용자에게 VS Code 를 켜고 로그온하라고 알린다.")
     if probe.state == "not_listening":
-        msg = f"{act} VS Code 를 켜고 「ABAP: Log On to Destination」 으로 {want} 에 로그온하세요. 지금은 SAP 에 연결돼 있지 않아요."
+        msg = (f"{act} VS Code 를 켜고 「ABAP: Log On to Destination」 으로 {want} 에 로그온하세요. 지금은 SAP 에 연결돼 있지 않아요. "
+               + RECONNECT_USER)
         return msg, ("[harness] VS Code ADT MCP 서버(adt-vscode)가 듣지 않는다(VS Code 꺼짐). 사용자가 VS Code 를 켜고 로그온하기 "
-                     "전에는 abap_ 도구가 실패한다. SAP 일을 시작하기 전에 이 사실을 한 번 짚는다. " + HANDOFF_HINT)
+                     "전에는 abap_ 도구가 실패한다. SAP 일을 시작하기 전에 이 사실을 한 번 짚는다. " + CLAUDE_HINT)
     if probe.state == "unauthorized":
         msg = f"{act} VS Code ADT MCP 토큰이 바뀌어 연결이 안 돼요. /harness:adt-connect 를 다시 실행하세요."
-        return msg, ("[harness] adt-vscode 가 토큰을 거절했다. 사용자가 /harness:adt-connect 를 다시 실행해야 한다. " + HANDOFF_HINT)
+        return msg, ("[harness] adt-vscode 가 토큰을 거절했다. 사용자가 /harness:adt-connect 를 다시 실행해야 한다. " + CLAUDE_HINT)
     if probe.state == "error":
         why = f"({probe.detail})" if probe.detail else ""
         return (f"harness: VS Code ADT MCP 연결을 확인하지 못했어요{why}. SAP 도구가 안 되면 VS Code 가 켜져 있고 로그온했는지 "
                 "확인하세요.",
-                f"[harness] 세션 시작 때 adt-vscode 연결을 확인하지 못했다{why}. 연결됐다고 가정하지 않는다. " + HANDOFF_HINT)
+                f"[harness] 세션 시작 때 adt-vscode 연결을 확인하지 못했다{why}. 연결됐다고 가정하지 않는다. " + CLAUDE_HINT)
     upper = [d.upper() for d in probe.destinations]
     missing = [w for w in expected if not any(d == w or d.startswith(w + "_") for d in upper)]
     if not probe.destinations or missing:
         now = ", ".join(probe.destinations) if probe.destinations else "없음"
         msg = f"{act} VS Code 에서 「ABAP: Log On to Destination」 으로 {want} 에 로그온하세요. 지금 로그온된 곳: {now}."
         return msg, (f"[harness] adt-vscode 는 듣지만 {want} 에 로그온돼 있지 않다(지금: {now}). 로그온 전에는 abap_ 도구가 "
-                     "PROJECT_NOT_LOGGED_ON 으로 실패한다. " + HANDOFF_HINT)
+                     "PROJECT_NOT_LOGGED_ON 으로 실패한다. " + CLAUDE_HINT)
     logon = logon or {}
     off = [d for d, s in logon.items() if s == "off"]
     denied = [d for d, s in logon.items() if s == "denied"]
@@ -113,19 +126,19 @@ def decide(probe: av.Probe | None, expected: list[str], logon: dict | None = Non
         names = ", ".join(denied)
         msg = f"{act} VS Code ADT MCP 가 {names} 를 쓰지 못하게 막고 있어요(허용 destination 밖). /harness:adt-connect 를 다시 실행하세요."
         return msg, (f"[harness] adt-vscode 가 {names} 를 'Destination access denied' 로 거절했다(VS Code 설정의 허용 destination 밖). "
-                     "사용자가 /harness:adt-connect 를 다시 실행해야 한다. " + HANDOFF_HINT)
+                     "사용자가 /harness:adt-connect 를 다시 실행해야 한다. " + CLAUDE_HINT)
     if off:
         names = ", ".join(off)
-        msg = f"{act} VS Code 로그온이 끊겼어요. 「ABAP: Log On to Destination」 으로 {names} 에 다시 로그온하세요."
+        msg = f"{act} VS Code 로그온이 끊겼어요. 「ABAP: Log On to Destination」 으로 {names} 에 다시 로그온하세요. " + NEW_EXTENSION
         return msg, (f"[harness] adt-vscode 목록에는 {names} 가 있지만 로그온이 끊겼다({av.LOGON_PROBE_TOOL} 가 logged off 로 답함). "
-                     "다시 로그온하기 전에는 abap_ 도구가 'The user is logged off' 로 실패한다. " + HANDOFF_HINT)
+                     "다시 로그온하기 전에는 abap_ 도구가 'The user is logged off' 로 실패한다. " + CLAUDE_HINT)
     if unknown:
         names = ", ".join(unknown)
         return (f"harness: VS Code ADT MCP 의 {names} 로그온 상태를 확인하지 못했어요. SAP 도구가 'logged off' 로 실패하면 "
                 "「ABAP: Log On to Destination」 으로 다시 로그온하세요.",
                 f"[harness] adt-vscode 목록에는 {names} 가 있지만 로그온 상태는 확인하지 못했다. 로그온됐다고 가정하지 않고, "
-                "abap_ 도구가 'logged off' 로 실패하면 사용자에게 VS Code 에서 다시 로그온하라고 알린다. " + HANDOFF_HINT)
-    return None, f"[harness] adt-vscode 연결 확인: 로그온된 destination {', '.join(probe.destinations)}. " + HANDOFF_HINT
+                "abap_ 도구가 'logged off' 로 실패하면 사용자에게 VS Code 에서 다시 로그온하라고 알린다. " + CLAUDE_HINT)
+    return None, f"[harness] adt-vscode 연결 확인: 로그온된 destination {', '.join(probe.destinations)}. " + CLAUDE_HINT
 
 
 def _state_path(env) -> Path:

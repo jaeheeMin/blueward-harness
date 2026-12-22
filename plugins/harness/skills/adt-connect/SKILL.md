@@ -54,7 +54,10 @@ compatibility: Project Repository 의 env/adt-tiers.yaml(writes_allowed true 인
      로 등록하고 `abap_destination_list` 로 연결을 확인한다.
    - 다시 실행해도 된다. 값이 같으면 쓰지 않고, 토큰이 바뀌었으면 등록을 새로 한다. 백업은 처음 값을 지킨다.
 2. 출력(JSON 한 줄)의 `message` 를 그대로 전하고 `steps` 를 짧게 요약한다. 종료코드:
-   - `0` 연결됨. Claude Code 를 새로 열거나 `/mcp` 에서 `adt-vscode` 를 다시 연결해야 도구가 보인다고 알린다.
+   - `0` 연결됨. Claude Code 를 새로 열거나 `/mcp` 에서 `adt-vscode` 를 다시 연결해야(웹 콘솔 세션은 「다시 연결하기」) 도구가 보인다고 알린다.
+     VS Code 를 다시 켜면 열려 있던 세션의 연결이 끊기니 그때도 같은 방법으로 다시 연결한다고 알린다(#1139, 2026-12-14 Windows 실측).
+     이번 실행에서 ABAP 확장을 설치했으면 VS Code 를 완전히 껐다 켠 뒤 다시 로그온하라고 알린다 — 설치 직후에는 화면에 로그온돼
+     보여도 SAP 도구가 로그온 안 됨(PROJECT_NOT_LOGGED_ON)으로 실패했다(같은 실측).
    - `1` 사람이 할 일이 남았다(VS Code 설치 허락, VS Code 켜기, 로그온). 처음 쓰는 사람은 VS Code 명령 팔레트에서
      「ABAP: New Destination...」 으로 destination 을 먼저 만들고 「ABAP: Log On to Destination」 으로 로그온한다(본인 계정이라
      사람이 한다). 한 뒤 다시 실행하거나 새 세션을 연다. 꼭 로그온해야 하는 곳은 쓰기 허용 destination(예: `Z5U_080`)뿐이다.
@@ -87,5 +90,7 @@ IAM 앱 게시, 비즈니스 카탈로그 만들기·앱 배정·게시, ABAP �
 ## 세션 시작 확인
 
 이 폴더에 `adt-vscode` 가 등록돼 있으면 세션을 열 때 훅(`hooks/adt_vscode_check.py`)이 연결을 한 번 확인하고, VS Code 가
-꺼져 있거나 로그온 전이면 「VS Code 를 켜고 로그온하세요」 를 알린다. 확인하지 못했으면 됐다고 하지 않고 확인하지 못했다고 알린다.
+꺼져 있거나 로그온 전이면 「VS Code 를 켜고 로그온하세요」 를 알린다(켠 뒤에도 그 세션에서 SAP 도구가 안 되면 `/mcp` 에서
+Reconnect, 웹 콘솔은 「다시 연결하기」). 확인하지 못했으면 됐다고 하지 않고 확인하지 못했다고 알린다. 세션 도중 VS Code 를 다시 켜
+끊긴 것은 시작 확인으로 못 잡으니, 훅이 Claude 에게 abap_ 도구가 연결 거부로 실패하면 다시 연결하라고 알리게 한다.
 로그온을 요구하는 곳은 쓰기 허용 destination(080)뿐이다. 읽기 전용 destination(100)은 로그온돼 있지 않아도 알리지 않는다.

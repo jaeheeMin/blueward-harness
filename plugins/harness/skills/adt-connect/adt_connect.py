@@ -213,8 +213,8 @@ def _extensions(code: str) -> set[str] | None:
     return {line.strip().lower() for line in out.splitlines() if line.strip()}
 
 
-def ensure_prerequisites(steps: list, allow_install: bool) -> None:
-    """VS Code 와 ABAP 확장이 있는지 보고, 없으면 (허락받은 만큼) 설치한다."""
+def ensure_prerequisites(steps: list, allow_install: bool) -> bool:
+    """VS Code 와 ABAP 확장이 있는지 보고, 없으면 (허락받은 만큼) 설치한다. 이번에 ABAP 확장을 설치했으면 True."""
     code = find_code()
     if code is None:
         if not allow_install:
@@ -234,7 +234,7 @@ def ensure_prerequisites(steps: list, allow_install: bool) -> None:
                              f"「ABAP」(SAP, {EXTENSION_ID})을 찾아 설치한 뒤 다시 실행하세요.", steps)
     if EXTENSION_ID in have:
         steps.append(f"ABAP 확장({EXTENSION_ID}): 이미 있어 건너뛰었어요")
-        return
+        return False
     rc, out = run_cmd([code, "--install-extension", EXTENSION_ID], EXTENSION_TIMEOUT)
     have = _extensions(code)
     if have is None or EXTENSION_ID not in have:
@@ -242,6 +242,7 @@ def ensure_prerequisites(steps: list, allow_install: bool) -> None:
         raise Stop("cannot", f"ABAP 확장({EXTENSION_ID})을 설치하지 못했어요({why}). VS Code 확장 화면에서 「ABAP」 을 찾아 "
                              f"설치하거나 {EXTENSION_PAGE} 에서 설치한 뒤 다시 실행하세요.", steps)
     steps.append(f"ABAP 확장({EXTENSION_ID})을 설치했어요")
+    return True
 
 
 # --- 기준 읽기 ------------------------------------------------------------------
@@ -400,8 +401,15 @@ def ensure_registration(root: Path, token: str, url: str, steps: list) -> Path:
     return key
 
 
+# 확장을 설치·설정한 직후에는 VS Code 화면에 로그온돼 보여도 MCP 가 PROJECT_NOT_LOGGED_ON 을 돌려준다. VS Code 를 완전히 껐다
+# 켜고 다시 로그온하니 풀렸다(2026-12-14 Windows 실측, #1139).
+NEW_EXTENSION = ("ABAP 확장을 막 설치했다면 VS Code 를 완전히 껐다 켠 뒤 다시 로그온하세요(화면에는 로그온돼 보여도 SAP 도구는 "
+                 "로그온 안 됨으로 실패할 수 있어요).")
 FIRST_TIME = ("처음이면 VS Code 명령 팔레트(Ctrl+Shift+P, Mac 은 Cmd+Shift+P)에서 「ABAP: New Destination...」 으로 "
-              "destination 을 먼저 만든 뒤 「ABAP: Log On to Destination」 으로 로그온하세요.")
+              "destination 을 먼저 만든 뒤 「ABAP: Log On to Destination」 으로 로그온하세요. " + NEW_EXTENSION)
+# VS Code 를 다시 켜면 열려 있던 세션의 adt-vscode 연결이 끊긴다(ECONNREFUSED, 2026-12-14 Windows 실측, #1139).
+RECONNECT = ("VS Code 를 다시 켰으면 열려 있던 Claude Code 세션의 adt-vscode 연결이 끊겨요. 터미널은 /mcp 에서 adt-vscode 를 "
+             "Reconnect 하고, 웹 콘솔 세션은 「다시 연결하기」 를 누르세요.")
 
 
 def check_logon(url: str, token: str | None, result: av.Probe, expected: str | None) -> dict:
@@ -440,7 +448,8 @@ def describe_probe(result: av.Probe, expected: str, logon: dict | None = None) -
         return "action", (f"VS Code ADT MCP 가 {', '.join(denied)} 를 쓰지 못하게 막고 있어요(허용 destination 밖). "
                           "/harness:adt-connect 를 다시 실행하세요.")
     if off:
-        return "action", (f"VS Code 로그온이 끊겼어요({', '.join(off)}). 「ABAP: Log On to Destination」 으로 다시 로그온하세요.")
+        return "action", (f"VS Code 로그온이 끊겼어요({', '.join(off)}). 「ABAP: Log On to Destination」 으로 다시 로그온하세요. "
+                          + NEW_EXTENSION)
     if unknown:
         return "action", (f"VS Code ADT MCP 에 {', '.join(unknown)} 가 보이지만 로그온 상태는 확인하지 못했어요. "
                           "SAP 도구가 'logged off' 로 실패하면 「ABAP: Log On to Destination」 으로 다시 로그온하세요.")
@@ -457,7 +466,7 @@ def connect(root_arg: str | None, wait: float, install: bool = False) -> tuple[s
     if mcp_json.is_file() and f'"{av.SERVER_NAME}"' in mcp_json.read_text(encoding="utf-8", errors="replace"):
         raise Stop("refused", ".mcp.json 에 adt-vscode 가 있어요. 토큰이 저장소에 들어가지 않게 .mcp.json 에서 그 항목을 빼고 "
                               "다시 실행하세요.")
-    ensure_prerequisites(steps, install)  # 무엇을 바꾸기 전에 VS Code·ABAP 확장부터(#1105)
+    new_extension = ensure_prerequisites(steps, install)  # 무엇을 바꾸기 전에 VS Code·ABAP 확장부터(#1105)
     settings = av.vscode_settings_path()
     try:
         current = av.read_jsonc(settings)
@@ -530,7 +539,9 @@ def connect(root_arg: str | None, wait: float, install: bool = False) -> tuple[s
     status, message = describe_probe(result, expected, check_logon(url, token, result, expected))
     if changes and status == "ok":
         message += ". 설정을 바꿔 ADT MCP 서버가 다시 떴다면 VS Code 에서 다시 로그온해야 할 수 있어요"
-    message += ". Claude Code 를 새로 열거나 /mcp 에서 adt-vscode 를 다시 연결하면 도구가 보여요."
+    if new_extension and NEW_EXTENSION not in message:
+        message += ". " + NEW_EXTENSION.rstrip(".")
+    message += ". Claude Code 를 새로 열거나 /mcp 에서 adt-vscode 를 다시 연결하면 도구가 보여요(웹 콘솔 세션은 「다시 연결하기」). " + RECONNECT
     return status, message, steps
 
 
