@@ -35,8 +35,8 @@ import adt_vscode as av  # noqa: E402
 TOTAL_LIMIT = 3.0
 MAX_SESSIONS = 20
 HANDOFF_HINT = (
-    "[harness] 이 저장소는 SAP 공식 ADT MCP(adt-vscode, VS Code ADT 확장)를 쓴다. IAM 앱·비즈니스 카탈로그 게시와 "
-    "(2702 전까지) 전송요청 릴리스는 공식 MCP 로 할 수 없으니, 그 일이 필요해지면 harness 규칙 rules/sap-handoff.md 대로 "
+    "[harness] 이 저장소는 SAP 공식 ADT MCP(adt-vscode, VS Code ADT 확장)를 쓴다. IAM 앱 게시, 비즈니스 카탈로그 만들기·앱 배정·게시, "
+    "ABAP 오브젝트 삭제, (2702 전까지) 전송요청 릴리스는 공식 MCP 로 할 수 없으니, 그 일이 필요해지면 harness 규칙 rules/sap-handoff.md 대로 "
     "사람에게 Eclipse 에서 할 일을 짚어 맡기고 끝난 뒤 abap_ 조회 도구로 확인한다. ADT API 직접 호출 같은 다른 길로 대신 하지 않는다."
 )
 
