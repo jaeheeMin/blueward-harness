@@ -8673,6 +8673,38 @@ def test_mcp_tool_approval_uses_server_and_display_name(tmp_path):
     assert "mcp" not in store.pending_for("s1")[3].public()
 
 
+def test_mcp_approval_shows_destination_and_object_name(tmp_path):
+    """#1144: 12/21 시험에서 승인 요약 카드에 destination·오브젝트 이름이 없어 080·100 을 자세히 화면에 들어가야 알았다."""
+    import store as store_mod  # noqa: PLC0415
+    t = store_mod.mcp_target
+    # 공식 ADT MCP: abap_object_create 는 objectContent(JSON 글자)의 name
+    assert t({"destination": "Z5U_080", "objectContent": json.dumps({"name": "ZCL_DEMO", "packageName": "ZDEV"})}) == \
+        {"destination": "Z5U_080", "object": "ZCL_DEMO"}
+    # objectIdentifier: objectName·objectType, affFileName, uri 끝 순서
+    assert t({"destination": "Z5U_100", "objectIdentifier": {"objectName": "ZI_X", "objectType": "DDLS/DF"}}) == \
+        {"destination": "Z5U_100", "object": "ZI_X (DDLS/DF)"}
+    assert t({"objectIdentifier": {"affFileName": "zcl_x.clas.abap"}}) == {"object": "zcl_x.clas.abap"}
+    assert t({"objectIdentifier": {"uri": "/sap/bc/adt/oo/classes/zcl_y/source/main"}}) == {"object": "zcl_y"}
+    # 커뮤니티 도구
+    assert t({"objectSourceUrl": "/sap/bc/adt/oo/classes/zcl_z/source/main"}) == {"object": "zcl_z"}
+    # 없으면 지어내지 않는다. 깨진 JSON 도 마찬가지. 줄바꿈·제어 글자는 지운다
+    assert t({"destination": " ", "objectContent": "{깨짐"}) == {} and t(None) == {} and t({"query": "x"}) == {}
+    assert t({"destination": "Z5U_080\n\x07"}) == {"destination": "Z5U_080"}
+    # 요청 공개값과 대화의 요청 제목에 실린다
+    st = Store(None)
+    proc = FakeProc()
+    m = managed.Manager(st, lambda: None, "/p")
+    st.ensure("s1", str(tmp_path))
+    m.on_event(proc, control_event("mcp__adt-vscode__abap_object_create", mcp_server={"name": "adt-vscode"},
+                                   display_name="Abap Object Create",
+                                   input={"destination": "Z5U_080", "objectContent": json.dumps({"name": "ZCL_DEMO"})}))
+    (req,) = st.pending_for("s1")
+    assert req.public()["mcp"] == {"server": "adt-vscode", "tool": "abap_object_create", "display": "Abap Object Create",
+                                   "destination": "Z5U_080", "object": "ZCL_DEMO"}
+    chat = [c for c in st.get("s1")["chat"] if c["role"] == "req"]
+    assert chat[0]["title"] == "연결 도구(adt-vscode)의 abap_object_create 사용 (Z5U_080 · ZCL_DEMO)"
+
+
 def test_mcp_hook_only_request_reads_server_from_tool_name(browser):
     h = browser.hook_async("permission", perm_body("t1", tool_name="mcp__abap-adt__login", tool_input={}))
     req = wait_for(lambda: (browser.pending("t1") or [None])[0])
