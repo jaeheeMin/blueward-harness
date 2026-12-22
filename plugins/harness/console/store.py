@@ -173,9 +173,10 @@ def request_title(kind: str, tool_name, tool_input) -> str:
         return "질문"
     if tool_name == "ExitPlanMode":
         return "계획 확인"  # 계획 모드에서 AI 가 계획을 다 세우고 진행해도 되는지 묻는 요청(#861)
-    mcp = mcp_request_info(tool_name)
+    mcp = mcp_request_info(tool_name, tool_input=tool_input)
     if mcp:
-        return f"연결 도구({mcp['server']})의 {mcp['tool']} 사용"[:100]
+        where = " · ".join(v for v in (mcp.get("destination"), mcp.get("object")) if v)
+        return (f"연결 도구({mcp['server']})의 {mcp['tool']} 사용" + (f" ({where})" if where else ""))[:140]
     return str(tool_name or "도구")[:100] + " 사용"
 
 
@@ -234,8 +235,64 @@ def display_title(s: dict) -> str:
     return "이름 없는 세션" + tail
 
 
-def mcp_request_info(tool_name, known: dict | None = None) -> dict:
-    """MCP 도구(mcp__<서버>__<도구>) 승인이면 {"server", "tool", "display"}, 아니면 {}. claude 가 서버 이름·display_name 을 줬으면(known) 그것을 우선한다.
+def _short(value, limit: int = 60) -> str:
+    text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", str(value))
+    return " ".join(text.split())[:limit]
+
+
+def mcp_target(tool_input) -> dict:
+    """승인 요약에 보일 대상(#1144): SAP destination(Z5U_080 등)과 오브젝트 이름. 넘기는 값에 없으면 그 키를 두지 않는다(지어내지 않는다).
+
+    오브젝트 이름은 공식 ADT MCP 의 objectIdentifier(objectName·objectType, affFileName, uri 끝), abap_object_create 의 objectContent
+    (JSON 글자의 name), 커뮤니티 도구의 objectName·name·objectSourceUrl 끝에서 찾는다."""
+    if not isinstance(tool_input, dict):
+        return {}
+    out = {}
+    dest = tool_input.get("destination")
+    if isinstance(dest, str) and dest.strip():
+        out["destination"] = _short(dest)
+    name = ""
+    ident = tool_input.get("objectIdentifier")
+    if isinstance(ident, dict):
+        if isinstance(ident.get("objectName"), str) and ident["objectName"].strip():
+            kind = ident.get("objectType")
+            name = ident["objectName"].strip() + (f" ({kind.strip()})" if isinstance(kind, str) and kind.strip() else "")
+        elif isinstance(ident.get("affFileName"), str) and ident["affFileName"].strip():
+            name = ident["affFileName"].strip()
+        elif isinstance(ident.get("uri"), str) and ident["uri"].strip():
+            name = _url_tail(ident["uri"])
+    if not name:
+        content = tool_input.get("objectContent")
+        if isinstance(content, str):
+            try:
+                content = json.loads(content)
+            except ValueError:
+                content = None
+        if isinstance(content, dict) and isinstance(content.get("name"), str) and content["name"].strip():
+            name = content["name"].strip()
+    if not name:
+        for key in ("objectName", "name"):
+            if isinstance(tool_input.get(key), str) and tool_input[key].strip():
+                name = tool_input[key].strip()
+                break
+    if not name and isinstance(tool_input.get("objectSourceUrl"), str):
+        name = _url_tail(tool_input["objectSourceUrl"])
+    if name:
+        out["object"] = _short(name)
+    return out
+
+
+def _url_tail(url: str) -> str:
+    """ADT 주소의 오브젝트 이름 부분(/oo/classes/zcl_x/source/main → zcl_x). 모양이 다르면 마지막 조각."""
+    from urllib.parse import unquote, urlsplit  # noqa: PLC0415
+    path = unquote(urlsplit(url.strip()).path or url.strip()).rstrip("/")
+    path = re.sub(r"/source/main$", "", path, flags=re.IGNORECASE)
+    return path.rsplit("/", 1)[-1]
+
+
+def mcp_request_info(tool_name, known: dict | None = None, tool_input=None) -> dict:
+    """MCP 도구(mcp__<서버>__<도구>) 승인이면 {"server", "tool", "display"}(+ 아는 경우 "destination"·"object"), 아니면 {}.
+    claude 가 서버 이름·display_name 을 줬으면(known) 그것을 우선한다.
     서버 이름에 밑줄 둘이 들어 있으면 도구 이름으로는 나눌 수 없어 known 이 없을 때는 첫 구분에서 나눈다."""
     name = str(tool_name or "")
     if not name.startswith("mcp__"):
@@ -245,7 +302,7 @@ def mcp_request_info(tool_name, known: dict | None = None) -> dict:
     server = str(known.get("server") or server)[:100]
     if server and name.startswith(f"mcp__{server}__"):
         tool = name[len(f"mcp__{server}__"):]
-    return {"server": server, "tool": tool[:100], "display": str(known.get("display") or "")[:100]}
+    return {"server": server, "tool": tool[:100], "display": str(known.get("display") or "")[:100], **mcp_target(tool_input)}
 
 
 # claude 가 알려 주는 MCP 서버 상태(init·mcp_status)를 쉬운 말로. (쉬운 말, 문제인가)
@@ -396,7 +453,7 @@ class Request:
             data["risk"], data["riskNote"] = self.risk, self.risk_note
         elif self.risk_note:
             data["note"] = self.risk_note
-        mcp = mcp_request_info(self.tool_name, self.mcp)
+        mcp = mcp_request_info(self.tool_name, self.mcp, self.tool_input)
         if mcp:
             data["mcp"] = mcp
         if self.kind == "question" and isinstance(self.tool_input, dict):

@@ -2308,6 +2308,12 @@ def test_permission_card_for_mcp_tool_speaks_plainly_and_folds_raw_name(tmp_path
     other = dict(req, id="m2", mcp={"server": "notion", "tool": "search", "display": ""}, toolName="mcp__notion__search")
     got2 = _smoke(tmp_path, "r/m2", [_session("s1", pendingRequestIds=["m2"])], [other])
     assert "연결 도구(notion)의 'search' 을(를) 써도 될까요?" in got2["text"]  # SAP 이 아니면 SAP 이라 하지 않고 display_name 이 없으면 도구 이름
+    # #1144: 공식 ADT MCP(adt-vscode) 는 SAP 도구로 부르고, 넘기는 값의 destination·오브젝트 이름을 문장 끝에 붙인다
+    off = dict(req, id="m4", toolName="mcp__adt-vscode__abap_object_create",
+               mcp={"server": "adt-vscode", "tool": "abap_object_create", "display": "Abap Object Create",
+                    "destination": "Z5U_080", "object": "ZCL_DEMO"})
+    got4 = _smoke(tmp_path, "r/m4", [_session("s1", pendingRequestIds=["m4"])], [off])
+    assert "SAP 시스템 도구(adt-vscode)의 'Abap Object Create' 을(를) 써도 될까요? (Z5U_080 · ZCL_DEMO)" in got4["text"]
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")

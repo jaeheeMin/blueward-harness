@@ -580,10 +580,12 @@
     if (r.mcp) return mcpAsk(r.mcp);
     return (r.toolName || r.tool_name || '도구') + ' 사용을 허용할까요?';
   }
-  /* MCP 도구 승인 문장(#864): 서버 이름이 abap·sap 이면 "SAP 시스템 도구", 아니면 "연결 도구". 도구 이름은 display_name 을 우선한다. */
+  /* MCP 도구 승인 문장(#864): 서버 이름이 abap·sap·adt 이면 "SAP 시스템 도구", 아니면 "연결 도구". 도구 이름은 display_name 을 우선한다.
+     넘기는 값에 SAP destination·오브젝트 이름이 있으면 문장 끝에 붙인다 — 080·100 을 요약 카드에서 바로 가르게(#1144). 없으면 붙이지 않는다. */
   function mcpAsk(m) {
-    var kind = /abap|sap/i.test(m.server || '') ? 'SAP 시스템 도구' : '연결 도구';
-    return kind + (m.server ? '(' + m.server + ')' : '') + '의 \'' + (m.display || m.tool || '도구') + '\' 을(를) 써도 될까요?';
+    var kind = /abap|sap|adt/i.test(m.server || '') ? 'SAP 시스템 도구' : '연결 도구';
+    var where = [m.destination, m.object].filter(function (v) { return v; }).join(' · ');
+    return kind + (m.server ? '(' + m.server + ')' : '') + '의 \'' + (m.display || m.tool || '도구') + '\' 을(를) 써도 될까요?' + (where ? ' (' + where + ')' : '');
   }
   function kindOf(r) { return (r && (r.kind || r.type)) === 'elicitation' ? 'elicitation' : (r && (r.kind || r.type)) === 'question' ? 'question' : (r && (r.kind || r.type)) === 'permission' ? 'permission' : (questionsOf(r).length ? 'question' : 'permission'); }
   function answersAsk(r) { return kindOf(r) === 'elicitation' || kindOf(r) === 'question'; }  // 사용자가 값을 골라 답하는 요청(질문·MCP 질문)
