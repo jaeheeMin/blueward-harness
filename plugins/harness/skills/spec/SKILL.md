@@ -134,8 +134,8 @@ REQ 가 병합된 SRS 부터 있어야 한다.
    다시 배포한다. inbound ID 를 바꾸면 이미 걸린 참조가 깨지니 바꾸기 전에 사용자에게 알린다. 이미 배포한 앱에
    다른 타일이 더 필요할 때만 UIAD 를 따로 만드는데, 080 의 공식 ADT MCP 생성 가능 목록에 UIAD 가 없어(2026-12-13
    실측) 사람이 편집기에서 만들게 `<이 스킬의 base directory>/../../rules/sap-handoff.md` 형식으로 맡긴다.
-   IAM 앱에 UIAD 를 넣고 Publish Locally 하는 일과 카탈로그 게시도 공식 ADT MCP 로 안 되니(080: "Object type
-   'SIA6' does not support actions in agentic flow") 같은 형식으로 맡긴다.
+   IAM 앱에 UIAD 를 넣고 Publish Locally 하는 일, 카탈로그 만들기·앱 배정·게시도 공식 ADT MCP 로 안 되니(080: "Object type
+   'SIA6' does not support actions in agentic flow", SIA1·SIA7 도 같은 답, 2026-12-21) 같은 형식으로 맡긴다.
    **데이터를 바꾸는 동작이 있는지 묻는다**(#361). 이 개발 건에 생성·변경·삭제·전기·액션처럼 데이터를 바꾸는
    동작이 있는지 SRS·설계로 판단하고, 불분명하면 사용자에게 묻는다. 있으면 `## 권한` 표
    (`| 동작 | 검사 방식 | 권한 객체 | 활동 | 검사 기준 필드 | 비고 |`)를 동작마다 한 행씩 채운다. 검사 방식은
@@ -163,8 +163,9 @@ REQ 가 병합된 SRS 부터 있어야 한다.
      https://help.sap.com/docs/SAP_S4HANA_CLOUD/6aa39f1ac05441e5a23f484f31e477e7/266999e6b9244e728583e10dbbffc8bd.html)
      → UI5 배포(BSP·LADI 자동 생성) → IAM App(Services 탭, UI5 Application ID 에 LADI) Publish Locally → (선택) Restriction
      → Business Catalog(Apps 탭) Publish Locally → (선택) Business Role Template Publish Locally.
-     이 중 IAM App·Business Catalog·Business Role Template 의 Publish Locally 는 SAP 공식 ADT MCP 로 할 수 없어(공식 MCP 가 거절한다)
-     개발 단계에서 사람이 Eclipse 에서 한다고 Spec 에 적어 두게 한다. 개발 중 그 차례가 오면 Claude 가
+     이 중 IAM App·Business Catalog·Business Role Template 의 Publish Locally, Business Catalog 만들기(모듈마다 처음 한 번)와
+     Apps 탭의 앱 배정은 SAP 공식 ADT MCP 로 할 수 없어(공식 MCP 가 거절한다) 개발 단계에서 사람이 Eclipse 에서 한다고 Spec 에
+     적어 두게 한다(새 앱 하나에 약 6번 클릭. IAM App 만들기는 Claude 가 한다). 개발 중 그 차례가 오면 Claude 가
      `<이 스킬의 base directory>/../../rules/sap-handoff.md` 대로 오브젝트 이름과 순서를 짚어 맡기고, 끝나면 조회 도구로 확인한다.
    - Access Control 의 `@AccessControl.authorizationCheck` 값은 SAP 문서끼리 다르다. IAM 가이드(Implementing a Read
      Protection, https://help.sap.com/docs/SAP_S4HANA_CLOUD/6aa39f1ac05441e5a23f484f31e477e7/2a5524a8e57c4888a7ebec4898272484.html)는
