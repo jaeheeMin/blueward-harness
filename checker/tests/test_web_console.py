@@ -8619,6 +8619,80 @@ def test_mcp_init_marks_failed_server_and_fetches_reason(tmp_path):
     assert any("연결되지 않은 MCP 서버가 있어요: abap-adt" in x["text"] for x in store.get("s1")["log"])
 
 
+def _tool_use(tid, name):
+    return {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": tid, "name": name, "input": {}}]}}
+
+
+def _tool_result(tid, text, error=True, as_list=False):
+    body = [{"type": "text", "text": text}] if as_list else text
+    return {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": tid, "content": body, "is_error": error}]}}
+
+
+def _reply_status(m, proc, servers):
+    """proc.written 의 마지막 mcp_status 요청에 servers 상태로 답한다."""
+    wait_for(lambda: any(w.get("request", {}).get("subtype") == "mcp_status" for w in proc.written))
+    req = [w for w in proc.written if w.get("request", {}).get("subtype") == "mcp_status"][-1]
+    m.on_event(proc, {"type": "control_response", "response": {"subtype": "success", "request_id": req["request_id"],
+                                                                "response": {"mcpServers": servers}}})
+
+
+def test_mcp_dropped_mid_session_shows_reconnect_even_if_status_says_connected(tmp_path):
+    """#1147: VS Code 를 다시 켜면 열려 있던 세션의 adt-vscode 가 끊긴다(ECONNREFUSED). 콘솔은 상태를 세션 시작 때만 받아 「연결됨」 으로 남았다."""
+    from store import mcp_view
+    store = Store(None)
+    proc = FakeProc()
+    m = managed.Manager(store, lambda: None, "/p")
+    store.ensure("s1", str(tmp_path))["managed"] = True
+    m.on_event(proc, dict(MCP_INIT, mcp_servers=[{"name": "adt-vscode", "status": "connected", "source": "local"}]))
+    assert mcp_view(store.get("s1"))["state"] == "ok" and proc.written == []
+    # 다른 오류(SAP 로그오프 등)는 끊김이 아니다
+    m.on_event(proc, _tool_use("t0", "mcp__adt-vscode__abap_object_read_file"))
+    m.on_event(proc, _tool_result("t0", "The user is logged off, a relogon attempt failed."))
+    assert mcp_view(store.get("s1"))["state"] == "ok" and proc.written == []
+    # 연결 실패 모양의 오류 → 끊김으로 적고 상태를 다시 받는다. 상태가 connected 로 남아도 다시 연결하기를 띄운다
+    m.on_event(proc, _tool_use("t1", "mcp__adt-vscode__abap_object_read_file"))
+    m.on_event(proc, _tool_result("t1", "Error: fetch failed: connect ECONNREFUSED 127.0.0.1:2236", as_list=True))
+    _reply_status(m, proc, [{"name": "adt-vscode", "status": "connected", "config": {}, "tools": []}])
+    view = wait_for(lambda: (lambda v: v if v["state"] == "problem" else None)(mcp_view(store.get("s1"))))
+    (item,) = view["servers"]
+    assert item["canReconnect"] and "연결 실패" in item["label"] and "ECONNREFUSED" in item["error"]
+    assert any("adt-vscode 연결이 끊긴 것 같아요" in x["text"] for x in store.get("s1")["log"])
+    # 다시 연결해 connected 가 되면 끊김 표시를 걷는다
+    m.procs["s1"] = proc
+    done = {}
+    t = threading.Thread(target=lambda: done.update(r=m.reconnect_mcp("s1", "adt-vscode")))
+    t.start()
+    wait_for(lambda: any(w.get("request", {}).get("subtype") == "mcp_reconnect" for w in proc.written))
+    rq = [w for w in proc.written if w.get("request", {}).get("subtype") == "mcp_reconnect"][-1]
+    assert rq["request"]["serverName"] == "adt-vscode"
+    m.on_event(proc, {"type": "control_response", "response": {"subtype": "success", "request_id": rq["request_id"], "response": {}}})
+    n = len(proc.written)
+    wait_for(lambda: len(proc.written) > n)
+    _reply_status(m, proc, [{"name": "adt-vscode", "status": "connected", "config": {}, "tools": []}])
+    t.join(5)
+    assert done["r"] == {"ok": True}
+    assert mcp_view(store.get("s1"))["state"] == "ok" and "mcpDropped" not in store.get("s1")
+
+
+def test_mcp_dropped_is_cleared_when_the_same_server_works_again(tmp_path):
+    from store import mcp_view
+    store = Store(None)
+    proc = FakeProc()
+    m = managed.Manager(store, lambda: None, "/p")
+    store.ensure("s1", str(tmp_path))["managed"] = True
+    m.on_event(proc, dict(MCP_INIT, mcp_servers=[{"name": "adt-vscode", "status": "connected", "source": "local"}]))
+    m.on_event(proc, _tool_use("t1", "mcp__adt-vscode__abap_destination_list"))
+    m.on_event(proc, _tool_result("t1", "MCP error: connection closed"))
+    assert store.get("s1")["mcpDropped"]["adt-vscode"]
+    m.on_event(proc, _tool_use("t2", "mcp__adt-vscode__abap_destination_list"))
+    m.on_event(proc, _tool_result("t2", "[Z5U_080]", error=False))
+    assert "mcpDropped" not in store.get("s1") and mcp_view(store.get("s1"))["state"] == "ok"
+    # MCP 가 아닌 도구의 연결 오류는 상관없다
+    m.on_event(proc, _tool_use("t3", "Bash"))
+    m.on_event(proc, _tool_result("t3", "curl: (7) Failed to connect: Connection refused"))
+    assert "mcpDropped" not in store.get("s1")
+
+
 def test_mcp_all_connected_is_quiet_and_sends_nothing(tmp_path):
     from store import mcp_view
     store = Store(None)

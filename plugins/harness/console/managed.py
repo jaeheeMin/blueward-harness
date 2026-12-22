@@ -59,6 +59,12 @@ RELOAD_POLL = 0.05
 # MCP 연결 상태: init 의 mcp_servers 는 이름·상태만 온다. 실패 사유는 control_request(mcp_status), 다시 연결은 mcp_reconnect(#864).
 MCP_STATUS_SUBTYPE = "mcp_status"
 MCP_RECONNECT_SUBTYPE = "mcp_reconnect"
+# 세션 도중 끊긴 MCP 연결(#1147). VS Code 를 다시 켜면 adt-vscode 가 끊기는데(ECONNREFUSED, 2026-12-14 Windows 실측) claude 가 서버 상태를
+# 바로 failed 로 바꾸는지는 실측 전이다. 그래서 MCP 도구 결과가 연결 실패 모양의 오류면 그 서버를 끊김으로 적고 상태를 다시 받아,
+# 상태가 connected 로 남아 있어도 「다시 연결하기」 를 띄운다. 모양: Node fetch·소켓 오류와 MCP 클라이언트의 연결 끊김 문구.
+MCP_DROP_RE = re.compile(r"ECONNREFUSED|ECONNRESET|fetch failed|connection refused|socket hang up|not connected|connection closed",
+                         re.IGNORECASE)
+TOOL_NAMES_LIMIT = 200  # 결과를 기다리는 tool_use id → 도구 이름. 결과가 안 온 것이 쌓이지 않게 자른다
 MCP_REPLY_WAIT = 30.0
 # 기억 요약(#863). claude -p 에 user 메시지 "/compact" 를 보내면 system/status(compacting) → compact_result → compact_boundary 가 온다.
 COMPACT_COMMAND = "/compact"
@@ -615,9 +621,58 @@ class Manager:
                 if s is not None:
                     self.store.add_log(s, f"MCP 서버 {name} 다시 연결을 " + ("요청했어요" if got["ok"] else "하지 못했어요: " + got["error"]))
             status = self._mcp_status(proc, real)  # 다시 연결이 실패해도 새 상태(사유)를 받아 둔다
+            if got["ok"] and status["ok"]:
+                with self.store.lock:
+                    s = self.store.get(real)
+                    now = next((m for m in (s or {}).get("mcpServers") or [] if m.get("name") == name), None)
+                    if s is not None and now is not None and now.get("status") == "connected":
+                        (s.get("mcpDropped") or {}).pop(name, None)  # 다시 연결돼 끊김 표시를 걷는다(다음 도구 호출이 또 실패하면 다시 뜬다)
+                        if not s.get("mcpDropped"):
+                            s.pop("mcpDropped", None)
             if not got["ok"]:
                 return got
             return status if not status["ok"] else {"ok": True}
+
+    @staticmethod
+    def _remember_tool(proc, block: dict) -> None:
+        tid, name = block.get("id"), block.get("name")
+        if not (isinstance(tid, str) and isinstance(name, str) and name.startswith("mcp__")):
+            return
+        names = proc.__dict__.setdefault("tool_names", {})
+        names[tid] = name
+        while len(names) > TOOL_NAMES_LIMIT:
+            names.pop(next(iter(names)))
+
+    def _mcp_tool_results(self, proc, s: dict, e: dict) -> bool:
+        """MCP 도구 결과를 보고 끊긴 서버를 적거나(연결 실패 모양의 오류) 지운다(성공). 새로 끊김을 적었으면 True(#1147)."""
+        names = proc.__dict__.get("tool_names") or {}
+        content = (e.get("message") or {}).get("content")
+        if not isinstance(content, list):
+            return False
+        known = [m["name"] for m in s.get("mcpServers") or [] if isinstance(m, dict) and isinstance(m.get("name"), str)]
+        dropped_now = False
+        for block in content:
+            if not isinstance(block, dict) or block.get("type") != "tool_result":
+                continue
+            name = names.pop(block.get("tool_use_id"), None)
+            if not name:
+                continue
+            server = next((k for k in sorted(known, key=len, reverse=True) if name.startswith(f"mcp__{k}__")), None)
+            server = server or name[5:].partition("__")[0]
+            body = block.get("content")
+            text = body if isinstance(body, str) else " ".join(
+                str(b.get("text", "")) for b in body or [] if isinstance(b, dict) and b.get("type") == "text") if isinstance(body, list) else ""
+            dropped = s.setdefault("mcpDropped", {})
+            if block.get("is_error") and MCP_DROP_RE.search(text):
+                if server not in dropped:
+                    dropped_now = True
+                    self.store.add_log(s, f"MCP 서버 {server} 연결이 끊긴 것 같아요(도구 호출이 연결 실패로 끝났어요)")
+                dropped[server] = " ".join(text.split())[:200]
+            elif not block.get("is_error"):
+                dropped.pop(server, None)  # 같은 서버의 도구가 다시 성공했다
+            if not dropped:
+                s.pop("mcpDropped", None)
+        return dropped_now
 
     def _mcp_refresh_later(self, proc: Proc, real: str) -> None:
         """init 에 연결 안 된 서버가 있으면 실패 사유를 받아 온다. 읽기 스레드 안에서 control_call 을 기다리면 응답을 못 읽으니 따로 돈다."""
@@ -766,9 +821,13 @@ class Manager:
                         continue
                     if block.get("type") == "tool_use":
                         s["currentAction"] = summarize_tool(str(block.get("name", "")), block.get("input"))
+                        self._remember_tool(proc, block)
                     elif block.get("type") == "text" and block.get("text"):
                         self.store.add_log(s, "Claude Code: " +str(block["text"]).strip().split("\n", 1)[0][:200])
                         self.store.add_chat(s, "ai", str(block["text"]))
+            elif kind == "user":
+                if self._mcp_tool_results(proc, s, e):
+                    mcp_check = True
             elif kind == "system" and e.get("subtype") in ("status", "compact_boundary"):
                 self._compact_event(s, e)
             elif kind == "result":
