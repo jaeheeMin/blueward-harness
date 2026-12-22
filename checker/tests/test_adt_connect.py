@@ -752,7 +752,7 @@ def test_linux_without_code_points_to_download(prereq):
 def test_extension_missing_is_installed_without_asking(prereq):
     mod, fake = prereq(code=True, extension=False)
     steps = []
-    mod.ensure_prerequisites(steps, allow_install=False)
+    assert mod.ensure_prerequisites(steps, allow_install=False) is True  # 이번에 설치했다 → VS Code 재시작 안내(#1139)
     assert steps[0] == "VS Code: 이미 있어 건너뛰었어요"
     assert steps[-1] == "ABAP 확장(sapse.adt-vscode)을 설치했어요"
 
@@ -770,7 +770,7 @@ def test_extension_install_failure_is_cannot(prereq):
 def test_everything_present_skips(prereq):
     mod, fake = prereq(code=True, extension=True)
     steps = []
-    mod.ensure_prerequisites(steps, allow_install=False)
+    assert mod.ensure_prerequisites(steps, allow_install=False) is False
     assert steps == ["VS Code: 이미 있어 건너뛰었어요", "ABAP 확장(sapse.adt-vscode): 이미 있어 건너뛰었어요"]
     assert fake.calls == [["C:/VSCode/bin/code.cmd", "--list-extensions"]]
 
@@ -1129,3 +1129,35 @@ def test_add_already_exists_where_we_cannot_see_says_so(env, monkeypatch):
         ext.join()
     assert rc == 2 and out["status"] == "cannot", raw
     assert "등록 위치를 확인하지 못했어요" in out["message"] and "already exists" not in out["message"]
+
+
+# --- VS Code 재시작 안내(#1139) -----------------------------------------------------
+
+def test_session_check_tells_how_to_reconnect_after_turning_vscode_on(hook_env, monkeypatch):
+    """세션을 열 때 VS Code 가 꺼져 있었으면, 켠 뒤에도 이 세션의 연결은 끊긴 채다 — 다시 연결하는 법을 함께 알린다."""
+    repo, sub, env, tmp = hook_env
+    _register(tmp, repo)
+    out = _hook(env, sub, lambda *a, **k: av.Probe("not_listening"), monkeypatch=monkeypatch)
+    assert "/mcp" in out["systemMessage"] and "다시 연결하기" in out["systemMessage"]
+
+
+def test_session_check_reminds_claude_to_ask_for_reconnect_on_refused(hook_env, monkeypatch):
+    """세션 도중 VS Code 를 다시 켜 끊긴 것은 시작 확인으로 못 잡는다 — 정상일 때도 Claude 에게 그때 할 말을 준다."""
+    repo, sub, env, tmp = hook_env
+    _register(tmp, repo)
+    out = _hook(env, sub, lambda *a, **k: av.Probe("ok", ("Z5U_080",)), monkeypatch=monkeypatch)
+    ctx = out["hookSpecificOutput"]["additionalContext"]
+    assert "ECONNREFUSED" in ctx and "/mcp" in ctx and "다시 연결하기" in ctx and "sap-handoff.md" in ctx
+
+
+def test_logged_off_mentions_restarting_vscode_after_first_install(hook_env, monkeypatch):
+    """12/14 실측: 확장 설치 직후에는 화면에 로그온돼 보여도 PROJECT_NOT_LOGGED_ON — VS Code 를 껐다 켜야 풀렸다."""
+    repo, sub, env, tmp = hook_env
+    _register(tmp, repo)
+    out = _hook(env, sub, lambda *a, **k: av.Probe("ok", ("Z5U_080",)), monkeypatch=monkeypatch, logon=lambda *a, **k: "off")
+    assert "껐다 켠" in out["systemMessage"]
+    mod = _load_connect("adt_connect_1139")
+    st, msg = mod.describe_probe(av.Probe("ok", ("Z5U_080",)), "Z5U_080", {"Z5U_080": "off"})
+    assert st == "action" and mod.NEW_EXTENSION in msg
+    st, msg = mod.describe_probe(av.Probe("not_listening"), "Z5U_080")
+    assert mod.NEW_EXTENSION in msg
