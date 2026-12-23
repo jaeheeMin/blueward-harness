@@ -379,23 +379,34 @@ def test_edit_file_빈_파일에_넣기는_newstring_전체를_검사한다(hook
     assert _decision(out) == "deny" and "CR-001" in _reason(out)
 
 
+TABLE_SRC = "define table zcma9990_raptest {\n  key client : abap.clnt not null;\n}\n"
+TABLE_OLD = "  key client : abap.clnt not null;\n"
+DDLS_SRC = "define root view entity ZCM_R_RapTest as select from zcma9990_raptest {\n  key client as Client\n}\n"
+BDEF_SRC = "managed implementation in class zbp_cm_r_raptest unique;\ndefine behavior for ZCM_R_RapTest\n{\n  create;\n}\n"
+
+
 @needs_uv
-@pytest.mark.parametrize("ident", [
-    {"affFileName": "zcma9990_raptest.tabl.ddic"},
-    {"objectName": "ZCMA9990_RAPTEST", "objectType": "TABL"},
-    {"objectName": "ZCMA9990_RAPTEST", "objectType": "TABL/DT"},
+@pytest.mark.parametrize("ident, src, old, new_ok, new_bad", [
+    # 테이블(#1158): AFF .tabl.ddic 도 objectName+TABL 도 src/ 의 abapGit .tabl.astabldt 를 찾는다(#1160)
+    ({"affFileName": "zcma9990_raptest.tabl.ddic"}, ("zcma9990_raptest.tabl.astabldt", TABLE_SRC),
+     TABLE_OLD, TABLE_OLD + "  title : abap.char(80);\n", TABLE_OLD + "  제목 : abap.char(80);\n"),
+    ({"objectName": "ZCMA9990_RAPTEST", "objectType": "TABL"}, ("zcma9990_raptest.tabl.astabldt", TABLE_SRC),
+     TABLE_OLD, TABLE_OLD + "  title : abap.char(80);\n", TABLE_OLD + "  제목 : abap.char(80);\n"),
+    ({"objectName": "ZCMA9990_RAPTEST", "objectType": "TABL/DT"}, ("zcma9990_raptest.tabl.astabldt", TABLE_SRC),
+     TABLE_OLD, TABLE_OLD + "  title : abap.char(80);\n", TABLE_OLD + "  제목 : abap.char(80);\n"),
+    # 080 공식 MCP 의 CDS·BDEF 메인 파일 이름(#1160)
+    ({"affFileName": "zcm_r_raptest.ddls.acds"}, ("zcm_r_raptest.ddls.asddls", DDLS_SRC),
+     "  key client as Client\n", "  key client as ClientId\n", "  key client as 고객\n"),
+    ({"affFileName": "zcm_r_raptest.bdef.abdl"}, ("zcm_r_raptest.bdef.asbdef", BDEF_SRC),
+     "  create;\n", "  create;\n  update;\n", "  create;\n  action 승인;\n"),
 ])
-def test_edit_file_테이블_소스_tabl_ddic_를_cds_로_검사한다(hook, tmp_path, ident):
-    """공식 MCP 의 DB 테이블 메인 파일은 <이름>.tabl.ddic 다(#1158, 080 실측)."""
+def test_edit_file_공식_mcp_aff_이름도_src_의_abapgit_파일과_대조한다(hook, tmp_path, ident, src, old, new_ok, new_bad):
+    """080 실측 메인 파일: .tabl.ddic(#1158), .ddls/.ddlx/.srvd.acds, .bdef.abdl(#1160). src/ 는 abapGit 이름이다."""
     repo = _project(tmp_path, OFFICIAL_YAML)
-    _with_src(repo, "zcma9990_raptest.tabl.ddic",
-              "define table zcma9990_raptest {\n  key client : abap.clnt not null;\n}\n")
-    old = "  key client : abap.clnt not null;\n"
-    code, out = _run(hook, repo, _tool("abap_object_edit_file"),
-                     _edit(ident=ident, old=old, new=old + "  title : abap.char(80);\n"), str(ENGINE_ROOT))
+    _with_src(repo, *src)
+    code, out = _run(hook, repo, _tool("abap_object_edit_file"), _edit(ident=ident, old=old, new=new_ok), str(ENGINE_ROOT))
     assert code == 0 and out is None
-    _, out = _run(hook, repo, _tool("abap_object_edit_file"),
-                  _edit(ident=ident, old=old, new=old + "  제목 : abap.char(80);\n"), str(ENGINE_ROOT))
+    _, out = _run(hook, repo, _tool("abap_object_edit_file"), _edit(ident=ident, old=old, new=new_bad), str(ENGINE_ROOT))
     assert _decision(out) == "deny" and "CR-001" in _reason(out)
 
 
