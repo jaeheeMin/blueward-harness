@@ -18,7 +18,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from . import parts_rules
-from .parts import WIDTHS, collect_states, open_state, set_theme
+from .parts import WIDTHS, collect_states, install_timer_hold, open_state, set_theme
 
 
 def _add(results: dict, screen: str, width: int, mode: str, states: dict, tries: int, meta: dict, dump: Path | None) -> int:
@@ -175,6 +175,7 @@ def main(argv=None) -> int:
     meta = {"target": a.target, "screens": [], "renders": 0, "elements": 0, "notes": []}
     try:
         with Browser(exe) as br:
+            install_timer_hold(br)
             if a.target == "demo":
                 port = a.port or 4901
                 state = Path(a.state_dir) if a.state_dir else Path(tempfile.mkdtemp(prefix="console-kinds-demo-"))

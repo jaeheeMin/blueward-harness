@@ -18,6 +18,14 @@ status: `written`(썼고 활성화 확인 전) / `active` / `failed`(활성화�
 **오브젝트 키.** `TYPE:NAME`(대문자). 같은 이름의 DDLS 와 BDEF 가 따로 추적되도록
 TYPE 을 넣는다. URL 은 `adt_object_types.json` 표로 TYPE 을 찾고, 표에 없으면
 `URL:<루트 URL>` 이다.
+
+**공식 ADT MCP(#1101).** `abap_object_create`(objectType + objectContent JSON 의 name)와
+`abap_object_edit_file`(objectIdentifier)은 `written`, `abap_object_activate`(objectIdentifiers 배열)는
+응답 글자로 `active`/`failed`/`unknown` 이 된다. 식별자는 ADT URI(`/sap/bc/adt/...`, `adt://<시스템>/...`),
+AFF 파일 이름(`zcl_x.clas.abap`, `abap:/`·`flat:/`·`semanticfs:/` URI 의 끝), objectName(+objectType) 셋
+중 하나다. objectType 없이 이름만 오면 같은 이름의 기록 항목 모두에 맞춘다(TYPE `*`). 공식 서버는
+활성화 결과를 JSON 이 아니라 "Activation successful" 같은 글자로 돌려주므로(080 시험 2026-11-30),
+그 글자가 있으면 `active`, 오류 응답이면 `failed`, 그 밖은 `unknown`(확인 불능, 관문에 걸린다)이다.
 """
 from __future__ import annotations
 
@@ -42,13 +50,35 @@ _STOP_SEGMENTS = ("source", "includes")
 ACTIVE = "active"
 PENDING_STATUSES = ("written", "failed", "unknown")
 
-NEXT_FIX = (
+OFFICIAL_SERVER = "adt-vscode"  # SAP 공식 ADT MCP(VS Code ADT 확장) 등록 이름
+
+# 공식 ADT MCP 에는 inactiveObjects·activateObjects·activateByName·deleteObject 가 없다(#1110). 그 경로는 따로 안내한다.
+NEXT_FIX_OFFICIAL = (
+    "다음: abap_object_activate 로 위 오브젝트를 활성화하면 기록이 닫힙니다. 이미 활성이거나 다른 도구(Eclipse 등)로 "
+    "활성화했어도 abap_object_activate 를 한 번 불러 성공을 받으면 닫힙니다. 활성화 오류가 있으면 abap_object_check 로 "
+    "오류를 읽고 abap_object_edit_file 로 고친 뒤 다시 활성화하십시오. 오브젝트를 버릴 거면 공식 MCP 에는 삭제 도구가 "
+    "없으니 사람에게 Eclipse 에서 지워 달라고 하십시오(🚨 직접 해 주세요). 로그온이 끊겨 실패하면 사람에게 VS Code 의 "
+    "「ABAP: Log On to Destination」 으로 다시 로그온해 달라고 하십시오."
+)
+NEXT_FIX_COMMUNITY = (
     "다음: 활성화할 것이 없어 보이면(이미 활성인 오브젝트 등) inactiveObjects 로 확인하십시오 — "
     "목록에 없으면 기록이 닫힙니다. 활성화 오류가 있으면 위 오브젝트의 오류 메시지를 읽고 소스를 고친 뒤 activateObjects 또는 activateByName 으로 "
     "다시 활성화하십시오. 다른 도구(Eclipse 등)로 이미 활성화했다면 inactiveObjects 를 호출해 "
     "기록을 맞추십시오. 오브젝트를 버릴 거면 deleteObject 로 지우십시오. ADT 호출이 401·세션 만료로 "
     "실패하면 그 서버에 다시 로그인(env/adt-tiers.yaml 의 login_skill)한 뒤 진행하십시오."
 )
+NEXT_FIX = NEXT_FIX_COMMUNITY  # 예전 이름. 남은 오브젝트를 알면 next_fix() 를 쓴다
+
+
+def next_fix(entries: list[dict]) -> str:
+    """남은 오브젝트가 어느 경로(공식·커뮤니티)에서 왔는지에 맞춘 안내. 둘 다면 둘 다 낸다."""
+    servers = {str(e.get("server")) for e in entries}
+    official = OFFICIAL_SERVER in servers
+    community = bool(servers - {OFFICIAL_SERVER})
+    if official and community:
+        return (NEXT_FIX_OFFICIAL + "\n[" + OFFICIAL_SERVER + " 가 아닌 서버의 오브젝트] "
+                + NEXT_FIX_COMMUNITY.removeprefix("다음: "))
+    return NEXT_FIX_OFFICIAL if official else NEXT_FIX_COMMUNITY
 
 
 class ActivationError(Exception):
@@ -253,10 +283,57 @@ def _json_value(value):
     return value
 
 
+_AFF_FILE_RE = re.compile(r"^(?:\(([^)]+)\)|#([^#]+)#)?([^./\\#()]+)\.([a-z0-9]{4})\.", re.IGNORECASE)
+
+
+def key_from_aff_name(file_name: str) -> dict | None:
+    """AFF·abapGit 파일 이름(`zcl_x.clas.abap`, `(abc)cl_x.clas.abap`, `#abc#cl_x.clas.abap`) -> 대상."""
+    if not isinstance(file_name, str):
+        return None
+    m = _AFF_FILE_RE.match(file_name.strip())
+    if not m:
+        return None
+    ns = m.group(1) or m.group(2)
+    name = f"/{ns}/{m.group(3)}" if ns else m.group(3)
+    return key_from_type_name(m.group(4), name)
+
+
+def target_from_identifier(ident) -> dict | None:
+    """공식 ADT MCP 의 objectIdentifier(#1101) -> 대상."""
+    if not isinstance(ident, dict):
+        return None
+    if isinstance(ident.get("affFileName"), str):
+        return key_from_aff_name(ident["affFileName"])
+    if isinstance(ident.get("uri"), str):
+        path = unquote(urlsplit(ident["uri"].strip()).path)
+        if path.lower().startswith("/sap/bc/adt/"):
+            return key_from_url(path)
+        return key_from_aff_name(path.rstrip("/").rsplit("/", 1)[-1])
+    name = ident.get("objectName")
+    if not isinstance(name, str) or not name.strip():
+        return None
+    obj_type = ident.get("objectType")
+    if isinstance(obj_type, str) and obj_type.strip():
+        return key_from_type_name(obj_type, name)
+    nm = name.strip().upper()
+    return {"type": "*", "name": nm, "key": f"*:{nm}", "root": None}  # 종류 없이 이름만 — 같은 이름에 맞춘다
+
+
 def targets_for(tool: str, tool_input: dict) -> list[dict]:
     """도구 입력에서 대상 오브젝트들을 뽑는다. 못 뽑으면 빈 목록."""
     out: list[dict | None] = []
-    if tool == "setObjectSource":
+    if tool == "abap_object_create":
+        content = _json_value(tool_input.get("objectContent"))
+        name = content.get("name", "") if isinstance(content, dict) else ""
+        out.append(key_from_type_name(tool_input.get("objectType", ""), name))
+    elif tool == "abap_object_edit_file":
+        t = target_from_identifier(tool_input.get("objectIdentifier"))
+        out.append(None if t is None or t["type"] == "*" else t)
+    elif tool == "abap_object_activate":
+        items = tool_input.get("objectIdentifiers")
+        for item in items if isinstance(items, list) else []:
+            out.append(target_from_identifier(item))
+    elif tool == "setObjectSource":
         out.append(key_from_url(tool_input.get("objectSourceUrl", "")))
     elif tool in ("deleteObject", "activateByName"):
         # activateByName 도 URL 로만 맞춘다(objectUrl 은 필수). 이름만으로 맞추면 같은 이름의
@@ -357,6 +434,8 @@ def _now() -> str:
 def _same(entry: dict, server: str, t: dict) -> bool:
     if entry.get("server") != server:
         return False
+    if t.get("type") == "*":
+        return entry.get("name") == t["name"]
     key = entry.get("key") or f"{entry.get('type')}:{entry.get('name')}"
     if key == t["key"]:
         return True
@@ -377,10 +456,10 @@ def apply_event(data: dict, server: str, tool: str, tool_input: dict, tool_respo
     entries = data["entries"]
     targets = targets_for(tool, tool_input if isinstance(tool_input, dict) else {})
 
-    if tool in ("setObjectSource", "createObject"):
+    if tool in ("setObjectSource", "createObject", "abap_object_create", "abap_object_edit_file"):
         if isinstance(tool_response, dict) and tool_response.get("isError"):
             return
-        born_active = created_active_types() if tool == "createObject" else set()
+        born_active = created_active_types() if tool in ("createObject", "abap_object_create") else set()
         for t in targets:
             found = _find(entries, server, t)
             if found:
@@ -418,6 +497,24 @@ def apply_event(data: dict, server: str, tool: str, tool_input: dict, tool_respo
             failed += [k for k in _find(entries, server, t) if k not in failed]
         for k in failed:
             _set(entries[k], "failed", tool, session_id, msgs)
+        return
+
+    if tool == "abap_object_activate":
+        # 공식 ADT MCP(#1101): 응답이 JSON 이 아니라 글자다("Activation successful").
+        text = response_text(tool_response).strip()
+        hit_keys = []
+        for t in targets:
+            hit_keys += [k for k in _find(entries, server, t) if k not in hit_keys]
+        if isinstance(tool_response, dict) and tool_response.get("isError"):
+            for k in hit_keys:
+                _set(entries[k], "failed", tool, session_id, [text[:300] or "활성화 도구가 오류를 돌려줬다"])
+        elif re.search(r"\bactivation successful\b", text, re.IGNORECASE):
+            for k in hit_keys:
+                _set(entries[k], ACTIVE, tool, session_id, [])
+        else:
+            for k in hit_keys:
+                _set(entries[k], "unknown", tool, session_id,
+                     ["활성화 응답을 해석하지 못했다: " + (text[:200] or "(빈 응답)")])
         return
 
     if tool == "inactiveObjects":
@@ -465,9 +562,9 @@ def gate(cwd: str | os.PathLike) -> tuple[bool, str]:
         return False, (
             "활성화 기록을 남기지 못한 적이 있어 ABAP 오브젝트의 활성화 성공을 확인할 수 없습니다(검사 불능).\n"
             f"표식: {marker}\n{detail}\n확인되지 않는 상태로 통과시키지 않습니다.\n\n"
-            "다음: inactiveObjects 로 서버의 비활성 오브젝트를 확인해 남은 것이 없음을 본 뒤, 사람이 "
-            f"표식 파일 {marker} 를 지우십시오. 남은 것이 있으면 activateObjects 또는 activateByName 으로 "
-            "활성화한 뒤 다시 확인하십시오."
+            "다음: 서버에 비활성 오브젝트가 남지 않았는지 확인한 뒤(공식 ADT MCP 면 abap_object_activate 로 다시 활성화, "
+            "커뮤니티 MCP 면 inactiveObjects 로 확인하고 남은 것은 activateObjects·activateByName 으로 활성화), 사람이 "
+            f"표식 파일 {marker} 를 지우십시오."
         )
     if not path.exists():
         return True, ""
@@ -478,12 +575,12 @@ def gate(cwd: str | os.PathLike) -> tuple[bool, str]:
             "활성화 기록을 읽지 못해 ABAP 오브젝트의 활성화 성공을 확인할 수 없습니다(검사 불능).\n"
             f"사유: {exc}\n확인되지 않는 상태로 통과시키지 않습니다.\n\n"
             "다음: 🚨 직접 해 주세요: 기록 파일을 확인하십시오. 오브젝트가 모두 활성화된 것이 확실하면 "
-            "파일을 지우고 inactiveObjects 로 다시 확인한 뒤 같은 작업을 시도하십시오."
+            "파일을 지우고(커뮤니티 MCP 면 inactiveObjects 로 다시 확인) 같은 작업을 시도하십시오."
         )
     pend = pending_entries(data)
     if not pend:
         return True, ""
     return False, (
         "활성화가 확인되지 않은 ABAP 오브젝트가 있어 막습니다.\n\n"
-        + describe(pend) + "\n\n" + NEXT_FIX
+        + describe(pend) + "\n\n" + next_fix(pend)
     )

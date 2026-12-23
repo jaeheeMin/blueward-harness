@@ -63,7 +63,7 @@ UPCOMING_REFRESH = 30.0  # 진행 중 세션의 다음 갈래(upcoming)를 SRS �
 COND_YES, COND_NO, COND_UNKNOWN = "yes", "no", "unknown"
 LOADING_REASON = "GitHub 에서 읽는 중이에요."
 ADMIN_RETRY_SECONDS = 10.0  # 관리자 여부를 못 읽었으면 이만큼은 다시 읽지 않고 확인 못 함으로 답한다(화면이 1.5초마다 다시 묻는다)
-HIDDEN_SKILLS = {"update", "scaffold", "open"}
+HIDDEN_SKILLS = {"open"}  # 콘솔 안에서 뜻이 없는 것만 숨긴다. update·scaffold 도 사용자가 / 목록에서 부를 수 있다(2026-12-02 사용자 지적)
 # 모델 이름 형식·에포트·권한 모드 허용 값은 managed.py 에 있다(띄울 때도 한 번 더 검사한다).
 # @ 파일 찾기 한도와 건너뛰는 큰 폴더
 FILE_RESULT_LIMIT = 50
@@ -107,7 +107,7 @@ STATIC_TYPES = {".js": "text/javascript", ".mjs": "text/javascript", ".css": "te
 FIRST_RUN_FILE = "first-run.json"  # 이 PC 에서 첫 화면(시작하기)을 이미 본 표시. 상태 폴더 아래, 브라우저와 무관
 SEEN_VERSION_FILE = "seen-version.json"  # 바뀐 점 안내를 마지막으로 본 판. 상태 폴더 아래, 브라우저와 무관
 WHATS_NEW_FILE = "whats_new.json"  # 판별 바뀐 점(플러그인 console 폴더). 옛 방식 — 새 PR 은 아래 조각 폴더에 쓴다
-WHATS_NEW_DIR = "whats_new.d"  # PR 이 `<이슈번호>.json` 한 파일 `{"lines"}` 로 더하고(#1074), 병합 뒤 release-tag 가 `version` 을 매긴다(#1089)
+WHATS_NEW_DIR = "whats_new.d"  # PR 이 `<이슈번호>.json` 한 파일 `{"lines"}` 로 더하고(#1074), 릴리즈 때 release-tag 가 `version` 을 매긴다(#1089)
 LAST_FOLDER_FILE ="last-folder.json"  # 새 작업에서 마지막으로 시작한 작업 폴더. 상태 폴더 아래, 브라우저와 무관
 NOTIFY_FILE = "notify.json"  # 브라우저 알림 설정(내 차례·막힘·끝남). 상태 폴더 아래, 브라우저와 무관
 NOTIFY_KEYS = ("turn", "blocked", "done")
@@ -234,7 +234,7 @@ def plugin_info(plugin_root: Path) -> tuple[str, str]:
 
 
 def load_skill_info(plugin_root: Path) -> list[dict]:
-    """skills/*/SKILL.md 의 frontmatter name·description 에서 읽는다. update, scaffold, open 은 버튼으로 내지 않는다."""
+    """skills/*/SKILL.md 의 frontmatter name·description 에서 읽는다. open(콘솔을 여는 스킬)만 내지 않는다."""
     items = []
     for f in sorted((plugin_root / "skills").glob("*/SKILL.md")):
         name, description = f.parent.name, ""
@@ -302,6 +302,7 @@ class App:
         self.git_inspect = git_inspect
         self.sync_spawn = sync_spawn
         self.static_dir = Path(__file__).resolve().parent / "static"
+        self.install = platform_compat.install_tag(Path(__file__).resolve().parent)  # 어느 설치본의 파일을 내는가(/api/health root). open.py 가 같은 버전의 다른 설치본이면 다시 띄운다
         self.store = Store(state_dir, clock)
         self.store.flow_data = self.flow_data
         claude_cmd = claude_cmd or platform_compat.find_claude
@@ -309,7 +310,7 @@ class App:
         self.manager = Manager(self.store, claude_cmd, str(self.plugin_root), model=model, popen=popen, effort=self.default_effort)
         self.analyses = analysis.Analyses(claude_cmd, model=model, spawn=self.spawn, effort=self.default_effort,
                                           flows=self.flow_catalog())
-        self.hooks = Hooks(self.store, clock, poll, question_wait, refresh_git=self.refresh_git, ask_level=self.read_ask)
+        self.hooks = Hooks(self.store, clock, poll, question_wait, refresh_git=self.refresh_git, refresh_touched=self.refresh_touched, ask_level=self.read_ask)
         self.manager.auto_allowed = self.hooks.auto_allowed  # 콘솔 세션의 can_use_tool 요청도 같은 판정을 쓴다
         self.manager.risk_of = self.hooks.risk_of
         self.manager.on_start_init = self.check_start_version  # 새 세션이 뜨면 하네스 판 점검을 판정한다(#1059)
@@ -377,6 +378,31 @@ class App:
             return
         self.spawn(lambda: self.refresh_git_now(s))
 
+    def refresh_touched(self, sid: str) -> None:
+        """Bash 한 번이 끝날 때 git status 만 읽어 커밋 전 파일을 쌓는다(만든 문서 목록용). 같은 세션이 읽는 중이면 겹쳐 돌리지 않는다."""
+        s = self.store.get(sid)
+        if s is None or not s["cwd"]:
+            return
+        busy = self.__dict__.setdefault("_touch_busy", set())  # 세션 데이터에 넣지 않는다(저장되면 다시 띄운 뒤에도 남는다)
+        with self.store.lock:
+            if sid in busy:
+                return
+            busy.add(sid)
+
+        def work():
+            try:
+                seen, why = gitstate.status_paths(self.run, s["cwd"])
+            except Exception as e:
+                seen, why = [], f"git 상태를 읽다 오류가 났어요({type(e).__name__})."
+            with self.store.lock:
+                busy.discard(sid)
+                if why:
+                    s["touchedGap"] = {"reason": why, "at": self.store.clock()}
+                else:
+                    set_baseline(s, seen)
+                    remember_touched(s, seen, from_status=True)
+        self.spawn(work)
+
     def refresh_git_now(self, s: dict) -> None:
         """브랜치·변경을 다시 읽고 갈래를 다시 판정한다. 훅은 refresh_git 이 스레드로, 1분 다시 판정(refresh_open_prs)은 바로 부른다."""
         info = self.git_inspect(s["cwd"])
@@ -394,9 +420,25 @@ class App:
             s["turn"] = {"skill": info["skill"], "unknown": info["unknown"]}
             if info["isRepo"]:
                 s["changedFiles"] = info["changedFiles"]
+                s["ahead"] = int(info.get("ahead") or 0)  # 올리지 않은 커밋 수(플로우 없는 세션의 결재란 「푸시하기」 칸)
             s["branchTouch"] = pipeline.branch_touch(info.get("branchFiles")) if info["isRepo"] else None  # 커밋한 뒤 푸시 전에도 바꾼 곳을 안다(Cozy Office 팀 배정)
         self.advance_flow(s, info)
+        self.read_plain_pr(s)
         self.store.touch(s)
+
+    def read_plain_pr(self, s: dict, root: str | None = None) -> bool:
+        """플로우 없는 세션이 gh pr create 로 만든 PR 의 상태를 읽어 plainPr 에 둔다(결재란 「승인·머지」 칸). 못 읽으면 전 값을 그대로 둔다.
+        값을 새로 읽었으면 True."""
+        made = re.search(r"/pull/(\d+)", str(s.get("prCreated") or ""))
+        if s.get("flowState") or not made or not s.get("cwd"):
+            return False
+        got = gitstate.pr_status(self.run, root or s["cwd"], "", int(made.group(1)))
+        if got["state"] != "ok" or not got["pr"]:
+            self.pr_list_failed(root or s["cwd"], got["reason"] or f"PR #{made.group(1)} 를 찾지 못했어요.")
+            return False
+        with self.store.lock:
+            s["plainPr"] = {"number": got["pr"]["number"], "state": got["pr"]["state"], "url": got["pr"].get("url", "")}
+        return True
 
     # ---- 갈래(플러그인의 workflow.json) ----
     def load_flows(self, path) -> tuple[dict | None, str]:
@@ -422,7 +464,7 @@ class App:
         return self.flow_data
 
     def runnable_skills(self) -> set[str]:
-        """버튼에 안 내는 스킬(scaffold, update)도 갈래·도구 데이터에 있으면 실행할 수 있다."""
+        """SKILL.md 스킬과 갈래·도구 데이터에 있는 스킬을 실행할 수 있다."""
         extra = (flows.flow_skills(self.flow_data) | flows.tool_skills(self.flow_data)) if self.flow_data else set()
         return set(self.skills) | extra
 
@@ -675,10 +717,12 @@ class App:
     def refresh_open_prs(self) -> int:
         """지켜볼 세션마다 PR 상태를 다시 읽는다(검사 결과·병합·닫힘이 화면에 저절로 반영되게). 다시 판정한 세션 수(PR 값을 실제로 읽어 맞춘 끝난 세션 포함).
         돌고 있는 세션은 갈래를 다시 판정하고(브랜치·변경 포함), 끝난 세션은 저장소 단위로 한꺼번에 읽은 PR 값만 맞춘다(#1059)."""
-        live, ended = [], []
+        live, ended, plain = [], [], []
         with self.store.lock:
             for s in self.store.sessions.values():
                 state = s.get("flowState")
+                if s.get("cwd") and not state and s.get("prCreated") and str((s.get("plainPr") or {}).get("state") or "").upper() in ("OPEN", ""):
+                    plain.append(s)  # 플로우 없는 세션이 만든 PR: 승인·머지 칸이 끝나지 않았으면 다시 읽는다
                 if not s.get("cwd") or not state:
                     continue
                 if not s.get("ended"):
@@ -689,7 +733,15 @@ class App:
                     ended.append(s)  # 마지막으로 본 PR 이 열려 있던 끝난 세션: 그 뒤 GitHub 에서 닫히거나 합쳐졌을 수 있다
         for s in live:
             self.refresh_git_now(s)  # 브랜치(이슈 번호)·변경도 함께 다시 읽는다 — 턴 중간에는 훅이 브랜치를 갱신하지 않는다(실사용 시험: 새 이슈 #37 이 #35 로 보임)
-        return len(live) + self.refresh_ended_prs(ended)
+        read = 0
+        plain.sort(key=lambda x: float(x.get("plainPrAt") or 0))  # 오래 안 읽은 세션부터. 한 주기에 읽는 수를 제한하고 남은 세션은 다음 주기에 읽는다
+        for s in plain[:MAX_PR_LOOKUPS]:
+            with self.store.lock:
+                s["plainPrAt"] = self.clock()
+            if self.read_plain_pr(s):
+                self.store.touch(s)
+                read += 1
+        return len(live) + self.refresh_ended_prs(ended) + read
 
     def pr_list_failed(self, root: str, reason: str) -> None:
         """PR 을 읽지 못했다. 기존 값은 그대로 두고(확인 못 함을 통과·닫힘으로 바꾸지 않는다) 사유만 stderr 에 남긴다."""
@@ -789,6 +841,45 @@ class App:
         if q.get("lite", ["0"])[0] == "1":
             out.pop("log", None)  # ?lite=1 은 일어난 일 기록(log)도 뺀다. 목록·홈은 쓰지 않고, 열 때 한 번 전체를 받는다(#793)
         return 200, out
+
+    # ---- 목록에서 지우기(2026-12-01 세션 지우기 시안 C) ----
+    # 콘솔 목록에서만 뺀다(store.remove). Claude 대화 기록 파일·git 브랜치·저장소 파일은 지우지 않는다.
+    # 지운 세션에 훅 이벤트가 다시 오면(실제로 다시 움직이면) store.ensure 가 그대로 되살린다.
+    def _remove(self, sid: str):
+        s = self.store.get(sid)
+        if s is not None and s["managed"]:  # 프로세스가 살아 있는지는 manager 가 안다(잠금 순서: store.lock 밖에서 묻는다, model_of 와 같다)
+            alive = self.manager.alive(s["id"])
+            with self.store.lock:
+                s["managed_alive"] = alive
+        return self.store.remove(sid)
+
+    def a_session_remove(self, g, q, b):
+        s, why = self._remove(g[0])
+        if s is None:
+            raise HttpError(409, why) if why else HttpError(404, "없는 세션이에요.")
+        with self.store.lock:
+            title = display_title(s)
+        return 200, {"ok": True, "id": s["id"], "title": title}
+
+    def a_session_restore(self, g, q, b):
+        s = self.store.restore(g[0])
+        if s is None:
+            raise HttpError(404, "되돌릴 세션이 없어요. 지운 지 오래됐거나 이미 돌아왔어요.")
+        return 200, self.model_of(s)
+
+    def a_sessions_remove(self, g, q, b):
+        """여러 세션을 한 번에 지운다(정리). 지운 것과 못 지운 것(이유)을 나눠 돌려준다."""
+        ids = b.get("ids")
+        if not isinstance(ids, list) or not ids or not all(isinstance(i, str) and i for i in ids) or len(ids) > 500:
+            raise HttpError(400, "ids 는 세션 id 목록이어야 해요.")
+        removed, blocked = [], []
+        for sid in dict.fromkeys(ids):
+            s, why = self._remove(sid)
+            if s is not None:
+                removed.append(s["id"])
+            else:
+                blocked.append({"id": sid, "reason": why or "없는 세션이에요."})
+        return 200, {"removed": removed, "blocked": blocked}
 
     def a_message(self, g, q, b):
         s = self.get_session(g[0])
@@ -1390,7 +1481,7 @@ class App:
     def read_whats_new_fragments(self, versions: dict) -> tuple[dict, list[str]]:
         """whats_new.json 의 판별 줄에 조각 파일(`whats_new.d/*.json`)의 줄을 이어 붙인다. 같은 판이 여럿이면 줄을 잇는다.
 
-        `version` 이 없는 조각은 아직 버전이 매겨지지 않은 것이다(병합 직후 release-tag 가 매기기 전, #1089).
+        `version` 이 없는 조각은 아직 버전이 매겨지지 않은 것이다(릴리즈 때 release-tag 가 매기기 전, #1089).
         못 읽은 조각으로 치지 않고 조용히 건너뛴다."""
         merged = {ver: list(lines) if isinstance(lines, list) else lines for ver, lines in versions.items()}
         skipped: list[str] = []
@@ -2465,6 +2556,9 @@ ROUTES = [
     ("POST", re.compile(r"/api/trouble/ai-draft"), tb(trouble.a_ai_draft)),
     ("GET", re.compile(r"/api/sessions"), App.a_sessions),
     ("GET", re.compile(rf"/api/sessions/{S}"), App.a_session),
+    ("DELETE", re.compile(rf"/api/sessions/{S}"), App.a_session_remove),
+    ("POST", re.compile(r"/api/sessions/remove"), App.a_sessions_remove),
+    ("POST", re.compile(rf"/api/sessions/{S}/restore"), App.a_session_restore),
     ("POST", re.compile(rf"/api/sessions/{S}/messages"), App.a_message),
     ("GET", re.compile(rf"/api/sessions/{S}/liveness"), App.a_liveness),
     ("POST", re.compile(rf"/api/sessions/{S}/continue"), App.a_continue),
@@ -2675,7 +2769,7 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/health" and method == "GET":
-            return self.send_json(200, {"app": APP_NAME, "version": app.version, "pending": app.store.pending_count()})  # 인증 없이 보이므로 판과 숫자만(#999)
+            return self.send_json(200, {"app": APP_NAME, "version": app.version, "pending": app.store.pending_count(), "root": app.install})  # 인증 없이 보이므로 판과 숫자, 설치본 해시만(#999). 경로는 내지 않는다
         if path == "/auth" and method == "GET":
             return self.auth(query)
 
@@ -2767,6 +2861,9 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = platform_compat.current_os() != "windows"  # Windows 의 SO_REUSEADDR 은 같은 포트를 두 번 열게 한다
+    # 기본 대기열 5 는 브라우저가 페이지의 css·js 24개를 한꺼번에 요청할 때 넘친다. Linux·macOS 는 넘친 접속을
+    # 기다리게 두지만 Windows 는 바로 거절해, 스크립트가 못 불려 화면이 비었다(#1090).
+    request_queue_size = 128
 
 
 def make_server(app: App, port: int | None = None) -> Server:

@@ -1200,7 +1200,11 @@ window.__uiTab = function () {
   var fw = a.closest(':focus-within') !== a ? getComputedStyle(a.parentElement || a) : null;
   o.cur = { sel: a.tagName.toLowerCase() + (cls ? '.' + cls : ''), text: (a.innerText || a.value || a.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 24), fv: a.matches(':focus-visible'), snap: snap(a),
     w: Math.round(r.width), h: Math.round(r.height), seen: a.hasAttribute('data-uitab'), key: a.tagName + '|' + a.id + '|' + Array.prototype.indexOf.call(par ? par.children : [], a) + '|' + pcl,
-    parentRing: par ? (function () { var s = getComputedStyle(par); return { os: s.outlineStyle, ow: s.outlineWidth, bs: s.boxShadow }; })() : null, inView: r.bottom > 0 && r.top < innerHeight };
+    parentRing: par ? (function () { var s = getComputedStyle(par); return { os: s.outlineStyle, ow: s.outlineWidth, bs: s.boxShadow }; })() : null, inView: r.bottom > 0 && r.top < innerHeight,
+    // 겹친 입력칸(2026-12-01 「입력칸만 남색 테두리」): 안쪽 칸 대신 바깥 상자 테두리가 primary 선으로 바뀌면 포커스 표시로 친다
+    boxNavy: (function () { var box = a.closest('[data-ui="field-box"], .comp, .po-launch'); if (!box || box === a) return false;
+      var i = document.createElement('i'); i.style.cssText = 'position:absolute;border:1px solid var(--c-primary-line)'; document.body.appendChild(i);
+      var want = getComputedStyle(i).borderTopColor; i.remove(); return getComputedStyle(box).borderTopColor === want; })() };
   a.setAttribute('data-uitab', '1'); window.__uiPrev = a; return o;
 };
 try { window.scrollTo(0, 0); } catch (er) { /* 맨 위에서 한 번만 잰다 */ }

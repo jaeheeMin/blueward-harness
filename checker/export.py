@@ -17,8 +17,12 @@ zip 수준에서 바뀐 시트의 XML 만 고치고 나머지 항목은 같은 �
        `status` 는 `warning`, `warnings` 에서 `type: dropdown` 이 목록 밖 값이다(행·열·값·허용 값).
        허용 값을 읽지 못해 검사하지 못한 칸은 `type: dropdown-unchecked` 경고로 알리고 종료코드는 3 이다.
        날짜 서식 칸에 YYYY-MM-DD 가 아닌 값이 글자로 들어가면 `type: date-text` 경고(칸·값)를 내고 종료코드는 3 이다(#577).
+       칸 이름이 날짜 자리가 아니면(예: 주요내용) 템플릿 서식 문제라 `cause: template` 으로 가른다(#1128).
        쓴 셀이 엑셀 행 높이 상한(409pt)을 넘어 잘릴 것으로 추정되면 `type: cell-too-tall` 경고(행·열·REQ·추정
        줄 수)를 내고 종료코드는 3 이다(내용이 잘려 보이는 건 산출물 품질 문제라 파일은 쓰되 고치라고 알린다).
+       지도 표의 `근거_열` 이 비었거나 `확인 필요` 가 남은 행은 `type: basis-missing` 경고이고 종료코드는 3 이다(#1127).
+       지도 최상위 `드롭다운_위반: 거부` 면 `type: dropdown` 은 경고가 아니라 거부(1)의 problems 로 간다(#1127).
+       지도 반복 시트의 `목록_대조` 가 틀리면(목록 행·견본 소절 짝, ID 와 번호 열, 모듈) 거부(1)다(`checker.list_match`).
 
 화면 그림(#335 C2, `checker.screen_draw`): 지도 시트의 `화면:` 영역에 작업본 `#### <화면> 그림` 을 셀·병합으로 그린다.
 그림이 영역을 넘거나 영역 안에 값이 남아 있으면 거부(1), 지도에 없는 그림 이름·소절·표 머리와 병합 겹침은 읽지 못함(2).
@@ -74,6 +78,15 @@ def _is_iso_date(text: str) -> bool:
     except ValueError:
         return False
     return True
+
+
+# 머리글·항목 이름이 날짜 자리로 보이는지(#1128). 날짜 서식 칸인데 이름이 날짜가 아니면(예: 변경이력의 주요내용) 값이 아니라
+# 템플릿 칸 서식이 어긋난 것이라, 작업본을 YYYY-MM-DD 로 고치라고 하면 틀린 안내가 된다.
+_DATE_NAME = re.compile(r"일자|날짜|일시|기한|date|(?<!파)일(?![가-힣])", re.IGNORECASE)
+
+
+def _date_like_name(name: str) -> bool:
+    return bool(_DATE_NAME.search(name or ""))
 _INT = re.compile(r"^(0|-?[1-9]\d{0,14})$")
 _CTRL = re.compile("[" + chr(0) + "-" + chr(8) + chr(0xB) + chr(0xC) + chr(0xE) + "-" + chr(0x1F) + chr(0xFFFE) + chr(0xFFFF) + chr(0xD800) + "-" + chr(0xDFFF) + "]")  # XML 1.0 에 못 넣는 문자
 MAX_CELL_CHARS = 32767
@@ -876,48 +889,48 @@ def resolve_form(root: Path, form: str) -> str:
     return name
 
 
-def _in_origin_main(root: Path, rel: str) -> tuple[bool | None, str]:
-    """root 기준 상대 경로 rel 이 origin/main 트리에 있는지. 판단 불능이면 (None, 사유). fetch 는 하지 않는다."""
+def _in_origin_main(root: Path, rel: str, ref: str = "origin/main") -> tuple[bool | None, str]:
+    """root 기준 상대 경로 rel 이 origin/main(또는 `ref`) 트리에 있는지. 판단 불능이면 (None, 사유). fetch 는 하지 않는다."""
     def git(*args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
             ["git", "-c", "core.quotepath=false", "-C", str(root), *args],
             capture_output=True, text=True, encoding="utf-8", timeout=30,
         )
     try:
-        head = git("rev-parse", "--verify", "--quiet", "origin/main^{commit}")
+        head = git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
         if head.returncode != 0:
-            return None, "git 저장소가 아니거나 origin/main 을 읽지 못했다(fetch 가 필요할 수 있다)"
-        ls = git("ls-tree", "-r", "--name-only", "origin/main", "--", rel)
+            return None, f"git 저장소가 아니거나 {ref} 을 읽지 못했다(fetch 가 필요할 수 있다)"
+        ls = git("ls-tree", "-r", "--name-only", ref, "--", rel)
     except FileNotFoundError:
         return None, "git 을 실행하지 못했다(git 이 없다)"
     except (OSError, subprocess.SubprocessError) as e:
         return None, f"git 실행이 실패했다: {e}"
     if ls.returncode != 0:
-        return None, f"origin/main 트리를 읽지 못했다: {(ls.stderr or '').strip()}"
+        return None, f"{ref} 트리를 읽지 못했다: {(ls.stderr or '').strip()}"
     return bool(ls.stdout.strip()), ""
 
 
-def _origin_main_text(root: Path, rel: str) -> tuple[str, str]:
-    """origin/main 의 rel 파일 내용. ("first", "") 면 main 에 그 파일이 없는 첫 판, ("text", 내용), ("unreadable", 사유) 면 읽지 못해 비교 불능.
+def _origin_main_text(root: Path, rel: str, ref: str = "origin/main") -> tuple[str, str]:
+    """origin/main(또는 `ref`)의 rel 파일 내용. ("first", "") 면 main 에 그 파일이 없는 첫 판, ("text", 내용), ("unreadable", 사유) 면 읽지 못해 비교 불능.
     fetch 는 하지 않는다(`_in_origin_main` 과 같은 git 호출)."""
-    in_main, why = _in_origin_main(root, rel)
+    in_main, why = _in_origin_main(root, rel, ref)
     if in_main is None:
         return "unreadable", why
     if not in_main:
         return "first", ""
     try:
         shown = subprocess.run(
-            ["git", "-c", "core.quotepath=false", "-C", str(root), "show", f"origin/main:{rel}"],
+            ["git", "-c", "core.quotepath=false", "-C", str(root), "show", f"{ref}:{rel}"],
             capture_output=True, timeout=30,
         )
     except (OSError, subprocess.SubprocessError) as e:
         return "unreadable", f"git show 가 실패했다: {e}"
     if shown.returncode != 0:
-        return "unreadable", f"origin/main 의 {rel} 를 읽지 못했다: {shown.stderr.decode('utf-8', 'replace').strip()}"
+        return "unreadable", f"{ref} 의 {rel} 를 읽지 못했다: {shown.stderr.decode('utf-8', 'replace').strip()}"
     try:
         return "text", shown.stdout.decode("utf-8")
     except UnicodeDecodeError as e:
-        return "unreadable", f"origin/main 의 {rel} 가 UTF-8 이 아니다: {e}"
+        return "unreadable", f"{ref} 의 {rel} 가 UTF-8 이 아니다: {e}"
 
 
 def load_map(root: Path, form: str) -> tuple[dict, Path]:
@@ -1021,18 +1034,21 @@ def is_srs_map(fmap: dict) -> bool:
 def build_form(
     form: str, spec_sections: dict, root: Path, srs: SrsDoc | None = None, replaced: list | None = None,
     spec_rel: str | None = None, meta: dict[str, str] | None = None, out_file: Path | None = None,
+    compare_ref: str | None = None,
 ) -> tuple[list[tuple[Path, bytes]], list[dict], list[dict]]:
     """한 양식을 산출한다. (쓸 파일, 거부 사유들, 경고들) 을 낸다. 못 읽으면 ExportError.
 
     `srs` 가 있으면 지도의 `원본: SRS` 표를 SRS.md 요구사항 표·상세 절로 채운다(작업본 `## 양식 항목` 은 쓰지 않는다).
     `spec_rel` 은 작업본의 root 기준 상대 경로다. 화면 그림이 있으면 origin/main 의 같은 경로 작업본과 비교해 바뀐 곳을 표시한다(#347).
     `out_file` 은 미리보기 경로(`--out`, #974)다. 있으면 판 이름 계산·파일명 패턴·"main 에 있는 판" 거부를 하지 않고 이 경로에 쓴다(이미 있으면 덮는다).
+    `compare_ref` 는 작업본·산출물 대조(`checker.export_drift`, #1125)용이다. 있으면 화면 그림의 지난 판을 origin/main 대신 이 git ref 에서 읽고,
+    판 이름 경로는 계산하되 "이미 있다·main 에 있는 판" 거부를 하지 않는다(파일을 쓰지 않고 그 경로와 바이트만 돌려받는다).
     """
     fmap, map_path = load_map(root, form)
     if "쪽" in fmap and "시트" not in fmap:
         if out_file is not None:
             raise ExportError("--out(미리보기 경로)은 xlsx 양식에만 쓴다 — pptx 양식은 판 이름으로만 산출한다", form=form)
-        return _build_pptx(form, fmap, map_path, spec_sections, root, replaced, meta, spec_rel)
+        return _build_pptx(form, fmap, map_path, spec_sections, root, replaced, meta, spec_rel, compare_ref is not None)
     if is_srs_map(fmap) != (srs is not None):
         raise ExportError(
             "이 지도는 원본이 SRS 다 — SRS.md 를 `--spec` 으로 주고 `--form` 으로 이 지도를 고른다"
@@ -1064,6 +1080,15 @@ def build_form(
     for sheet in spec_sections:
         if sheet not in map_sheets and sheet_repeat.resolve(map_sheets, sheet) is None:
             raise ExportError(f"작업본의 시트 {sheet!r} 이 양식 지도에 없다", form=form, sheet=sheet)
+
+    if srs is None:  # 목록 표와 반복 견본 소절의 짝·ID·모듈 대조, 근거 열(#1127, `checker.list_match`)
+        from checker import list_match  # list_match 가 export 를 불러 순환하므로 호출할 때 가져온다
+
+        def warn_basis(sheet: str, table: str, row: int, column: str, value: str, reason: str) -> None:
+            warnings.append({"form": form, "sheet": sheet, "item": table, "type": "basis-missing",
+                             "row": row, "column": column, "value": value, "reason": reason})
+
+        list_match.check(form, fmap, spec_sections, problem, warn_basis)
 
     infos, raw, paths, date_styles, wb_xml = _read_template(root, map_path, fmap, form)
     if srs is None:  # 반복 견본 시트(`반복: true`)를 작업본 소절 수만큼 복제하고 견본·`빼기` 시트를 뺀다(#830)
@@ -1103,9 +1128,17 @@ def build_form(
             if (not kw.get("as_text") and text.strip() and cell is not None and cell.style in ed.date_styles
                     and not _is_iso_date(text.strip())):
                 # 날짜 서식 칸에 날짜가 아닌 글자가 들어가면 엑셀에서 날짜로 셀 수 없다(#577). 막지는 않고 고치게 알린다.
+                # 칸 이름이 날짜 자리가 아니면 템플릿 칸 서식 문제다(#1128) — 작업본 값을 날짜로 고치라고 하지 않는다.
+                name = header or item
+                if _date_like_name(name):
+                    cause, why = "value", f"{ref} 는 날짜 서식 칸인데 값 {text!r} 가 YYYY-MM-DD 날짜가 아니라 글자로 들어갔다"
+                else:
+                    cause, why = "template", (
+                        f"{ref}({name}) 는 글 칸인데 템플릿에서 날짜 서식이 걸려 있다 — 값 {text!r} 는 글자로 들어갔다(작업본 값 문제 아님)"
+                    )
                 warnings.append({
                     "form": form, "sheet": sname, "item": label or item, "type": "date-text", "cell": ref, "value": text,
-                    "reason": f"{ref} 는 날짜 서식 칸인데 값 {text!r} 가 YYYY-MM-DD 날짜가 아니라 글자로 들어갔다",
+                    "cause": cause, "reason": why,
                 })
             written.append((sname, ed, item, ref, text, label, header))
         return put
@@ -1215,6 +1248,8 @@ def build_form(
                 + f". {NEXT_FIX_MAP}",
                 form=form, sheet=sname, item=off[0][1],
             )
+        for tname, n, reason in forbidden_rows(subs, smap):
+            problem(sname, tname, forbidden_rows_message(tname, n, reason))
 
         # 칸
         for name, f in fields.items():
@@ -1239,6 +1274,7 @@ def build_form(
             chk, rchk = make_check(sname)
             _write_table(form, sname, tname, t, tables, subs, ed, md_values, problem, sheet_tops, put,
                          check=chk, row_check=rchk, sections=spec_sections)
+            warnings += spec_check_warnings(form, sname, tname, t, subs, root)
 
         # 서술: 한 셀이면 줄바꿈 포함 한 셀, 범위면 줄마다 범위 첫 열의 한 행씩
         for name, n in texts.items():
@@ -1320,7 +1356,7 @@ def build_form(
         if "forms" not in previous:
             if spec_rel is None:
                 raise ExportError("작업본이 저장소(--root) 밖에 있어 지난 판(origin/main)과 비교하지 못했다 — 저장소 안의 작업본으로 다시 산출한다(검사 불능, 통과 아님)", form=form)
-            state, got = _origin_main_text(root, spec_rel)
+            state, got = _origin_main_text(root, spec_rel, compare_ref or "origin/main")
             if state == "unreadable":
                 raise ExportError(f"{spec_rel} 의 지난 판과 비교하지 못했다 — git fetch 뒤 다시 산출한다(검사 불능, 통과 아님): {got}", form=form)
             if state == "first":
@@ -1429,6 +1465,10 @@ def build_form(
                 ),
             })
 
+    if fmap.get("드롭다운_위반") == "거부":  # 목록 밖 값을 경고가 아니라 거부로 본다(#1127). 검사 불능(dropdown-unchecked)은 경고 그대로
+        problems += [w for w in warnings if w.get("type") == "dropdown"]
+        warnings = [w for w in warnings if w.get("type") != "dropdown"]
+
     # 파일명
     if srs is not None:
         head = srs.meta
@@ -1453,7 +1493,7 @@ def build_form(
             problem("", "파일명", f"미리보기 파일 이름 {out_name!r} 에 쓸 수 없는 문자 {' '.join(bad)} 가 있다")
         out_path = None if bad else out_file
     else:
-        out_path = _out_path(form, fmap, map_path, root, out_name, problem, replaced) if out_name else None
+        out_path = _out_path(form, fmap, map_path, root, out_name, problem, replaced, compare_ref is not None) if out_name else None
 
     unique: list[dict] = []
     for p in problems:
@@ -1835,6 +1875,98 @@ def spec_offenders(
     return out
 
 
+ROWS_FORBIDDEN = "행_금지"  # 지도 표 키: 작업본에 행을 쓰면 안 되는 표(사람 정보 등). 값은 사유 글자(#1126)
+SPEC_CHECK = "Spec_대조"  # 지도 표 키: 산출할 때 이 표의 카탈로그 열을 Spec 의 Launchpad 카탈로그와 대조한다(#1126)
+_SPEC_CHECK_KEYS = {"열", "폴더"}
+
+
+def table_key_problems(t: dict) -> list[str]:
+    """표의 `행_금지`·`Spec_대조`·`되가져오기`(#1123) 오류(지도 오류)."""
+    from checker import import_xlsx  # import_xlsx 가 export 를 불러 순환하므로 호출할 때 가져온다
+
+    out: list[str] = import_xlsx.map_problems(t)
+    rf = t.get(ROWS_FORBIDDEN)
+    if rf is not None and not (isinstance(rf, str) and rf.strip()):
+        out.append(f"`{ROWS_FORBIDDEN}` 은 행을 쓰면 안 되는 사유 글자여야 한다")
+    sc = t.get(SPEC_CHECK)
+    if sc is None:
+        return out
+    if not isinstance(sc, dict):
+        return out + [f"`{SPEC_CHECK}` 는 {{열: <카탈로그 열>, 폴더: <Spec 폴더>}} 사전이어야 한다"]
+    stray = [str(k) for k in sc if k not in _SPEC_CHECK_KEYS]
+    if stray:
+        out.append(f"`{SPEC_CHECK}` 에 모르는 키가 있다: {', '.join(stray)}(쓸 수 있는 키: 열, 폴더)")
+    cols = [norm(str(k)) for k in (t.get("열") or {})] if isinstance(t.get("열"), dict) else []
+    if not isinstance(sc.get("열"), str) or norm(sc["열"]) not in cols:
+        out.append(f"`{SPEC_CHECK}.열` {sc.get('열')!r} 이 이 표의 `열` 에 없다(열: {', '.join(cols)})")
+    folder = sc.get("폴더", "docs/spec")
+    if not isinstance(folder, str) or not folder.strip() or Path(folder).is_absolute() or ".." in Path(folder).parts:
+        out.append(f"`{SPEC_CHECK}.폴더` {folder!r} 는 저장소 안 상대 경로여야 한다")
+    return out
+
+
+def forbidden_rows(subs: dict, smap: dict) -> list[tuple[str, int, str]]:
+    """`행_금지` 표에 값이 있는 행 → [(표 이름, 행 수, 사유)]. 머리글만 있는 표는 통과다.
+
+    표가 아닌 글이 들어 있어도 한 행으로 센다(사람 정보를 글로 적어 피해 가지 않게). 표 구조 오류는 spec_offenders 가 먼저 알린다."""
+    out: list[tuple[str, int, str]] = []
+    for t in smap.get("표") or []:
+        reason = t.get(ROWS_FORBIDDEN)
+        if not isinstance(reason, str) or not reason.strip():
+            continue
+        name = norm(t["이름"])
+        body = subs.get(name)
+        if not body:
+            continue
+        try:
+            parsed = _parse_table(body, name)
+        except ExportError:
+            parsed = None
+        if parsed:
+            n = sum(1 for r in parsed[1] if any(_clean(c) for c in r))
+            n += sum(1 for l in body if l.strip() and not l.lstrip().startswith("|"))
+        else:
+            n = sum(1 for l in body if l.strip())
+        if n:
+            out.append((name, n, reason.strip()))
+    return out
+
+
+def forbidden_rows_message(tname: str, n: int, reason: str) -> str:
+    return f"작업본에 행을 쓰지 않는 표에 값이 있는 줄이 {n}개 있다 — {reason}. 다음: 그 줄을 지우고 머리글만 남긴다(지도 `{ROWS_FORBIDDEN}`)."
+
+
+def spec_check_warnings(form: str, sname: str, tname: str, t: dict, subs: dict, root: Path) -> list[dict]:
+    """지도 `Spec_대조` 가 있는 표의 카탈로그를 Spec 의 Launchpad 카탈로그와 대조한 경고들(#1126).
+
+    빠진 카탈로그는 `catalog-missing`, 대조하지 못한 Spec 은 `catalog-unchecked`(검사 불능 — 통과 아님)다. 배정하지 않기로 한
+    카탈로그가 있을 수 있어 거부하지 않는다."""
+    from checker import role_check  # role_check 가 이 모듈을 불러 순환하므로 호출할 때 가져온다
+
+    sc = t.get(SPEC_CHECK)
+    if not isinstance(sc, dict):
+        return []
+    have: set[str] = set()
+    body = subs.get(tname)
+    parsed = _parse_table(body, f"{form} · {sname} · {tname}") if body else None
+    if parsed and norm(sc["열"]) in parsed[0]:
+        i = parsed[0].index(norm(sc["열"]))
+        have = {c for r in parsed[1] for c in role_check.catalogs_in(r[i])}
+    folder = root / str(sc.get("폴더", "docs/spec"))
+    base = {"form": form, "sheet": sname, "item": tname}
+    if not folder.is_dir():
+        return [dict(base, type="catalog-unchecked",
+                     reason=f"Spec 폴더 {sc.get('폴더', 'docs/spec')} 가 없어 카탈로그를 대조하지 못했다 — 통과가 아니다")]
+    rep = role_check.compare(have, sorted(folder.glob("DEV-*.md")))
+    out = [dict(base, type="catalog-missing", spec=m["spec"], catalog=m["catalog"],
+                reason=f"{m['spec']} 의 카탈로그 {m['catalog']}(타일 {m['tile']!r})이 {tname} 표에 없다 — 어느 Role 에도 배정되지 않는다")
+           for m in rep["missing"]]
+    out += [dict(base, type="catalog-unchecked", spec=u["spec"],
+                 reason=(f"{u['spec']}: " if u["spec"] else "") + f"{u['reason']} — 대조하지 못했다(통과 아님)")
+            for u in rep["unchecked"]]
+    return out
+
+
 def _srs_table_rows(form, sname, tname, t, srs: SrsDoc, problem) -> tuple[list[dict[str, str]], list[str]]:
     """SRS 요구사항 표 + 상세 절 → ({열 문자: 값} 행들, 행 이름(REQ-xxx)들).
 
@@ -1971,8 +2103,9 @@ def _file_name(form, fmap, map_sheets, spec_sections, md_values, problem, meta=N
     return name if ok else None
 
 
-def _out_path(form, fmap, map_path, root, out_name, problem, replaced) -> Path | None:
-    """산출 파일의 최종 경로. 금지 문자·파일명 패턴·이미 있는 판(main 에 있으면 덮지 않음)이면 problem 을 내고 None."""
+def _out_path(form, fmap, map_path, root, out_name, problem, replaced, allow_existing: bool = False) -> Path | None:
+    """산출 파일의 최종 경로. 금지 문자·파일명 패턴·이미 있는 판(main 에 있으면 덮지 않음)이면 problem 을 내고 None.
+    `allow_existing` 이면(대조용, #1125) 이미 있는 판도 거부하지 않고 그 경로를 돌려준다."""
     bad = [c for c in FORBIDDEN_NAME_CHARS if c in out_name]
     pattern = _filename_pattern(fmap, map_path, root, form)
     folder = _inside(root, root / str(fmap["산출"]["폴더"]), "산출.폴더", form)
@@ -1983,7 +2116,7 @@ def _out_path(form, fmap, map_path, root, out_name, problem, replaced) -> Path |
         problem("", "파일명", f"파일 이름 {out_name!r} 이 검사 규칙의 파일명 패턴 {pattern} 과 맞지 않는다")
         return None
     out_path = folder / out_name
-    if out_path.exists():
+    if out_path.exists() and not allow_existing:
         rel = out_path.relative_to(root.resolve()).as_posix()
         in_main, why = _in_origin_main(root, rel)
         if in_main is False:
@@ -2058,7 +2191,7 @@ def _slot_folder(form, fmap, tpl, pages, sections, meta, spec_rel, problem) -> s
     return folder
 
 
-def _build_pptx(form, fmap, map_path, spec_sections, root, replaced, meta, spec_rel=None):
+def _build_pptx(form, fmap, map_path, spec_sections, root, replaced, meta, spec_rel=None, allow_existing=False):
     """지도의 `템플릿` 이 pptx 인 양식을 산출한다(#561). 읽기·파일명·덮어쓰기 방지는 xlsx 와 같고 쓰기만 export_pptx 가 한다."""
     from checker import export_pptx
 
@@ -2082,7 +2215,7 @@ def _build_pptx(form, fmap, map_path, spec_sections, root, replaced, meta, spec_
     tpl = _inside(root, map_path.parent / str(fmap["템플릿"]), "템플릿", form)
     data, rp, warnings = export_pptx.render(form, fmap, tpl, sections, root)
     problems += rp
-    out_path = _out_path(form, out_map, map_path, root, out_name, problem, replaced) if out_name else None
+    out_path = _out_path(form, out_map, map_path, root, out_name, problem, replaced, allow_existing) if out_name else None
     unique: list[dict] = []
     for p in problems:
         if p not in unique:
@@ -2279,10 +2412,14 @@ def run(spec: Path, root: Path, only_form: str | None, check_only: bool = False,
     tall = any(w.get("type") == "cell-too-tall" for w in warnings)
     review = any(w.get("type") == "leftover-review" for w in warnings)
     layout = any(w.get("type") == "layout-unchecked" for w in warnings)  # pptx: 글 넘침·겹침은 화면 없이 확인 못 한다(#561)
-    date_text = any(w.get("type") == "date-text" for w in warnings)
-    flagged = outside or unchecked or tall or review or layout or date_text
-    note = _warning_note(outside, unchecked, tall, review, layout, date_text)
-    only_layout = layout and not (outside or unchecked or tall or review or date_text)  # pptx: 고칠 것이 아니라 사람이 눈으로 볼 일만 남은 경우
+    date_text = any(w.get("type") == "date-text" and w.get("cause") != "template" for w in warnings)
+    date_tmpl = any(w.get("type") == "date-text" and w.get("cause") == "template" for w in warnings)
+    catalog = any(w.get("type") in ("catalog-missing", "catalog-unchecked") for w in warnings)
+    basis = any(w.get("type") == "basis-missing" for w in warnings)  # 근거 열이 비었거나 `확인 필요`(#1127)
+    est = any(w.get("type") in ("est-overflow", "toc-wrap", "toc-misaligned") for w in warnings)  # pptx 글 칸 넘침 추정(#1124)
+    flagged = outside or unchecked or tall or review or layout or date_text or date_tmpl or catalog or basis or est
+    note = _warning_note(outside, unchecked, tall, review, layout, date_text, date_tmpl, catalog, basis, est)
+    only_layout = layout and not (outside or unchecked or tall or review or date_text or date_tmpl or catalog or basis or est)  # pptx: 고칠 것이 아니라 사람이 눈으로 볼 일만 남은 경우
     layout_next = (
         "산출은 됐다. 글 넘침·겹침·그림 위치는 화면 없이 확인하지 못했다(`type: layout-unchecked`, 검사 불능 — 통과 아님). "
         "PowerPoint 로 열어 쪽마다 사람이 확인한다."
@@ -2291,7 +2428,8 @@ def run(spec: Path, root: Path, only_form: str | None, check_only: bool = False,
     rp = {"replaced": True, "replaced_files": replaced} if replaced else {}
     rp_note = " 이 브랜치에서 만든 판(origin/main 에 없음)은 같은 버전으로 덮어썼다." if replaced else ""
     if check_only:
-        files = [p.relative_to(root).as_posix() for p in names]
+        # 미리보기(--out)는 저장소 밖이라 root 기준 상대 경로가 없다(#1128) — 그 경로를 그대로 싣는다.
+        files = [p.as_posix() if out_file else p.relative_to(root).as_posix() for p in names]
         return (EXIT_WARNING if flagged else EXIT_OK), {
             "status": "warning" if flagged else "ok",
             "dry_run": True,
@@ -2315,8 +2453,11 @@ def run(spec: Path, root: Path, only_form: str | None, check_only: bool = False,
             "warnings": warnings,
             "next": (
                 "다음: " + layout_next if only_layout else
-                f"다음: 파일은 만들었지만 {note} "
-                "고쳐 다시 산출한다(같은 이름 파일이 있으면 덮지 않으므로 방금 만든 파일을 지우거나 버전을 올린다)."
+                f"다음: 파일은 만들었지만 {note} " + (
+                    "고쳐 다시 산출하면 같은 경로의 미리보기 파일을 덮어쓴다." if out_file else
+                    "고쳐 다시 산출하면 방금 만든 파일은 이 브랜치에서 만든 판(origin/main 에 없음)이라 같은 버전으로 덮어쓴다"
+                    "(main 에 이미 있는 판이면 덮지 않으니 버전을 올린다)."
+                ) + rp_note
             ),
         }
     return EXIT_OK, {
@@ -2334,10 +2475,15 @@ def run(spec: Path, root: Path, only_form: str | None, check_only: bool = False,
 
 
 def _warning_note(outside: bool, unchecked: bool, tall: bool = False, review: bool = False, layout: bool = False,
-                  date_text: bool = False) -> str:
+                  date_text: bool = False, date_tmpl: bool = False, catalog: bool = False, basis: bool = False,
+                  est: bool = False) -> str:
     parts = []
+    if est:
+        parts.append("pptx 글 칸이 상자를 넘치거나 목차 번호와 제목이 어긋날 것으로 추정된다(`type: est-overflow`·`toc-wrap`·`toc-misaligned`, 어림값) — "
+                     "작업본 글을 줄이거나 나눈다.")
     if layout:
-        parts.append("pptx 의 글 넘침·겹침·그림 위치를 화면 없이 확인하지 못했다(`type: layout-unchecked`, 검사 불능 — 통과 아님). PowerPoint 로 열어 쪽마다 눈으로 확인한다.")
+        parts.append("pptx 의 글 넘침·겹침·그림 위치를 화면 없이 확인하지 못했다(`type: layout-unchecked`, 검사 불능 — 통과 아님). "
+                     "렌더 검사(`checker.pptx_render`)로 그려 재고 PowerPoint 로 열어 쪽마다 눈으로 확인한다.")
     if outside:
         parts.append("`type: dropdown` 경고의 값이 템플릿 드롭다운 목록 밖이다 — 허용 값 중에서 고른다.")
     if unchecked:
@@ -2348,6 +2494,13 @@ def _warning_note(outside: bool, unchecked: bool, tall: bool = False, review: bo
         parts.append("머리글·바닥글이나 직접 적은 드롭다운 목록이 견본인지 엔진이 가르지 못했다(`type: leftover-review`) — 통과가 아니니 사람이 확인한다.")
     if date_text:
         parts.append("날짜 서식 칸에 날짜가 아닌 값이 글자로 들어갔다(`type: date-text`) — 작업본에서 YYYY-MM-DD 로 고친다.")
+    if date_tmpl:
+        parts.append("템플릿의 글 칸에 날짜 서식이 걸려 있어 값이 글자로 들어갔다(`type: date-text`, `cause: template`) — "
+                     "작업본 값 문제가 아니라 양식 문제다. 엑셀에서 그대로 보이면 두어도 되고, 고치려면 템플릿의 그 칸 서식을 일반·텍스트로 바꾼다.")
+    if catalog:
+        parts.append("Spec 의 Launchpad 카탈로그가 작업본에 없거나(`type: catalog-missing`) 대조하지 못한 Spec 이 있다(`type: catalog-unchecked`, 검사 불능 — 통과 아님) — 배정할 Role 을 정하거나 Spec 을 고친다.")
+    if basis:
+        parts.append("근거 열이 비었거나 `확인 필요` 가 남은 행이 있다(`type: basis-missing`) — 출처를 확인해 적거나, 확인 못 한 채로 낼지 사람이 정한다.")
     return " ".join(parts)
 
 

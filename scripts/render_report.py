@@ -53,6 +53,11 @@ def render(report: dict, code: int) -> str:
         text += "\n" + "\n".join(
             _render_disabled("SRS 고치기·주기 분리") if split.get("status") == "disabled" else _render_srs_split(split)
         )
+    drift = report.get("export_drift")
+    if drift:
+        text += "\n" + "\n".join(
+            _render_disabled("산출물 대조") if drift.get("status") == "disabled" else _render_export_drift(drift)
+        )
     naming = report.get("naming")
     if naming:
         text += "\n" + "\n".join(_render_naming(naming))
@@ -62,7 +67,57 @@ def render(report: dict, code: int) -> str:
     cross = report.get("cross_checks")
     if cross:
         text += "\n" + "\n".join(_render_cross_checks(cross))
+    notes = report.get("spec_notes")
+    if notes:
+        text += "\n" + "\n".join(_render_spec_notes(notes))
+    missing = report.get("missing_paths")
+    if missing:
+        text += "\n" + "\n".join(_render_missing_paths(missing))
+    layout = report.get("layout_unchecked")
+    if layout:
+        text += "\n" + "\n".join(_render_layout_unchecked(layout))
     return text
+
+
+def _render_layout_unchecked(result: dict) -> list[str]:
+    """바뀐 pptx 의 글 넘침·겹침은 PR 검사가 보지 못한다(#1124). 파일 이름 통과와 따로 검사 불능으로 알린다. 막지는 않는다."""
+    out = ["", "---", "", "## pptx 레이아웃", "", "### ⚠️ 레이아웃 검사 불능", ""]
+    out += [f"- `{f}`" for f in result.get("files") or []]
+    out += [
+        "", "PR 검사는 pptx 의 파일 이름만 봅니다. 글 넘침·겹침·그림 위치는 그려 볼 앱이 없어 검사하지 못했습니다. **통과도 위반도 아닙니다.**",
+        "산출한 사람이 `/harness:manual` 의 렌더 검사 결과와 PowerPoint 로 쪽마다 확인했는지 승인 전에 확인하십시오. 병합을 막지는 않습니다.",
+    ]
+    return out
+
+
+def _render_spec_notes(result: dict) -> list[str]:
+    """바뀐 Spec 의 확인할 곳(#1128). 경고만 — 막지 않는다."""
+    out = ["", "---", "", "## Spec 확인할 곳", ""]
+    if result.get("status") == "cannot_check":
+        out += ["### ⚠️ 검사 불능", ""]
+        out += [f"- `{c['file']}`: {c['message']}" for c in result.get("cannot_check") or []]
+        out += ["", "읽지 못한 Spec 은 확인하지 못했습니다. 통과도 위반도 아닙니다.", ""]
+    warnings = result.get("warnings") or []
+    if warnings:
+        out += ["막지는 않습니다. 승인 전에 확인하십시오.", ""]
+        for w in warnings:
+            out.append(f"- `{w['file']}`: {w['message']}")
+            for line in w.get("lines") or []:
+                out.append(f"  - {_cell(line)}")
+    return out
+
+
+def _render_missing_paths(result: dict) -> list[str]:
+    """바뀐 파일 목록 일부가 실제 파일이 아니었던 경우(#1128). 나머지는 검사했어도 이 PR 은 검사 불능이다."""
+    paths = [str(p) for p in result.get("paths") or []]
+    shown = "\n".join(paths[:20]) + ("\n..." if len(paths) > 20 else "")
+    return [
+        "", "---", "", "## 바뀐 파일 목록", "",
+        "### ⚠️ 검사 불능", "",
+        f"목록에 있으나 실제 파일이 아닌 경로 {len(paths)}건은 검사하지 못했습니다. 통과도 위반도 아닙니다.", "",
+        "```", shown, "```", "",
+        "경로가 이스케이프되었거나 작업 디렉터리가 어긋났을 수 있습니다. 담당자에게 알립니다.",
+    ]
 
 
 def _render_srs_split(result: dict) -> list[str]:
@@ -87,6 +142,42 @@ def _render_srs_split(result: dict) -> list[str]:
         out.append(f"- {_cell(str(item.get('reason') or ''))}")
         if item.get("fix"):
             out.append(f"  - 고치기: {_cell(str(item['fix']))}")
+    return out
+
+
+def _render_export_drift(result: dict) -> list[str]:
+    """산출물 대조 절(#1125). `result` 는 `checker.export_drift.for_pr` 의 결과다."""
+    out = ["", "---", "", "## 산출물 대조(작업본과 같은가)", ""]
+    violations = result.get("violations") or []
+    if violations:
+        out += [
+            "### ❌ 산출물이 작업본과 맞지 않습니다", "",
+            f"**{len(violations)}건**입니다. PR 이 올린 산출물은 같은 PR 의 작업본으로 다시 만든 것과 같아야 하고, Spec 을 고친 PR 은 개발사양서 새 판을 함께 올려야 합니다.", "",
+        ]
+        for item in violations:
+            out.append(f"- {_cell(str(item.get('reason') or ''))}")
+            for diff in (item.get("items") or [])[:5]:
+                out.append(
+                    f"  - {_cell(str(diff.get('where')))}: 산출물 `{_cell(str(diff.get('repo') or '(빈 칸)'))}` → "
+                    f"작업본 `{_cell(str(diff.get('regenerated') or '(빈 칸)'))}`"
+                )
+            if item.get("fix"):
+                out.append(f"  - 고치기: {_cell(str(item['fix']))}")
+        out.append("")
+    if result.get("status") == "cannot_check":
+        out += [
+            "### ⚠️ 검사 불능", "",
+            "```", str(result.get("message") or "산출물이 작업본과 같은지 확인하지 못했습니다.").strip(), "```", "",
+            "산출물이 작업본과 같은지 확인하지 못했습니다. 통과도 위반도 아닙니다.",
+        ]
+        return out
+    if not violations:
+        n = sum(1 for f in result.get("files") or [] if f.get("status") == "same")
+        if n:
+            out.append(f"이 PR 이 올린 산출물 {n}개가 작업본으로 다시 만든 것과 같습니다.")
+        k = sum(1 for f in result.get("specs") or [] if f.get("status") == "pass")
+        if k:
+            out.append(f"고친 Spec {k}건의 새 판 산출물이 이 PR 에 있습니다.")
     return out
 
 
@@ -359,6 +450,8 @@ def _render_doc(report: dict, code: int) -> str:
 
     if violations == 0:
         line = f"문서 {scoped}건을 검사했고 모두 템플릿을 따릅니다."
+        if report.get("layout_unchecked"):  # pptx 는 파일 이름만 봤다 — 통과로 뭉개지 않는다(#1124)
+            line = f"문서 {scoped}건을 검사했고 템플릿 위반은 없습니다. pptx 는 파일 이름만 검사했고 레이아웃은 검사 불능입니다(아래)."
         if skipped:
             line += f" / 건너뛴 파일 {skipped}건"
         out += [line]
@@ -521,10 +614,10 @@ def exit2_cause(report: dict) -> str:
     code_rules = report.get("code_rules")
     if code_rules and code_rules.get("exit") not in (0, 1):
         return "config"
-    for key in ("pairing", "overlap", "srs_split", "naming", "ui5"):
+    for key in ("pairing", "overlap", "srs_split", "export_drift", "naming", "ui5", "spec_notes"):
         if (report.get(key) or {}).get("status") == "cannot_check":
             return "config"
-    if report.get("cross_checks"):
+    if report.get("cross_checks") or report.get("missing_paths"):
         return "config"
     if version.get("no_version_line"):
         # 문서 내용 문제라 다시 돌려도 같다. 다른 PR 쪽이면 그 번호를 붙여 이 PR 탓이 아님을 드러낸다.

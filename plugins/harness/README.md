@@ -40,6 +40,7 @@ plugins/harness/
     prs/SKILL.md               /harness:prs — 내 열린 PR 의 상태와 병합 순서 확인
     approvals/SKILL.md         /harness:approvals — 내 승인을 기다리는 PR 을 병합 순서대로 확인
     atc/SKILL.md               /harness:atc — SAP ATC 지적 실행·분류·처리
+    adt-connect/               /harness:adt-connect — VS Code 공식 ADT MCP(adt-vscode) 연결·되돌리기(adt_connect.py)
     update/SKILL.md            /harness:update — 플러그인 갱신과 현재 폴더 판 확인
     version/SKILL.md           /harness:version — 설치된 플러그인의 이 폴더 판 표(읽기만)
     open/SKILL.md              /harness:open — 로컬 웹 콘솔을 열어 세션 상태 보기·승인과 질문에 답하기
@@ -48,7 +49,7 @@ plugins/harness/
     researcher.md              harness:researcher — 조회 전용 조사(sonnet, 쓰기 도구 없음)
     reviewer.md                harness:reviewer — 읽기 전용 검토(sonnet, 쓰기 도구 없음)
     implementer.md             harness:implementer — 구현(sonnet)
-  rules/                       위 Skill 이 참조하는 협업 규칙 5개
+  rules/                       위 Skill 이 참조하는 협업 규칙 6개
   conventions/common.md        어느 저장소에서나 같은 공통 개발 규칙(CR-001 ~ CR-009)
 ```
 
@@ -64,8 +65,13 @@ plugins/harness/
 ## 설치
 
 ```
-/plugin marketplace add jaeheeMin/blueward-harness
-/plugin install harness@blueward-harness
+/plugin marketplace add jaeheeMin/blueward-harness#stable
+```
+
+그다음 Project Repository 폴더의 터미널에서 그 폴더에만 설치한다(`--scope project`).
+
+```
+claude plugin install harness@blueward-harness --scope project
 ```
 
 또는 프로젝트 설정(`.claude/settings.json`)의 `enabledPlugins` 에 추가해도 된다.
@@ -76,8 +82,8 @@ plugins/harness/
 }
 ```
 
-플러그인은 저장소가 아니라 **사람** 에게 설치된다. 한 번 설치하면 어느
-저장소를 열든 동작한다.
+범위를 빼고 설치하면 이 PC 의 모든 폴더(user 범위)에 깔린다. user 와 project 가 둘 다 있으면 새 세션이
+user 설치를 싣는 것이 재현돼(#1108) project 로 맞춘다. 이미 있는 user 설치는 `/harness:update` 가 함께 올린다.
 
 ## 제공하는 것
 
@@ -95,14 +101,15 @@ plugins/harness/
 | `/harness:srs` | SRS(요구사항정의서)를 새로 쓰거나, 요구사항이 바뀌었을 때 고친다. 먼저 브랜치를 확인한다(main 이면 start 를 대신, 다른 작업 브랜치면 이어 쓸지 묻는다, #281) |
 | `/harness:spec` | SRS 요구사항으로 개발 Spec 을 만들거나, SRS 가 바뀌어 고친다. srs 와 같이 먼저 브랜치를 확인한다 |
 | `/harness:manual` | `docs/manual/<LoB>/<번호>.<업무 제목>.md` 작업본(묶은 DEV, 화면별 그림 경로·번호 설명)을 Spec·기존 매뉴얼에서 쓰고 고객 양식 pptx 지도로 산출한다. 캡처 없는 화면은 목록으로 알리고 산출하지 않는다. "매뉴얼 캡처해 줘" 로 사람이 로그인한 전용 Chrome(`127.0.0.1` 디버깅 포트)에 붙어 화면을 찍고 빨간 네모·번호를 그림에 그려 작업본에 채운다(찾지 못한 요소는 그리지 않고 목록으로 알린다, #533). 먼저 브랜치를 확인한다(#564) |
-| `/harness:cts` | `docs/CTS관리대장/CTS관리대장_<종류>.md` 작업본(Configuration·CBO)에 사람이 알려 준 요청 건·Error 내역을 행으로 더하고, 버전을 올려 고객 양식 xlsx 로 산출한다. 이전 판 파일은 지우지 않는다. 읽기 전용 ADT MCP 로 읽은 트랜스포트(JSON)를 `checker.cts_fill` 이 요청 표 행으로 옮긴다(매핑 `cts-fill.yaml`, 사람만 아는 칸은 비움, 읽지 못하면 검사 불능, #563). 먼저 브랜치를 확인한다(#577) |
-| `/harness:unittest` | `docs/unittest/<LoB>.md` 작업본에 LoB 별 Test Case(단위테스트 List 행)와 Test Case 별 단계를 쓰고, 버전을 올려 `BW_단위테스트 List_<LoB>_v<버전>.xlsx` 로 산출한다(Test Case 마다 시트 하나, 시트 이름이 ID). 초안은 SAP Best Practices 스코프 아이템별 공식 테스트 스크립트에서만 만들고 확인하지 못한 칸은 비워 `근거` 열에 `확인 필요` 로 남긴다. 담당자·일정·상태·결과 같은 사람 칸은 비워 산출한다. 먼저 브랜치를 확인한다(#831) |
+| `/harness:cts` | `docs/CTS관리대장/CTS관리대장_<종류>.md` 작업본(Configuration·CBO)에 사람이 알려 준 요청 건·Error 내역을 행으로 더하고, 버전을 올려 고객 양식 xlsx 로 산출한다. 이전 판 파일은 지우지 않는다. 읽기 전용 ADT MCP 로 읽은 트랜스포트(JSON)를 `checker.cts_fill` 이 요청 표 행으로 옮긴다(매핑 `cts-fill.yaml`, 사람만 아는 칸은 비움, 읽지 못하면 검사 불능, #563). 고객이 채워 돌려준 이전 판의 처리일자·처리자·승인 등은 산출 전에 `checker.import_xlsx` 로 작업본에 옮긴다(#1123). 먼저 브랜치를 확인한다(#577) |
+| `/harness:unittest` | `docs/unittest/<LoB>.md` 작업본에 LoB 별 Test Case(단위테스트 List 행)와 Test Case 별 단계를 쓰고, 버전을 올려 `BW_단위테스트 List_<LoB>_v<버전>.xlsx` 로 산출한다(Test Case 마다 시트 하나, 시트 이름이 ID). 초안은 SAP Best Practices 스코프 아이템별 공식 테스트 스크립트에서만 만들고 확인하지 못한 칸은 비워 `근거` 열에 `확인 필요` 로 남긴다. 담당자 이름은 팀원이 알려 주면 작업본에 적고, 고객이 채워 돌려준 이전 판의 담당자·일정·상태·결과 칸은 산출 전에 `checker.import_xlsx` 로 작업본에 옮긴다(지도 `되가져오기`, #1123). 먼저 브랜치를 확인한다(#831) |
 | `/harness:role` | `docs/권한관리/사용자권한관리_User_Role Mapping.md` 작업본에 Role 개요와 Role 별 메뉴 배정을 쓰고, Spec 의 `## Launchpad 노출` 카탈로그가 작업본에 빠졌는지 대조해 알리고(`checker.role_check`), 버전을 올려 고객 양식 xlsx 로 산출한다. Role 은 가로 열로 펼쳐지고(지도 `펼침`), 사람(사번·이름) 행은 비워 산출한다. 먼저 브랜치를 확인한다(#562) |
 | `/harness:sync` | GitHub 의 최신 상태를 지금 로컬 브랜치로 당겨받는다. 지금 세션의 플러그인 버전이 main 보다 낮으면 `/reload-plugins`·Update now 를 안내한다(#203). 판정은 실제로 실린 판(`${CLAUDE_PLUGIN_ROOT}`)이 기준이고 이 폴더의 설치 항목 판은 `installed_version.py --loaded-root` 로 참고만 한다. 전체 표는 `/harness:version` 으로 안내한다 |
 | `/harness:prs` | 내 열린 PR 의 상태(초안·충돌·검사 실패·검사 중·승인 대기·병합 가능)와 병합 순서를 GitHub 에서 계산해 보여 주고 다음 할 일을 알려 준다. `--all` 이면 저장소 전체. 읽기만 한다(#370) |
 | `/harness:approvals` | 내 Approve 를 기다리는 남의 PR 을 병합 순서대로 한 표로 보여 준다(사유·다른 승인자·낡은 승인·앞 PR). 승인자 파일이 없거나 비면 저장소 관리자(admin)만 승인 가능으로 본다. 읽기만 하고 Approve 는 사람이 GitHub 에서 한다(#391) |
 | `/harness:update` | 플러그인을 갱신하고 **이 세션에 실제로 실린 판**(`${CLAUDE_PLUGIN_ROOT}` 의 plugin.json)이 최신인지 확인한다. 같은 저장소의 worktree 마다 설치 항목이 따로 있으면 update 가 다른 worktree 항목을 갱신하고 세션도 그 판을 싣기도 해서 설치 항목은 참고로만 본다(#471). 갱신 뒤 `/reload-plugins` 를 입력하고 다시 부르게 안내하며, reload 뒤에도 최신이 아니면 "갱신 확인 불능" 으로 멈추고 새 세션을 안내한다. `install` 은 "not installed" 로 실패할 때만 하고 `uninstall` 은 하지도 안내하지도 않는다(공유 `.claude/settings.json` 의 `enabledPlugins` 를 묻지 않고 비운다). 사용자가 직접 부를 때만 실행한다(#404) |
 | `/harness:version` | 설치된 플러그인의 범위·**이 폴더 판**·**이 세션에 실린 판**·받아 둔 최신 판·상태(최신 / 갱신 있음 / 이 폴더에 설치 없음 / 최신 판 확인 불가)·다른 폴더 설치 수를 표로 보여 준다. harness 의 상태는 실린 판으로 정한다(#471). `hooks/installed_version.py --all --loaded-root "${CLAUDE_PLUGIN_ROOT}"`(`--remote` 는 harness 만 원격 태그, `--json`). 이 폴더에서 쓰이지 않는 플러그인 줄은 기본으로 빼고(harness 는 남김) `--all-entries` 로 모두 본다. 디스크에 없는 폴더의 항목은 "다른 폴더 설치" 에서 뺀다. 읽기만 하며 갱신은 `/harness:update` 로 안내한다. project·local 과 user 가 함께 있으면 project·local 쪽 판을 보인다(#461) |
+| `/harness:adt-connect` | 이 PC 의 Claude Code 를 VS Code ADT 확장 안의 SAP 공식 ADT MCP 에 잇는다(#1102). `env/adt-tiers.yaml` 의 `writes_allowed: true` 항목 destination·`packages` 로 VS Code 사용자 설정(`adt.mcpServer.*`)을 쓰고(원래 값은 저장소 밖 `~/.claude/harness-adt-connect/backup.json` 에 백업, JSONC 주석 유지·못 고치면 쓰지 않음), 확장이 쓴 토큰으로 `adt-vscode` 를 local 범위에 등록하고 `abap_destination_list` 로 확인한다. `undo` 는 등록을 지우고 백업 값을 되돌린다. 토큰은 출력하지 않는다 |
 | `/harness:atc` | SAP ATC 지적을 돌려 자동·확인 후·수동으로 나눠 처리하고 재실행해 증감을 보고한다(`env/adt-tiers.yaml` 이 있는 Project Repository 에서만. variant 는 서버 항목의 `atc_variant`) |
 
 ### 서브에이전트 3개(#139)
@@ -125,11 +132,12 @@ plugins/harness/
 |---|---|---|
 | `pre_write_guard.py` | `PreToolUse` (Write\|Edit) | 문서가 템플릿을 벗어나면 저장을 막는다(doc-guard). 코드(`.abap`, `.js`/`.ts`, `.cds`, `.asbdef`, abapGit CDS 계열 `.asddls`·`.asddlxs`·`.srvdsrv`·`.asdcls`·`.astabldt`)는 공통 개발 규칙 CR-001·CR-002·CR-003·CR-007 을 어기면 막는다(#54, #72, #81, #565. BDEF 는 CR-001 만, CR-003·CR-007 은 ABAP·JS/TS 만). 저장소 루트 `src/` 아래에 쓸 때는 활성화 안 된 ABAP 오브젝트가 있으면 막는다(활성화 관문, #190, 아래 절) |
 | `pre-bash-git-guard.sh` | `PreToolUse` (Bash\|PowerShell) | 스킬을 거치지 않은 `git push` 와 main 직접 커밋을 막는다. 공유 `.claude/settings.json` 의 `enabledPlugins` 에서 `harness@blueward-harness` 가 빠지거나 꺼지는 변경은 커밋(staged)·푸시(origin 기준 범위) 모두 막는다 — 키 순서만 바뀐 것과 원래 없던 경우는 통과하고 JSON 을 못 읽으면 검사 불능으로 막는다(`enabled_plugin_guard.py`, #471). `gh pr merge` 대상 PR 이 SRS 를 바꿨는데 승인이 없어도 막는다(#49). `.github/human-merge-paths` 에 적힌 경로를 바꾼 PR 의 `gh pr merge` 도 막는다(#104). 대상 PR 의 검사가 실패·진행 중이거나 상태를 확인할 수 없어도 막는다(#120). 먼저 병합해야 하는 PR(base 브랜치가 그 PR 의 브랜치, 본문 `먼저: #n`, 같은 DEV 의 SRS→Spec→개발 순, 하네스 저장소의 plugin.json version 순)이 아직 열려 있으면 `checker.pr_queue --pr` 로 확인해 막고, 순서를 정하지 못해도(순환·GitHub 못 읽음·엔진 실패) 통과시키지 않는다(#370, 사람이 GitHub 화면에서 하는 병합은 막지 못한다). `git commit` 은 staged 변경을 gitleaks 로 검사해 비밀값이 있으면 막는다(#170, 아래 "비밀정보 검사" 참고). `git push` 는 080 에 쓴 ABAP 오브젝트 중 활성화 안 된 것이 있어도 막는다(활성화 관문, #190, 아래 절) |
-| `mcp_source_guard.py` | `PreToolUse` (SAP ADT MCP 도구 22개) | MCP 로 SAP 에 쓰거나 이름을 붙이는 경로의 코드 규칙 CR-001·CR-002·CR-003·CR-007 검사(#60, #61)와, `env/adt-tiers.yaml` 기준 테넌트별 쓰기 차단·데이터 추출 되묻기(#148). 아래 "테넌트별 쓰기 차단" 참고 |
+| `mcp_source_guard.py` | `PreToolUse` (커뮤니티 SAP ADT MCP 도구 22개 + 공식 ADT MCP `abap_*` 전체) | MCP 로 SAP 에 쓰거나 이름을 붙이는 경로의 코드 규칙 CR-001·CR-002·CR-003·CR-007 검사(#60, #61)와, `env/adt-tiers.yaml` 기준 테넌트별 쓰기 차단·데이터 추출 되묻기(#148). 아래 "테넌트별 쓰기 차단" 참고 |
 | `agent_delegation_guard.py` | `PreToolUse` (Agent\|Task) | 서브에이전트 호출에 위임 규칙을 건다(#400). `model` 을 넘기면 거절하지 않고 `updatedInput` 으로 빼고 통과시키고(정의 파일의 `sonnet` 고정보다 우선하므로), `subagent_type` 이 없거나 `general-purpose`·`claude` 면 거절해 `harness:researcher`·`implementer`·`reviewer` 를 안내한다. 그 밖의 타입(`fork`, `web-fetch`, 다른 플러그인 에이전트 등)은 통과하는 거절 목록 방식이다. 입력을 읽지 못하면 검사 불능으로 거절한다. 메인 세션과 서브에이전트 안 호출 모두에 같다 |
-| `mcp_activation_tracker.py` | `PostToolUse` (SAP ADT MCP 도구 6개: `setObjectSource`·`createObject`·`deleteObject`·`activateObjects`·`activateByName`·`inactiveObjects`) | ADT MCP 로 쓴 ABAP 오브젝트와 활성화 결과를 `.git` 아래 기록 파일에 남긴다(#190, 아래 절). 기록하지 못하면 표식 파일을 남기고 exit 2 로 알린다 |
+| `mcp_activation_tracker.py` | `PostToolUse` (커뮤니티 SAP ADT MCP 도구 6개: `setObjectSource`·`createObject`·`deleteObject`·`activateObjects`·`activateByName`·`inactiveObjects`, 공식 3개: `abap_object_create`·`abap_object_edit_file`·`abap_object_activate`) | ADT MCP 로 쓴 ABAP 오브젝트와 활성화 결과를 `.git` 아래 기록 파일에 남긴다(#190, 아래 절). 기록하지 못하면 표식 파일을 남기고 exit 2 로 알린다 |
 | `session-start-sync.sh` | `SessionStart` | 원격과 동기화하고, 지난 세션 기록을 원격 반영 뒤에 판정해 커밋되거나 병합된 것은 조용히 지우고 사라진 파일(`git restore --source=<사본>` 안내)과 push 안 한 커밋만 전한다(#224, 옛 형식 기록은 한 번 보여 주고 지운다). upstream 이 있으면 그것을, 없으면 origin/main 을 기준으로 리베이스하고(#87), 미커밋 변경이 있거나 이미 리베이스·병합이 진행 중이면 자동 동기화를 건너뛴다(자동 stash·자동 커밋은 하지 않는다 — `/harness:sync` 로 직접 처리). 내 열린 PR 이 있으면 상태와 병합 순서를 `checker.pr_queue` 로 20초 안에 읽어 알리고, 읽지 못하면 "PR 상태 확인 불능" 한 줄만 남긴다(#370, GitHub 원격일 때만, 훅은 항상 exit 0). 저장소 안(꼭대기에서 3단계까지)에 `templates/` 와 `rules/` 를 함께 가진 폴더가 없으면 `/harness:scaffold` 를 안내한다(#128, 자동 실행은 하지 않는다. 플러그인 저장소(`.claude-plugin/marketplace.json` 이 꼭대기에 있다)와 git 저장소가 아닌 곳은 말하지 않고, `HARNESS_NO_SCAFFOLD_HINT=1` 로 끈다) |
 | `update_notice.py` | `UserPromptSubmit` | 이 세션의 플러그인 판이 원격 최신 `v*` 태그보다 낮으면 Claude 가 사용자에게 한 번 알리게 한다(#314). 원격은 `git ls-remote` 5초 제한, 10분 캐시(`${CLAUDE_PLUGIN_DATA}`), 같은 세션·같은 판은 한 번. **이 폴더의 설치 항목**(`installed_plugins.json` 의 현재 projectPath, `installed_version.py`)이 이미 새 판이면 `/reload-plugins`, 아니면 `/harness:update` 또는 업데이트 명령을 안내한다(다른 폴더가 받아 둔 캐시 폴더만 보면 틀린다, #404). 뒤처졌는지의 기준은 설치 항목이 아니라 이 세션에 실린 판(`CLAUDE_PLUGIN_ROOT`)이다(#471). 갱신은 사용자가 직접 하거나 `/harness:update` 를 부른다. 실패하면 조용히 넘어가 프롬프트를 막지 않는다. 플러그인 저장소와 `HARNESS_NO_UPDATE_NOTICE=1` 에서는 말하지 않는다 |
+| `adt_vscode_check.py` | `SessionStart` | 이 폴더에 `adt-vscode`(공식 ADT MCP)가 local 범위로 등록돼 있으면 `abap_destination_list` 를 불러 본다(연결 0.5초·응답 2초·전체 3초). VS Code 가 꺼졌거나 로그온 전이면 「VS Code 를 켜고 로그온하세요」, 토큰 거절이면 `/harness:adt-connect` 재실행, 그 밖에는 "확인하지 못했어요" 를 세션마다 한 번 알린다(통과로 치지 않는다). 정상이면 Claude 에게만 Eclipse 로 넘길 일(`rules/sap-handoff.md`)을 한 줄 알린다. 등록이 없으면 말하지 않는다. 항상 exit 0, `HARNESS_NO_ADT_CHECK=1` 로 끈다(#1102) |
 | `ensure-tools.sh` | `SessionStart` (session-start-sync.sh 가 부름) | uv·jq·gh·gitleaks 가 없으면 Windows 에서 winget 으로 설치하고 결과를 알린다(#116, gitleaks 는 #170). 아래 "도구 자동 설치" 참고 |
 | `stop-deliver.sh` | `Stop` | 커밋되지 않은 변경이 남았으면 `/harness:deliver` 를 안내한다. 대답마다 변경이 있으면 작업 사본을 임시 index 로 떠 `refs/harness/unfinished/<worktree>` 에 붙잡고(실제 index·작업 트리는 그대로, 새 파일 포함, `.gitignore`·`*handoff*.md`·`.superpowers/` 와 50MB 넘는 새 파일 제외, 변화가 없으면 다시 뜨지 않는다) 덮어쓰는 기록 파일(`<git-dir>/<repo>-unfinished`, 첫 줄 `format=2`)에 사본·push 안 된 커밋 정보를 남긴다(#224) |
 
@@ -178,18 +186,63 @@ data_tools: [tableContents, runQuery]
 | 파일이 없다 | 쓰기 도구는 기존 CR 검사만, 데이터 도구는 기본 목록으로 되묻는다. 세션 시작 때 `.mcp.json` 이 있는 저장소에만 "꺼져 있다" 고 알린다 |
 | 파일이 있는데 읽거나 해석하지 못한다(필수 키 `servers`·`write_tools`, 서버마다 `writes_allowed` true/false, `data_access` 는 있으면 `ask`·`deny`·`allow` 만) | 거절(검사 불능). 파일을 고치라고 안내한다 |
 
+**공식 ADT MCP(#1101).** SAP 공식 ADT MCP 서버(VS Code ADT 확장 안)는 서버가 하나이고 도구(`abap_*`)마다
+`destination` 인자로 시스템·클라이언트를 고른다. 그래서 `abap_` 로 시작하는 쓰기 도구는 서버 이름이 아니라
+destination 으로 서버 항목을 찾는다 — 최상위 `system` 과 항목의 `client` 를 붙인 값(`Z5U_080`)이나 항목에 적은
+`destinations` 목록과 맞춘다. 커뮤니티 도구 판정과 새 키가 없는 예전 파일의 동작은 그대로다.
+
+```yaml
+system: Z5U
+servers:
+  abap-adt-z5u-dev:
+    client: "080"            # Z5U_080, Z5U_080_USER_KO 등을 맡는다
+    writes_allowed: true
+    # destinations: [Z5U_080]   # 선택. system_client 와 다를 때만
+write_tools: [..., abap_object_edit_file, abap_object_create, abap_object_activate, ...]
+data_tools: [tableContents, runQuery, abap_feed_query]
+deny_tools: [abap_explain_object, abap_atc_ai_start_fix, abap_atc_ai_get_fix_result, abap_docs_dcp]
+```
+
+팀원 PC 는 `/harness:adt-connect` 로 공식 서버에 붙는다(#1102). 그 스킬은 `writes_allowed: true` 항목의 destination 만
+VS Code 허용 목록(`adt.mcpServer.accessRestrictions.destinations`)에 넣고, 그 항목의 `packages`(스킬만 읽는 키, 없으면 스킬이 멈춤)를
+`packages-objectChanges` 에 넣는다. 웹 콘솔 위험 보기(`console/safe_tools.json`·`risk.py`)는 공식 쓰기 도구를 "SAP 에 쓰기" 로,
+공식 읽기 도구는 destination 이 이 파일 항목에 맞을 때만 안전으로 본다.
+
+| 상황(공식 도구) | 동작 |
+|---|---|
+| 도구가 `deny_tools`(프로젝트 파일 + `mcp_default_tools.json`, 기본은 비어 있음)에 있다 | 서버·destination 과 관계없이 거절. scaffold 예시는 AI-Unit 도구 4개를 적어 둔다 |
+| 쓰기 도구이고 destination 이 `writes_allowed: true` 항목으로만 풀린다 | 테넌트 판정 통과, 코드 규칙 검사로 |
+| 쓰기 도구이고 destination 이 `writes_allowed: false` 항목에 걸린다(맞는 항목이 섞여 있어도) | 거절 |
+| 쓰기 도구이고 destination 이 없다 / 어느 항목에도 맞지 않는다 | 거절 |
+| 쓰기 도구이고 destination 이 시스템 ID 만(`Z5U`) | 거절. 서버는 로그온된 destination 중 첫 번째를 쓰므로 어느 클라이언트인지 알 수 없다. 전체 destination ID 를 쓰게 한다 |
+| 데이터 도구(`abap_feed_query` 는 기본 목록에도 있다) | 맞는 항목들 중 가장 엄한 `data_access`(deny > ask > allow). 못 찾으면 되묻는다. 피드 조회는 필드를 고르지 않아 `allow` 여도 되묻는다 |
+
+`abap_object_edit_file` 은 바뀐 뒤 소스 전체가 아니라 오브젝트 식별자와 정확한 문자열 바꾸기(`oldString` →
+`newString`, `replaceAll`)만 보낸다. 훅에는 서버의 지금 소스가 없으므로 이렇게 본다.
+
+| 상황 | 동작 |
+|---|---|
+| 식별자(`affFileName`, `abap:/`·`flat:/`·`semanticfs:/` URI 끝의 AFF 파일 이름, ADT URI, `objectName`+`objectType`)로 언어를 정하지 못한다 | 거절(모르는 URL 과 같다). 표는 `mcp_object_source_map.json` 의 `aff` |
+| 코드가 아닌 파일(`.json`·`.properties`·`.xml`) | 코드 검사 없음(테넌트 판정은 거친다) |
+| `oldString` 이 빈 글자(빈 파일에 넣기) | `newString` 이 파일 전체라 `setObjectSource` 와 같은 검사 |
+| 저장소 `src/` 아래 같은 이름 파일이 하나 있고 `oldString` 이 정확히 한 번(`replaceAll` 이면 한 번 이상) 있다 | 그 파일에 바꾸기를 적용한 결과로 `setObjectSource` 와 같은 검사 |
+| 그 밖(파일 없음·여럿, `oldString` 을 못 찾음·여럿) | 통과시키지 않는다. `newString` 조각만 검사해 위반이면 거절, 없으면 "전체는 검사하지 못했다(검사 불능)" 고 사람에게 되묻는다 |
+
+`src/` 파일은 서버 소스보다 늦을 수 있다. `oldString` 이 그대로 있으면 바꾼 결과를 쓰지만, 그 밖의 줄이 서버와
+다르면 검사 결과도 그만큼 다를 수 있다.
+
 파일은 PyYAML 없이 작은 해석기로 읽는다 — 맵, 글자 목록, `[a, b]` 한 줄 목록, 주석,
 따옴표 글자만 지원하고, 그 밖의 문법(앵커, 여러 줄 글자, 탭 들여쓰기)은 해석 못 함으로
 거절한다. 도구 이름은 `mcp__<서버>__<도구>` 에서 마지막 `__` 를 기준으로 나눈다.
 scaffold 는 `env/adt-tiers.example.yaml`(예시, 훅은 읽지 않음)을 만든다.
 
-**한계.** 훅 매처(`hooks.json`)는 이름 목록 정규식이라 목록에 있는 22개 도구만
-가로챈다 — 코드 규칙 검사 6개(`setObjectSource`, `renamePreview`, `renameExecute`,
+**한계.** 훅 매처(`hooks.json`)는 커뮤니티 도구에 대해서는 이름 목록 정규식이라 목록에 있는 22개 도구만
+가로챈다(공식 ADT MCP 도구는 `abap_.*` 로 모두 잡는다) — 코드 규칙 검사 6개(`setObjectSource`, `renamePreview`, `renameExecute`,
 `extractMethodPreview`, `extractMethodExecute`, `createObject`), 쓰기 14개(`deleteObject`,
 `activateObjects`, `activateByName`, `createTransport`, `transportRelease`,
 `transportDelete`, `publishServiceBinding`, `unPublishServiceBinding`, `deployUi5App`,
 `undeployUi5App`, `publishBusinessCatalog`, `runClass`, `gitPullRepo`, `pushRepo`), 데이터 2개. **`write_tools` 나
-`data_tools` 에 새 이름을 적어도 매처에 없으면 훅이 불리지 않아 막히지 않는다** — 이름을
+`data_tools` 에 새 커뮤니티 도구 이름을 적어도 매처에 없으면 훅이 불리지 않아 막히지 않는다** — 이름을
 늘리려면 매처도 함께 고쳐야 한다. 모든 MCP 도구(`mcp__.*__.*`)를 잡지 않은 것은 ADT 가 아닌
 MCP 서버의 모든 호출마다 훅(`uv` 기동)을 띄우는 비용 때문이다. 플러그인이 번들한 MCP 서버
 이름은 `plugin_<플러그인>_<서버>` 꼴이라 `servers` 에 그대로 적어야 한다.
@@ -208,6 +261,10 @@ MCP 서버의 모든 호출마다 훅(`uv` 기동)을 띄우는 비용 때문이
 | `active` | 활성화 성공 |
 | `failed` | 활성화 응답이 실패 |
 | `unknown` | 활성화 응답을 해석하지 못해 확인 불능 |
+
+공식 ADT MCP(#1101)는 `abap_object_create`·`abap_object_edit_file` 로 `written`, `abap_object_activate` 의 응답 글자로
+`active`("Activation successful")·`failed`(오류 응답)·`unknown`(그 밖)이 된다. 공식 서버에는 `inactiveObjects` 에 맞는
+도구가 없어, 기록을 닫으려면 `abap_object_activate` 로 다시 활성화한다.
 
 `active` 가 아니면 모두 막는다 — 확인하지 못한 것을 통과로 두지 않는다. 기록을 읽지 못하는 것도 통과가 아니라
 검사 불능으로 막는다.
@@ -276,10 +333,11 @@ gitleaks(`Gitleaks.Gitleaks`, #170)를 쓴다. 세션을 시작할 때 넷이 �
 - **끄려면** 환경 변수 `HARNESS_NO_AUTO_INSTALL=1` 을 설정한다. 설치는 하지 않고
   안내만 한다.
 
-### 규칙 5개
+### 규칙 6개
 
 `rules/branching.md`, `rules/commit-and-pr.md`, `rules/delegation.md`,
-`rules/governance.md`, `rules/issue-and-release.md`. 위 Skill 들이 이 문서를
+`rules/governance.md`, `rules/issue-and-release.md`, `rules/sap-handoff.md`(공식 ADT MCP 로 못 하는 SAP 일을 사람에게
+Eclipse 로 넘기는 때와 말 형식, #1102). 위 Skill 들이 이 문서를
 `<스킬의 base directory>/../../rules/`로 참조한다.
 
 ### 공통 개발 규칙
@@ -306,6 +364,10 @@ Spec 의 선택 절 `## 권한` 표가 검사 방식·권한 객체·활동·검
 `checker/code_rules.py` 이고, `pre_write_guard.py` 훅이 코드를 저장할 때,
 MCP ADT 도구 경로는 `mcp_source_guard.py` 가, `pr-checks` 의 doc-guard 단계가
 PR 마다 각각 부른다 — doc-guard 와 같은 엔진 저장소, 같은 관문 구조를 그대로 쓴다.
+세션이 SAP 코드 초안을 사용자에게 보여 주기 전에 같은 엔진으로 미리 검사할 때는(public-cloud
+`.claude/rules/abap-src.md` 수정 순서 1단계) 하네스 사본 없이
+`uv run --no-project python "<플러그인>/hooks/run_engine.py" code_rules --json <초안 파일>` 로 부른다(#1120).
+종료 코드는 엔진 그대로(0 통과, 1 위반, 2 검사 불능)이고, 작업 폴더 안 초안이면 웹 콘솔이 읽기로 판정해 묻지 않는다.
 CR-005(표준 객체 수정)는 기본 대상인 Public Cloud(ABAP Cloud)에서 플랫폼이
 막으므로 하네스가 검사하지 않는다. CR-004 는 아래 gitleaks 가 잡고, 나머지 CR-006, CR-008 은 사람이
 리뷰로만 본다 — CR-006(하드코딩)은 프로젝트별 도메인 지식이 있어야 하고, CR-008 은

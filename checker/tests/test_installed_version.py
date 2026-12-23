@@ -479,3 +479,50 @@ def test_update_스킬이_실린_판으로_확인하고_uninstall_을_안내하�
 def test_version_스킬이_실린_판과_all_entries_를_안내한다():
     text = (PLUGIN_ROOT / "skills" / "version" / "SKILL.md").read_text(encoding="utf-8")
     assert '--loaded-root "${CLAUDE_PLUGIN_ROOT}"' in text and "--all-entries" in text
+
+
+def test_받는_곳_ref를_등록_정보에서_읽는다(tmp_path):
+    """2026-12-12: stable 을 받는지 — 프로젝트 설정이 아니라 이미 등록된 marketplace 의 source.ref 를 본다."""
+    env = {"CLAUDE_CONFIG_DIR": str(tmp_path)}
+    assert iv.marketplace_ref(env) == (False, None)
+    (tmp_path / "plugins").mkdir()
+    f = tmp_path / "plugins" / "known_marketplaces.json"
+    f.write_text(json.dumps({"blueward-harness": {"source": {"source": "github", "repo": "jaeheeMin/blueward-harness"}}}))
+    assert iv.marketplace_ref(env) == (True, None)
+    f.write_text(json.dumps({"blueward-harness": {"source": {"source": "github", "repo": "x", "ref": "stable"}}}))
+    assert iv.marketplace_ref(env) == (True, "stable")
+    out = iv.check(str(tmp_path), "0.1.0", env, loaded_root=str(tmp_path / "nope"))
+    assert out["marketplace_ref"] == "stable" and out["marketplace_ref_ok"] is True
+
+
+# --- #1108 user 범위 설치도 갱신 ---
+
+
+def test_user_항목이_옛_판이면_user_state_가_stale(tmp_path):
+    """재현 — project 는 최신, user 는 옛 판. 지금 세션이 최신이어도 다음 세션은 user 를 실을 수 있다."""
+    env = _write(tmp_path, _e(tmp_path, "0.10.349", scope="user"), _e(tmp_path / "w", "0.12.0"))
+    r = iv.check(str(tmp_path / "w"), "0.12.0", env, loaded_root=_loaded(tmp_path, "0.12.0"))
+    assert (r["state"], r["user_entry"], r["user_state"]) == ("current", "0.10.349", "stale")
+
+
+def test_user_항목이_없으면_user_state_는_null(tmp_path):
+    env = _write(tmp_path, _e(tmp_path / "w", "0.12.0"))
+    r = iv.check(str(tmp_path / "w"), "0.12.0", env, loaded_root=_loaded(tmp_path, "0.12.0"))
+    assert r["user_entry"] is None and r["user_state"] is None
+
+
+def test_user_항목이_최신이면_current_이고_최신을_모르면_unknown(tmp_path):
+    env = _write(tmp_path, _e(tmp_path, "0.12.0", scope="user"))
+    assert iv.check(str(tmp_path / "w"), "0.12.0", env)["user_state"] == "current"
+    assert iv.check(str(tmp_path / "w"), None, env)["user_state"] == "unknown"
+
+
+def test_update_스킬이_user_항목이_옛_판이면_user_범위도_갱신한다():
+    text = (PLUGIN_ROOT / "skills" / "update" / "SKILL.md").read_text(encoding="utf-8")
+    steps = text.split("## 절차", 1)[1]
+    assert "`user_state` 가 `stale`" in steps
+    project = steps.index("claude plugin update harness@blueward-harness --scope project")
+    user = steps.index("claude plugin update harness@blueward-harness --scope user")
+    assert project < user < steps.rindex("/reload-plugins")
+    # user 설치를 새로 만들지 않는다
+    assert "install harness@blueward-harness --scope user" not in text

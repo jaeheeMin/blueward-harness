@@ -10,7 +10,7 @@ model: sonnet
 
 - 지시받은 범위만 고친다. 그 밖의 개선이나 정리가 보여도 고치지 말고 보고에 적는다.
 - 커밋, 푸시, stash, 브랜치 전환을 하지 않는다. 그것은 메인 세션이 `/harness:deliver` 로 한다. 작업 폴더 밖으로 이동하지 않는다.
-- `plugins/harness/.claude-plugin/plugin.json` 의 version 은 바꾸지 않는다. 버전은 병합 뒤 Actions 가 올린다(#1089).
+- `plugins/harness/.claude-plugin/plugin.json` 의 version 은 바꾸지 않는다. 버전은 릴리즈 때 Actions 가 올린다(#1089).
 - 네가 만든 결과를 네가 승인하지 않는다. 검토는 메인 세션이나 `harness:reviewer` 가 한다.
 
 ## 작업 방식

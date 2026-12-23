@@ -59,12 +59,17 @@ Actions 는 팀원 PC 에 설치된 플러그인을 쓸 수 없다. 엔진을 `p
 마켓플레이스에서 플러그인을 설치하는 것이 기본이다.
 
 ```
-/plugin marketplace add jaeheeMin/blueward-harness
-/plugin install harness@blueward-harness
+/plugin marketplace add jaeheeMin/blueward-harness#stable
 ```
 
-플러그인은 저장소가 아니라 **사람** 에게 설치된다. 한 번 설치하면 어느 저장소를
-열든 동작한다. 설치본에는 검사 엔진이 없어서, 훅은 필요할 때 `uvx` 로 이 저장소의
+그다음 Project Repository 폴더의 터미널에서 그 폴더에만 설치한다(`--scope project`).
+
+```
+claude plugin install harness@blueward-harness --scope project
+```
+
+범위를 빼고 설치하면 이 PC 의 모든 폴더(user 범위)에 깔린다. user 와 project 가 둘 다 있으면 새 세션이 user 설치를
+싣는 것이 재현돼(#1108) 한 가지(project)로 맞춘다. 이미 있는 user 설치는 `/harness:update` 가 함께 올린다. 설치본에는 검사 엔진이 없어서, 훅은 필요할 때 `uvx` 로 이 저장소의
 GitHub 원격에서 엔진을 받아 쓴다.
 
 훅은 Claude 를 쓸 때만 돈다. GitHub 웹이나 터미널 git 으로 올리면 그냥
@@ -127,7 +132,7 @@ uv run --no-project python -m checker.tests.console_mockup.fake_console.demo
 거부한다. 기준은 `.github/risk-gate.yaml` 에서 고치고 파일을 지우면 꺼진다. 이 저장소
 자신은 승인자가 한 명뿐이라 아직 이 파일을 두지 않았다(게이트 꺼짐).
 
-**PR 은 plugin version 을 바꾸지 않는다(#1089, 예전에는 올림을 검사했다 #136).** 버전은 병합 뒤 `release-tag.yml` 이 올린다. PR 이 `plugin.json` version 을 바꾸거나 새 소식 조각(`whats_new.d/*.json`)에 version 을 적으면 `checker` 워크플로가 실패한다(`scripts/check_plugin_version.py --base <ref>` 로 로컬에서도 돌릴 수 있다).
+**PR 은 plugin version 을 바꾸지 않는다(#1089, 예전에는 올림을 검사했다 #136).** 버전은 사람이 릴리즈를 부를 때(`/release` → `release-tag.yml` 수동 실행)만 오른다. main 에 push 해도 오르지 않는다. PR 이 `plugin.json` version 을 바꾸거나 새 소식 조각(`whats_new.d/*.json`)에 version 을 적으면 `checker` 워크플로가 실패한다(`scripts/check_plugin_version.py --base <ref>` 로 로컬에서도 돌릴 수 있다).
 
 > **브랜치 보호가 걸려 있지 않다.** 이 저장소는 개인 계정의 private 저장소이고
 > 요금제가 Free 라, GitHub 서버 쪽에서 main 을 강제로 지킬 수 없다. 지금

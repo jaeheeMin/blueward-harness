@@ -6,16 +6,29 @@
 
 **입력 파일.** Project Repository 의 `env/adt-tiers.yaml`. 읽는 키:
 
-    system: XXX                       # 선택, 안내문에만 쓴다
+    system: XXX                       # 선택, 안내문과 공식 ADT MCP destination 판정(#1101)에 쓴다
     servers:
       <MCP 서버 이름>:
-        client: "100"                 # 선택, 안내문에만 쓴다
+        client: "100"                 # 선택, 안내문과 destination 판정(#1101)에 쓴다
         role: customizing             # 선택, 안내문에만 쓴다
         writes_allowed: false         # 필수, true/false
         data_access: ask              # 선택, ask(기본)·deny·allow — deny 면 data_tools 를 막고,
                                       # allow 면 필드를 고른 runQuery 는 묻지 않고 SELECT * 는 막는다
+        destinations: [Z5U_080]       # 선택(#1101), 이 항목이 맡는 공식 ADT MCP destination.
+                                      # 없으면 최상위 system + client(예: Z5U_080)로 정한다
     write_tools: [setObjectSource, ...]   # 필수, 쓰기로 취급하는 도구 이름
     data_tools: [tableContents, runQuery] # 선택, 되묻는 도구 이름
+    deny_tools: [abap_explain_object]     # 선택(#1101), 서버와 관계없이 늘 막는 도구 이름
+
+**공식 ADT MCP(#1101).** SAP 공식 ADT MCP 서버(VS Code ADT 확장 안)는 서버가 하나이고 도구마다
+`destination` 인자(`Z5U_080_USER_KO` 같은 destination ID, 또는 3글자 시스템 ID)로 시스템·클라이언트를
+고른다. 도구 이름이 `mcp_default_tools.json` 의 `destination_tool_prefix`(`abap_`)로 시작하면 서버
+이름이 아니라 destination 으로 서버 항목을 찾는다. 쓰기는 destination 이 `writes_allowed: true` 항목으로만
+(같은 destination 을 맡는 항목이 여럿이면 모두 true 일 때만) 풀릴 때 허용한다. 3글자 시스템 ID 만 주면
+서버가 로그온된 destination 중 첫 번째를 고르므로 훅은 어느 클라이언트인지 알 수 없다 — 쓰기는 막고
+전체 destination ID 를 쓰게 한다. destination 이 없어도 막는다. 데이터 도구는 맞는 항목들 중 가장 엄한
+`data_access`(deny > ask > allow)를 쓰고, 못 찾으면 모르는 서버처럼 되묻는다. 새 키가 없는 예전 파일은
+커뮤니티 도구에 대해 예전과 똑같이 판정한다(새 키는 destination 판정에만 쓰인다).
 
 그 밖의 키(host, proxy_port, tier, login_skill 등)는 사람이 보는 정보라 무시한다.
 `atc_variant`(서버 항목의 선택 키)는 `/harness:atc` 스킬이 파일을 직접 읽어 쓰므로
@@ -45,6 +58,12 @@ from pathlib import Path
 
 TIERS_RELATIVE_PATH = Path("env") / "adt-tiers.yaml"
 DATA_ACCESS_VALUES = ("ask", "deny", "allow")
+# 엄한 순서(앞일수록 엄하다). 공식 ADT MCP 의 destination 이 여러 항목에 맞을 때 쓴다(#1101).
+_DATA_ACCESS_STRICTNESS = ("deny", "ask", "allow")
+# destination ID 는 `<시스템 ID 3글자>_<클라이언트 3자리>[_<사용자>_<언어>]` 꼴이다(공식 ADT MCP 도구 설명의
+# 예 `ABC_000_USER_EN`, 080 시험의 `Z5U_080`).
+_FULL_DESTINATION_RE = re.compile(r"^[A-Z0-9]{3}_\d{3}(?:_.*)?$")
+_SYSTEM_ID_RE = re.compile(r"^[A-Z0-9]{3}$")
 _DEFAULT_TOOLS_PATH = Path(__file__).with_name("mcp_default_tools.json")
 
 
@@ -59,6 +78,15 @@ class Tiers:
     servers: dict[str, dict] = field(default_factory=dict)
     write_tools: frozenset[str] = frozenset()
     data_tools: frozenset[str] = frozenset()
+    deny_tools: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
+class Defaults:
+    """`mcp_default_tools.json` 의 값(#1101)."""
+    data_tools: frozenset[str] = frozenset()
+    deny_tools: frozenset[str] = frozenset()
+    destination_tool_prefix: str | None = None
 
 
 @dataclass(frozen=True)
@@ -86,11 +114,24 @@ def split_mcp_tool_name(name: str) -> tuple[str, str] | None:
 # --- 기본 목록 ----------------------------------------------------------------
 
 def load_default_data_tools(path: Path = _DEFAULT_TOOLS_PATH) -> frozenset[str]:
+    return load_defaults(path).data_tools
+
+
+def load_defaults(path: Path = _DEFAULT_TOOLS_PATH) -> Defaults:
+    """기본 데이터 도구·늘 막는 도구·destination 도구 접두어(#1101)를 읽는다."""
     raw = json.loads(path.read_text(encoding="utf-8"))
-    tools = raw.get("data_tools")
-    if not isinstance(tools, list) or not all(isinstance(t, str) for t in tools):
-        raise TiersError(f"{path.name} 의 data_tools 가 글자 목록이 아니다")
-    return frozenset(tools)
+    lists = {}
+    for key, required in (("data_tools", True), ("deny_tools", False)):
+        tools = raw.get(key)
+        if tools is None and not required:
+            tools = []
+        if not isinstance(tools, list) or not all(isinstance(t, str) for t in tools):
+            raise TiersError(f"{path.name} 의 {key} 가 글자 목록이 아니다")
+        lists[key] = frozenset(tools)
+    prefix = raw.get("destination_tool_prefix")
+    if prefix is not None and (not isinstance(prefix, str) or not prefix):
+        raise TiersError(f"{path.name} 의 destination_tool_prefix 가 비어 있지 않은 글자가 아니다")
+    return Defaults(lists["data_tools"], lists["deny_tools"], prefix)
 
 
 # --- 파일 찾기 ----------------------------------------------------------------
@@ -260,21 +301,34 @@ def parse_tiers(text: str) -> Tiers:
             raise TiersError(
                 f"servers.{name}.data_access 가 ask, deny, allow 중 하나가 아니다: {data_access!r}"
             )
+        destinations = info.get("destinations")
+        if destinations is not None:
+            if (not isinstance(destinations, list) or not destinations
+                    or not all(isinstance(d, str) and _FULL_DESTINATION_RE.match(d.strip().upper())
+                               for d in destinations)):
+                raise TiersError(
+                    f"servers.{name}.destinations 는 <시스템 ID>_<클라이언트> 꼴(예: Z5U_080) 글자의 "
+                    f"목록이어야 한다: {destinations!r}"
+                )
+            destinations = tuple(d.strip().upper() for d in destinations)
         servers[name] = {
             "writes_allowed": allowed,
             "data_access": data_access,
             "client": None if info.get("client") is None else str(info["client"]),
             "role": None if info.get("role") is None else str(info["role"]),
+            "destinations": destinations,
         }
 
     write_tools = _string_list(data.get("write_tools"), "write_tools", required=True)
     data_tools = _string_list(data.get("data_tools"), "data_tools", required=False)
+    deny_tools = _string_list(data.get("deny_tools"), "deny_tools", required=False)
     system = data.get("system")
     return Tiers(
         system=None if system is None else str(system),
         servers=servers,
         write_tools=write_tools,
         data_tools=data_tools,
+        deny_tools=deny_tools,
     )
 
 
@@ -325,11 +379,131 @@ def _server_label(name: str, info: dict) -> str:
     return f"{name}({extra})" if extra else name
 
 
+def _destination_label(tiers: "Tiers", name: str, info: dict) -> str:
+    """공식 ADT MCP 경로의 안내용 이름 — 서버 항목 이름 대신 destination 으로 말한다(#1110). 예: Z5U_080(080 development)."""
+    extra = " ".join(x for x in (info.get("client"), info.get("role")) if x)
+    dests = "/".join(_destination_prefixes(tiers, info)) or name
+    return f"{dests}({extra})" if extra else dests
+
+
+# --- 공식 ADT MCP destination (#1101) ---------------------------------------
+
+def _destination_prefixes(tiers: Tiers, info: dict) -> tuple[str, ...]:
+    """서버 항목이 맡는 destination 앞부분들(`Z5U_080`). 명시한 destinations 가 먼저다."""
+    if info.get("destinations"):
+        return info["destinations"]
+    system = tiers.system.strip().upper() if tiers.system else None
+    client = info.get("client")
+    if not system or not client:
+        return ()
+    client = client.strip()
+    if client.isdigit():
+        client = client.zfill(3)  # YAML 에 따옴표 없이 080 을 적으면 정수 80 으로 읽힌다
+    return (f"{system}_{client}".upper(),)
+
+
+def destination_prefixes(tiers: Tiers, name: str) -> tuple[str, ...]:
+    """서버 항목 `name` 이 맡는 destination 앞부분들(#1102 의 `/harness:adt-connect` 가 VS Code 허용 목록을 만들 때 쓴다)."""
+    info = tiers.servers.get(name)
+    return _destination_prefixes(tiers, info) if info is not None else ()
+
+
+def resolve_destination(tiers: Tiers, destination: object) -> tuple[str, list[str]]:
+    """destination 을 서버 항목 이름들로 푼다. (종류, 이름 목록).
+
+    종류: `missing`(없음·빈 글자·글자 아님), `full`(전체 destination ID 이거나 항목이 맡는 값과 맞음),
+    `system`(3글자 시스템 ID 만 — 이름 목록은 그 시스템의 항목 전부), `unknown`(그 밖의 모양).
+    `full` 인데 이름 목록이 비었으면 파일의 어느 항목도 맡지 않는 destination 이다.
+    """
+    if not isinstance(destination, str) or not destination.strip():
+        return "missing", []
+    d = destination.strip().upper()
+    matched = [
+        name for name, info in tiers.servers.items()
+        if any(d == p or d.startswith(p + "_") for p in _destination_prefixes(tiers, info))
+    ]
+    if matched or _FULL_DESTINATION_RE.match(d):
+        return "full", matched
+    if _SYSTEM_ID_RE.match(d):
+        return "system", [
+            name for name, info in tiers.servers.items()
+            if any(p.split("_", 1)[0] == d for p in _destination_prefixes(tiers, info))
+        ]
+    return "unknown", []
+
+
+def _decide_destination_write(tiers: Tiers, tool: str, tool_input: object) -> Decision:
+    destination = tool_input.get("destination") if isinstance(tool_input, dict) else None
+    kind, names = resolve_destination(tiers, destination)
+    if kind == "missing":
+        return Decision("deny", (
+            f"harness: 공식 ADT MCP 쓰기 도구 {tool} 에 destination 이 없어 어느 시스템·클라이언트에 "
+            "쓰는지 확인할 수 없습니다. 확인되지 않는 상태로 통과시키지 않습니다.\n\n"
+            + _next_for_writable(tiers, by_destination=True, extra=(
+                "쓰기가 허용된 클라이언트의 전체 destination ID(예: Z5U_080_USER_KO)를 destination 에 "
+                "담아 다시 호출해도 되는지 사람에게 확인하십시오."
+            ))
+        ))
+    if kind == "system":
+        labels = ", ".join(_destination_label(tiers, n, tiers.servers[n]) for n in names) or "(없음)"
+        many = " 이 시스템에는 클라이언트가 여럿 있습니다." if len(names) > 1 else ""
+        return Decision("deny", (
+            f"harness: destination {destination!r} 는 시스템 ID 만 있어 어느 클라이언트인지 훅이 알 수 "
+            f"없습니다.{many} 공식 ADT MCP 는 시스템 ID 만 받으면 로그온된 destination 중 첫 번째를 쓰므로 "
+            f"쓰기 도구 {tool} 를 허용하지 않습니다.\n"
+            f"이 시스템의 destination(env/adt-tiers.yaml): {labels}\n\n"
+            "다음: 전체 destination ID(예: Z5U_080_USER_KO, abap_destination_list 로 확인)를 "
+            "destination 에 담아 다시 호출하십시오. 쓰기가 허용된 클라이언트인지는 사람이 정합니다"
+            "(🚨 직접 해 주세요)."
+        ))
+    if not names:
+        known = ", ".join(
+            f"{n}({'/'.join(_destination_prefixes(tiers, i)) or 'destination 정보 없음'})"
+            for n, i in tiers.servers.items()
+        )
+        return Decision("deny", (
+            f"harness: destination {destination!r} 는 env/adt-tiers.yaml 의 어느 서버 항목에도 맞지 "
+            f"않아 쓰기 도구 {tool} 를 허용할 수 없습니다. 모르는 destination 은 쓰기 허용으로 보지 "
+            f"않습니다.\n파일에 있는 서버: {known}\n\n"
+            + _next_for_writable(tiers, by_destination=True, extra=(
+                "맞는 destination 이라면 env/adt-tiers.yaml 의 최상위 system 과 서버 항목의 client, 또는 "
+                "destinations 를 적으십시오(🚨 직접 해 주세요)."
+            ))
+        ))
+    blocked = [n for n in names if tiers.servers[n]["writes_allowed"] is not True]
+    if blocked:
+        labels = ", ".join(_destination_label(tiers, n, tiers.servers[n]) for n in blocked)
+        return Decision("deny", (
+            f"harness: destination {destination!r} 는 쓰기가 허용되지 않은 곳 {labels} 이라 "
+            f"쓰기 도구 {tool} 를 부를 수 없습니다(env/adt-tiers.yaml 의 writes_allowed: false).\n\n"
+            + _next_for_writable(tiers, exclude_names=set(blocked), by_destination=True)
+        ))
+    return PASS
+
+
+def _data_access_for(tiers: Tiers | None, server: str, tool_input: object,
+                     by_destination: bool) -> tuple[str | None, str]:
+    """데이터 도구 판정에 쓸 (data_access, 안내용 이름). 항목을 못 찾으면 data_access 는 None."""
+    if tiers is None:
+        return None, server
+    if not by_destination:
+        info = tiers.servers.get(server)
+        return (None, server) if info is None else (info["data_access"], _server_label(server, info))
+    destination = tool_input.get("destination") if isinstance(tool_input, dict) else None
+    _, names = resolve_destination(tiers, destination)
+    if not names:
+        return None, f"{server}(destination {destination!r})"
+    access = min((tiers.servers[n]["data_access"] for n in names), key=_DATA_ACCESS_STRICTNESS.index)
+    labels = ", ".join(_server_label(n, tiers.servers[n]) for n in names)
+    return access, f"{server}(destination {destination!r} → {labels})"
+
+
 def decide(
     tool_name: str,
     tool_input: object,
     tiers: Tiers | None,
     default_data_tools: frozenset[str],
+    defaults: Defaults | None = None,
 ) -> Decision:
     """테넌트 관점의 판정. `pass` 면 호출부가 기존 코드 규칙(CR) 검사로 넘어간다.
 
@@ -345,6 +519,22 @@ def decide(
     server, tool = parsed
 
     data_tools = default_data_tools if tiers is None else (default_data_tools | tiers.data_tools)
+    deny_tools = (defaults.deny_tools if defaults else frozenset()) | (
+        tiers.deny_tools if tiers is not None else frozenset())
+    prefix = defaults.destination_tool_prefix if defaults else None
+    by_destination = bool(prefix) and tool.startswith(prefix)
+
+    if tool in deny_tools:
+        return Decision("deny", (
+            f"harness: 도구 {tool} 는 이 프로젝트에서 쓰지 않기로 해 막습니다(env/adt-tiers.yaml 의 "
+            "deny_tools 또는 harness 기본 목록). 서버·destination 과 관계없이 막습니다.\n\n"
+            "다음: 멈추고 사람에게 알리십시오. 이 도구가 꼭 필요하면 사람이 env/adt-tiers.yaml 의 "
+            "deny_tools 에서 빼기로 정합니다(🚨 직접 해 주세요). 다른 도구로 같은 일을 우회하지 마십시오."
+        ))
+
+    if tiers is not None and tool in tiers.write_tools and by_destination:
+        # 공식 ADT MCP(#1101): 서버가 하나라 서버 이름이 아니라 destination 으로 판정한다.
+        return _decide_destination_write(tiers, tool, tool_input)
 
     if tiers is not None and tool in tiers.write_tools:
         info = tiers.servers.get(server)
@@ -368,17 +558,17 @@ def decide(
         return PASS
 
     if tool in data_tools:
-        info = None if tiers is None else tiers.servers.get(server)
-        if info is not None and info["data_access"] == "deny":
+        access, label = _data_access_for(tiers, server, tool_input, by_destination)
+        if access == "deny":
             return Decision("deny", (
-                f"harness: MCP 서버 {_server_label(server, info)} 는 data_access: deny 라 데이터 "
+                f"harness: MCP 서버 {label} 는 data_access: deny 라 데이터 "
                 f"도구 {tool} 를 부를 수 없습니다(env/adt-tiers.yaml). 이 서버의 테이블 데이터는 "
                 "대화에 싣지 않습니다.\n\n"
                 "다음: 멈추고 사람에게 알리십시오. 이 서버에서 데이터를 꺼내야 하는지, 필요하면 "
                 "data_access 를 바꿀지는 사람이 정합니다(🚨 직접 해 주세요). 사람이 정하기 전에는 다른 "
                 "서버로 옮겨 다시 시도하지 마십시오."
             ))
-        if info is not None and info["data_access"] == "allow":
+        if access == "allow":
             if has_select_star(tool_input):
                 return Decision("deny", (
                     "harness: 모든 칸을 꺼내는 쿼리는 막습니다(공통 개발 규칙 CR-003). 필요한 "
@@ -410,16 +600,20 @@ def decide(
     return PASS
 
 
-def _next_for_writable(tiers: Tiers, exclude: str | None = None, extra: str | None = None) -> str:
+def _next_for_writable(tiers: Tiers, exclude: str | None = None, extra: str | None = None,
+                       exclude_names: set[str] | None = None, by_destination: bool = False) -> str:
+    skip = set(exclude_names or ()) | ({exclude} if exclude else set())
     writable = [
-        _server_label(n, i) for n, i in tiers.servers.items()
-        if i["writes_allowed"] is True and n != exclude
+        _destination_label(tiers, n, i) if by_destination else _server_label(n, i)
+        for n, i in tiers.servers.items()
+        if i["writes_allowed"] is True and n not in skip
     ]
+    where = "destination" if by_destination else "서버"
     if writable:
         text = (
-            "다음: 멈추고 사람에게 알리십시오. 다른 서버(쓰기 허용: " + ", ".join(writable)
-            + ")에서 해야 하는 작업인지는 사람이 정합니다(🚨 직접 해 주세요). 사람이 정하기 전에는 "
-            "다른 서버로 옮겨 다시 시도하지 마십시오."
+            f"다음: 멈추고 사람에게 알리십시오. 다른 {where}(쓰기 허용: " + ", ".join(writable)
+            + f")에서 해야 하는 작업인지는 사람이 정합니다(🚨 직접 해 주세요). 사람이 정하기 전에는 "
+            f"다른 {'destination 으로' if by_destination else '서버로'} 옮겨 다시 시도하지 마십시오."
         )
     else:
         text = (
@@ -438,6 +632,6 @@ def load_error_reason(path: Path, exc: Exception) -> str:
         "쓰는지 확인할 수 없었습니다. 확인되지 않는 상태로 통과시키지 않습니다.\n"
         f"파일: {path}\n사유: {exc}\n\n"
         "다음: 사람이 env/adt-tiers.yaml 을 고치십시오 — 필수 키는 servers(서버마다 "
-        "writes_allowed: true/false)와 write_tools(도구 이름 목록)입니다. data_access 를 적었다면 ask, deny, allow 중 하나여야 합니다. 예시는 harness "
+        "writes_allowed: true/false)와 write_tools(도구 이름 목록)입니다. data_access 를 적었다면 ask, deny, allow 중 하나여야 합니다. destinations 를 적었다면 Z5U_080 꼴 목록 합니다. 예시는 harness "
         "플러그인 README 의 \"테넌트별 쓰기 차단\" 절에 있습니다."
     )

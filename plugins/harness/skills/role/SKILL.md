@@ -1,6 +1,6 @@
 ---
 name: role
-description: User Role Mapping(사용자권한관리) 작업본에 Role 목록과 Role 별 Launchpad 메뉴 배정을 정리하고, Spec 에 있는데 작업본에 빠진 카탈로그를 알리고, 고객 양식 xlsx 로 산출할 때 쓴다. 사용자가 "Role 정리해줘", "Role 매핑", "사용자 권한 관리 만들어줘", "메뉴 배정", "Role 엑셀로 뽑아줘" 라고 말할 때 사용한다. 이럴 땐 쓰지 않는다 — SAP 에서 Role 이나 사용자를 만들고 배정하는 일, 사람(사번·이름)을 Role 에 매핑하는 일은 이 스킬이 하지 않는다(사람 행은 고객 담당자가 채운다). 개발 Spec 이나 CTS 관리대장이면 spec·cts 스킬로.
+description: User Role Mapping(사용자권한관리) 작업본에 Role 목록과 Role 별 Launchpad 메뉴 배정을 정리하고, Spec 에 있는데 작업본에 빠진 카탈로그를 알리고, 고객 양식 xlsx 로 산출할 때 쓴다. 사용자가 "Role 정리해줘", "Role 매핑", "사용자 권한 관리 만들어줘", "메뉴 배정", "Role 엑셀로 뽑아줘", "고객이 채운 Role 엑셀 확인해줘" 라고 말할 때 사용한다. 이럴 땐 쓰지 않는다 — SAP 에서 Role 이나 사용자를 만들고 배정하는 일, 사람(사번·이름)을 Role 에 매핑하는 일은 이 스킬이 하지 않는다(사람 행은 고객 담당자가 채운다). 개발 Spec 이나 CTS 관리대장이면 spec·cts 스킬로.
 ---
 
 # /harness:role
@@ -16,7 +16,9 @@ Role 은 **가로 열**로 늘어난다. 작업본에는 Role 개요 표에 한 
 (public-cloud 는 메뉴 배정 48열)를 넘으면 산출이 거부한다.
 
 **사람 정보는 이 저장소에 두지 않는다.** `ID-Role Mapping` 시트는 Role 머리글만 채우고 사원 번호·이름·SAP ID 행은 비워 산출한다.
-고객 담당자가 산출된 엑셀에서 채운다. 사용자가 사번·이름을 알려 줘도 작업본에 적지 않는다.
+고객 담당자가 산출된 엑셀에서 채운다. 사용자가 사번·이름을 알려 줘도 작업본에 적지 않는다. 지도의 사람 표에 `행_금지` 가 있으면
+작업본에 사람 행을 넣었을 때 저장·PR(doc-guard)이 거절하고 산출도 거부한다. 지도에 이 키가 없으면 막지 않으니 지도에 더하라고 알린다
+(`<이 스킬의 base directory>/../spec/form-map.md` "행을 쓰지 않는 표").
 
 SAP 에서 Role·카탈로그가 실제로 어떻게 배정돼 있는지는 이 스킬이 읽지 않는다. 사람이 알려 준 것과 Spec 의 기록만 받아 적고,
 모르는 값은 지어내지 않고 묻는다.
@@ -85,7 +87,7 @@ SAP 에서 Role·카탈로그가 실제로 어떻게 배정돼 있는지는 이 
 - **메뉴 배정 표.** 행 하나가 메뉴 한 줄이다. `Space`·`Page`·`Section`·`Fiori App`·`Catalog` 는 양식의 계층 열이고, **`Role` 열은
   작업본에만 있는 열**이다. 그 줄을 배정받는 Role 의 `Role ID` 를 쉼표로 적는다(`Z_PP_100, Z_PP_200`). 값이 Role 개요 표에 없으면
   양식 밖 값이라 거절·거부한다. 비워 두면 어느 Role 에도 배정하지 않은 줄이다.
-- **사람 행.** `ID-Role Mapping` 소절에는 표를 쓰지 않는다.
+- **사람 행.** `ID-Role Mapping` 소절에는 표를 쓰지 않는다. 지도의 그 표에 `행_금지` 가 있으면 값 있는 행은 저장·PR·산출이 모두 막는다.
 
 ## 0단계: 브랜치 확인
 
@@ -137,22 +139,27 @@ uv run --no-project python "${CLAUDE_PLUGIN_ROOT}/hooks/run_engine.py" role_chec
 `--sheet`·`--table`·`--column` 은 지도에서 읽은 시트·메뉴 배정 표·카탈로그 열 이름이다(위는 public-cloud 지도 값). 한 Spec 만 보려면
 `--spec-dir` 대신 `--spec <Spec 경로>` 를 준다.
 
-- `0` `status: ok` — Spec 의 카탈로그가 모두 작업본에 있다. 대조한 Spec 수(`specs_checked`)와 건너뛴 Spec(`skipped`, Launchpad 절이 없는
-  Spec)을 알린다.
+엔진은 `## Launchpad 노출` 안에서 카탈로그 열이 있는 표를 모두 읽는다. 빈 줄로 끊겨 머리글 없이 이어진 표 줄은 앞 표와 열 수가 같으면
+그 표의 뒷부분으로 읽는다. 절이 없는 Spec 에 `_BC_` 가 든 카탈로그 모양 이름이 있으면 건너뛰지 않고 검사 불능(`unchecked`)으로 올린다.
+
+- `0` `status: ok` — Spec 의 카탈로그가 모두 작업본에 있다. 대조한 Spec 수(`specs_checked`)와 건너뛴 Spec(`skipped`, Launchpad 절이 없고
+  카탈로그 모양 이름도 없는 Spec)을 알린다.
 - `1` `status: missing` — `missing` 의 Spec·타일 제목·카탈로그를 **Spec 별 목록**으로 알린다. 작업본이 틀린 것이 아니라 Role 배정이 안 된
   카탈로그다. 어느 Role 에 배정할지 사용자에게 묻고, 정해진 줄만 메뉴 배정 표에 더한다. 배정하지 않기로 한 카탈로그는 그대로 두고 알린다.
 - `2` `status: error` — 작업본이나 Spec 을 읽지 못했거나, 넘긴 시트·표·열 이름이 양식 지도에 없거나(오타), 대조한 Spec 이 하나도 없거나,
-  카탈로그 칸에서 이름을 뽑지 못한 줄이 있다(`unchecked` 의 파일과 사유). **대조를 못 한 것**이라고 알린다. 통과도 빠짐도
+  카탈로그 칸에서 이름을 뽑지 못한 줄이 있거나, Launchpad 절이 없는 Spec 에 카탈로그 이름이 있다(`unchecked` 의 파일과 사유). **대조를 못 한 것**이라고 알린다. 통과도 빠짐도
   아니다. 읽은 Spec 의 결과(`missing`)는 함께 보인다. 이름을 뽑지 못한 칸은 Spec 의 카탈로그 칸 표기를 사람에게 묻는다. stdout 이 JSON 으로 읽히지 않아도(uvx 실패, 엔진 못 받음) "대조 불능" 이다.
 
-이 대조는 카탈로그 이름만 본다. Role 배정이 SAP 에 실제로 돼 있는지는 보지 않는다. 저장·PR 의 doc-guard 도 이 대조를 하지 않는다 —
-스킬을 부를 때 사람이 챙긴다.
+이 대조는 카탈로그 이름만 본다. Role 배정이 SAP 에 실제로 돼 있는지는 보지 않는다. 저장·PR 의 doc-guard 는 이 대조를 하지 않는다.
+지도의 메뉴 배정 표에 `Spec_대조` 가 있으면 산출(`export`)이 같은 대조를 함께 돌려 경고로 낸다(아래 "산출"). 없으면 스킬을 부를 때 사람이
+챙기고, 지도에 더하라고 알린다.
 
 ## 버전 올리기
 
 이 작업본은 계속 고쳐지고, 한 번 main 에 병합된 같은 이름의 xlsx 는 엔진이 덮어쓰지도 지우지도 않는다(거부 사유 "main 에 이미 있는
 판이다"). 고쳐 새 xlsx 를 내려면 판을 올려야 한다.
 
+0. 고객이 이전 버전 xlsx 에 칸을 채워 돌려줬으면 버전을 올리기 전에 아래 "고객이 채운 칸 확인" 를 먼저 한다(#1123).
 1. `git fetch origin` 으로 `origin/main` 을 최신으로 맞춘다. 엔진은 fetch 하지 않는다.
 2. 지금 `버전:` 의 파일(`사용자권한관리_User_Role Mapping_v<버전>.xlsx`)이 `origin/main` 에 있는지 본다:
    `git -c core.quotepath=false ls-tree --name-only origin/main docs/권한관리/` 의 목록에서 찾는다(`core.quotepath=false` 가 없으면
@@ -162,6 +169,21 @@ uv run --no-project python "${CLAUDE_PLUGIN_ROOT}/hooks/run_engine.py" role_chec
    - **없다** — 이 브랜치에서 만든(병합 전) 판이다. 버전을 올리지 않아도 같은 버전으로 다시 산출되고, 결과 JSON 에 `replaced: true` 가 붙는다.
    - 목록을 읽지 못하면(git 없음, `origin/main` 못 읽음) 판단하지 못한 것이다. 통과로 넘기지 않고 그렇다고 알린 뒤 fetch 를 다시 한다.
 3. 판의 기록은 git 이력과 남아 있는 이전 판 xlsx 다. 작업본 md 는 판마다 따로 두지 않는다.
+
+## 고객이 채운 칸 확인
+
+다른 산출물(단위테스트·CTS)은 고객이 채운 칸을 이전 버전에서 작업본으로 가져온다(#1123, 지도 `되가져오기`). Role 양식에서 고객이 채우는 칸은
+`ID-Role Mapping` 의 사람 행과 `App List` 의 Selected 뿐이다. 사람 행은 이 저장소에 둘 수 없고(지도 `행_금지`), App List 는 작업본 표가 아니라
+**가져오지 않는다.** 그래서 새 버전에서는 그 칸이 빈칸이 된다. 고객이 채워 돌려준 이전 버전이 있으면 산출하기 전에 몇 칸이 비게 되는지만 확인해 알린다.
+
+```bash
+uv run --no-project python "${CLAUDE_PLUGIN_ROOT}/hooks/run_engine.py" import_xlsx --workbook "docs/권한관리/사용자권한관리_User_Role Mapping.md" --form "사용자권한관리" --from "<고객이 채운 xlsx>" --root "$(git rev-parse --show-toplevel)" --check
+```
+
+- `not_carried` 의 시트·행 수·칸 수를 그대로 알리고, 새 버전을 받으면 이전 버전의 사람 행·Selected 를 옮겨 적어 달라고 고객 담당자에게 전하라고 한다.
+  값은 결과에 실리지 않는다(사람 정보를 화면·대화에 옮기지 않는다). 사용자가 사람 값을 알려 줘도 작업본에 적지 않는다.
+- `unchecked` 에 "지도에 `되가져오기` 가 있는 표가 없어" 가 나오는 것은 Role 지도에서 정상이다. 종료코드 `3` 이어도 작업본은 고치지 않았다(`written: false`).
+- 종료코드 `2` 이거나 stdout 이 JSON 이 아니면 확인을 못 한 것이다. 비게 될 칸이 없다는 뜻이 아니다.
 
 ## 산출
 
@@ -180,12 +202,14 @@ uv run --no-project python "${CLAUDE_PLUGIN_ROOT}/hooks/run_engine.py" export --
 
 - `0` `status: ok` — `files` 의 경로를 알린다. 엑셀로 한 번 열어 Role 머리글·`O` 표시 위치·서식을 확인하라고 권한다(사람 몫). `ID-Role Mapping`
   의 사람 행이 비어 있는 것이 정상이라고 알리고, 고객 담당자가 그 시트에서 채운다고 안내한다. `warnings` 가 있으면 항목별로 그대로 보여 준다.
-- `3` `status: warning` — 파일은 만들었다. `warnings` 를 그대로 보여 주고, `type: dropdown-unchecked`·`leftover-review` 는 검사를 못 한 것이라
-  통과가 아니니 그렇다고 알린다.
+- `3` `status: warning` — 파일은 만들었다(`--check` 면 만들 수 있다). `warnings` 를 그대로 보여 주고, `type: dropdown-unchecked`·`leftover-review`·
+  `catalog-unchecked` 는 검사를 못 한 것이라 통과가 아니니 그렇다고 알린다. `type: catalog-missing` 은 지도 `Spec_대조` 로 산출이 함께 돌린
+  Spec 대조에서 빠진 카탈로그다 — 위 "Spec 대조" 의 `missing` 처럼 다룬다.
 - `1` `status: rejected` — 파일을 만들지 않았다. `problems` 의 시트·항목·사유를 그대로 보이고 작업본을 고친 뒤 다시 돈다.
   - "양식의 …열을 넘는다" 면 Role 이 양식 열보다 많은 것이다. Role 을 줄이거나 양식에 열을 더해야 한다(양식은 이 스킬이 고치지 않는다).
     사용자에게 알리고 멈춘다.
   - "같은 값이 둘 이상이다" 면 Role 개요 표의 `Role ID` 중복이다.
+  - "작업본에 행을 쓰지 않는 표에 값이 있는 줄" 이면 사람 행이다. 그 줄을 지우고 머리글만 남긴다(사람 정보는 저장소에 두지 않는다).
   - 같은 이름 파일이 main 에 있어 거부된 것이면 위 "버전 올리기". 사유가 "main 에 있는 판인지 판단하지 못해" 이면 검사 불능이니 fetch 한 뒤 다시 한다.
 - `2` `status: error` — 작업본·지도·템플릿을 읽지 못했거나, 작업본이 지도에 없는 시트·표·열이나 Role 개요에 없는 Role 을 가리킨다(양식 밖
   항목을 모두 모아 알린다). 산출하지 못했다고 알리고 작업본을 지도의 이름과 Role 개요의 `Role ID` 로 고친다.

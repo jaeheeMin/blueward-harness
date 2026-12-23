@@ -61,7 +61,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*__(setObjectSource|renamePreview|renameExecute|extractMethodPreview|extractMethodExecute|createObject|deleteObject|activateObjects|activateByName|createTransport|transportRelease|transportDelete|publishServiceBinding|unPublishServiceBinding|deployUi5App|undeployUi5App|publishBusinessCatalog|runClass|gitPullRepo|pushRepo|tableContents|runQuery)",
+        "matcher": "mcp__.*__(setObjectSource|renamePreview|renameExecute|extractMethodPreview|extractMethodExecute|createObject|deleteObject|activateObjects|activateByName|createTransport|transportRelease|transportDelete|publishServiceBinding|unPublishServiceBinding|deployUi5App|undeployUi5App|publishBusinessCatalog|runClass|gitPullRepo|pushRepo|tableContents|runQuery|abap_.*)",
         "hooks": [
           {
             "type": "command",
@@ -94,7 +94,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "mcp__.*__(setObjectSource|createObject|deleteObject|activateObjects|activateByName|inactiveObjects)",
+        "matcher": "mcp__.*__(setObjectSource|createObject|deleteObject|activateObjects|activateByName|inactiveObjects|abap_object_create|abap_object_edit_file|abap_object_activate)",
         "hooks": [
           {
             "type": "command",
@@ -150,6 +150,16 @@
             "type": "command",
             "command": "uv run --no-project python \"${CLAUDE_PLUGIN_ROOT}/console/session_start_hook.py\"",
             "timeout": 5
+          }
+        ]
+      }
+,
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-project python \"${CLAUDE_PLUGIN_ROOT}/hooks/adt_vscode_check.py\" || exit 0",
+            "timeout": 10
           }
         ]
       }

@@ -34,6 +34,9 @@ CHAT_LIMIT = 200  # 세션마다 남기는 대화 항목 수
 LAUNCH_KEYS = ("starting", "managed_alive", "modelChoice", "effortChoice", "permissionChoice", "forkedFrom", "startChecks")
 CHAT_TEXT_LIMIT = 8000  # 항목 하나의 글자 수
 SUBSCRIBER_MAXSIZE = 1000
+REMOVED_KEEP_SECONDS = 600.0  # 목록에서 지운 세션을 되돌릴 수 있게 들고 있는 시간(화면의 되돌리기는 6초지만, 새로 고침·재시작에도 남게 넉넉히)
+REMOVED_LIMIT = 100
+REMOVE_BLOCKED = "멈춘 뒤 지울 수 있어요"
 TERMINAL_IDLE_SECONDS = 600.0  # 터미널 세션은 이만큼 신호가 없으면 쉬는 상태로 본다(Esc 로 끊으면 Stop 이 오지 않는다)
 REPLACE_RETRIES = 5
 REPLACE_RETRY_DELAY = 0.05
@@ -170,9 +173,10 @@ def request_title(kind: str, tool_name, tool_input) -> str:
         return "질문"
     if tool_name == "ExitPlanMode":
         return "계획 확인"  # 계획 모드에서 AI 가 계획을 다 세우고 진행해도 되는지 묻는 요청(#861)
-    mcp = mcp_request_info(tool_name)
+    mcp = mcp_request_info(tool_name, tool_input=tool_input)
     if mcp:
-        return f"연결 도구({mcp['server']})의 {mcp['tool']} 사용"[:100]
+        where = " · ".join(v for v in (mcp.get("destination"), mcp.get("object")) if v)
+        return (f"연결 도구({mcp['server']})의 {mcp['tool']} 사용" + (f" ({where})" if where else ""))[:140]
     return str(tool_name or "도구")[:100] + " 사용"
 
 
@@ -231,8 +235,64 @@ def display_title(s: dict) -> str:
     return "이름 없는 세션" + tail
 
 
-def mcp_request_info(tool_name, known: dict | None = None) -> dict:
-    """MCP 도구(mcp__<서버>__<도구>) 승인이면 {"server", "tool", "display"}, 아니면 {}. claude 가 서버 이름·display_name 을 줬으면(known) 그것을 우선한다.
+def _short(value, limit: int = 60) -> str:
+    text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", str(value))
+    return " ".join(text.split())[:limit]
+
+
+def mcp_target(tool_input) -> dict:
+    """승인 요약에 보일 대상(#1144): SAP destination(Z5U_080 등)과 오브젝트 이름. 넘기는 값에 없으면 그 키를 두지 않는다(지어내지 않는다).
+
+    오브젝트 이름은 공식 ADT MCP 의 objectIdentifier(objectName·objectType, affFileName, uri 끝), abap_object_create 의 objectContent
+    (JSON 글자의 name), 커뮤니티 도구의 objectName·name·objectSourceUrl 끝에서 찾는다."""
+    if not isinstance(tool_input, dict):
+        return {}
+    out = {}
+    dest = tool_input.get("destination")
+    if isinstance(dest, str) and dest.strip():
+        out["destination"] = _short(dest)
+    name = ""
+    ident = tool_input.get("objectIdentifier")
+    if isinstance(ident, dict):
+        if isinstance(ident.get("objectName"), str) and ident["objectName"].strip():
+            kind = ident.get("objectType")
+            name = ident["objectName"].strip() + (f" ({kind.strip()})" if isinstance(kind, str) and kind.strip() else "")
+        elif isinstance(ident.get("affFileName"), str) and ident["affFileName"].strip():
+            name = ident["affFileName"].strip()
+        elif isinstance(ident.get("uri"), str) and ident["uri"].strip():
+            name = _url_tail(ident["uri"])
+    if not name:
+        content = tool_input.get("objectContent")
+        if isinstance(content, str):
+            try:
+                content = json.loads(content)
+            except ValueError:
+                content = None
+        if isinstance(content, dict) and isinstance(content.get("name"), str) and content["name"].strip():
+            name = content["name"].strip()
+    if not name:
+        for key in ("objectName", "name"):
+            if isinstance(tool_input.get(key), str) and tool_input[key].strip():
+                name = tool_input[key].strip()
+                break
+    if not name and isinstance(tool_input.get("objectSourceUrl"), str):
+        name = _url_tail(tool_input["objectSourceUrl"])
+    if name:
+        out["object"] = _short(name)
+    return out
+
+
+def _url_tail(url: str) -> str:
+    """ADT 주소의 오브젝트 이름 부분(/oo/classes/zcl_x/source/main → zcl_x). 모양이 다르면 마지막 조각."""
+    from urllib.parse import unquote, urlsplit  # noqa: PLC0415
+    path = unquote(urlsplit(url.strip()).path or url.strip()).rstrip("/")
+    path = re.sub(r"/source/main$", "", path, flags=re.IGNORECASE)
+    return path.rsplit("/", 1)[-1]
+
+
+def mcp_request_info(tool_name, known: dict | None = None, tool_input=None) -> dict:
+    """MCP 도구(mcp__<서버>__<도구>) 승인이면 {"server", "tool", "display"}(+ 아는 경우 "destination"·"object"), 아니면 {}.
+    claude 가 서버 이름·display_name 을 줬으면(known) 그것을 우선한다.
     서버 이름에 밑줄 둘이 들어 있으면 도구 이름으로는 나눌 수 없어 known 이 없을 때는 첫 구분에서 나눈다."""
     name = str(tool_name or "")
     if not name.startswith("mcp__"):
@@ -242,7 +302,7 @@ def mcp_request_info(tool_name, known: dict | None = None) -> dict:
     server = str(known.get("server") or server)[:100]
     if server and name.startswith(f"mcp__{server}__"):
         tool = name[len(f"mcp__{server}__"):]
-    return {"server": server, "tool": tool[:100], "display": str(known.get("display") or "")[:100]}
+    return {"server": server, "tool": tool[:100], "display": str(known.get("display") or "")[:100], **mcp_target(tool_input)}
 
 
 # claude 가 알려 주는 MCP 서버 상태(init·mcp_status)를 쉬운 말로. (쉬운 말, 문제인가)
@@ -282,11 +342,20 @@ def mcp_view(s: dict) -> dict:
     if not s.get("managed_alive") or not servers:
         return {"state": "none", "servers": [], "canReconnect": False}
     items = []
+    dropped = s.get("mcpDropped") if isinstance(s.get("mcpDropped"), dict) else {}
     for sv in servers:
+        if sv.get("status") == "needs-auth" and mcp_is_connector(sv):
+            continue  # claude.ai 커넥터(Gmail·Slack 등)의 로그인 전은 이 작업과 무관하다. 문제로 치지도, 보이지도 않는다(2026-12-10 사용자 지적, #1042 는 접기만 했다)
+        if sv.get("status") == "connected" and sv["name"] in dropped:
+            # 상태는 연결됨인데 도구 호출이 연결 실패로 끝났다(#1147, VS Code 를 다시 켜면 adt-vscode 가 이렇게 끊긴다). 연결됨이라 하지 않는다
+            items.append({"name": sv["name"], "status": "dropped", "label": "도구 호출이 연결 실패로 끝났어요(VS Code 를 다시 켰다면 다시 연결하세요)",
+                          "problem": True, "error": str(dropped[sv["name"]])[:200], "canReconnect": True})
+            continue
         text, bad = MCP_STATUS_TEXT.get(sv.get("status"), (f"상태를 확인하지 못했어요({sv.get('status') or '비어 있어요'})", True))
         items.append({"name": sv["name"], "status": sv.get("status", ""), "label": text, "problem": bad, "error": sv.get("error", ""),
-                      "canReconnect": sv.get("status") == "failed" or text.startswith("상태를"),  # 로그인은 다시 연결로 안 풀린다
-                      "connectorAuth": sv.get("status") == "needs-auth" and mcp_is_connector(sv)})  # 화면이 한 줄로 접는다(#1042)
+                      "canReconnect": sv.get("status") == "failed" or text.startswith("상태를")})  # 로그인은 다시 연결로 안 풀린다
+    if not items:
+        return {"state": "ok", "servers": [], "canReconnect": True}
     bad_any = any(i["problem"] for i in items)
     return {"state": "problem" if bad_any else "ok", "servers": items, "canReconnect": True}
 
@@ -390,7 +459,7 @@ class Request:
             data["risk"], data["riskNote"] = self.risk, self.risk_note
         elif self.risk_note:
             data["note"] = self.risk_note
-        mcp = mcp_request_info(self.tool_name, self.mcp)
+        mcp = mcp_request_info(self.tool_name, self.mcp, self.tool_input)
         if mcp:
             data["mcp"] = mcp
         if self.kind == "question" and isinstance(self.tool_input, dict):
@@ -412,6 +481,7 @@ class Store:
         self.aliases: dict[str, str] = {}
         self.requests: dict[str, Request] = {}
         self.folders: list[str] = []
+        self.removed: dict[str, dict] = {}  # 목록에서 지운 세션 id -> {"session", "index", "at"}. 되돌리기·다시 활동하면 돌아온다
         self.flow_data: dict | None = None  # 서버가 읽어 둔 갈래 정의. 화면에는 현재 이름·설명으로 내보낸다
         self.subscribers: list[Subscriber] = []
         self._dirty = False
@@ -457,6 +527,18 @@ class Store:
                     s["title"] = mask_secrets(str(s["title"]))  # 옛 버전이 가리지 않고 저장한 제목(#1018)
                 self.sessions[s["id"]] = s
         self.folders = [p for p in data.get("folders", []) if isinstance(p, str)]
+        now = self.clock()
+        for e in data.get("removed", []) if isinstance(data.get("removed"), list) else []:
+            s = e.get("session") if isinstance(e, dict) else None
+            if not isinstance(s, dict) or not isinstance(s.get("id"), str) or s["id"] in self.sessions:
+                continue
+            at = e.get("at") if isinstance(e.get("at"), (int, float)) else 0.0
+            if now - at > REMOVED_KEEP_SECONDS:
+                continue
+            s["turn_running"] = False
+            s["managed_alive"] = False
+            s.setdefault("chat", [])
+            self.removed[s["id"]] = {"session": s, "index": int(e.get("index") or 0), "at": at}
 
     def save(self, force: bool = False) -> None:
         """직렬화는 잠금 안에서 끝내고(다른 스레드가 세션을 바꾸는 중에 읽지 않는다), 파일 쓰기는 잠금 밖에서 한다.
@@ -471,8 +553,12 @@ class Store:
                     return
                 self._dirty = False
                 self._last_save = now
+                self._prune_removed()
                 text = json.dumps({"sessions": [{k: v for k, v in s.items() if k != "managed_alive"} for s in self.sessions.values()],
-                                   "folders": self.folders}, ensure_ascii=False, default=str)
+                                   "folders": self.folders,
+                                   "removed": [{"at": e["at"], "index": e["index"],
+                                                "session": {k: v for k, v in e["session"].items() if k != "managed_alive"}}
+                                               for e in self.removed.values()]}, ensure_ascii=False, default=str)
                 self._seq += 1
                 seq = self._seq
             self._write(text, seq)
@@ -551,6 +637,10 @@ class Store:
         with self.lock:
             sid = self.resolve_id(sid)
             s = self.sessions.get(sid)
+            if s is None and sid in self.removed:
+                # 목록에서 지운 세션에 훅 이벤트가 다시 왔다. 지운 뒤에도 실제로 다시 움직인 세션이니 지운 것을 무르고 그대로 되살린다
+                # (새 빈 세션으로 만들면 대화·로그를 잃는다). 지우기는 콘솔 목록에서만 빼는 일이라 이 판단이 사용자의 뜻과 어긋나지 않는다.
+                s = self._restore_locked(sid)
             if s is None:
                 now = self.clock()
                 self._make_room()
@@ -591,6 +681,64 @@ class Store:
         for s in pool[:over]:
             self.sessions.pop(s["id"], None)
             self.publish("removed", {"kind": "session", "id": s["id"]})
+
+    # ---- 목록에서 지우기(2026-12-01 세션 지우기 시안 C) ----
+    # 콘솔 목록(sessions.json)에서만 뺀다. Claude 대화 기록 파일·git 브랜치·저장소 파일은 건드리지 않는다.
+    def remove_reason(self, s: dict) -> str:
+        """지울 수 없으면 그 이유(화면에 그대로 보인다), 지울 수 있으면 "". 일하는 중·시작하는 중·답을 기다리는 요청이 있는 세션,
+        콘솔이 띄운 프로세스가 살아 있는 세션은 지우지 않는다(_make_room 과 같은 기준)."""
+        with self.lock:
+            if any(r.session_id == s["id"] and r.status == "pending" for r in self.requests.values()):
+                return REMOVE_BLOCKED
+            if s.get("starting") or s.get("managed_alive") or turn_running(self, s):
+                return REMOVE_BLOCKED
+            return ""
+
+    def remove(self, sid: str) -> tuple[dict | None, str]:
+        """(지운 세션, 이유). 없는 세션이면 (None, ""), 지울 수 없으면 (None, 이유)."""
+        with self.lock:
+            sid = self.resolve_id(sid)
+            s = self.sessions.get(sid)
+            if s is None:
+                return None, ""
+            why = self.remove_reason(s)
+            if why:
+                return None, why
+            index = list(self.sessions).index(sid)
+            self.sessions.pop(sid)
+            self.removed.pop(sid, None)
+            self.removed[sid] = {"session": s, "index": index, "at": self.clock()}
+            self._prune_removed()
+        self.save(force=True)
+        self.publish("removed", {"kind": "session", "id": sid})
+        return s, ""
+
+    def restore(self, sid: str) -> dict | None:
+        """지운 세션을 같은 자리·같은 데이터로 되살린다. 들고 있지 않으면 None."""
+        with self.lock:
+            s = self._restore_locked(self.resolve_id(sid))
+        if s is None:
+            return None
+        self.save(force=True)
+        self.publish("session", {"id": s["id"]})
+        return s
+
+    def _restore_locked(self, sid: str) -> dict | None:
+        e = self.removed.pop(sid, None)
+        if e is None or sid in self.sessions:
+            return self.sessions.get(sid)
+        items = list(self.sessions.items())
+        items.insert(max(0, min(e["index"], len(items))), (sid, e["session"]))
+        self.sessions.clear()
+        self.sessions.update(items)
+        return e["session"]
+
+    def _prune_removed(self) -> None:
+        now = self.clock()
+        for sid in [k for k, e in self.removed.items() if now - e["at"] > REMOVED_KEEP_SECONDS]:
+            self.removed.pop(sid, None)
+        while len(self.removed) > REMOVED_LIMIT:
+            self.removed.pop(next(iter(self.removed)))
 
     def set_title(self, s: dict, title: str, rank: int) -> None:
         title = mask_secrets(" ".join(str(title).split()))[:60]  # 비밀값은 저장 전에 가린다(#1018). 가린 뒤 자르니 값이 반쯤 남지 않는다
@@ -1049,6 +1197,7 @@ def public_session(store: Store, s: dict, skills: list[str], include_chat: bool 
             "flow": flow, "turnSkill": turn_skill, "turnUnknown": bool(s["turn"].get("unknown")),
             "askedInText": asks, "lastBlock": last_block, "phase": phase,
             "pendingRequestIds": pending, "canSend": ok, "cannotSendReason": why,
+            "removeBlockedReason": store.remove_reason(s),  # 목록에서 지울 수 없으면 그 이유(""면 지울 수 있음)
             "bypassPermissions": s["permissionMode"] == "bypassPermissions",
             "pluginVersions": [dict(p) for p in s.get("pluginVersions") or []],
             "mcp": mcp_view(s),

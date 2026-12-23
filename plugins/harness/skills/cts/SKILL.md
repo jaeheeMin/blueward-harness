@@ -1,6 +1,6 @@
 ---
 name: cts
-description: CTS(Change and Transport System) 관리대장(Configuration·CBO)에 요청 건이나 Error 내역을 더하고, 트랜스포트에서 읽은 값으로 요청 표를 채우고, 고객 양식 xlsx 로 산출할 때 쓴다. 사용자가 "CTS 관리대장에 추가해줘", "CTS 요청 기록해줘", "트랜스포트에서 채워줘", "Error 내역 추가", "관리대장 엑셀로 뽑아줘" 라고 말할 때 사용한다. 이럴 땐 쓰지 않는다 — 트랜스포트 요청을 만들거나 릴리스하거나 지우는 일(쓰기 도구)은 이 스킬이 하지 않는다. 읽기 전용 조회로 채우기만 한다. 개발 Spec 이나 사용자 매뉴얼이면 spec·manual 스킬로.
+description: CTS(Change and Transport System) 관리대장(Configuration·CBO)에 요청 건이나 Error 내역을 더하고, 트랜스포트에서 읽은 값으로 요청 표를 채우고, 고객 양식 xlsx 로 산출할 때 쓴다. 사용자가 "CTS 관리대장에 추가해줘", "CTS 요청 기록해줘", "트랜스포트에서 채워줘", "Error 내역 추가", "관리대장 엑셀로 뽑아줘", "고객이 채운 관리대장 가져와줘" 라고 말할 때 사용한다. 이럴 땐 쓰지 않는다 — 트랜스포트 요청을 만들거나 릴리스하거나 지우는 일(쓰기 도구)은 이 스킬이 하지 않는다. 읽기 전용 조회로 채우기만 한다. 개발 Spec 이나 사용자 매뉴얼이면 spec·manual 스킬로.
 ---
 
 # /harness:cts
@@ -94,7 +94,7 @@ Project Repository 의 `templates/` 에 있고 양식 지도는 `templates/forms
      모르면 비워 두고 그렇다고 알리거나 사용자에게 되묻는다. 형식이 정해진 값(예: `CTS 유형`)은 기존 행의 쓰는 방식을 따르고,
      기존 행이 없으면 양식 머리글의 메모(IMG/PGM, S/F 설명)가 있다고 알리고 묻는다.
    - `처리일자`·`처리시간`·`처리자`·`처리결과`·`승인` 은 처리하는 사람이 나중에 채우는 칸이다. 사용자가 알려 줄 때만 적고, 아니면
-     빈칸으로 둔다. 처리 결과를 알려 주면 새 행을 만들지 않고 **그 요청의 행**(`Request NO` 로 찾는다)을 고친다.
+     빈칸으로 둔다. 고객이 산출된 엑셀에 채워 돌려줬으면 아래 "고객이 채운 칸 가져오기" 로 옮긴다. 처리 결과를 알려 주면 새 행을 만들지 않고 **그 요청의 행**(`Request NO` 로 찾는다)을 고친다.
    - 한 번에 요청 여러 건을 받으면 한 행씩 더한다.
 4. **Error 내역을 더한다.** 사용자가 CTS 처리 중 난 Error 를 알려 주면 `Error 내역` 표에 행을 더한다. `NO` 는 이 표의 마지막 `NO` + 1
    (표마다 따로 센다. 고객사가 다르게 센다고 하면 따른다). `Request NO`·`Description` 은 어느 요청 건의 Error 인지 알려 달라고 하고,
@@ -109,8 +109,9 @@ Project Repository 의 `templates/` 에 있고 양식 지도는 `templates/forms
 위 "요청 건 더하기" 1~2 로 종류를 정하고 작업본을 만든다(0단계 브랜치 확인 포함). `Request NO` 가 이미 있는 행은 건드리지 않는다.
 
 1. **읽을 서버와 사용자.** 읽을 테넌트·클라이언트는 `env/adt-tiers.yaml` 의 `servers` 기준이다(서버 이름 → 호스트·클라이언트·티어).
-   커스터마이징 요청은 커스터마이징 테넌트(예: `abap-adt-z5u`, 클라이언트 100), 워크벤치 요청은 개발 테넌트(`abap-adt-z5u-dev`,
-   080)에서 읽는 것이 보통이다. 어느 서버에서 읽을지, 어느 SAP 사용자(트랜스포트 소유자)의 것을 읽을지는 사용자에게 확인한다 — 모르면
+   커스터마이징 요청은 커스터마이징 테넌트(클라이언트 100), 워크벤치 요청은 개발 테넌트(080)에서 읽는 것이 보통이다. 공식 ADT MCP
+   (`adt-vscode`)에 붙은 저장소는 아래 "공식 ADT MCP(adt-vscode) 경로" 로 읽는다(100 은 `destination` = `Z5U_100`, 080 은 `Z5U_080`).
+   아래 2~3 은 공식 경로가 없는 저장소에서 커뮤니티 서버(예: 100 은 `abap-adt-z5u`, 080 은 `abap-adt-z5u-dev`)로 읽을 때만 쓴다. 어느 서버에서 읽을지, 어느 SAP 사용자(트랜스포트 소유자)의 것을 읽을지는 사용자에게 확인한다 — 모르면
    지어내지 않는다. 그 파일이 없으면 멈추고 알린다.
 2. **읽기 도구만 쓴다.** 먼저 `mcp__<서버>__userTransports`(`user`, `targets: true`)를 부른다. 080 실측(2026-11-03)에서 이것은
    workbench·customizing 모두 빈 배열이었으니, **비면** `transportConfigurations` 응답의 `configurations[0].link` 를
@@ -151,11 +152,35 @@ Project Repository 의 `templates/` 에 있고 양식 지도는 `templates/forms
 6. **채운 뒤 사람이 확인한다.** 비어 있는 요청일·오픈단계·모둘·주요변경 및 특이사항(CBO 는 Client 종속여부·Target Client 도)은 사람이 알려 주는 대로 채운다.
    `CTS 유형` 은 매핑의 값(IMG/PGM)이라 고객사 쓰는 방식과 맞는지 본다. 이어서 위 "산출" 로 `--check`.
 
+### 공식 ADT MCP(adt-vscode) 경로
+
+`/harness:adt-connect` 로 SAP 공식 ADT MCP(`mcp__adt-vscode__abap_*`)에 붙은 저장소에는 위 `userTransports`·`transportsByConfig`·
+`transportConfigurations` 에 맞는 도구(사용자별 요청 목록)가 없다. 위 1~3 대신 다음으로 한다. 커뮤니티 ADT MCP 서버가 있는
+저장소는 위 절차를 그대로 쓴다.
+
+0. **읽을 클라이언트의 destination.** 커스터마이징 요청(100)은 `destination` = `Z5U_100`, 워크벤치 요청(080)은 `Z5U_080` 으로 읽는다.
+   `/harness:adt-connect` 가 `env/adt-tiers.yaml` 의 읽기 전용 항목(100)도 VS Code 허용 destination 에 넣는다(#1117). 100 도구가
+   "Destination access denied" 로 실패하면 사용자에게 `/harness:adt-connect` 를 다시 실행하라고 하고, "not logged on"·"logged off" 면
+   VS Code 에서 `Z5U_100` destination 을 만들고(HTTP, `https://my406600.s4hana.cloud.sap`) 로그온하라고 알린다. 100 에서는 읽기 도구만
+   부른다. 쓰기 도구는 harness 가드가 막는다(`writes_allowed: false`). 공식 경로가 안 될 때만 커뮤니티 서버 `abap-adt-z5u` 가 남아 있으면
+   위 1~3 으로 읽는다(그 서버를 철거한 저장소에는 없다).
+1. 요청 번호를 사람에게 받는다(Eclipse 의 Transport Organizer 에서 본 번호와 설명). 오브젝트 이름을 알면 공식 읽기 도구
+   `abap_transport_get_request`(`destination` = 전체 destination ID, `objectIdentifier`)로 그 오브젝트의 요청 번호·설명·소유자를
+   읽어 사람이 준 값과 맞춰 본다. 요청에 든 오브젝트는 `abap_transport_get_unified_diff`(`transportNumber`)로 볼 수 있다. 둘 다 읽기다.
+   `abap_transport_create_request` 는 부르지 않는다.
+2. 읽은 값으로 엔진 머리 설명의 **중간 JSON**(`{"system", "client", "transports": [{"number", "description", "owner", "date", "target",
+   "category"}], "unread": [...]}`)을 저장소 밖 임시 폴더에 직접 쓰고, `--adt` 를 빼고 4단계처럼 엔진을 부른다. 응답에 없는 값(요청일,
+   `target`, `category` 등)은 지어내지 않는다 — 사람에게 묻고, 모르면 비우거나(요청일) 그 건을 `unread` 에 사유와 함께 넣는다.
+3. 트랜스포트 **릴리스**는 2702 전까지 공식 경로로 할 수 없다. 이 스킬은 원래 릴리스하지 않지만, 사용자가 릴리스까지 원하면
+   `<이 스킬의 base directory>/../../rules/sap-handoff.md` 대로 사람에게 Eclipse 에서 할 일(요청 번호, task 먼저 Release)을 짚어 맡기고,
+   끝나면 `abap_transport_get_request` 로 다시 읽어 릴리스됐는지 확인한다(확인하지 못하면 확인 불능이라고 알린다).
+
 ## 버전 올리기
 
 이 대장은 계속 쌓이고, 한 번 main 에 병합된 같은 이름의 xlsx 는 엔진이 덮어쓰지도 지우지도 않는다(거부 사유 "main 에 이미 있는 판이다").
 행을 더하거나 값을 고쳐 새 xlsx 를 내려면 판을 올려야 한다.
 
+0. 고객이 이전 버전 xlsx 에 칸을 채워 돌려줬으면 버전을 올리기 전에 아래 "고객이 채운 칸 가져오기" 를 먼저 한다(#1123).
 1. `git fetch origin` 으로 `origin/main` 을 최신으로 맞춘다. 엔진은 fetch 하지 않는다.
 2. 지금 `버전:` 의 파일(`CTS관리대장_<종류>_v<버전>.xlsx`)이 `origin/main` 에 있는지 본다:
    `git -c core.quotepath=false ls-tree --name-only origin/main docs/CTS관리대장/` 의 목록에서 찾는다(`core.quotepath=false` 가
@@ -166,6 +191,33 @@ Project Repository 의 `templates/` 에 있고 양식 지도는 `templates/forms
    - **없다** — 이 브랜치에서 만든(병합 전) 판이다. 버전을 올리지 않아도 같은 버전으로 다시 산출되고, 결과 JSON 에 `replaced: true` 가 붙는다.
    - 목록을 읽지 못하면(git 없음, `origin/main` 못 읽음) 판단하지 못한 것이다. 통과로 넘기지 않고 그렇다고 알린 뒤 fetch 를 다시 한다.
 3. 작업본 md 는 하나이고 판마다 따로 두지 않는다. 판의 기록은 git 이력과 남아 있는 이전 판 xlsx 다.
+
+## 고객이 채운 칸 가져오기
+
+고객이 산출된 엑셀에 채운 칸(public-cloud 지도 기준 `처리일자`·`처리시간`·`처리자`·`처리결과`·`승인`, 키는 `Request NO`)은 작업본에 없으면 새 버전을 산출할 때 빈칸으로 덮인다. **새 버전을 산출하기 전에** 고객이 채워
+돌려준 이전 버전 xlsx 에서 그 칸을 작업본으로 가져온다(#1123). 가져온 값은 작업본에 들어가므로 새 버전에 그대로 나가고, PR 의 작업본·산출물
+대조(#1125)도 같다고 본다. 어느 칸을 가져오는지는 지도 표의 `되가져오기`(키 열·고객 열)가 정한다(`<이 스킬의 base directory>/../spec/form-map.md`).
+돌려받은 파일이 없으면 이 절은 건너뛴다.
+
+1. 고객이 채운 xlsx 의 경로를 사람에게 받는다. 저장소에 있는 이전 버전 xlsx 는 우리가 산출한 빈칸 파일이라 고객 값이 없다. 고객이 그 파일을
+   직접 고쳐 올린 경우가 아니면 쓰지 않는다.
+2. `--check` 로 바뀔 값을 본다. 작업본을 고치지 않는다.
+
+   ```bash
+   uv run --no-project python "${CLAUDE_PLUGIN_ROOT}/hooks/run_engine.py" import_xlsx --workbook "docs/CTS관리대장/CTS관리대장_<종류>.md" --form "CTS_관리대장_<종류>" --from "<고객이 채운 xlsx>" --root "$(git rev-parse --show-toplevel)" --check
+   ```
+
+3. `changes`(시트·키·열·`old` → `new`)를 표로 사람에게 보이고 확인받는다. `old` 가 있는 줄은 작업본 값을 덮는 것이라 따로 짚는다. 함께 아래를 그대로 알린다.
+   - `unmatched` — 작업본 행과 맞추지 못한 엑셀 행이다(키가 작업본에 없음·키 칸이 빔·같은 키가 둘 이상, 수식 칸, 작업본에 없는 시트). 버리지 않고 알린 것이다.
+     행을 작업본에 더할지 사람에게 묻고, 더하면 다시 `--check` 부터 돈다.
+   - `kept` — 엑셀 칸이 비어 작업본 값을 그대로 둔 곳이다.
+   - `not_carried` — 지도가 가져오지 않는 칸(`비우기`, `행_금지` 사람 표)에 고객 값이 있다. 값은 싣지 않고 칸·행 수만 알린다. 새 버전에서 그 칸은
+     빈칸이 되니 고객에게 이전 버전에서 옮겨 적어 달라고 알리라고 한다.
+   - `unchecked` — 맞추지 못한 표(작업본에 키 열이 없음, 이전 버전에 시트가 없음, 지도에 `되가져오기` 가 없음)다. 가져오기를 못 한 것이지 가져올 값이 없는 것이 아니다.
+4. 확인받으면 `--check` 를 빼고 같은 명령을 돈다. 작업본 표에 고객 열이 없으면 표 끝에 열을 더해 적는다. 종료코드는 `0` `ok`(알릴 것 없음),
+   `3` `warning`(작업본은 고쳤고 위 목록이 있다), `2` `error`(지도·작업본·엑셀을 읽지 못함. 아무것도 쓰지 않았다. 검사 불능이다)다. stdout 이 JSON 으로
+   읽히지 않으면 "가져오기 불능" 이다. 통과로도 실패로도 취급하지 않는다.
+5. 이어서 위 "버전 올리기" 로 버전을 올리고 "산출" 로 새 버전을 낸다.
 
 ## 산출
 
@@ -184,7 +236,8 @@ uv run --no-project python "${CLAUDE_PLUGIN_ROOT}/hooks/run_engine.py" export --
 - `0` `status: ok` — `files` 의 경로를 알린다. 엑셀로 한 번 열어 머리글·서식이 양식대로인지, 방금 더한 행의 날짜·번호 칸이 맞는지
   확인하라고 권한다. 이 확인은 사람 몫이다. `warnings` 가 있으면 항목별로 그대로 보여 준다.
 - `3` `status: warning` — 파일은 만들었다. `warnings` 를 그대로 보여 주고, `type: dropdown-unchecked`·`leftover-review` 는 검사를 못 한 것이라
-  통과가 아니니 그렇다고 알린다. `type: date-text` 는 날짜 칸에 날짜가 아닌 값이 들어간 것이라 작업본을 `YYYY-MM-DD` 로 고쳐 다시 산출한다.
+  통과가 아니니 그렇다고 알린다. `type: date-text` 는 날짜 칸에 날짜가 아닌 값이 들어간 것이라 작업본을 `YYYY-MM-DD` 로 고쳐 다시 산출한다. 다만
+  `cause: template` 이면 글 칸에 템플릿이 날짜 서식을 걸어 둔 양식 문제라 작업본은 고치지 않고 그렇다고 알린다.
 - `1` `status: rejected` — 파일을 만들지 않았다. `problems` 의 시트·항목·사유를 그대로 보이고 작업본을 고친 뒤 다시 돈다. 같은 이름
   파일이 main 에 있어 거부된 것이면 위 "버전 올리기". 사유가 "main 에 있는 판인지 판단하지 못해" 이면 검사 불능이니 fetch 한 뒤 다시 한다.
 - `2` `status: error` — 작업본·지도·템플릿을 읽지 못했거나 작업본이 지도에 없는 시트·표·열을 가리킨다(양식 밖 항목을 모두 모아 알린다).

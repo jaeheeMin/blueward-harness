@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import time
+from datetime import datetime
 from typing import Callable
 
 from platform_compat import hidden_window_kwargs
@@ -100,7 +101,11 @@ def inspect(cwd: str, run: Runner = run_command) -> dict:
 # ---- 갈래 진행 판정과 승인자 판정에 쓰는 gh 조회. 실패는 "unknown" 으로 돌려주고 없음·통과로 뭉개지 않는다 ----
 GH_TIMEOUT = 20.0
 PR_LIST_LIMIT = 100
-PR_FIELDS = "number,state,url,title,mergedAt,statusCheckRollup"
+PR_FIELDS = "number,state,url,title,mergedAt,statusCheckRollup,createdAt"
+# 막 연 PR 은 GitHub 이 검사를 아직 안 달아 statusCheckRollup 이 빈 목록이다(2026-12-14 실물, public-cloud PR #911).
+# 실측: 두 저장소 최근 PR 80개에서 첫 검사가 붙기까지 대개 4~10초, 길어야 82초. 그 동안만 "검사 시작을 기다리는 중" 이고,
+# 이 시간이 지나도 검사가 없으면 통과가 아니라 none(확인 못 함)이다(CLAUDE.md 7).
+CHECKS_START_WINDOW = 300
 FAILED_CONCLUSIONS = {"FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED"}
 PASSED_CONCLUSIONS = {"SUCCESS", "NEUTRAL", "SKIPPED"}
 ADMIN_PERMISSION = "ADMIN"
@@ -379,9 +384,35 @@ def step_checks(rollup) -> dict:
     return out
 
 
-def _pr_item(raw: dict) -> dict:
+def _created_ts(value) -> float | None:
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def checks_starting(raw: dict, now: float | None = None) -> bool:
+    """열린 PR 에 검사가 하나도 안 달렸고(빈 목록) 만든 지 CHECKS_START_WINDOW 초 안인가. 만든 시각을 못 읽으면 False(기다림으로 치지 않는다)."""
+    if str(raw.get("state") or "").upper() != "OPEN" or raw.get("statusCheckRollup") != []:
+        return False
+    created = _created_ts(raw.get("createdAt"))
+    if created is None:
+        return False
+    age = (time.time() if now is None else now) - created
+    return -CHECKS_START_WINDOW < age < CHECKS_START_WINDOW
+
+
+def _checks_of(raw: dict, now: float | None = None) -> tuple[str, bool]:
+    """(checks, checksStarting). 막 연 PR 의 빈 검사 목록은 pending 으로 올리고 checksStarting 을 단다."""
+    if checks_starting(raw, now):
+        return "pending", True
+    return summarize_checks(raw.get("statusCheckRollup")), False
+
+
+def _pr_item(raw: dict, now: float | None = None) -> dict:
+    checks, starting = _checks_of(raw, now)
     return {"number": raw.get("number"), "state": str(raw.get("state") or "").upper(), "url": raw.get("url", ""),
-            "title": raw.get("title", ""), "checks": summarize_checks(raw.get("statusCheckRollup")),
+            "title": raw.get("title", ""), "checks": checks, "checksStarting": starting,
             "stepChecks": step_checks(raw.get("statusCheckRollup")), "awaitApproval": awaiting_approval(raw.get("statusCheckRollup"))}
 
 
@@ -526,17 +557,17 @@ def approval_prs(run: Runner, cwd: str, rel_file: str, when_no_file: str) -> dic
     return dict(out_base, items=items)
 
 
-def my_open_prs(run: Runner, cwd: str) -> dict:
+def my_open_prs(run: Runner, cwd: str, now: float | None = None) -> dict:
     """내가 올린 열린 PR(세션과 상관없이). {"state": "ok"|"no"|"unknown", "reason", "items": [{number,title,url,branch,checks}]}.
     checks 는 summarize_checks 의 fail/pending/pass/none. 읽지 못하면 빈 목록이 아니라 unknown 이다."""
     if not is_github_repo(run, cwd):
         return {"state": "no", "reason": "git 원격이 GitHub 인 저장소가 아니에요.", "items": []}
     rc, out = run(["gh", "pr", "list", "--author", "@me", "--state", "open", "--limit", str(PR_LIST_LIMIT), "--json",
-                   "number,title,url,headRefName,statusCheckRollup"], cwd)
+                   "number,title,url,headRefName,statusCheckRollup,state,createdAt"], cwd)
     data = _json(out) if rc == 0 else None
     if not isinstance(data, list):
         return {"state": "unknown", "reason": "gh 로 내 PR 목록을 읽지 못했어요(gh 로그인·네트워크 확인).", "items": []}
     items = [{"number": d.get("number"), "title": d.get("title", ""), "url": d.get("url", ""), "branch": d.get("headRefName", ""),
-              "checks": summarize_checks(d.get("statusCheckRollup")), "awaitApproval": awaiting_approval(d.get("statusCheckRollup"))} for d in data if isinstance(d, dict) and d.get("number")]
+              "checks": _checks_of(d, now)[0], "awaitApproval": awaiting_approval(d.get("statusCheckRollup"))} for d in data if isinstance(d, dict) and d.get("number")]
     items.sort(key=lambda i: i["number"])
     return {"state": "ok", "reason": "", "items": items}

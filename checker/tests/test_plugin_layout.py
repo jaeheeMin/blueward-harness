@@ -53,12 +53,12 @@ HOOK_MATCHERS = {
     "Agent|Task",
     "mcp__.*__(setObjectSource|renamePreview|renameExecute|extractMethodPreview|extractMethodExecute|createObject"
     "|deleteObject|activateObjects|activateByName|createTransport|transportRelease|transportDelete"
-    "|publishServiceBinding|unPublishServiceBinding|deployUi5App|undeployUi5App|publishBusinessCatalog|runClass|gitPullRepo|pushRepo|tableContents|runQuery)",
+    "|publishServiceBinding|unPublishServiceBinding|deployUi5App|undeployUi5App|publishBusinessCatalog|runClass|gitPullRepo|pushRepo|tableContents|runQuery|abap_.*)",
 }
 
 
 POST_HOOK_MATCHERS = {
-    "mcp__.*__(setObjectSource|createObject|deleteObject|activateObjects|activateByName|inactiveObjects)",
+    "mcp__.*__(setObjectSource|createObject|deleteObject|activateObjects|activateByName|inactiveObjects|abap_object_create|abap_object_edit_file|abap_object_activate)",
     "Write|Edit|NotebookEdit",  # #601 서브에이전트 편집 기록
     "Agent|Task",  # #601 경고를 메인 세션에 전달
 }
@@ -93,6 +93,7 @@ def test_hooks_json_이_유효하고_네_훅을_모두_담고_있다():
         "update_notice.py",
         "pr_table_notice.py",
         "subagent_edit_guard.py",  # #601
+        "adt_vscode_check.py",  # #1102
     }
 
     # 각 훅이 가리키는 파일이 실제로 플러그인 안에 있어야 한다.
@@ -2306,6 +2307,6 @@ def test_plugin_json_과_새_소식_파일은_JSON_으로_읽히고_키가_겹�
     for path in [PLUGIN_ROOT / ".claude-plugin" / "plugin.json", console / "whats_new.json", *sorted((console / "whats_new.d").glob("*.json"))]:
         data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=strict)
         if path.parent.name == "whats_new.d":
-            # version 은 병합 뒤 release-tag 가 매긴다(#1089). PR 이 막 더한 조각에는 없다.
+            # version 은 릴리즈 때 release-tag 가 매긴다(#1089). PR 이 막 더한 조각에는 없다.
             assert isinstance(data.get("lines"), list), path.name
             assert "version" not in data or isinstance(data["version"], str), path.name

@@ -334,7 +334,7 @@ def test_harness_scripts_and_modules_refuse_everything_outside_the_lists(plugin_
     assert uvx("git+ssh://github.com/jaeheeMin/blueward-harness@v0.10.299", "checker.pr_queue") != "safe"
     assert uvx("$e", "checker.pr_queue") != "safe" and uvx("$HOME", "checker.pr_queue") != "safe"  # e 를 engine_spec.py 로 정하지 않았으면 변수는 못 믿는다
     assert uvx("evil-package", "checker.pr_queue") != "safe"
-    for mod in ("export", "export_pptx", "import_pptx", "cts_fill", "manual_capture", "srs_automerge", "srs_export_check", "ledger_complete", "ssot_approval",
+    for mod in ("export", "export_pptx", "pptx_render", "import_pptx", "import_xlsx", "cts_fill", "manual_capture", "srs_automerge", "srs_export_check", "ledger_complete", "ssot_approval",
                 "blank_template", "pr_queue_actions", "ai_review", "risk_gate", "cleaner", "locate", "os", "../x"):
         assert uvx(url, f"checker.{mod}") != "safe", mod
     assert uvx(url, "evil.pr_queue") != "safe" and uvx(url, "pr_queue") != "safe" and uvx(url, "checker.pr_queue.x") != "safe"
@@ -456,7 +456,8 @@ def test_1018_field_commands_from_real_sessions(tmp_path):
     assert run(a.replace("pr_queue", "export"))[0] != "safe"
     assert run(f'cd "{tmp_path}" && {eng} && [ -n "$e" ] && uvx --from "$e" python -P -m checker.pr_queue --mine')[0] != "safe"  # 작업 폴더 밖 cd
     assert run(f'cd "{W_}" && ls && {eng} && [ -n "$e" ] && uvx --from "$e" python -P -m checker.pr_queue --mine')[0] == "safe"  # cd 다음 첫 조각이 아니어도 된다(#1018 2차)
-    assert run(f'cd "{W_}"; {eng} && [ -n "$e" ] && uvx --from "$e" python -P -m checker.pr_queue --mine')[0] != "safe"  # && 가 아니다
+    assert run(f'cd "{W_}"; {eng} && [ -n "$e" ] && uvx --from "$e" python -P -m checker.pr_queue --mine')[0] == "safe"  # ; 라도 cd 할 곳이 작업 폴더 자체라 두 폴더 모두 safe(2026-12-14)
+    assert run(f'cd "{W_}/docs"; {eng} && [ -n "$e" ] && uvx --from "$e" python -P -m checker.pr_queue --mine')[0] == "safe"
     assert run(f'cd "{W_}" && {eng} && {eng} && uvx --from "$e" python -P -m checker.pr_queue')[0] != "safe"  # 대입 두 번
     # B. echo 의 $? 만
     assert run('echo "exit=$?"')[0] == "safe" and run('echo "gate=$?"')[0] == "safe" and run("echo exit=$?")[0] == "safe"
@@ -590,6 +591,9 @@ def test_run_engine_wrapper_follows_harness_modules_rules(plugin_root, tmp_path)
     assert run(inline)[0] != "safe"
     # 설치본 밖 스크립트는 안 된다
     assert run(f'uv run --no-project python "{tmp_path}/x/hooks/run_engine.py" pr_queue')[0] != "safe"
+    # SAP 코드 초안 검사(code_rules, #1120)는 읽기만 한다 — 작업 폴더 안 초안이면 safe, 밖이거나 목록 밖 옵션이면 묻는다
+    assert eng(' code_rules --json "drafts/zcl_주문 초안.clas.abap"') == "safe" and eng(" --timeout 60 code_rules a.abap b.abap") == "safe"
+    assert eng(" code_rules /etc/passwd") != "safe" and eng(" code_rules --fix a.abap") != "safe" and eng(" code_rules $X") != "safe"
 
 
 def test_gh_api_reads_only_repository_settings_paths():
@@ -633,3 +637,35 @@ def test_new_branch_without_tracking_and_unset_upstream():
                 "git checkout -b x --no-track a b", "git branch --unset-upstream a b", "git branch --unset-upstream ../x", "git branch --unset-upstream -D x"]:
         assert c(cmd)[0] != "safe", cmd
     assert c("git checkout -b x --no-track -f origin/main")[0] == "irreversible"
+
+
+# ---- 8. 맨 앞 `cd 폴더; 명령` (2026-12-14 실물 콘솔, 세션 33bc74b3) ----
+def test_leading_cd_semicolon_is_safe_only_when_safe_in_both_folders(plugin_root, tmp_path):
+    """`;` 는 cd 가 실패해도 뒤 명령을 원래 폴더에서 돌린다. 그래서 cd 한 폴더와 원래 폴더 두 곳에서 모두 safe 일 때만 safe 다."""
+    harness, root = plugin_root
+    R = str(root).replace("\\", "/")
+    work = tmp_path / "work"
+    (work / "sub").mkdir(parents=True)
+    W_ = str(work).replace("\\", "/")
+    run = lambda cmd: risk.classify("Bash", {"command": cmd}, str(work), read_roots=(str(harness),))  # noqa: E731
+    # 실물 그대로: 세션 폴더로 cd 한 뒤 code_rules. && 로 잇거나 cd 를 빼면 safe 였다
+    field = f'uv run --no-project python "{R}/hooks/run_engine.py" code_rules --json src/x.clas.abap'
+    assert run(field)[0] == "safe" and run(f'cd {W_} && {field}')[0] == "safe"
+    got, why = run(f'cd {W_}; {field}')
+    assert got == "safe", (got, why)
+    assert run(f'cd "{W_}"; git status')[0] == "safe" and run(f'cd "{W_}" ; cat a.md')[0] == "safe"
+    # 하위 폴더로 가도 두 폴더 모두에서 작업 폴더 안이면 safe
+    assert run("cd sub; cat b.md")[0] == "safe"
+    # 두 폴더에서 뜻이 갈리는 경로: cd 하면 작업 폴더 안(work/x), cd 가 실패하면 작업 폴더 밖(../x)
+    assert run("cd sub && cat ../x")[0] == "safe"
+    got, why = run("cd sub; cat ../x")
+    assert got == "unknown" and "cd" in why, (got, why)
+    # 작업 폴더 밖·없는 폴더로 cd 는 지금처럼 묻는다
+    assert run(f'cd "{tmp_path}"; ls')[0] == "unknown" and run("cd nope; ls")[0] == "unknown" and run("cd ..; ls")[0] == "unknown"
+    # 지우기는 그대로 위험이다
+    assert run("cd sub; rm b.md")[0] == "irreversible" and run(f"cd {W_}; ls; rm -rf x")[0] == "irreversible"
+    # 그 밖의 ; 는 넓히지 않는다: cd 가 맨 앞이 아니거나, cd 뒤 두 번째 cd 는 지금처럼 판정 못 함
+    assert run("ls; cd sub; ls")[0] == "unknown" and run("cd sub; cd ..; ls")[0] == "unknown"
+    assert run("cd sub || ls")[0] == "unknown" and run("cd sub & ls")[0] == "unknown"
+    # PowerShell 은 지금처럼 판정하지 않는다
+    assert risk.classify("PowerShell", {"command": f"cd {W_}; git status"}, str(work))[0] == "unknown"

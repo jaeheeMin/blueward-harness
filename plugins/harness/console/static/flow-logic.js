@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  var BAR_LABEL = { done: '끝', now: '지금', wait: '대기', skipped: '건너뜀' };
+  var BAR_LABEL = { done: '끝', now: '지금', wait: '대기', skipped: '건너뜀', unknown: '확인 못 함' };
   // 도구 순서와 서버 데이터를 못 받았을 때의 기본값(플러그인 workflow.json 의 tools 중 늘 보이는 것과 같은 순서)
   var DEFAULT_TOOLS = [
     { id: 'version', name: '설치된 버전 보기', kind: 'skill', skill: 'version' },
@@ -118,6 +118,15 @@
       return { index: i, id: st.id, name: st.name || st.id || '', kind: st.kind, skill: st.skill || '', state: state, label: BAR_LABEL[state], reason: st.reason || '', short: st.short || '' };
     });
   }
+  /* 플로우 없는 세션의 결재란(서버 flows.plain_steps): 쓰기 · 푸시하기 · 승인·머지 세 칸을 이 세션의 git·PR 상태로 찍는다. barSteps 와 같은 모양이다. */
+  function plainSteps(s) {
+    return arr(s && s.plainSteps).map(function (st, i) {
+      var state = BAR_LABEL[st && st.state] ? st.state : 'unknown';
+      return { index: i, id: st.id, name: st.name || st.id || '', kind: '', skill: '', state: state, label: BAR_LABEL[state], reason: '', short: st.short || '' };
+    });
+  }
+  // 결재란·진행 막대에 쓰는 칸: 플로우가 있으면 그 단계, 없으면 git·PR 상태로 찍은 기본 세 칸
+  function stepsOf(s) { return s && s.flowId ? barSteps(s) : plainSteps(s); }
   function currentStep(s) {
     var steps = arr(s && s.flowSteps);
     return s && !s.flowFinished && typeof s.stepIndex === 'number' ? steps[s.stepIndex] || null : null;
@@ -185,11 +194,11 @@
   /* ---- 막힘 카드 사유의 영문 이름을 쉬운 말로(#794) ----
      화면에 보이는 글만 바꾼다. 원문은 "검사 원문" 안에 그대로 두고, AI 에게 보내는 글도 원문을 쓴다. */
   var PLAIN_WORDS = [
-    [/mcp__[A-Za-z0-9_-]+__[A-Za-z]+/g, 'SAP 연결 도구'],
+    [/mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_]+/g, 'SAP 연결 도구'],
     [/\binactiveObjects\b/g, '“아직 활성화 안 된 오브젝트 보기”'],
-    [/\b(?:activateObjects|activateByName)\b/g, '“오브젝트 활성화”'],
-    [/\bsetObjectSource\b/g, '“SAP 소스 쓰기”'],
-    [/\bcreateObject\b/g, '“오브젝트 만들기”'],
+    [/\b(?:activateObjects|activateByName|abap_object_activate)\b/g, '“오브젝트 활성화”'],
+    [/\b(?:setObjectSource|abap_object_edit_file)\b/g, '“SAP 소스 쓰기”'],
+    [/\b(?:createObject|abap_object_create)\b/g, '“오브젝트 만들기”'],
     [/\bdeleteObject\b/g, '“오브젝트 지우기”'],
     [/\bactivation_gate\b/g, '활성화 확인'],
     [/\b(?:pre_write_guard|mcp_source_guard|agent_delegation_guard)\b/g, '하네스 검사']
@@ -260,6 +269,45 @@
       if (t.id === 'reload') return !!(ctx && ctx.hasSession && ctx.managed);
       return true;
     });
+  }
+  /* ---- `/` 스킬 목록(2026-12-02 사용자 지적: 갱신 스킬이 없고 8개에서 잘렸다) ----
+     사용자가 부를 수 있는 하네스 스킬은 다 보인다. 콘솔 안에서 뜻이 없는 것(workflow.json 도구 hidden, 예: open)만 뺀다.
+     순서: 작업 순서 스킬(갈래 단계 자리 차례: 첫 단계들 → 다음 단계) → 도구 스킬(workflow.json tools 차례) → 나머지(이름 차례).
+     skills 는 /api/skills 의 [{name, description}], flowsData 는 /api/flows. 목록에 없는 도구 스킬은 도구 이름을 설명으로 더한다. */
+  var SKILL_GROUP_FLOW = '작업 순서', SKILL_GROUP_TOOL = '도구';
+  function skillMenu(skills, flowsData) {
+    var byName = {}, out = [], seen = {}, hidden = {};
+    arr(skills).forEach(function (s) { if (s && s.name) byName[s.name] = s; });
+    var tools = flowsData && arr(flowsData.tools).length ? flowsData.tools : DEFAULT_TOOLS;
+    tools.forEach(function (t) { if (t && t.kind === 'skill' && t.hidden && t.skill) hidden[t.skill] = true; });
+    function add(name, group, fallback) {
+      if (!name || seen[name] || hidden[name]) return;
+      var s = byName[name];
+      seen[name] = true;
+      out.push({ name: name, description: (s && s.description) || fallback || '', group: group });
+    }
+    // 단계 자리 차례: 갈래마다 첫 단계(srs · spec · start)를 먼저, 그다음 자리(deliver)
+    var fl = arr(flowsData && flowsData.flows), deep = fl.reduce(function (m, f) { return Math.max(m, arr(f && f.steps).length); }, 0);
+    for (var pos = 0; pos < deep; pos++) fl.forEach(function (f) { var st = arr(f && f.steps)[pos]; if (st && st.skill) add(st.skill, SKILL_GROUP_FLOW, ''); });
+    tools.forEach(function (t) { if (t && t.kind === 'skill') add(t.skill, SKILL_GROUP_TOOL, t.name || ''); });
+    Object.keys(byName).sort().forEach(function (n) { add(n, SKILL_GROUP_TOOL, ''); });
+    return out;
+  }
+  /* ---- 대화 끝 「생각하고 있어요」(2026-12-02 사용자 지적: 말한 뒤 대답하고 있다는 표시가 없다) ----
+     내 말 뒤에 AI 칸이 아직 없고 세션이 일하는 중이면 보인다. 방금 보낸 말(서버 대화에 아직 없음)도 THINK_SENT_SECONDS 안이면 일하는 중으로 본다.
+     도구를 쓰는 중(currentAction)이면 그 동작(예: 명령 실행 중)을, 아니면 「생각하고 있어요」. 답을 기다리는 질문·승인이 있거나 끝났으면 null.
+     sentAt: 이 탭에서 보내고 아직 서버 대화에 안 들어온 말들의 보낸 시각(초) 목록. now: 지금(초). */
+  var THINK_TEXT = '생각하고 있어요', THINK_SENT_SECONDS = 60;
+  var THINK_ROLES = { me: 1, ai: 1, req: 1, block: 1 };  // 하네스 안내(note)는 차례를 바꾸지 않는다
+  function thinkingOf(s, sentAt, now, labelFn) {
+    if (!s || s.status === 'ended' || s.status === 'waiting' || arr(s.pendingRequestIds).length) return null;
+    var fresh = arr(sentAt).some(function (t) { return typeof t === 'number' && now - t <= THINK_SENT_SECONDS; });
+    var last = null;
+    arr(s.chat).forEach(function (c) { if (c && THINK_ROLES[c.role]) last = c; });
+    var mineLast = !!last && last.role === 'me';
+    if (!(fresh || (s.status === 'running' && mineLast))) return null;
+    if (s.status === 'running' && s.currentAction) return { text: plainAction(s.currentAction, labelFn), action: true };
+    return { text: THINK_TEXT, action: false };
   }
   // 프로젝트 준비 안내(templates/·rules/ 가 있는지). 조건을 못 읽었으면 숨기지 않고 '확인 못 함' 으로 알린다.
   function projectNotice(flowsData) {
@@ -465,6 +513,12 @@
       var sh = sheets[i];
       if (sh.error || sh.truncated) return { known: false, reason: '표가 커서 일부만 읽었어요.' };
       var rows = arr(sh.rows), cell = function (r, c) { var v = r && r[c]; return v == null ? '' : String(v).trim(); };
+      // 병합(merges [행, 열, 행 수, 열 수])에 덮인 칸은 왼쪽 위 칸의 일부라 따로 세지 않는다(병합 칸을 빈 칸으로 세던 것)
+      var covered = {};
+      arr(sh.merges).forEach(function (m) {
+        if (!Array.isArray(m) || m.length < 4) return;
+        for (var i = m[0] | 0; i < (m[0] | 0) + (m[2] | 0) && i < rows.length; i++) for (var j = m[1] | 0; j < (m[1] | 0) + (m[3] | 0) && j < 200; j++) if (i !== (m[0] | 0) || j !== (m[1] | 0)) covered[i + ',' + j] = true;
+      });
       var hi = -1;
       for (var r0 = 0; r0 < rows.length && hi < 0; r0++) if (arr(rows[r0]).some(function (v) { return v != null && String(v).trim(); })) hi = r0;
       if (hi < 0) continue;
@@ -473,6 +527,7 @@
       for (var r = hi + 1; r < rows.length; r++) {
         if (!arr(rows[r]).some(function (v) { return v != null && String(v).trim(); })) continue;
         cols.forEach(function (c) {
+          if (covered[r + ',' + c]) return;
           total++;
           if (cell(rows[r], c)) filled++;
           else { var n = cell(rows[hi], c); if (!blanks[n]) { blanks[n] = 1; order.push(n); } }
@@ -623,6 +678,8 @@
   function stepLine(key, pr, overall) {
     var def = STEP_LINES[key], got = pr.stepChecks && pr.stepChecks[key], res = got || (overall === 'pass' ? 'pass' : overall === 'pending' ? 'pending' : '');
     if (!res) return { id: def.id, name: def.name, state: 'unk', text: overall === 'fail' ? '어느 검사가 실패했는지 확인 못 함' : '검사 결과를 확인 못 함' };
+    // 막 연 PR 은 GitHub 이 검사를 아직 안 달았다(서버 gitstate.checks_starting, 몇 분 지나도 없으면 서버가 none 으로 돌려 확인 못 함이 된다)
+    if (res === 'pending' && !got && pr.checksStarting) return { id: def.id, name: def.name, state: 'wait', text: '검사 시작을 기다리는 중' };
     return { id: def.id, name: def.name, state: STEP_STATE[res], text: def.text[res] };
   }
   var TEAM_WAIT = { srs: '요구사항 문서라 승인자 확인이 필요해요', spec: '개발 Spec 이라 승인자 확인이 필요해요' };
@@ -766,8 +823,8 @@
     devReadyView: devReadyView, kindHint: kindHint, devBlock: devBlock, kindConflict: kindConflict,
     memoryOf: memoryOf, issueOf: issueOf, reqIds: reqIds, progressOf: progressOf, sessionStrip: sessionStrip, shortStepName: shortStepName, stepShort: stepShort, prLines: prLines, checksFailed: checksFailed, phaseSide: phaseSide, finishedBand: finishedBand, phaseLine: phaseLine, nextFirst: nextFirst, nextShort: nextShort, nextBase: nextBase, ASK_TEXT: ASK_TEXT, hasBatchim: hasBatchim, prMerged: prMerged,
     BAR_LABEL: BAR_LABEL, DEFAULT_TOOLS: DEFAULT_TOOLS, groupOf: groupOf, turnItems: turnItems, sessionRank: sessionRank, sessionOrder: sessionOrder, NO_TURN_TEXT: NO_TURN_TEXT, blockOf: blockOf, counts: counts, summaryText: summaryText,
-    barSteps: barSteps, currentStep: currentStep, orderText: orderText, nextAction: nextAction, skipReasonError: skipReasonError,
-    NO_FLOW_ID: NO_FLOW_ID, nextOptions: nextOptions, jobOutcome: jobOutcome, visibleTools: visibleTools, projectNotice: projectNotice,
+    barSteps: barSteps, plainSteps: plainSteps, stepsOf: stepsOf, currentStep: currentStep, orderText: orderText, nextAction: nextAction, skipReasonError: skipReasonError,
+    NO_FLOW_ID: NO_FLOW_ID, nextOptions: nextOptions, jobOutcome: jobOutcome, visibleTools: visibleTools, skillMenu: skillMenu, thinkingOf: thinkingOf, THINK_TEXT: THINK_TEXT, projectNotice: projectNotice,
     formsNotice: formsNotice, FORMS_MISSING_SHORT: FORMS_MISSING_SHORT, FORMS_MISSING_TEXT: FORMS_MISSING_TEXT,
     plainReason: plainReason, stripBypass: stripBypass, BYPASS_PATTERNS: BYPASS_PATTERNS, plainAction: plainAction, hideSkillLine: hideSkillLine, reloadStrip: reloadStrip, reloadResult: reloadResult,
     startChecks: startChecks, autoChecksOpen: autoChecksOpen, normPath: normPath, otherSessions: otherSessions, workingSessions: workingSessions, sameFolderBusy: sameFolderBusy,

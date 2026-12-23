@@ -221,7 +221,17 @@
           else failed.push({ name: nm, why: r.error.message || '오류' });
         });
         shown.forEach(function (g) { page.push(panel(g, narrow)); });
-        if (!shown.length) {
+        if (!shown.length && gs.length) {
+          /* 요구사항이 없는 저장소만 있어도 판(다섯 칸)은 그대로 그리고 칸만 빈다 — 데이터가 없다고 판 대신 빈 상자를 그리면 다른 화면이 된다.
+             판 이름은 고른 프로젝트의 저장소(없으면 처음 읽은 저장소). 못 읽은 폴더뿐이면(gs 없음) 0건으로 뭉개지 않고 아래 빈 상태 + 못 읽은 이유 */
+          var home = kit.home && kit.home(), g0 = gs.filter(function (g) { return home && g.cwds.indexOf(home) >= 0; })[0] || gs[0];
+          page.push(h('section', { class: 'light po-panel po-pl po-pl-none', 'aria-labelledby': 'po-pl-none-h', 'data-repo': g0.name },
+            h('header', { class: 'po-ph' }, h('h2', { id: 'po-pl-none-h', text: '요구사항 파이프라인' }), g0.name ? h('span', { class: 'po-pl-sub', text: g0.name }) : null),
+            UI.EmptyState({ legacy: 'po-pl-note', text: 'origin/main 에 SRS(docs/ssot/SRS.md)나 진행 원장(audit/ledger/)이 없어 칸이 비어 있어요. 그런 프로젝트 폴더에서 세션을 열면 요구사항이 여기 칸별로 보여요.' }),
+            lanesEl({ key: g0.key, data: { items: [] }, cwds: [] }, narrow)));
+          skipped = skipped.filter(function (n) { return n !== g0.name; });  // 판으로 그린 저장소는 아래 「넣지 않은 폴더」 에 다시 적지 않는다
+        }
+        if (!shown.length && !gs.length) {
           page.push(h('section', { class: 'light po-panel po-pl po-pl-empty', 'aria-labelledby': 'po-pl-empty-h' },
             // ui-allow R-FEEDBACK-1: 빈 상태 표시가 아니라 이 칸의 제목 h2 이다(설명은 아래 EmptyState)
             h('header', { class: 'po-ph' }, h('h2', { id: 'po-pl-empty-h', text: res.length ? '보일 요구사항이 없어요' : '아직 연 프로젝트 폴더가 없어요' })),

@@ -208,8 +208,8 @@ def _all() -> dict[str, dict]:
     out["X-post-calm"] = _entry("G-11 홈을 Post 차분(fx=0)으로", scr.g11, SCREEN_CONFIG.get("G-11", {}), {"fx": "0", "only_post": True})
     out["X-post-rich"] = _entry("G-11 홈을 Post 화려(fx=2)로", scr.g11, SCREEN_CONFIG.get("G-11", {}), {"fx": "2", "only_post": True})
     out["X-post-mem"] = _entry("G-11 홈의 내 프로젝트에 컨텍스트 92% · 85% 세션을 더함(링 빨강 · 노랑, 여러 줄 정렬)", x_post_mem, SCREEN_CONFIG.get("G-11", {}), {"only_post": True})
-    out["X-post-insp-ctx"] = _entry("세션 점검의 「컨텍스트」 탭(컨텍스트 92% 세션, 링 빨강)", x_post_insp_ctx,
-                                    {"clicks": ["#po-tab-2"], "ready": "#po-pan-2:not([hidden]) .po-ctx"}, {"only_post": True})
+    out["X-post-insp-ctx"] = _entry("세션 점검의 「컨텍스트」 탭(컨텍스트 92% 세션, 막대 빨강 C-CTX-4)", x_post_insp_ctx,
+                                    {"clicks": ["#po-tab-2"], "ready": "#po-pan-2:not([hidden]) .po-mem-bar"}, {"only_post": True})
     out["X-post-mine-pr"] = _entry("G-11 홈의 내 프로젝트에 PR #12(검사 통과)가 있는 세션을 더함(「세션 목록」 셋째 줄 PR 글자)", x_post_mine_pr,
                                   {"ready": "ul.po-mine [data-session=h6] .po-prt, ul.po-mine [data-session=h6] .prchip"}, {"only_post": True})
     out["X-post-pipeline-ring"] = _entry("파이프라인 카드에 세션 링(컨텍스트 42%, 개발 칸 카드)", x_post_pipeline_ring,

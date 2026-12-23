@@ -37,8 +37,13 @@ CLAUDE_SETTINGS_REL = Path(".claude") / "settings.json"
 EXPECTED_ENABLED_PLUGIN = ("harness@blueward-harness", True)
 EXPECTED_MARKETPLACE = (
     "blueward-harness",
-    {"source": {"source": "github", "repo": "jaeheeMin/blueward-harness"}, "autoUpdate": True},
+    {"source": {"source": "github", "repo": "jaeheeMin/blueward-harness", "ref": "stable"}, "autoUpdate": True},
 )
+# 팀원은 main 이 아니라 릴리즈 때 옮기는 `stable` 태그를 받는다(2026-12-12 결정). 그래야 플러그인 파일이
+# 훅이 받는 엔진(plugin.json version 태그)·caller workflow(`@stable`)와 같은 릴리즈를 본다. 태그가
+# 옮겨지면 `claude plugin marketplace update` 가 새 위치를 받는 것을 확인했다(2.1.340). 예전 scaffold 가
+# 만든 설정은 ref 가 없으므로, 나머지 source 가 같고 ref 만 없으면 채워 넣는다.
+REF_KEY = "ref"
 # 외부 마켓플레이스는 Plugin 자동 업데이트가 기본으로 꺼져 있다. 저장소 설정에
 # 이 값을 두면 그 저장소를 여는 팀원 모두 새 버전을 자동으로 받고 알림을 본다
 # (https://code.claude.com/docs/en/plugins/loading "Which marketplaces and
@@ -99,25 +104,35 @@ def _plan_claude_settings_merge(existing_text: str) -> dict:
     market_key, market_value = EXPECTED_MARKETPLACE
     marketplaces = data.get("extraKnownMarketplaces")
     if marketplaces is None:
-        data["extraKnownMarketplaces"] = {market_key: market_value}
+        data["extraKnownMarketplaces"] = {market_key: json.loads(json.dumps(market_value))}
         changed = True
     elif isinstance(marketplaces, dict):
         entry = marketplaces.get(market_key)
         if entry is None:
-            marketplaces[market_key] = dict(market_value)
+            marketplaces[market_key] = json.loads(json.dumps(market_value))
             changed = True
-        elif not isinstance(entry, dict) or entry.get("source") != market_value["source"]:
+        elif (
+            not isinstance(entry, dict)
+            or not isinstance(entry.get("source"), dict)
+            or {k: v for k, v in entry["source"].items() if k != REF_KEY}
+            != {k: v for k, v in market_value["source"].items() if k != REF_KEY}
+            or entry["source"].get(REF_KEY, market_value["source"][REF_KEY]) != market_value["source"][REF_KEY]
+        ):
             conflicts.append(
                 f'extraKnownMarketplaces["{market_key}"] 가 이미 다른 값으로 설정돼 있다'
             )
-        elif AUTO_UPDATE_KEY not in entry:
-            entry[AUTO_UPDATE_KEY] = True
-            changed = True
-        elif entry[AUTO_UPDATE_KEY] is not True:
-            conflicts.append(
-                f'extraKnownMarketplaces["{market_key}"].autoUpdate 가 이미 '
-                f'{entry[AUTO_UPDATE_KEY]!r} 로 설정돼 있다(자동 업데이트를 끈 것이면 그대로 둔다)'
-            )
+        else:
+            if REF_KEY not in entry["source"]:
+                entry["source"][REF_KEY] = market_value["source"][REF_KEY]
+                changed = True
+            if AUTO_UPDATE_KEY not in entry:
+                entry[AUTO_UPDATE_KEY] = True
+                changed = True
+            elif entry[AUTO_UPDATE_KEY] is not True:
+                conflicts.append(
+                    f'extraKnownMarketplaces["{market_key}"].autoUpdate 가 이미 '
+                    f'{entry[AUTO_UPDATE_KEY]!r} 로 설정돼 있다(자동 업데이트를 끈 것이면 그대로 둔다)'
+                )
     else:
         conflicts.append("extraKnownMarketplaces 가 객체(object)가 아니다")
 

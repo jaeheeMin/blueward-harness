@@ -1,10 +1,10 @@
 """PR 이 plugin.json version 을 바꾸지 않았는지 검사한다(#1089. 예전에는 올렸는지 검사했다, #136·#149).
 
-버전은 PR 이 아니라 병합 뒤 Actions(`.github/workflows/release-tag.yml`)가 올린다. 배포되는 파일이 main 에
-들어오면 그 워크플로가 다음 패치 버전을 정해 plugin.json 과 새 소식 조각에 매기고 봇 커밋으로 push 한 뒤
+버전은 PR 이 아니라 릴리즈 때 Actions(`.github/workflows/release-tag.yml`, 수동 실행)가 올린다. 사람이 릴리즈를
+부르면 그 워크플로가 다음 버전을 정해 plugin.json 과 새 소식 조각에 매기고 봇 커밋으로 push 한 뒤
 `v{version}`·`stable` 태그를 붙인다. PR 마다 version 줄을 고치면 열린 PR 끼리 늘 같은 줄에서 충돌했다.
 
-`_is_released` 는 배포되는 파일의 범위다(release-tag.yml 의 paths 와 같아야 한다 — 시험이 맞춘다).
+`_is_released` 는 배포되는 파일의 범위다.
 `checker/tests/` 와 `checker/` 안의 `*.md` 문서는 배포되는 코드가 아니므로 제외한다.
 
 판정(`judge`)은 입력만 보는 순수 함수이고, git 을 읽는 일은 `main` 이 한다.
@@ -32,7 +32,7 @@ WORKFLOWS_DIR = ".github/workflows/"
 # 엔진 패키지의 의존성과 설정. 바뀌면 엔진이 달라진다.
 ENGINE_BUILD_FILES = ("pyproject.toml", "uv.lock")
 PLUGIN_JSON = "plugins/harness/.claude-plugin/plugin.json"
-# 새 소식 조각. PR 은 `{"lines": [...]}` 만 쓰고, version 은 병합 뒤 release-tag 가 매긴다(#1089).
+# 새 소식 조각. PR 은 `{"lines": [...]}` 만 쓰고, version 은 릴리즈 때 release-tag 가 매긴다(#1089).
 WHATS_NEW_DIR = "plugins/harness/console/whats_new.d/"
 
 
@@ -53,7 +53,7 @@ def parse_version(text: object) -> tuple[int, ...]:
 
 
 def _is_released(path: str, reusable_workflows: frozenset[str] = frozenset()) -> bool:
-    """배포되는(병합되면 release-tag 가 새 버전을 매기는) 파일인가.
+    """배포되는(릴리즈 때 새 버전에 담기는) 파일인가.
 
     배포 대상: `plugins/harness/` 전부, 엔진(`checker/`. 시험 `checker/tests/` 와 안의 `*.md`
     문서는 제외), `pyproject.toml`·`uv.lock`, `scripts/`, 그리고 Project Repository 가 부르는
@@ -69,7 +69,7 @@ def _is_released(path: str, reusable_workflows: frozenset[str] = frozenset()) ->
     return path in reusable_workflows
 
 
-RELEASE_HINT = "버전은 병합 뒤 Actions 가 올린다"
+RELEASE_HINT = "버전은 릴리즈 때 Actions 가 올린다"
 
 
 def judge(changed_files: list[str], base_version: str, head_version: str) -> Verdict:
@@ -115,7 +115,7 @@ def judge_fragments(added: dict[str, str]) -> Verdict:
     if bad:
         return Verdict(
             1,
-            f"새 소식 조각에 version 을 적었다: {', '.join(bad)}. {RELEASE_HINT}(병합 뒤 조각에도 매긴다, #1089). "
+            f"새 소식 조각에 version 을 적었다: {', '.join(bad)}. {RELEASE_HINT}(릴리즈 때 조각에도 매긴다, #1089). "
             f"다음: 조각에서 \"version\" 칸을 지우고 `{{\"lines\": [...]}}` 만 남기십시오.",
         )
     return Verdict(0, "")
@@ -153,7 +153,7 @@ def _version_of(text: str, where: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="PR 이 plugin.json version 을 바꾸지 않았는지 검사(버전은 병합 뒤 Actions 가 올린다)")
+    ap = argparse.ArgumentParser(description="PR 이 plugin.json version 을 바꾸지 않았는지 검사(버전은 릴리즈 때 Actions 가 올린다)")
     ap.add_argument("--base", required=True, help="비교할 base ref 또는 커밋(예: origin/main)")
     args = ap.parse_args(argv)
     try:

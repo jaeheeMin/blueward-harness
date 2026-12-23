@@ -634,7 +634,7 @@ def x_badge_1(ms) -> list[Hit]:
 
 
 # ---------------------------------------------------------------- 단계 표·컨텍스트 링·노랑 띠(studio 디자인 3)
-RING_SCREENS = {"G-11", "X-post-rich", "X-post-calm", "X-post-mem", "X-post-insp-ctx", "X-post-pipeline-ring"}  # X-pipeline 은 카드가 없는 화면이라 링 자리가 없다
+RING_SCREENS = {"G-11", "X-post-rich", "X-post-calm", "X-post-mem", "X-post-pipeline-ring"}  # X-pipeline 은 카드가 없는 화면이라 링 자리가 없다. 세션 점검 컨텍스트 탭(X-post-insp-ctx)은 링 대신 막대다(C-CTX-4, 2026-12-01)
 # 문턱 class -> (찬 고리 토큰, 숫자 색 토큰, 숫자 굵기)
 RING_LEVELS = {"": ("--c-primary-fill", "--c-text-muted", 400), "warn": ("--c-warning-line", "--c-warning-fg", 600), "hot": ("--c-danger-line", "--c-danger-fg", 600)}
 
@@ -1180,7 +1180,9 @@ def r_state_2(m) -> list[V]:
         parent = pr.get("os") not in (None, "none", "hidden") and _px(pr.get("ow", "0")) > 0 or pr.get("bs") not in (None, "none")
         if ring and _px(s["ow"]) < 2:
             out.append(V("R-STATE-2", cur["sel"], f"outline {s['ow']}", f"포커스 고리 두께 2px 미만 '{cur['text'][:12]}'"))
-        if not (ring or shadow or other or parent):
+        # 입력칸 예외(2026-12-01 사용자 결정 「입력칸만 남색 테두리」): 겹친 입력칸의 안쪽 칸은 바깥 상자 테두리가 primary 선이 되는 것이 포커스 표시다
+        box = bool(cur.get("boxNavy"))
+        if not (ring or shadow or other or parent or box):
             out.append(V("R-STATE-2", cur["sel"], "고리 없음", f"Tab 으로 닿는데 포커스 표시가 없음 '{cur['text'][:12]}'"))
     return out
 

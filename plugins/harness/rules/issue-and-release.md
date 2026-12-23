@@ -58,32 +58,31 @@
 ## 엔진 배포 (plugin.json version 과 태그)
 
 `plugins/harness/.claude-plugin/plugin.json` 의 version 이 곧 배포 단위다. **PR 은 version 을 바꾸지 않는다** —
-버전은 병합 뒤 Actions(`release-tag.yml`)가 올린다(#1089). PR 마다 version 줄을 고치면 열린 PR 끼리 늘 같은
+버전은 하네스 저장소에서 사람이 릴리즈를 부를 때만 Actions(`release-tag.yml`, 수동 실행)가 올린다(#1089). PR 마다 version 줄을 고치면 열린 PR 끼리 늘 같은
 줄에서 충돌했다. PR 검사(`checker/plugin_version.py`)가 PR 이 version 을 바꿨으면 실패시킨다.
 
 배포되는 파일은 `plugins/harness/` 전부, 엔진 `checker/`(시험 `checker/tests/` 와 안의 `*.md` 문서는 제외),
 `pyproject.toml`, `uv.lock`, `scripts/`, 그리고 Project Repository 가 부르는 재사용 워크플로(`workflow_call` 을
-가진 `.github/workflows/*.yml`)다. 이 파일이 main 에 들어오면 `release-tag.yml` 이 다음 패치 버전
-(가장 큰 `v*` 태그와 지금 plugin.json version 중 큰 값 + 1)을 정해 plugin.json 에 쓰고, version 이 없는 새 소식
-조각에 그 버전을 써 넣고, 봇 커밋 `chore(release): v{version} [skip ci]` 과 그 커밋의
-`v{version}` 태그를 한 번에(`git push --atomic`) main 에 올리고 움직이는 태그 `stable` 을 옮긴다. 사람이 따로 배포를 지시하지 않는다.
+가진 `.github/workflows/*.yml`)다. 이 파일이 main 에 들어와도 버전은 오르지 않는다. 하네스 저장소에서 "릴리즈 해" 라고
+하면 `/release` 스킬이 직전 태그 이후 변경을 보고 시맨틱 버저닝 자리(major·minor·patch)를 정해 `release-tag.yml` 을
+수동 실행한다. 워크플로는 다음 버전(가장 큰 `v*` 태그와 지금 plugin.json version 중 큰 값에서 그 자리를 올림)을
+plugin.json 에 쓰고, version 이 없는 새 소식 조각에 그 버전을 써 넣고, 봇 커밋 `chore(release): v{version} [skip ci]` 과
+그 커밋의 `v{version}` 태그를 한 번에(`git push --atomic`) main 에 올리고 움직이는 태그 `stable` 을 옮기고,
+직전 태그 이후 커밋 제목으로 GitHub 릴리즈를 만든다.
 
 팀원이 알아야 할 변경이면 `plugins/harness/console/whats_new.d/<이슈번호>.json` 에 `{"lines": ["쉬운 말 한두 줄"]}` 를
-쓴다. version 은 적지 않는다(PR 검사가 막는다. 병합 뒤 Actions 가 매긴다). 웹 콘솔이 `whats_new.json` 과 조각들을
+쓴다. version 은 적지 않는다(PR 검사가 막는다. 릴리즈 때 Actions 가 매긴다). 웹 콘솔이 `whats_new.json` 과 조각들을
 합쳐 버전이 바뀐 뒤 처음 열 때 보여 준다. 시험·내부 정리는 적지 않는다. PR 마다 파일이 달라 서로 충돌하지 않는다.
 `whats_new.json` 에 직접 더하지 않는다(#1074).
 
 팀원 PC 훅은 엔진을 `v{version}` 으로, Project Repository 의 caller workflow 는 `@stable` 로 받는다.
 워크플로가 실패하거나(version 을 못 읽음, 봇 커밋 push 가 거절됨, 새 태그가 이미 다른 커밋에 있음) stable 을
-옮기지 못하고 건너뛰면 저장소 owner 앞으로 이슈("release-tag: 엔진 판 배포가 안 됐다")가 열린다. 병합 직후 봇
-커밋과 태그가 붙기까지 잠시 걸리므로, 그 사이 갱신한 PC 에서는 엔진 버전을 받을 수 없다는 안내가 나올 수 있다 —
-병합 뒤 `git ls-remote --tags origin` 으로 `v{version}` 과 `stable` 이 새 봇 커밋을 가리키는지 본 다음 플러그인을
-갱신한다.
+옮기지 못하고 건너뛰면 저장소 owner 앞으로 이슈("release-tag: 엔진 판 배포가 안 됐다")가 열린다. 릴리즈 뒤
+`git ls-remote --tags origin` 으로 `v{version}` 과 `stable` 이 새 봇 커밋을 가리키는지 본 다음 플러그인을 갱신한다.
 
-짧은 간격으로 병합이 겹쳐 실행이 밀려나도(실행은 줄을 서고 대기 중인 실행은 최신 하나만 남는다) 각 실행은
-그 순간의 main 끝을 기준으로 버전을 올리므로 밀린 병합도 다음 버전에 함께 담긴다. 태그가 빠졌거나 `stable` 이
-어긋났으면 Actions 에서 `release-tag` 를 main 으로 수동 실행(workflow_dispatch)한다 — main 끝에 태그가 없으면
-다음 버전으로 올리고, 봇 커밋은 들어갔는데 태그만 빠졌으면 그 커밋에 태그를 붙인다.
+릴리즈 실행은 그 순간의 main 끝을 기준으로 하므로 직전 릴리즈 뒤 들어온 커밋이 모두 담긴다. 태그가 빠졌으면
+release-tag 를 다시 실행한다 — main 끝에 이미 태그가 있으면 올리지 않고, 봇 커밋은 들어갔는데 태그만 빠졌으면
+그 커밋에 태그를 붙인다.
 
 ## 릴리즈 노트 구성
 

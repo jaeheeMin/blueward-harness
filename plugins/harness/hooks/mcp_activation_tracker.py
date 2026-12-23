@@ -3,7 +3,8 @@
 `setObjectSource`·`createObject` 로 쓴 오브젝트는 `written`, `activateObjects`·
 `activateByName` 의 응답(`ActivationResult` JSON)으로 `active`/`failed`/`unknown` 이 되고,
 `inactiveObjects` 응답으로 Eclipse 등 다른 도구에서 활성화한 것도 `active` 로 맞춘다.
-`deleteObject` 는 기록에서 지운다. 기록을 읽어 막는 쪽은 `activation_gate.py` 다.
+`deleteObject` 는 기록에서 지운다. 공식 ADT MCP 의 `abap_object_create`·`abap_object_edit_file`·
+`abap_object_activate` 도 같은 기록에 남긴다(#1101). 기록을 읽어 막는 쪽은 `activation_gate.py` 다.
 서버 이름은 도구 이름(`mcp__<서버>__<도구>`)에서 얻는다.
 
 PostToolUse 는 이미 끝난 호출을 막을 수 없다. 대신 기록하지 못하면 조용히 지나가지
@@ -78,7 +79,7 @@ def _run(ctx: dict) -> None:
     if pend:
         context = (
             "활성화가 확인되지 않은 ABAP 오브젝트가 남아 있다. 이대로는 푸시와 src/ 쓰기가 막힌다.\n"
-            + aa.describe(pend) + "\n" + aa.NEXT_FIX
+            + aa.describe(pend) + "\n" + aa.next_fix(pend)
         )
         json.dump(
             {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": context}},

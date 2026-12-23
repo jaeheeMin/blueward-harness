@@ -159,3 +159,51 @@ def test_skills_call_only_listed_modules_through_the_wrapper():
         for m in re.finditer(r'hooks/run_engine\.py"? (?:--timeout \d+ )?([A-Za-z_][A-Za-z0-9_]*)', md.read_text(encoding="utf-8")):
             seen.add(m.group(1))
     assert seen and seen <= run_engine.MODULES, seen - run_engine.MODULES
+
+
+# #1120 — 세션이 SAP 코드 초안을 보여 주기 전 run_engine 으로 code_rules 를 부른다(하네스 사본이 없는 팀원 PC).
+# 가짜 uvx 가 `--from <판> python -P -m checker.code_rules …` 를 이 저장소의 엔진으로 실제 실행한다.
+REAL_ENGINE_UVX = """\
+import os, subprocess, sys
+args = sys.argv[1:]
+assert args[0] == "--from" and args[2:5] == ["python", "-P", "-m"], args
+sys.exit(subprocess.run([sys.executable, "-P", "-m", *args[5:]], cwd=os.environ["ENGINE_ROOT"]).returncode)
+"""
+
+
+def _real_engine_uvx(bin_dir: Path) -> None:
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    script = bin_dir / "real_uvx.py"
+    script.write_text(REAL_ENGINE_UVX, encoding="utf-8")
+    if os.name == "nt":
+        (bin_dir / "uvx.cmd").write_text(f'@"{sys.executable}" "{script}" %*\r\n', encoding="utf-8")
+    else:
+        launcher = bin_dir / "uvx"
+        launcher.write_text(f"#!/bin/sh\nexec '{sys.executable}' '{script}' \"$@\"\n", encoding="utf-8")
+        launcher.chmod(0o755)
+
+
+@pytest.mark.parametrize(
+    ("source", "exit_code", "violations"),
+    [
+        ("CLASS zcl_ok DEFINITION PUBLIC.\nENDCLASS.\nCLASS zcl_ok IMPLEMENTATION.\nENDCLASS.\n", 0, 0),
+        ("CLASS zcl_bad IMPLEMENTATION.\n  METHOD run.\n    SELECT * FROM mara INTO TABLE @DATA(lt_mara).\n  ENDMETHOD.\nENDCLASS.\n", 1, 1),
+    ],
+)
+def test_code_rules_runs_through_the_wrapper_on_a_hangul_path_and_returns_the_json_summary(tmp_path, source, exit_code, violations):
+    draft_dir = tmp_path / "초안 폴더"
+    draft_dir.mkdir()
+    draft = draft_dir / "zcl_주문_초안.clas.abap"
+    draft.write_text(source, encoding="utf-8")
+    bin_dir = tmp_path / "bin"
+    _real_engine_uvx(bin_dir)
+    r = _run(tmp_path, ["--timeout", "60", "code_rules", "--json", str(draft)], path_dirs=[bin_dir], ENGINE_ROOT=str(ROOT))
+    assert r.returncode == exit_code, r.stderr
+    report = json.loads(r.stdout)
+    assert report["summary"]["checked"] == 1 and report["summary"]["violations"] == violations
+    assert report["files"][0]["file"].endswith("초안 폴더/zcl_주문_초안.clas.abap") and report["files"][0]["language"] == "abap"
+
+
+def test_console_judges_the_code_rules_draft_check_as_read_only():
+    spec = json.loads(SAFE_TOOLS.read_text(encoding="utf-8"))["harness_modules"]["code_rules"]
+    assert spec.get("paths") and set(spec.get("options", [])) == {"--json"}

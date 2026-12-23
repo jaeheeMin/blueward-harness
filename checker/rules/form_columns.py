@@ -26,6 +26,8 @@ params (한글 키, 영문 키도 받는다):
 
 `원본: 작업본` — Spec 의 `## 양식 항목` 아래 `### <양식> · <시트>` 를 본다. 양식 지도가 없거나, 시트·칸·
 `#### <표·서술>`·표 열이 지도에 없으면 위반이다. `## 양식 항목` 절이 없는 Spec 은 통과한다(양식을 안 쓰는 건).
+지도 표에 `행_금지: <사유>` 가 있으면 그 표에 값 있는 행이 있을 때도 위반이다(사람 정보 등, #1126). 산출도 같은 함수
+(`export.forbidden_rows`)로 거부한다.
 
 판단:
 - 지도 폴더가 있는데 지도를 못 읽는다(깨진 yaml, 필수 키 없음) → ConfigError(종료코드 2, 검사 불능).
@@ -371,4 +373,7 @@ def _check_spec(text: str, params: dict, name: str = "") -> list[Violation]:
             for kind, name, ok in off:
                 out.append(_v(", ".join(ok), name,
                               f"양식 밖 {kind}: {name}({form} · {sname}). 허용: {', '.join(ok) or '(없음)'}. {export.NEXT_FIX_MAP}"))
+            for tname, n, reason in export.forbidden_rows(subs, smap):
+                out.append(_v("머리글만", f"{tname} 표 {n}줄",
+                              f"{form} · {sname} · {tname}: {export.forbidden_rows_message(tname, n, reason)}"))
     return list(dict.fromkeys(out))

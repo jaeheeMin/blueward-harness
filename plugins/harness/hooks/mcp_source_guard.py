@@ -31,6 +31,14 @@ Claude 가 ADT MCP 서버(예: npm `mcp-abap-abap-adt-api`)의 도구로 오브�
    `refactoring.affectedObjects[].textReplaceDeltas[].contentNew` 안의 ABAP
    코드 조각에만 있어서, 그 조각들을 이어 붙여 검사한다.
 
+**공식 ADT MCP(#1101).** SAP 공식 ADT MCP 서버의 도구(이름이 모두 `abap_` 로 시작)도 매처가 잡는다.
+어떤 도구가 쓰기·데이터·늘 막는 도구인지는 `env/adt-tiers.yaml` 의 `write_tools`·`data_tools`·
+`deny_tools` 에서 읽고, 쓰기 허용은 서버 이름이 아니라 도구 입력의 `destination` 으로 판정한다
+(`adt_tiers.py`). 코드 규칙은 두 도구에 건다 — `abap_object_create` 는 `objectContent`(JSON 글자)의
+`name` 을 `createObject` 처럼 CR-001(과 이름 규칙)으로, `abap_object_edit_file` 은 바꾸기를 적용한 뒤
+소스로 본다(아래 `_handle_official_edit` 앞 주석: 저장소 `src/` 의 같은 파일에 적용해 전체를 검사하고,
+만들 수 없으면 newString 조각만 검사한 뒤 사람에게 되묻는다).
+
 **개발 표준 이름 규칙(#943).** 프로젝트에 `conventions/naming.yaml` 이 있으면 `createObject` 와
 `renameExecute`·`renamePreview` 는 CR-001 을 통과한 새 이름을 `checker.naming_rules`(엔진, uvx)로 한 번 더
 본다. 파일이 없으면 이 검사를 하지 않는다(엔진도 부르지 않는다). 종류는 createObject 의 `objtype`, 이름
@@ -50,6 +58,8 @@ Claude 가 ADT MCP 서버(예: npm `mcp-abap-abap-adt-api`)의 도구로 오브�
 | `deployUi5App` | `name` (`sourceDir` 내용은 검사 안 함) | 문자열 |
 | `undeployUi5App` | `name` (삭제할 BSP 이름) | 문자열 |
 | `publishBusinessCatalog` | `name` | 문자열 |
+| `abap_object_create`(공식) | `objectContent` 를 JSON.parse 한 `.name` | JSON 문자열(방어적으로 객체도 받는다) |
+| `abap_object_edit_file`(공식) | 이름 없음 — `objectIdentifier` + `oldString`·`newString`·`replaceAll` | 객체 + 문자열 |
 
 모양이 예상과 다르면(필드가 없거나, JSON 파싱이 안 되거나, 이름이 빈 문자열이거나
 문자열이 아니면) 검사 불능으로 거절한다(CLAUDE.md 원칙 7) — 짐작해서 통과시키지
@@ -87,6 +97,7 @@ from urllib.parse import unquote, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import adt_activation  # noqa: E402
 import adt_tiers  # noqa: E402
+import adt_vscode  # noqa: E402
 
 import console_block  # noqa: E402
 import engine_spec as _engine_spec  # noqa: E402
@@ -102,7 +113,8 @@ ENGINE_TIMEOUT_SECONDS = 110
 _TOOL_NAME_RE = re.compile(
     r"^mcp__.*__"
     r"(setObjectSource|renamePreview|renameExecute"
-    r"|extractMethodPreview|extractMethodExecute|createObject|deployUi5App|undeployUi5App|publishBusinessCatalog)$"
+    r"|extractMethodPreview|extractMethodExecute|createObject|deployUi5App|undeployUi5App|publishBusinessCatalog"
+    r"|abap_object_edit_file|abap_object_create)$"
 )
 
 # 이름만 보는 도구들 중 새 이름이 `{필드}.{키}` 에 있고, 그 필드가 객체 또는 JSON
@@ -315,7 +327,8 @@ def _engine_command(staged: Path) -> list[str]:
     ]
 
 
-def _check_code(url: str, content: str, suffix: str) -> None:
+def _check_code(url: str, content: str, suffix: str, tool: str = "setObjectSource",
+                label: str = "objectSourceUrl") -> None:
     """공통 개발 규칙(CR-001, CR-002, CR-003, CR-007)을 MCP 로 쓰려는 코드에 적용한다.
 
     `pre_write_guard.py::_check_code` 와 같은 구조다. 다른 점은 검사 대상이 디스크
@@ -338,7 +351,7 @@ def _check_code(url: str, content: str, suffix: str) -> None:
             deny(
                 "harness 가 공통 개발 규칙 검사 엔진을 받거나 실행하지 못해 이 MCP 쓰기를 "
                 "확인할 수 없었습니다.\n"
-                f"objectSourceUrl: {url}\n"
+                f"{label}: {url}\n"
                 f"사유: {exc}\n"
                 "확인되지 않는 상태로 통과시키지 않습니다.\n\n"
                 + engine_hint()
@@ -364,7 +377,7 @@ def _check_code(url: str, content: str, suffix: str) -> None:
     except json.JSONDecodeError:
         deny(
             "공통 개발 규칙 검사기의 출력을 해석하지 못했습니다.\n"
-            f"objectSourceUrl: {url}\n"
+            f"{label}: {url}\n"
             f"{(done.stderr or done.stdout or '').strip()[:500]}\n"
             "확인되지 않는 상태로 통과시키지 않습니다.\n\n"
             + engine_hint()
@@ -377,9 +390,9 @@ def _check_code(url: str, content: str, suffix: str) -> None:
 
     if done.returncode == 1:
         deny(
-            "harness: 이 MCP 쓰기(setObjectSource)가 공통 개발 규칙을 어겼습니다"
+            f"harness: 이 MCP 쓰기({tool})가 공통 개발 규칙을 어겼습니다"
             "(conventions/common.md).\n"
-            f"objectSourceUrl: {url}\n\n"
+            f"{label}: {url}\n\n"
             + format_code_violations(report)
             + "\n\n다음: Claude 가 위 항목을 고쳐 다시 쓰십시오. 정말 예외라면 같은 줄이나 "
               "바로 위 줄에 주석으로 `harness:allow CR-00N <이유>` 를 남기고 다시 쓰십시오."
@@ -390,7 +403,7 @@ def _check_code(url: str, content: str, suffix: str) -> None:
         reasons = [f.get("reason", "") for f in report.get("files", []) if f.get("status") == "error"]
         deny(
             "공통 개발 규칙 검사기가 이 MCP 쓰기의 코드를 읽지 못했습니다.\n"
-            f"objectSourceUrl: {url}\n"
+            f"{label}: {url}\n"
             + "\n".join(r for r in reasons if r)
             + "\n확인되지 않는 상태로 통과시키지 않습니다.\n\n"
             "다음: 위 사유가 코드 내용(문법, 인코딩)의 문제라면 Claude 가 고쳐 다시 쓰십시오. "
@@ -402,7 +415,7 @@ def _check_code(url: str, content: str, suffix: str) -> None:
     deny(
         f"공통 개발 규칙 검사기가 알 수 없는 종료코드({done.returncode})로 끝나 이 MCP "
         "쓰기를 확인할 수 없었습니다.\n"
-        f"objectSourceUrl: {url}\n"
+        f"{label}: {url}\n"
         "확인되지 않는 상태로 통과시키지 않습니다.\n\n"
         + NEXT_RETRY
     )
@@ -560,8 +573,8 @@ def _naming_kind(tool: str, tool_kind: str, tool_input: dict) -> str | None:
     `/source/main` 이 붙을 수 있어 URL 모양으로는 거르지 않는다. `oldName` 이 다르면(메서드·변수)
     종류가 없어 건너뛴다. 모양이 낯설면(uri·oldName 없음, 종류 못 얻음) 검사하지 않고 CR-001 만 본다.
     """
-    if tool_kind == "createObject":
-        objtype = tool_input.get("objtype")
+    if tool_kind in ("createObject", "abap_object_create"):
+        objtype = tool_input.get("objtype" if tool_kind == "createObject" else "objectType")
         if not isinstance(objtype, str) or not objtype.strip():
             deny(
                 f"이 MCP 쓰기({tool})의 objtype 이 없거나 문자열이 아니어서 개발 표준 이름 규칙"
@@ -700,6 +713,18 @@ def _extract_name(tool: str, tool_kind: str, tool_input: dict) -> str:
     """rename*/extractMethodPreview/createObject 호출에서 새로 붙이려는 이름을
     뽑는다. 입력 모양이 예상과 다르면(#61 조사, 모듈 docstring 의 표) 검사 불능으로
     거절한다 — 짐작해서 통과시키지 않는다(CLAUDE.md 원칙 7)."""
+    if tool_kind == "abap_object_create":
+        # 공식 ADT MCP(#1101): objectContent 는 JSON 글자(080 시험: name·description·packageName 등)다.
+        parsed = _parse_json_or_dict(tool_input.get("objectContent"))
+        name = None if parsed is None else parsed.get("name")
+        if not isinstance(name, str) or not name.strip():
+            deny(
+                f"이 MCP 쓰기({tool})의 objectContent 를 JSON 객체로 해석하지 못했거나 그 안의 name 이 "
+                "없거나 빈 문자열이어서 새 이름을 확인할 수 없습니다.\n확인되지 않는 상태로 통과시키지 "
+                "않습니다.\n\n" + NEXT_FIX_INPUT
+            )
+        return name
+
     if tool_kind in _DIRECT_NAME_TOOLS:
         name = tool_input.get("name")
         if not isinstance(name, str) or not name.strip():
@@ -781,6 +806,275 @@ def _handle_extract_method_execute(tool: str, tool_input: dict) -> None:
     _check_extract_method_execute_content(tool, "\n".join(contents))
 
 
+# --- 공식 ADT MCP abap_object_edit_file (#1101) ------------------------------
+#
+# 커뮤니티 setObjectSource 는 바뀐 뒤 소스 전체를 받지만, 공식 abap_object_edit_file 은 오브젝트
+# 식별자(uri·affFileName·objectName+objectType 중 하나)와 정확한 문자열 바꾸기(oldString → newString,
+# replaceAll)만 받는다. 훅에는 서버의 지금 소스가 없으므로 이렇게 판정한다.
+#
+# 1. 식별자로 언어(확장자)를 정한다. 모르면 setObjectSource 의 모르는 URL 과 같이 거절한다.
+#    코드가 아닌 파일(.json·.properties·.xml)은 코드 검사를 하지 않는다(티어 판정은 이미 거쳤다).
+# 2. 바뀐 뒤 소스 전체를 만들 수 있으면 setObjectSource 와 같은 검사를 건다.
+#    - oldString 이 빈 글자면(빈 파일에 넣기) newString 이 곧 파일 전체다.
+#    - 저장소 src/ 아래에 같은 AFF·abapGit 파일 이름이 딱 하나 있고 oldString 이 그 안에 정확히 한 번
+#      (replaceAll 이면 한 번 이상) 있으면 그 파일에 바꾸기를 적용한 결과를 검사한다.
+#    - src/ 에 그 파일이 없으면(방금 abap_object_create 로 만든 오브젝트 등, #1110) 이 폴더에 등록된
+#      adt-vscode 에서 abap_object_read_file 로 같은 destination·objectIdentifier 의 지금 소스(작업 영역 판)를
+#      읽어 거기에 바꾸기를 적용한다. 읽기는 쓰기가 아니라 티어 판정과 상관없다. 토큰은 어디에도 내지 않는다.
+# 3. 만들 수 없으면(파일이 없음·여럿·oldString 을 못 찾음) 통과시키지 않는다. newString 조각만
+#    검사해 위반이면 거절하고, 위반이 없어도 "전체는 검사하지 못했다" 고 사람에게 되묻는다(ask).
+#    통과로도 위반으로도 뭉개지 않는다(CLAUDE.md 원칙 7).
+
+def _aff_rules() -> dict:
+    raw = json.loads(_URL_MAP_PATH.read_text(encoding="utf-8"))
+    aff = raw.get("aff")
+    if not isinstance(aff, dict):
+        raise ValueError(f"{_URL_MAP_PATH.name} 에 aff 항목이 없습니다")
+    code = aff.get("code_extensions")
+    non_code = aff.get("non_code_extensions")
+    main = aff.get("main_file_by_type")
+    if (not isinstance(code, list) or not isinstance(non_code, list) or not isinstance(main, dict)
+            or not all(isinstance(x, str) and x.startswith(".") for x in code + non_code)
+            or not all(isinstance(k, str) and isinstance(v, str) for k, v in main.items())):
+        raise ValueError(f"{_URL_MAP_PATH.name} 의 aff 항목을 해석할 수 없습니다: {aff!r}")
+    return {"code": [x.lower() for x in code], "non_code": [x.lower() for x in non_code],
+            "main": {k.upper(): v.lower() for k, v in main.items()}}
+
+
+_AFF_NAME_RE = re.compile(r"^(?:\([^)]+\)|#[^#]+#)?[^./\\#()]+\.[a-z0-9]{4}(?:\.[^/\\]+)+$", re.IGNORECASE)
+
+
+def _aff_main_file(obj_type: str, name: str) -> str | None:
+    main = _aff_rules()["main"].get(obj_type.split("/")[0].strip().upper()[:4])
+    if not main or not name.strip():
+        return None
+    nm = name.strip().lower()
+    if nm.startswith("/"):  # 네임스페이스 /ABC/CL_X -> AFF (abc)cl_x
+        parts = nm.split("/")
+        if len(parts) == 3:
+            nm = f"({parts[1]}){parts[2]}"
+    return f"{nm}.{main}"
+
+
+def _official_object(ident: object) -> tuple[str, str | None, str | None]:
+    """objectIdentifier -> (사람에게 보일 이름, 언어 확장자 또는 NO_CODE_CHECK 또는 None, AFF 파일 이름 또는 None)."""
+    if not isinstance(ident, dict):
+        return repr(ident), None, None
+    aff_name = None
+    if isinstance(ident.get("affFileName"), str) and ident["affFileName"].strip():
+        aff_name = ident["affFileName"].strip()
+        label = aff_name
+    elif isinstance(ident.get("uri"), str) and ident["uri"].strip():
+        uri = ident["uri"].strip()
+        label = uri
+        if re.search(r"[\x00-\x20\x7f]", uri):
+            return label, None, None
+        path = unquote(urlsplit(uri).path or uri)
+        if path.lower().startswith("/sap/bc/adt/"):
+            suffix = suffix_for_url(path)
+            main = None
+            if re.search(r"/source/main/?$", path, re.IGNORECASE):
+                key = adt_activation.key_from_url(path)
+                if key is not None and key["type"] != "URL":
+                    main = _aff_main_file(key["type"], key["name"])
+            return label, suffix, main
+        aff_name = path.rstrip("/").rsplit("/", 1)[-1]  # abap:/repotree-v1/…/<AFF 파일>, flat:/, semanticfs:/
+    elif isinstance(ident.get("objectName"), str) and ident["objectName"].strip():
+        obj_type = ident.get("objectType")
+        label = f"{ident['objectName']}({obj_type})" if obj_type else ident["objectName"]
+        if not isinstance(obj_type, str) or not obj_type.strip():
+            return label, None, None
+        aff_name = _aff_main_file(obj_type, ident["objectName"])
+        if aff_name is None:
+            return label, None, None
+    else:
+        return repr(ident), None, None
+
+    if not _AFF_NAME_RE.match(aff_name):
+        return label, None, None
+    ext = "." + aff_name.rsplit(".", 1)[-1].lower()
+    rules = _aff_rules()
+    if ext in rules["code"]:
+        return label, ext, aff_name
+    if ext in rules["non_code"]:
+        return label, NO_CODE_CHECK, aff_name
+    return label, None, aff_name
+
+
+def _repo_root(cwd: object) -> Path | None:
+    start = Path(cwd) if isinstance(cwd, str) and cwd else Path(os.getcwd())
+    try:
+        start = start.resolve()
+    except OSError:
+        pass
+    for parent in [start, *start.parents]:
+        if (parent / ".git").exists():
+            return parent
+    return None
+
+
+def _local_source(cwd: object, aff_name: str | None) -> tuple[str | None, str]:
+    """저장소 src/ 아래의 같은 이름 파일 내용. (내용 또는 None, 못 쓴 사유)."""
+    if not aff_name:
+        return None, "오브젝트의 파일 이름을 정할 수 없다"
+    root = _repo_root(cwd)
+    if root is None or not (root / "src").is_dir():
+        return None, "저장소에 src/ 폴더가 없다"
+    names = {aff_name.lower()}
+    ns = re.match(r"^\(([^)]+)\)(.+)$", aff_name.lower())
+    if ns:  # AFF (abc)cl_x.clas.abap == abapGit #abc#cl_x.clas.abap
+        names.add(f"#{ns.group(1)}#{ns.group(2)}")
+    found = []
+    for dirpath, dirnames, filenames in os.walk(root / "src"):
+        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+        found += [Path(dirpath) / f for f in filenames if f.lower() in names]
+    if not found:
+        return None, f"src/ 아래에 {aff_name} 가 없다"
+    if len(found) > 1:
+        return None, f"src/ 아래에 {aff_name} 가 {len(found)}개 있어 어느 것인지 모른다"
+    try:
+        return found[0].read_text(encoding="utf-8-sig"), ""
+    except (OSError, UnicodeDecodeError) as exc:
+        return None, f"{found[0]} 를 읽지 못했다: {exc}"
+
+
+REMOTE_READ_CONNECT_SECONDS = 0.5
+REMOTE_READ_SECONDS = 8.0
+REMOTE_READ_MAX_PAGES = 20
+
+
+def _remote_source(cwd: object, tool_input: dict) -> tuple[str | None, str]:
+    """이 폴더에 등록된 adt-vscode 에서 같은 오브젝트의 지금 소스를 읽는다(#1110). (내용 또는 None, 못 읽은 사유)."""
+    if os.environ.get("HARNESS_NO_ADT_REMOTE_READ") == "1":
+        return None, "SAP 에서 읽기가 꺼져 있다(HARNESS_NO_ADT_REMOTE_READ)"
+    dest = tool_input.get("destination")
+    ident = tool_input.get("objectIdentifier")
+    if not isinstance(dest, str) or not dest.strip() or not isinstance(ident, dict):
+        return None, "destination·objectIdentifier 가 없어 SAP 에서 읽지 못했다"
+    try:
+        found = adt_vscode.registered_entry(cwd if isinstance(cwd, str) and cwd else os.getcwd())
+    except Exception as exc:  # noqa: BLE001 — 읽기 실패는 검사 불능으로 되묻는다
+        return None, f"adt-vscode 등록을 읽지 못했다({type(exc).__name__})"
+    if found is None:
+        return None, "이 폴더에 adt-vscode 가 등록돼 있지 않아 SAP 에서 읽지 못했다"
+    folder, entry = found
+    if entry is None:
+        return None, "adt-vscode 등록 파일을 읽지 못했다"
+    url = entry.get("url") if isinstance(entry.get("url"), str) else adt_vscode.DEFAULT_URL
+    token = adt_vscode.bearer_of(entry)
+    # 결과는 {"content": 소스, "lineRange": {"start","end"}, "totalLines", "truncated"} JSON 글자다(2026-12-13 080 실측).
+    # 잘려 오면 다음 줄부터 이어 받는다. 모양이 다르면 소스로 쓰지 않는다(통과로 뭉개지 않는다).
+    parts, offset = [], None
+    for _ in range(REMOTE_READ_MAX_PAGES):
+        args = {"destination": dest.strip(), "objectIdentifier": ident}
+        if offset is not None:
+            args["offset"] = offset
+        call = adt_vscode.call_tool(url, token, "abap_object_read_file", args,
+                                    REMOTE_READ_CONNECT_SECONDS, REMOTE_READ_SECONDS)
+        if call.state != "ok":
+            break
+        try:
+            page = json.loads(call.text)
+        except ValueError:
+            page = None
+        if not isinstance(page, dict) or not isinstance(page.get("content"), str):
+            return None, "SAP 가 돌려준 소스 모양을 읽지 못했다"
+        parts.append(page["content"])
+        if page.get("truncated") is not True:
+            return "\n".join(parts), ""
+        end = (page.get("lineRange") or {}).get("end") if isinstance(page.get("lineRange"), dict) else None
+        if not isinstance(end, int) or (offset is not None and end < offset):
+            return None, "SAP 가 소스를 잘라 보냈는데 다음 줄 위치를 알 수 없다"
+        offset = end + 1
+    else:
+        return None, f"SAP 소스가 {REMOTE_READ_MAX_PAGES}번에 나눠 받아도 끝나지 않았다"
+    why = {
+        "not_listening": "VS Code ADT MCP 가 듣지 않는다(VS Code 꺼짐)",
+        "unauthorized": "VS Code ADT MCP 가 토큰을 거절했다",
+        "tool_error": "SAP 에서 읽기가 실패했다: " + adt_vscode.mask(call.text, token)[:200],
+    }.get(call.state, f"SAP 에서 읽지 못했다({adt_vscode.mask(call.detail, token)})")
+    return None, why
+
+
+def _after_source(old: str, new: str, replace_all: bool, local: str | None,
+                  where: str = "src/ 의 파일") -> tuple[str | None, str]:
+    if old == "":
+        return new, ""  # 빈 파일에 넣기 — newString 이 파일 전체다
+    if local is None:
+        return None, ""
+    text = local.replace("\r\n", "\n")
+    old_n, new_n = old.replace("\r\n", "\n"), new.replace("\r\n", "\n")
+    count = text.count(old_n)
+    if count == 0:
+        return None, f"{where}에서 oldString 을 찾지 못했다(서버 소스와 다를 수 있다)"
+    if count > 1 and not replace_all:
+        return None, f"{where}에 oldString 이 {count}번 있다"
+    return text.replace(old_n, new_n) if replace_all else text.replace(old_n, new_n, 1), ""
+
+
+def _handle_official_edit(tool: str, tool_input: dict, cwd: object) -> None:
+    old = tool_input.get("oldString")
+    new = tool_input.get("newString")
+    if not isinstance(old, str) or not isinstance(new, str):
+        deny(
+            f"이 MCP 쓰기({tool})의 oldString·newString 이 없거나 문자열이 아니어서 공통 개발 규칙을 "
+            "확인할 수 없습니다.\n확인되지 않는 상태로 통과시키지 않습니다.\n\n" + NEXT_FIX_INPUT
+        )
+    label, suffix, aff_name = _official_object(tool_input.get("objectIdentifier"))
+    if suffix is None:
+        deny(
+            f"이 MCP 쓰기({tool})의 objectIdentifier 로 어떤 언어의 파일인지 판별할 수 없어 공통 개발 "
+            f"규칙을 확인할 수 없습니다.\nobjectIdentifier: {label}\n"
+            "확인되지 않는 상태로 통과시키지 않습니다.\n\n"
+            "다음: Claude 가 objectIdentifier 에 affFileName(예: zcl_x.clas.abap, abap_object_list_file_uris "
+            "로 확인)이나 objectName 과 objectType 을 함께 담아 다시 호출하십시오. 알려진 파일 종류인데도 "
+            f"막히면 {_URL_MAP_PATH.name} 의 aff 항목을 넓혀야 하니 jaeheeMin/blueward-harness 저장소에 "
+            "이슈로 요청하십시오(🚨 직접 해 주세요)."
+        )
+    if suffix == NO_CODE_CHECK:
+        allow()  # 코드가 아닌 파일(메타 JSON·텍스트). 티어 판정은 이미 거쳤다.
+
+    local, why_local = (None, "") if old == "" else _local_source(cwd, aff_name)
+    where = "src/ 의 파일"
+    no_copy = why_local == "저장소에 src/ 폴더가 없다" or (why_local.startswith("src/ 아래에") and why_local.endswith("가 없다"))
+    if local is None and old != "" and no_copy:
+        # src/ 에 사본이 없다(방금 만든 오브젝트 등) — SAP 의 지금 소스로 만든다(#1110)
+        remote, why_remote = _remote_source(cwd, tool_input)
+        if remote is not None:
+            local, where = remote, "SAP 의 지금 소스"
+        else:
+            why_local = f"{why_local}. {why_remote}"
+    after, why_after = _after_source(old, new, tool_input.get("replaceAll") is True, local, where)
+    if after is not None:
+        _check_code(label, after, suffix, tool=tool, label="objectIdentifier")
+        return
+
+    why = why_after or why_local
+    reason = (
+        f"harness: 이 MCP 쓰기({tool})는 바꿀 부분만 보내 바뀐 뒤 소스 전체를 만들 수 없어 공통 개발 "
+        f"규칙을 전체 소스로 검사하지 못했습니다(검사 불능).\nobjectIdentifier: {label}\n사유: {why}\n"
+    )
+    if not new.strip():
+        ask(reason + "넣는 글자가 없어(지우기) 조각 검사도 하지 않았습니다. 바꾸는 내용을 확인하고 허용하십시오.")
+
+    def ask_after_fragment() -> None:
+        ask(reason + "newString 조각만 검사해 위반은 없었지만, 반복문 안 DB 조회(CR-002)처럼 앞뒤 코드를 "
+            "봐야 하는 규칙은 확인하지 못했습니다. 바꾸는 내용을 확인하고 허용하십시오.")
+
+    report = _run_engine_and_get_violations(tool, new, suffix, f"objectIdentifier: {label}", ask_after_fragment)
+    for entry in report.get("files", []):
+        entry["file"] = f"{label} (newString)"
+    if not format_code_violations(report):
+        ask_after_fragment()
+    deny(
+        f"harness: 이 MCP 쓰기({tool})의 newString 이 공통 개발 규칙을 어겼습니다(conventions/common.md).\n"
+        f"objectIdentifier: {label}\n\n"
+        + format_code_violations(report)
+        + "\n\n다음: Claude 가 위 항목을 고쳐 다시 쓰십시오. 정말 예외라면 같은 줄이나 바로 위 줄에 주석으로 "
+          "`harness:allow CR-00N <이유>` 를 남기고 다시 쓰십시오."
+    )
+
+
 def ask(reason: str) -> None:
     """사용자에게 되묻는다. 사유는 권한 대화상자에 보인다(Claude Code 훅 문서)."""
     payload = {
@@ -813,7 +1107,7 @@ def _check_tenant(tool: str, tool_input: object, cwd: object) -> None:
             deny(adt_tiers.load_error_reason(path, exc))
 
     try:
-        default_data_tools = adt_tiers.load_default_data_tools()
+        defaults = adt_tiers.load_defaults()
     except (OSError, ValueError, adt_tiers.TiersError) as exc:
         deny(
             "harness: 기본 데이터 도구 목록(mcp_default_tools.json)을 읽지 못해 이 MCP 호출을 "
@@ -821,7 +1115,7 @@ def _check_tenant(tool: str, tool_input: object, cwd: object) -> None:
             + NEXT_RETRY
         )
 
-    decision = adt_tiers.decide(tool, tool_input, tiers, default_data_tools)
+    decision = adt_tiers.decide(tool, tool_input, tiers, defaults.data_tools, defaults)
     if decision.kind == "deny":
         deny(decision.reason)
     if decision.kind == "ask":
@@ -904,13 +1198,17 @@ def _main() -> None:
         _handle_extract_method_execute(tool, tool_input)
         return
 
+    if tool_kind == "abap_object_edit_file":
+        _handle_official_edit(tool, tool_input, payload.get("cwd"))
+        return
+
     # renamePreview, renameExecute, extractMethodPreview, createObject, deployUi5App,
     # undeployUi5App, publishBusinessCatalog — 새
     # 이름 하나만 CR-001 로 본다(#61, 모듈 docstring).
     name = _extract_name(tool, tool_kind, tool_input)
     cwd = payload.get("cwd")
     naming_kind = None
-    if tool_kind in ("createObject", "renameExecute", "renamePreview") and _find_naming_config(cwd):
+    if tool_kind in ("createObject", "abap_object_create", "renameExecute", "renamePreview") and _find_naming_config(cwd):
         naming_kind = _naming_kind(tool, tool_kind, tool_input)  # 이름 규칙 파일이 있을 때만(#943)
     _check_name(tool, name, naming_kind, cwd)
 

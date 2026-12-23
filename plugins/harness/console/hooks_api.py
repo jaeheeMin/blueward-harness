@@ -84,6 +84,7 @@ def tool_key(tool_name, tool_input) -> str:
 class Hooks:
     def __init__(self, store: Store, clock: Callable[[], float] = time.time, poll: float = 0.5,
                  question_wait: float = QUESTION_WAIT, refresh_git: Callable[[str], None] | None = None,
+                 refresh_touched: Callable[[str], None] | None = None,
                  ask_level: Callable[[], str] | None = None):
         self.store = store
         self.ask_level = ask_level or (lambda: ASK_DEFAULT)
@@ -91,6 +92,7 @@ class Hooks:
         self.poll = poll
         self.question_wait = question_wait
         self.refresh_git = refresh_git or (lambda sid: None)
+        self.refresh_touched = refresh_touched or (lambda sid: None)
 
     # ---- 진입 ----
     def handle(self, name: str, body: dict, alive: Callable[[], bool] = lambda: True, undo: list | None = None,
@@ -493,6 +495,11 @@ class Hooks:
             if isinstance(path, str) and path not in s["changedFiles"] and len(s["changedFiles"]) < MAX_CHANGED_FILES:
                 s["changedFiles"].append(path)
             remember_touched(s, [path])
+        elif tool == "Bash" and not flows.watches_branch(s):
+            # 산출 스크립트(xlsx·pptx 내보내기)는 Bash 로 파일을 만든다. 같은 턴에 커밋까지 하면 턴 끝(Stop)의 git status 에서 이미 사라져
+            # 「만든 산출물」 에 안 잡혔다(2026-12-10 리허설: 단위테스트 List xlsx). Bash 가 끝날 때마다 커밋 전 파일을 쌓아 둔다.
+            # start 스킬이 도는 중이면 아래에서 브랜치까지 다시 읽는다(refresh_git 이 커밋 전 파일도 함께 쌓는다)
+            self.refresh_touched(s["id"])
         response = body.get("tool_response")
         text = response if isinstance(response, str) else json.dumps(response, ensure_ascii=False, default=str)
         found = PR_URL.findall(text or "")
@@ -501,8 +508,13 @@ class Hooks:
                 s["prLinks"].append(url)
         # 이 세션이 직접 만든 PR(#1027 D-1). prLinks 는 PR 목록·상태 출력에 스친 남의 PR 주소까지 담으므로 PR 칸은 이 값을 쓴다
         command = tool_input.get("command") if isinstance(tool_input, dict) else None
-        if found and tool == "Bash" and isinstance(command, str) and PR_CREATE.search(command):
+        made = found and tool == "Bash" and isinstance(command, str) and PR_CREATE.search(command)
+        if made:
             s["prCreated"] = found[-1]
+        # 턴 중간에도 진행 칸이 따라가게 바로 다시 판정한다(#1121). start 가 브랜치를 만들었거나 이 세션이 PR 을 만들었으면
+        # 턴 끝(Stop)이나 1분 다시 판정을 기다리지 않는다(실사용 시험: 한 턴에 PR 까지 가는 동안 「작업 시작하기」 에 멈춰 있었다)
+        if tool == "Bash" and (made or flows.watches_branch(s)):
+            self.refresh_git(s["id"])
 
 
 def _clip(value, limit: int) -> str:

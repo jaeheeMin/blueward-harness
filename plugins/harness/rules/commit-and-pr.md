@@ -36,7 +36,7 @@
 발견하게 된다.
 
 리베이스 충돌은 스스로 풀지 않는다(예외: `docs/ssot/SRS.md` 에서 양쪽이 줄만 더한 충돌, 엔진이 합친다).
-하네스 저장소의 PR 은 plugin.json version 을 바꾸지 않으므로(병합 뒤 Actions 가 올린다, #1089) 그 줄에서 충돌하지 않는다.
+하네스 저장소의 PR 은 plugin.json version 을 바꾸지 않으므로(릴리즈 때 Actions 가 올린다, #1089) 그 줄에서 충돌하지 않는다.
 
 ## `--force` 금지, `--force-with-lease` 만 허용
 

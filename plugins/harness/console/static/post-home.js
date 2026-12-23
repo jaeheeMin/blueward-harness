@@ -63,12 +63,13 @@
         var s = list.filter(function (q) { return q.id === x.sid; })[0];
         if (s && !turn.concat(bad).some(function (it) { return it.s.id === s.id; })) turn.push({ id: s.id, kind: 'turn', s: s, pend: null, stampRid: x.rid, stampKind: x.kind, stampDecision: x.decision, n: 0 });  // 이미 처리됨: 내 차례 건수에 안 든다
       });
-      var at = {};
-      kit.sceneList().forEach(function (x, i) { at[x.id] = i; });
+      var at = {}, since = {};
+      kit.sceneList().forEach(function (x, i) { at[x.id] = i; since[x.id] = x.t; });  // since: 장면 줄의 t(손을 든 때 — 기다리는 동안 바뀌지 않는다). updatedAt 은 기다리는 중에도 올라 맨 위 카드가 저절로 바뀌었다
+      turn.forEach(function (it) { if (it.t == null && since[it.id] != null) it.t = since[it.id]; });  // 카드·메모의 「몇 분째」 도 손을 든 때부터(답할 요청이 있으면 그 요청 시각이 먼저다)
       function seat(it) { return at[it.id] == null ? 1e9 : at[it.id]; }  // 장면에 없는 세션은 같은 시각이면 뒤로
       // 방금 답해 도장만 남은 카드(이미 처리됨 — 장면에서는 더는 손 든 사람이 아니다)는 순서에 넣지 않고 끝에 둔다: 맨 위 카드는 늘 장면이 스스로 고르는 사람이다
       var all = turn.concat(bad), left = all.filter(function (it) { return it.kind === 'turn' && !it.n; });
-      var live = all.filter(function (it) { return left.indexOf(it) < 0; }).map(function (it) { return { t: it.s.updatedAt, seat: seat(it), it: it }; });
+      var live = all.filter(function (it) { return left.indexOf(it) < 0; }).map(function (it) { return { t: since[it.id] != null ? since[it.id] : it.s.updatedAt, seat: seat(it), it: it }; });
       return PL.byWait(live).map(function (r) { return r.it; }).concat(left);
     }
 
@@ -149,16 +150,18 @@
 
     /* 결재란(단계 표, 시안 .kyul): 칸은 그 세션 갈래의 실제 단계(BHLogic.barSteps — 홈 표의 단계 막대와 같은 값)이고 이름은 짧은 이름(stepShort).
        칸마다 상태 아이콘 하나(studio 디자인 3 R13): 끝남 · 건너뜀, 지금 칸은 일하는 중 — 세션이 막힘 · 확인 못 함이면 지금 칸이 그 아이콘이고 색 바탕은 깔지 않는다.
-       갈래가 없으면 칸이 없고 자리만 비운다(줄 정렬이 흔들리지 않게 자리 폭은 목록에서 가장 긴 결재란에 맞춘다). */
+       갈래가 없는 세션은 기본 세 칸(쓰기 · 푸시하기 · 승인·머지, BHLogic.stepsOf)을 git·PR 상태로 찍는다. 자리 폭은 목록에서 가장 긴 결재란에 맞춘다. */
     var KYUL_CELL = 64;  // 칸 하나의 폭(px). 갈래 단계의 짧은 이름은 여섯 글자 이하(workflow.json)
     var KYUL_NOW = { unk: ['unk', 'unk', ' · 확인 못 함'], blocked: ['is-blocked', 'blocked', ' · 막힘'] };
     function kyul(steps, st) {
       if (!steps.length) return null;
       var now = steps.filter(function (x) { return x.state === 'now'; })[0], fin = steps.every(function (x) { return x.state === 'done' || x.state === 'skipped'; });
       var bad = KYUL_NOW[st] || ['now', 'run', ''];
-      return h('span', { class: 'po-kyul', role: 'img', 'aria-label': '결재란: ' + (fin ? '모든 단계 끝' : now ? L.stepShort(now) + ' 단계' + bad[2] : '단계 확인 못 함') },
+      var unk = steps.filter(function (x) { return x.state === 'unknown'; })[0];
+      var said = fin ? '모든 단계 끝' : now ? L.stepShort(now) + ' 단계' + bad[2] : unk ? L.stepShort(unk) + ' 확인 못 함' : '아직 시작한 단계 없음';
+      return h('span', { class: 'po-kyul', role: 'img', 'aria-label': '결재란: ' + said },
         steps.map(function (x) {
-          var c = x.state === 'done' ? ['done', 'done'] : x.state === 'skipped' ? ['skip', 'skipped'] : x.state === 'now' ? bad : ['', ''];
+          var c = x.state === 'done' ? ['done', 'done'] : x.state === 'skipped' ? ['skip', 'skipped'] : x.state === 'now' ? bad : x.state === 'unknown' ? ['unk', 'unk'] : ['', ''];
           return h('span', { class: c[0] || null, title: x.name }, h('small', { text: L.stepShort(x) }), h('em', null, c[1] ? PS.badge(c[1]) : null));
         }));
     }
@@ -167,13 +170,13 @@
        둘째 줄은 팀 이름, 갈래는 있어도 팀이 없으면 갈래 이름, 갈래가 없으면 "정해진 갈래 없음"(Sauce 표의 둘째 줄과 같은 글). */
     function sessionsPanel(list) {
       var maxN = 0, rows, ended = list.filter(function (s) { return s.status === 'ended'; }).length;
-      var all = list.map(function (s) { var steps = s.flowId ? L.barSteps(s) : []; if (steps.length > maxN) maxN = steps.length; return { s: s, steps: steps }; });
+      var all = list.map(function (s) { var steps = L.stepsOf(s); if (steps.length > maxN) maxN = steps.length; return { s: s, steps: steps }; });
       rows = all.map(function (x) {
         var s = x.s, st = PS.stateOf(s, L), name = s.title || HK.folderName(s) || '이름 없는 세션';
         var sub = teamOf(PL.teamFlowOf(s)) || (s.flowId ? (s.flowName || s.flowId) : '정해진 플로우 없음');
         return h('li', { 'data-session': s.id }, kit.link('/s/' + encodeURIComponent(s.id), { class: 'po-ssa' },
           PS.avatar(s.id, st, { size: 'sm', name: name }),  // 사무실 장면의 그 사람(작은 칸은 안 움직인다). 번들이 없으면 제목 첫 글자
-          h('div', { class: 'po-rt' }, h('div', { class: 't1', text: name, title: name }), h('div', { class: 't2' }, sub, kit.projectTag ? kit.projectTag(s) : null), metaLine(s)),  // 같은 저장소의 다른 폴더·저장소 확인 못 함 표(#1070)
+          h('div', { class: 'po-rt' }, h('div', { class: 't1', text: name, title: name }), h('div', { class: 't2' }, h('span', { class: 't2n', text: sub, title: sub }), kit.projectTag ? kit.projectTag(s) : null), metaLine(s)),  // 같은 저장소의 다른 폴더·저장소 확인 못 함 표(#1070)
           h('span', { class: 'po-kyulc', style: 'width:' + (maxN ? maxN * KYUL_CELL + 2 : 0) + 'px' }, kyul(x.steps, st)),
           rowChip(s, st)));
       });
@@ -233,7 +236,7 @@
         leaveOver();
       }
       function leaveOver() { if (over) { over = false; told = undefined; } }  // 전체 보기에서 나온다: 같은 사람이어도 장면에 다시 알린다
-      function pickTop(id, stay) { topId = id; setPick(id); paintDeck(); paintMemo(); if (stay) return; var q = '"' + CSS.escape(id) + '"', c = deckSlot.querySelector('[data-call=' + q + '], [data-call-block=' + q + ']'); if (c) { var f = c.querySelector('a, button'); if (f) f.focus(); } }
+      function pickTop(id, stay) { topId = id; setPick(id); aimed = true; paintDeck(); paintMemo(); if (stay) return; var q = '"' + CSS.escape(id) + '"', c = deckSlot.querySelector('[data-call=' + q + '], [data-call-block=' + q + ']'); if (c) { var f = c.querySelector('a, button'); if (f) f.focus(); } }
       function step(d, stay) {
         if (items.length < 2) return;
         var at = memoId && items.some(function (it) { return it.id === memoId; }) ? memoId : topId;  // 메모가 보이는 일에서 이어 간다(메모가 스스로 고른 사람이 덱 맨 위와 다를 수 있다)
@@ -275,11 +278,16 @@
       }
 
       /* 장면에 누구를 볼지 알린다: 세션 id 면 그 사람, null 이면 장면이 스스로 고른다(가장 오래 기다린 사람, 없으면 사무실 전체). 전체 보기 중에는 돌리지 않는다. */
+      /* 사용자가 직접 고른 때(덱 카드·J·K·메모의 「다음」·「내 차례 보기」 — aimed)만 장면의 끌어 둔 시점(줌·이동)을 풀고 그 사람에게 간다.
+         콘솔이 스스로 바꾸는 때(가장 오래 기다린 사람이 바뀜·장면을 따라 메모를 맞춤)는 끌어 둔 시점을 그대로 둔다(핀 조명과 메모만 따라간다). */
+      var aimed = false;
       function syncFocus(want) {
-        if (over || told === want) return;
+        var reset = aimed; aimed = false;
+        if (over || (told === want && !reset)) return;
         told = want;
+        if (kit.pinScene) kit.pinScene(want);  // 장면 목록이 끝난 세션을 줄일 때도 지금 보는 세션은 남긴다(app.js sceneList)
         var sc = slots.scene && slots.scene();
-        if (sc && typeof sc.focus === 'function') sc.focus(want);
+        if (sc && typeof sc.focus === 'function') sc.focus(want, reset ? { reset: true } : undefined);
       }
       /* 메모가 그 사람 옆에 실제로 떠 있는지를 장면에 알린다(떠 있으면 장면이 그 사람 위의 호버 한 줄을 숨긴다 — 메모가 같은 말을 하고 있다). */
       function tellOpen() {
@@ -349,6 +357,8 @@
         if (w) { pipStyles(w); }
         var to = w ? w.document.body : stageFrame;
         memo.classList.toggle('is-pip', !!w);
+        memo.querySelectorAll('.po-memo-acts [data-ui="button"]').forEach(function (b) { b.setAttribute('data-size', w ? 'sm' : 'md'); });
+        memo.querySelectorAll('.po-memo-next').forEach(function (b) { b.style.display = w ? 'none' : ''; });  // 다음 일은 작은 창 도구 줄의 「1/3」 으로 넘긴다(머리 줄 자리를 비워 종류·팀·시각이 한 줄에 보이게)  // 작은 창 메모 버튼은 sm(32): 230 높이 창에서 40 버튼이 아래 도구 줄을 덮었다
         if (memo.parentNode === to) return;
         var focused = memo.contains(memo.ownerDocument.activeElement);
         if (w) to.appendChild(memo); else stageFrame.insertBefore(memo, memoLive);
@@ -423,7 +433,7 @@
         var head = [memoKind(it), team, w];
         var sessionHref = '/s/' + encodeURIComponent(s.id), same = a.href === sessionHref;  // 가는 곳이 세션이면 "세션으로" 를 따로 두지 않는다
         memo.className = 'po-memo po-memo-' + it.kind; memo.setAttribute('data-color-role', toneOf(it));
-        memo.appendChild(h('div', { class: 'po-memo-h' }, stMark(it.kind, toneOf(it)), h('span', { class: 'po-memo-kind', text: head.filter(Boolean).join(' · ') }),
+        memo.appendChild(h('div', { class: 'po-memo-h' }, stMark(it.kind, toneOf(it)), h('span', { class: 'po-memo-kind', text: head.filter(Boolean).join(' · '), title: head.filter(Boolean).join(' · ') }),
           items.length > 1 ? UI.Button({ variant: 'secondary', size: 'sm', legacy: 'po-link po-memo-next', attrs: { 'aria-label': '다음 일 보기' }, text: '다음 일 보기', onClick: function () { step(1, true); } }) : null, closeBtn()));
         memo.appendChild(h('p', { class: 'po-memo-q', text: a.q, title: a.q }));  // 떠 있는 메모는 세 줄·한 줄에서 자른다(theme-post.css) — 전체 글은 title 과 아래 덱 카드에
         memo.appendChild(h('p', { class: 'po-memo-s', text: name, title: name }));
@@ -459,12 +469,13 @@
       function closeBtn() {
         return UI.IconButton({ icon: 'close', label: '닫기', size: 32, legacy: 'po-memo-x', attrs: { 'aria-label': '메모 닫기', title: '닫기 (Esc)' }, onClick: function () { closeMemo(); } });
       }
-      function sceneSession(id) { return HK.sessionList().filter(function (x) { return x.id === id && x.status !== 'ended'; })[0] || null; }  // 장면에 선 세션(끝난 세션은 장면에 없다). 장면은 이벤트 즉시 바뀌니 다시 그리기를 기다리지 않고 지금 목록에서 찾는다
+      function sceneSession(id) { return HK.sessionList().filter(function (x) { return x.id === id; })[0] || null; }  // 장면에 선 세션(끝난 세션도 쉬는 사람으로 선다. 지운 세션만 없다). 장면은 이벤트 즉시 바뀌니 다시 그리기를 기다리지 않고 지금 목록에서 찾는다
       function personMemo(s) {
         var st = PS.stateOf(s, L), name = s.title || HK.folderName(s) || '이름 없는 세션', w = kit.waited(s.updatedAt);
         memo.className = 'po-memo po-memo-' + st; memo.removeAttribute('data-color-role');
         memo.setAttribute('aria-label', '세션 메모');
-        memo.appendChild(h('div', { class: 'po-memo-h' }, stMark(st), h('span', { class: 'po-memo-kind', text: [PS.LABEL[st], teamOf(PL.teamFlowOf(s)), w].filter(Boolean).join(' · ') }),
+        var head = [PS.LABEL[st], teamOf(PL.teamFlowOf(s)), w].filter(Boolean).join(' · ');  // 작은 창에서는 한 줄에서 자른다(theme-post.css) — 전체 글은 title 에
+        memo.appendChild(h('div', { class: 'po-memo-h' }, stMark(st), h('span', { class: 'po-memo-kind', text: head, title: head }),
           items.length ? UI.Button({ variant: 'secondary', size: 'sm', legacy: 'po-link po-memo-next', attrs: { 'aria-label': '내 차례 메모로 돌아가기' }, text: '내 차례 보기', onClick: function () { pickTop(topId, true); } }) : null, closeBtn()));
         memo.appendChild(h('p', { class: 'po-memo-q', text: PERSON_LINE[st] || PS.LABEL[st] || '' }));
         memo.appendChild(h('p', { class: 'po-memo-s', text: name, title: name }));
@@ -586,7 +597,7 @@
         stageFrame.classList.toggle('is-office', officeOn);
         approvals.className = 'approvals'; approvals.dataset.compact = '1';  // 검토 요청 칸 안에서는 줄로 그린다(Sauce 홈과 같다)
         clear(prSlot); prSlot.appendChild(h('div', { class: 'light po-panel po-mini' }, HK.homePrBox(list, approvals)));
-        sceneSub.textContent = kit.sceneList().length + '개';  // 장면·차분 목록에 서는 세션 수(끝난 세션은 장면에 없다). 세션 수를 말하는 곳은 여기 하나다
+        sceneSub.textContent = kit.sceneList().length + '개';  // 장면·차분 목록에 서는 세션 수(끝난 세션도 센다. 지운 세션만 빠진다). 세션 수를 말하는 곳은 여기 하나다
         paintCalm();
         paintSum();
         paintTeams();
@@ -609,8 +620,10 @@
         HK.fixCard(fixBox);
       }
       redrawNow = function () { if (!gone) draw(); };
-      function onPref(ev) { if (ev && ev.detail === 'fx') redrawNow(); }  // 효과 강도가 바뀌면 장면 ↔ 목록
+      // 효과 강도가 바뀌면 장면 ↔ 목록. 밝게·어둡게(data-mode)·테마가 바뀌면 작은 창 문서의 html 속성도 맞춘다(메모 색이 본 창을 따라가게)
+      function onPref(ev) { if (gone) return; var pw = pipWin() || (memo.ownerDocument !== document ? memo.ownerDocument.defaultView : null); if (pw && !pw.closed) pipStyles(pw); if (ev && ev.type === 'bh-pref' && ev.detail === 'fx') redrawNow(); }
       document.addEventListener('bh-pref', onPref);
+      document.addEventListener('bh-theme', onPref);
       var ro = typeof ResizeObserver === 'function' ? new ResizeObserver(function () { placeMemo(); }) : null;  // 폭이 바뀌면(창 크기·768px 경계) 메모 자리를 다시 잡는다
       if (ro) ro.observe(stageFrame);
       draw();
@@ -642,7 +655,7 @@
         onData: drawSoon, onSession: drawSoon, onRequest: drawSoon, onRemoved: draw, onFocus: onFocus, onPick: onPick, onBackground: onBackground, onOverview: onOverview,
         tick: function () { if (!typing()) draw(); },  // 날짜 줄·기다린 시간을 고친다
         title: function () { return ''; },
-        destroy: function () { gone = true; if (memo.ownerDocument !== document) memo.remove(); clearInterval(prTimer); redrawNow = function () {}; if (ro) ro.disconnect(); document.removeEventListener('keydown', onKey); document.removeEventListener('bh-pref', onPref); }
+        destroy: function () { gone = true; if (memo.ownerDocument !== document) memo.remove(); clearInterval(prTimer); redrawNow = function () {}; if (ro) ro.disconnect(); document.removeEventListener('keydown', onKey); document.removeEventListener('bh-pref', onPref); document.removeEventListener('bh-theme', onPref); }
       };
     }
 

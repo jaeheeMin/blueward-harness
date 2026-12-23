@@ -17,6 +17,7 @@
   "secret_name_samples": [".env", "x.env", "id_rsa", "id_ed25519", "x.pem", "x.key", "x.p12", "x.pfx", "credentials", "secret", "token", "x.tfvars", "service-account.json", ".netrc", "_netrc", ".git-credentials", ".npmrc"],
   "secret_path_suffixes": [".docker/config.json"],
   "secret_dir_names": [".ssh", ".aws", ".gnupg"],
+  "_sap_tools_설명": "sap_read_tools·sap_write_tools 는 커뮤니티 ADT MCP(camelCase)와 SAP 공식 ADT MCP(abap_, VS Code ADT 확장 1.2.1 의 tools/list 2026-12-12)를 함께 적는다. 공식 읽기 도구는 서버 이름 대신 destination 이 env/adt-tiers.yaml 항목에 맞을 때(destination 을 받지 않는 도구는 파일을 읽을 수 있을 때)만 safe 다. abap_feed_query(데이터)·abap_explain_object·abap_docs_dcp·abap_atc_ai_get_fix_result 는 어느 목록에도 없어 묻는다(#1102).",
   "sap_read_tools": [
     "getObjectSource", "searchObject", "objectStructure", "nodeContents", "findDefinition", "findObjectPath",
     "usageReferences", "usageReferenceSnippets", "classComponents", "classIncludes", "mainPrograms",
@@ -29,7 +30,13 @@
     "getTransportConfiguration", "hasTransportConfig", "systemUsers", "dumps", "feeds", "healthcheck",
     "fragmentMappings", "loadTypes", "fixProposals", "isProposalMessage", "gitRepos",
     "unitTestOccurrenceMarkers", "validateNewObject", "prettyPrinterSetting",
-    "tracesList", "tracesListRequests", "tracesHitList", "tracesStatements", "tracesDbAccess"
+    "tracesList", "tracesListRequests", "tracesHitList", "tracesStatements", "tracesDbAccess",
+    "abap_destination_list", "abap_repository_search_object", "abap_object_read_file", "abap_object_get_document_symbols",
+    "abap_object_list_file_uris", "abap_object_get_file_uri", "abap_object_get_aff_specification", "abap_object_check",
+    "abap_object_list_actions", "abap_repository_list_creatable_types", "abap_object_get_creatable_type_detail",
+    "abap_object_validate_creation", "abap_objects_generator_list", "abap_objects_generator_get_schema",
+    "abap_business_service_list", "abap_business_service_get_info", "abap_feed_get_schema", "abap_atc_run_get_result",
+    "abap_atc_exemption_list_approvers", "abap_transport_get_request", "abap_transport_get_unified_diff"
   ],
   "sap_write_tools": [
     "setObjectSource", "createObject", "deleteObject", "activateObjects", "activateByName", "renameExecute",
@@ -38,7 +45,10 @@
     "gitPullRepo", "pushRepo", "createTestInclude", "createTransportsConfig", "setTransportsConfig",
     "transportAddUser", "transportSetOwner", "transportReference", "atcChangeContact", "atcExemptProposal",
     "atcRequestExemption", "createAtcRun", "gitCreateRepo", "gitUnlinkRepo", "stageRepo", "switchRepoBranch",
-    "setPrettyPrinterSetting", "fixEdits"
+    "setPrettyPrinterSetting", "fixEdits",
+    "abap_object_edit_file", "abap_object_create", "abap_object_activate", "abap_objects_generator_run",
+    "abap_object_run_action", "abap_atc_quickfixes_apply", "abap_atc_exemption_request", "abap_transport_create_request",
+    "abap_atc_run_start", "abap_unit_run_tests", "abap_atc_ai_start_fix"
   ],
   "bash_plain_commands": {"pwd": [], "which": [], "echo": ["-n", "-e", "-ne", "-en"], "printf": []},
   "bash_dash_text_commands": ["echo"],
@@ -102,6 +112,7 @@
     "pr_approvals": {"options": ["--json", "--quiet-empty"], "value_patterns": {"--repo": "[\\w.-]+/[\\w.-]+"}},
     "branch_growth": {"options": ["--json"], "value_patterns": {"--base": "[A-Za-z0-9][A-Za-z0-9._/-]*"}, "path_options": ["--repo"]},
     "cli": {"options": ["--auto"], "path_options": ["--rules", "--root"], "max_positional": 50, "paths": true},
+    "code_rules": {"options": ["--json"], "max_positional": 50, "paths": true},
     "role_check": {"path_options": ["--workbook", "--root", "--spec", "--spec-dir"], "value_options": ["--form", "--sheet", "--table", "--column", "--spec-section", "--spec-column", "--tile-column"]}
   },
   "gh_write": {

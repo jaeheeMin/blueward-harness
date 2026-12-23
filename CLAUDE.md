@@ -34,14 +34,16 @@
 6. **문서 버전은 파일명에 남긴다**(`개발사양서_v0.1.xlsx`), 이전 판도 지우지 않는다.
 7. **"검사를 못 했다" 를 "통과" 나 "위반" 으로 뭉개지 않는다.** 검사할 수
    없으면 통과시키지도, 위반이라 하지도 말고 검사 불능이라고 말한다.
-8. **PR 은 `plugins/harness/.claude-plugin/plugin.json` 의 version 을 바꾸지 않는다. 버전은 병합 뒤
-   Actions 가 올린다(#1089).** 배포되는 파일(`plugins/harness/`, 엔진 `checker/`(`checker/tests/` 와 안의
-   `*.md` 제외), `pyproject.toml`, `uv.lock`, `scripts/`, 재사용 워크플로)이 main 에 들어오면
-   `release-tag.yml` 이 다음 패치 버전을 plugin.json 에 쓰는 봇 커밋을 push 하고 엔진 태그 `v{version}` 을
-   붙이고 `stable` 을 옮긴다. 훅은 엔진을 plugin.json version 과 같은 태그로, caller workflow 는 `@stable`
+8. **커밋·PR 은 `plugins/harness/.claude-plugin/plugin.json` 의 version 을 바꾸지 않는다. 버전은 사용자가
+   "릴리즈 해" 라고 할 때만 오른다(#1089, 수동 릴리즈 2026-12-02).** main 에 push 해도 버전·태그는 그대로다.
+   릴리즈는 이 저장소의 `/release` 스킬(`.claude/skills/release/`)이 변경을 보고 시맨틱 버저닝 자리(major·minor·patch)를
+   정해 `release-tag.yml` 을 수동 실행하고, 워크플로가 plugin.json 에 새 버전을 쓰는 봇 커밋을 push 하고 엔진 태그
+   `v{version}` 을 붙이고 `stable` 을 옮기고 GitHub 릴리즈(노트는 커밋 제목)를 만든다. 그 전까지 main 의 변경은 팀원에게
+   퍼지지 않는다. 릴리즈는 주 1회 정한 요일에, 팀원 작업에 영향 있는 고장은 바로 한다(2026-12-12). 팀원은 플러그인을
+   `stable` 태그로 받는다(scaffold 설정의 `"ref": "stable"`). 훅은 엔진을 plugin.json version 과 같은 태그로, caller workflow 는 `@stable`
    로 받는다(#149). PR 이 version 을 바꾸면 PR 검사가 실패한다. 팀원이 알 만한 변경의 새 소식은
    `plugins/harness/console/whats_new.d/<이슈번호>.json` 에 `{"lines": [...]}` 로 쓰고(PR 끼리 충돌하지 않게),
-   version 은 적지 않는다(병합 뒤 Actions 가 매긴다).
+   version 은 적지 않는다(릴리즈 때 Actions 가 매긴다).
 9. **스킬·규칙·훅 동작을 바꾸면 길잡이도 고친다.**
    `docs/guide/harness-guide.html` 의 해당 탭을 같은 PR 에서 고치고, 병합 뒤
    아티팩트에 다시 올린다(`docs/guide/README.md`). public-cloud 쪽 변경은 이
@@ -77,6 +79,7 @@ DOC_GUARD_ENGINE="$PWD" claude --plugin-dir "$PWD/plugins/harness"
 | `issue-and-release.md` | 이슈 제목·본문·라벨, 이슈 크기, 릴리즈 버전과 노트, REQ·DEV 번호 표기 |
 | `delegation.md` | 메인 세션과 서브에이전트 역할, 모델 고정, 자기 승인 금지 |
 | `governance.md` | 리뷰·병합, 스킬을 거쳐야 하는 작업, 훅이 막았을 때 대응 |
+| `sap-handoff.md` | 공식 ADT MCP 로 못 하는 SAP 일(IAM 앱·카탈로그 게시, 2702 전 전송요청 릴리스)을 사람에게 Eclipse 로 넘기는 때와 말 형식 |
 
 ## 플러그인이 담은 스킬 (Project Repository 용)
 
@@ -100,5 +103,7 @@ DOC_GUARD_ENGINE="$PWD" claude --plugin-dir "$PWD/plugins/harness"
 | `/harness:update` | 플러그인 갱신 + 현재 폴더 판 확인(사용자가 직접 부를 때만) |
 | `/harness:version` | 설치된 플러그인의 이 폴더 판과 받아 둔 최신 판을 표로 보기(읽기만) |
 | `/harness:atc` | SAP ATC 지적 실행·분류·처리(`env/adt-tiers.yaml` 이 있는 Project Repository 에서) |
+| `/harness:adt-connect` | VS Code ADT 확장 안의 SAP 공식 ADT MCP(`adt-vscode`)에 이 PC 를 잇기·되돌리기(세션 시작 때 연결 확인 훅이 함께 걸린다) |
 
-`/release`, `/intake` 는 필요해지면 `jaeheeMin/public-cloud` 에서 가져온다.
+`/intake` 는 필요해지면 `jaeheeMin/public-cloud` 에서 가져온다. 이 저장소 자체의 릴리즈는 `.claude/skills/release/` 의
+`/release` 로 한다(플러그인 배포물 아님).

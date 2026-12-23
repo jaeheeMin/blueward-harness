@@ -117,6 +117,16 @@ const cases = {
     assert.deepStrictEqual(fin.map(x => x.state), ['done', 'skipped', 'done']);
     assert.deepStrictEqual(L.barSteps({}), []);
   },
+  plain_steps() {
+    // 플로우 없는 세션도 기본 세 칸(서버 plainSteps)을 그린다. 플로우가 있으면 그 단계가 먼저다
+    const plain = [{ id: 'write', name: '쓰기', short: '쓰기', state: 'done' }, { id: 'deliver', name: '푸시하고 PR 만들기', short: '푸시하기', state: 'done' }, { id: 'merge', name: '승인받고 머지 기다리기', short: '승인·머지', state: 'unknown' }];
+    const got = L.stepsOf({ plainSteps: plain });
+    assert.deepStrictEqual(got.map(x => x.state), ['done', 'done', 'unknown']);
+    assert.deepStrictEqual(got.map(x => L.stepShort(x)), ['쓰기', '푸시하기', '승인·머지']);
+    assert.strictEqual(got[2].label, '확인 못 함');
+    assert.deepStrictEqual(L.stepsOf({ flowId: 'f', stepIndex: 0, flowSteps: steps('active'), plainSteps: plain }).map(x => x.state), ['now']);
+    assert.deepStrictEqual(L.stepsOf({}), []);
+  },
   next_action_one_button() {
     const base = { flowId: 'f', canSend: true, status: 'idle' };
     const at = (i, steps_) => Object.assign({}, base, { stepIndex: i, flowSteps: steps_ });
@@ -467,6 +477,10 @@ const cases = {
     const lines = L.prLines({ number: 6, state: 'OPEN', checks: 'none' });
     assert.deepStrictEqual(lines.map(l => [l.id, l.state]), [['doc', 'unk'], ['secret', 'unk'], ['team', 'wait']]);
     assert.deepStrictEqual(lines.map(l => l.name), ['문서 검사', '비밀값 검사', '팀 승인']);
+    // 막 연 PR(서버가 checksStarting 을 단다)은 확인 못 함이 아니라 검사 시작을 기다리는 중(2026-12-14 실물, PR #911)
+    const starting = L.prLines({ number: 6, state: 'OPEN', checks: 'pending', checksStarting: true });
+    assert.deepStrictEqual(starting.map(l => [l.state, l.text]).slice(0, 2), [['wait', '검사 시작을 기다리는 중'], ['wait', '검사 시작을 기다리는 중']]);
+    assert.deepStrictEqual(L.prLines({ number: 6, state: 'OPEN', checks: 'pending' }).map(l => l.text).slice(0, 2), ['검사 중', '검사 중']);
     // 합친 값이 통과면 둘 다 통과, 실패인데 어느 쪽인지 모르면 지어내지 않는다, status 이름(doc-guard·gitleaks)이 읽히면 그대로
     assert.deepStrictEqual(L.prLines({ number: 6, state: 'OPEN', checks: 'pass' }).map(l => l.state), ['ok', 'ok', 'wait']);
     assert.deepStrictEqual(L.prLines({ number: 6, state: 'MERGED', checks: 'fail' }).map(l => l.state), ['unk', 'unk', 'ok']);
@@ -1295,6 +1309,65 @@ const cases = {
     fire(input, 'change', { target: { files: [file('b.webp', 'image/webp')], value: 'x' } }); assert.strictEqual(c.count(), 3);
     assert.strictEqual(A.typeOf({ name: 'scan.PDF', type: '' }), 'application/pdf');  // 형식이 비어 오면 확장자로
     return tick();
+  },
+  async dom_post_parity_round2() {
+    // 데모 대 실제 렌더링 맞추기 2회차(2026-12-01): Cozy Office 에서 데이터 조건 때문에 데모와 다른 부품이 그려지던 분기
+    window.BH = { getTheme: () => 'post' };
+    const plain = [{ id: 'write', name: '쓰기', short: '쓰기', state: 'now' }, { id: 'deliver', name: '푸시하고 PR 만들기', short: '푸시하기', state: 'wait' },
+      { id: 'merge', name: '승인받고 머지 기다리기', short: '승인·머지', state: 'wait' }];
+    // ① 플로우 없는 세션: 900px 넘는 일 고르기 격자 대신 갈래 세션과 같은 다음 단계 칸. [일 고르기] 로 격자를 펼친다
+    const { kit } = makeKit({ 'GET /api/flows': { flows: [{ id: 'srs', name: '요구사항', steps: [], exposure: { visible: true } }] } });
+    const panel = loadUI(kit).flowPanel({ compact: true });
+    panel.update({ id: 's1', cwd: '/w', status: 'idle', canSend: true, plainSteps: plain }); await tick(); await tick();
+    const box = find(panel.el, e => e.attrs['data-plain-next'])[0];
+    assert.ok(box && box.attrs['class'] === 'nextstep ask' && box.textContent.includes('답 기다림') && box.textContent.includes('지금 할 일 · 쓰기'), box && box.textContent);
+    assert.strictEqual(find(panel.el, e => e.attrs['data-flow']).length, 0);
+    const pick = find(panel.el, e => e.attrs['data-plain-pick'])[0];
+    assert.strictEqual(pick.attrs['aria-expanded'], 'false');
+    pick.click(); await tick(); await tick();
+    assert.deepStrictEqual(find(panel.el, e => e.attrs['data-flow']).map(e => e.attrs['data-flow']), ['srs']);
+    assert.strictEqual(find(panel.el, e => e.attrs['data-plain-pick'])[0].attrs['aria-expanded'], 'true');
+    panel.update({ id: 's1', cwd: '/w', status: 'running', canSend: true, plainSteps: plain.map(x => Object.assign({}, x, { state: 'done' })) });
+    const box2 = find(panel.el, e => e.attrs['data-plain-next'])[0];
+    assert.ok(box2.textContent.includes('다음 단계 · AI 가 끝나면') && box2.textContent.includes('이 일은 끝났어요'));
+    panel.destroy();
+    // ② 정보 줄: 단계 · AI 진행 칸을 결재란의 기본 세 칸으로(갈래 세션은 그대로)
+    delete require.cache[require.resolve(path.join(dir, 'post-logic.js'))];
+    const PLm = require(path.join(dir, 'post-logic.js'));
+    const cells = [{ id: 'step', label: '단계', tone: '', value: '정해진 플로우 없음' }, { id: 'issue', label: '작업 기록', tone: '', value: '이슈 #994' }];
+    assert.deepStrictEqual(PLm.plainCells(cells, { plainSteps: plain }, L).map(c => [c.id, c.value]), [['step', '쓰기'], ['issue', '이슈 #994'], ['progress', '0%']]);
+    const fin = PLm.plainCells(cells, { plainSteps: plain.map(x => Object.assign({}, x, { state: 'done' })) }, L);
+    assert.deepStrictEqual(fin.map(c => [c.id, c.value]), [['step', '3 / 3 끝'], ['issue', '이슈 #994']]);
+    assert.strictEqual(PLm.plainCells(cells, { plainSteps: plain.map(x => Object.assign({}, x, { state: 'wait' })) }, L)[0].value, '–');  // 다 대기면 지어내지 않는다
+    const unk = PLm.plainCells(cells, { plainSteps: [Object.assign({}, plain[0], { state: 'done' }), Object.assign({}, plain[1], { state: 'done' }), Object.assign({}, plain[2], { state: 'unknown' })] }, L);
+    assert.deepStrictEqual([unk[0].value, unk[0].tone, unk[2].value], ['확인 못 함', 'u', '확인 못 함']);
+    assert.strictEqual(PLm.plainCells(cells, { flowId: 'srs', plainSteps: plain }, L), cells);
+    // ③ 홈 아래 칸: 지운 폴더(서버 403)는 확인 못 함 카드로 그리지 않고 뺀다. 못 읽은 폴더 줄은 고칠 PR 카드 안 한 줄(카드가 둘로 갈라지지 않는다)
+    const gone = Object.assign(new Error('고른 작업 폴더가 아니에요.'), { status: 403 });
+    const mine = { state: 'ok', items: [{ number: 5, title: '고칠 것', url: 'https://github.com/o/r/pull/5', checks: 'fail' }] };
+    const hs = [{ id: 'a', cwd: '/gone', repo: '' }, { id: 'b', cwd: '/p1', repo: 'r1' }, { id: 'c', cwd: '/p2', repo: 'r2' }];
+    const byCwd = (ok1, ok2) => (b, url) => url.includes('gone') ? Promise.reject(gone) : url.includes('p1') ? ok1 : ok2;
+    const { kit: hk } = makeKit({ 'GET /api/my-prs': byCwd(mine, { state: 'unknown', reason: 'gh 로그인 안 됨' }), 'GET /api/flows': byCwd({ flows: [] }, { flows: [] }) }, hs);
+    const HK = loadUI(hk).homeKit, fixBox = h('div'), projBox = h('div');
+    HK.fixCard(fixBox); HK.projectCard(projBox);
+    for (let i = 0; i < 6; i++) await tick();
+    const cards = find(fixBox, e => (e.attrs['class'] || '').split(' ').indexOf('fixpr') >= 0);
+    assert.deepStrictEqual(cards.map(c => c.attrs['data-fix-pr']), ['5']);
+    assert.ok(cards[0].textContent.includes('확인 못 함 · p2: gh 로그인 안 됨') && !fixBox.textContent.includes('gone') && !fixBox.textContent.includes('고른 작업 폴더'), fixBox.textContent);
+    assert.strictEqual(find(projBox, e => e.attrs['data-project-card'] === 'unknown').length, 0);
+    // ④ 파이프라인: 요구사항이 없는 저장소뿐이어도 다섯 칸 판은 그대로(칸만 빈다), 그 저장소는 「넣지 않은 폴더」 에 다시 적지 않는다
+    delete require.cache[require.resolve(path.join(dir, 'post-pipeline.js'))];
+    const PPm = require(path.join(dir, 'post-pipeline.js'));
+    const pSess = [{ id: 'p', cwd: '/r1', updatedAt: 2 }, { id: 'q', cwd: '/r2', updatedAt: 1 }];
+    const { kit: pk } = makeKit({ 'GET /api/folders/last': {}, 'GET /api/pipeline': (b, url) => ({ state: 'no', repo: url.includes('r1') ? { key: 'k1', name: 'r1' } : { key: 'k2', name: 'r2' } }) });
+    const proot = h('div');
+    const pv = PPm.create(Object.assign({}, pk, { L: L, PL: { stateOf: () => 'idle' }, sessions: () => pSess, home: () => '/r1' })).view(proot);
+    for (let i = 0; i < 6; i++) await tick();
+    const board = find(proot, e => (e.attrs['class'] || '').includes('po-pl-none'))[0];
+    assert.ok(board && board.attrs['data-repo'] === 'r1' && find(board, e => e.attrs['data-lane']).length === 5, proot.textContent);
+    assert.ok(!proot.textContent.includes('보일 요구사항이 없어요') && proot.textContent.includes('파이프라인에 넣지 않은 폴더 1곳') && proot.textContent.includes('r2 · '));
+    pv.destroy();
+    delete window.BH;
   }
 };
 
@@ -1513,13 +1586,13 @@ def test_post_home_field_memo_layout():
     for needle in ("po-memo", "po-stagew", "paintMemo()", "text: '다음 일 보기'", "세션으로", "cardAct(it, false)", "cardAct(it, true)"):
         assert needle in home
     # 메모 자리: 번들의 onFocus 좌표를 받고, 볼 사람이 바뀌면 scene.focus(세션 id | null — 장면이 스스로 고름). 옛 번들(focus 없음)도 동작
-    assert "onFocus: onFocus" in home and "typeof sc.focus === 'function'" in home and "sc.focus(want)" in home
+    assert "onFocus: onFocus" in home and "typeof sc.focus === 'function'" in home and "sc.focus(want, reset ? { reset: true } : undefined)" in home
     assert "matchMedia(NARROW)" in home and "(max-width: 768px)" in home
     # 장면 칸 밖: 덱·팀 요약 줄은 그대로. 범례는 숫자를 붙인 정리 줄(po-sum)이 됐고, 숫자 카드 줄·인사 문장은 없앴다(요약 정리 — test_cozy_summary_one_place)
     for keep in ("paintDeck()", "po-sum", "po-teams"):
         assert keep in home
     # 세션 목록(#1065): Post 는 두 단 목록, 위쪽 띠·strip 은 없다. Sauce 표는 그대로
-    for need in ("sessionsPanel(list)", "po-mine", "po-kyul", "po-stc", "PS.avatar(s.id, st, { size: 'sm', name: name })", "L.barSteps(s)", "L.stepShort(", "'정해진 플로우 없음'", "text: '세션 목록' }"):
+    for need in ("sessionsPanel(list)", "po-mine", "po-kyul", "po-stc", "PS.avatar(s.id, st, { size: 'sm', name: name })", "L.stepsOf(s)", "L.stepShort(", "'정해진 플로우 없음'", "text: '세션 목록' }"):
         assert need in home
     assert "appendChild(HK.homeTable(" not in home and "po-strip" not in home and "표로 보기" not in home
     # 칩 글은 상태 이름 한 벌(PS.LABEL = 번들 LABEL)을 쓴다 — 칩만 따로 두던 ST_TEXT(「내 차례」·「끝남」 …)는 없앴다
@@ -1533,7 +1606,7 @@ def test_post_home_field_memo_layout():
     assert "scene: function () { return postScene; }" in app
     assert "prail-badge" in app and "prail-dot" not in app and "nb-chip" not in app  # 위쪽 띠(말풍선)와 레일 표시는 그대로(표시는 숫자 없는 점이 됐다)
     scene = (STATIC / "theme-post.js").read_text(encoding="utf-8")
-    assert "office.attach(host, opts)" in scene and "typeof o.focus === 'function'" in scene and "focus: function (id)" in scene
+    assert "office.attach(host, opts)" in scene and "typeof o.focus === 'function'" in scene and "focus: function (id, how)" in scene
     css = (STATIC / "theme-post.css").read_text(encoding="utf-8")
     for needle in (".po-memo", ".po-memo.is-flip::before", ".po-stagew.is-office", "@media (max-width: 768px)", ".po-tiles .tile2", ".po-sum", ".po-teams"):
         assert needle in css
@@ -1711,7 +1784,7 @@ def test_post_outputs_tab_lists_each_file_once():
     # #1037: 산출물 탭은 양식 파일 목록(docs 칸)과 빈 안내만 둔다. "바뀐 파일" 목록(regions.files)은 기술 탭에만 있다.
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     assert "sec('만든 산출물', [regions.side, regions.noDocs])" in app
-    assert "sec('기술 정보', [regions.files, regions.tech, regions.perm, regions.tools])" in app
+    assert "sec('기술 정보', [regions.files, regions.tech, h('h3', { class: 'po-tg-h po-tg-tools', text: '도구' }), regions.perm, regions.tools])" in app  # C-SESS-4: 넷째 묶음 「도구」 이름
     assert "regions.files" not in re.search(r"sec\('만든 산출물'[^\n]*", app).group(0).split("//")[0]
     ui = (STATIC / "flow-ui.js").read_text(encoding="utf-8")
     assert ".filter(L.isFormOutput)" in ui and "아직 고객 양식으로 내보낸 산출물이 없어" in ui
@@ -2218,6 +2291,17 @@ def test_session_screen_mcp_reconnect_button_posts_server_name(tmp_path):
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
+def test_session_screen_shows_reconnect_for_a_server_dropped_mid_session(tmp_path):
+    """#1147: 상태는 연결됨이어도 도구 호출이 연결 실패로 끝난 서버(VS Code 재시작 뒤 adt-vscode)는 다시 연결하기를 띄운다."""
+    dropped = {"state": "problem", "canReconnect": True, "servers": [
+        {"name": "adt-vscode", "status": "dropped", "label": "도구 호출이 연결 실패로 끝났어요(VS Code 를 다시 켰다면 다시 연결하세요)",
+         "problem": True, "error": "fetch failed: connect ECONNREFUSED 127.0.0.1:2236", "canReconnect": True}]}
+    got = _smoke(tmp_path, "s/s1", [_session("s1", mcp=dropped)])
+    assert "연결이 안 된 도구가 있어요" in got["text"] and "adt-vscode · 도구 호출이 연결 실패로 끝났어요" in got["text"]
+    assert "다시 연결하기" in got["text"] and "<details.mcp-more>" in got["dump"]
+
+
+@pytest.mark.skipif(not NODE, reason="node 없음")
 def test_permission_card_for_mcp_tool_speaks_plainly_and_folds_raw_name(tmp_path):
     req = {"id": "m1", "sessionId": "s1", "kind": "permission", "status": "pending", "toolName": "mcp__abap-adt__getObjectSource",
            "toolInput": {"objectSourceUrl": "/sap/bc/adt/x"}, "hasSuggestions": False,
@@ -2235,6 +2319,12 @@ def test_permission_card_for_mcp_tool_speaks_plainly_and_folds_raw_name(tmp_path
     other = dict(req, id="m2", mcp={"server": "notion", "tool": "search", "display": ""}, toolName="mcp__notion__search")
     got2 = _smoke(tmp_path, "r/m2", [_session("s1", pendingRequestIds=["m2"])], [other])
     assert "연결 도구(notion)의 'search' 을(를) 써도 될까요?" in got2["text"]  # SAP 이 아니면 SAP 이라 하지 않고 display_name 이 없으면 도구 이름
+    # #1144: 공식 ADT MCP(adt-vscode) 는 SAP 도구로 부르고, 넘기는 값의 destination·오브젝트 이름을 문장 끝에 붙인다
+    off = dict(req, id="m4", toolName="mcp__adt-vscode__abap_object_create",
+               mcp={"server": "adt-vscode", "tool": "abap_object_create", "display": "Abap Object Create",
+                    "destination": "Z5U_080", "object": "ZCL_DEMO"})
+    got4 = _smoke(tmp_path, "r/m4", [_session("s1", pendingRequestIds=["m4"])], [off])
+    assert "SAP 시스템 도구(adt-vscode)의 'Abap Object Create' 을(를) 써도 될까요? (Z5U_080 · ZCL_DEMO)" in got4["text"]
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
@@ -3121,15 +3211,17 @@ def test_idle_terminal_resume_panel_follows_the_liveness_check(tmp_path):
         return {"GET /api/sessions/s1/liveness": {"state": state, "why": why}}
 
     ended = _smoke(tmp_path, "s/s1", [_session("s1", **_TERM)], extra=live("ended", "닫힘"))
-    assert "터미널이 닫힌 걸 확인했어" in ended["text"] and "포크" in ended["text"]
+    assert "터미널이 닫혔어요" in ended["text"] and "여기서 이어 가면 이 세션이 콘솔 세션이 돼요." in ended["text"] and "포크" in ended["text"]  # 12-01 C-COPY-6: 닫힌 건 패널 제목이 말한다
     # 밝은 칸 위의 [다시 확인] 은 어두운 바탕용 ghost 가 아니라 line(그러면 글자가 묻힌다)
     assert "<button.ui-btn.pill.line>" in ended["dump"] and "<button.pill.ghost>" not in ended["dump"].split("<div.contbox>", 1)[-1].split("</div.contbox>", 1)[0]
     alive =_smoke(tmp_path, "s/s1", [_session("s1", **_TERM)], extra=live("alive", "열림"))
-    assert "아직 열려 있어" in alive["text"] and "둘로 나뉘어" in alive["text"] and "터미널이 닫힌 걸 확인했어" not in alive["text"]
+    assert "터미널이 아직 열려 있어요" in alive["text"] and "둘로 나뉘어" in alive["text"] and "여기서 이어 가면 이 세션이 콘솔 세션이 돼요." not in alive["text"]
+    assert "터미널이 닫혔어요" not in alive["text"] and alive["text"].count("아직 열려 있어") == 1  # 12-01 C-COPY-6: 제목이 상태를 말하고 설명은 되풀이하지 않는다
     unknown = _smoke(tmp_path, "s/s1", [_session("s1", **_TERM)], extra=live("unknown", "세션 목록을 못 읽어."))
     assert "세션 목록을 못 읽어." in unknown["text"] and "“포크” 를 써 주세요" in unknown["text"]
+    assert "터미널 상태를 확인 못 했어요" in unknown["text"] and "터미널이 닫혔어요" not in unknown["text"]
     managed = _smoke(tmp_path, "s/s1", [_session("s1")])
-    assert not [c for c in managed["calls"] if c.endswith("/liveness")] and "터미널이 닫힌 걸 확인했어" not in managed["text"]  # 콘솔 세션엔 확인도 없다(칸은 숨김)
+    assert not [c for c in managed["calls"] if c.endswith("/liveness")] and "여기서 이어 가면 이 세션이 콘솔 세션이 돼요." not in managed["text"]  # 콘솔 세션엔 확인도 없다(칸은 숨김)
     forked = _smoke(tmp_path, "s/s2", [_session("s2", forkedFrom="s1")])
     assert "터미널 세션에서 포크해요" in forked["text"] and "원래 세션 보기" in forked["text"]
 
@@ -3785,21 +3877,11 @@ def test_1042_rule_raw_json_lives_in_details_tech_info_not_in_the_card(tmp_path)
     assert "추가될 규칙 원문" not in none and "이 세션: 허용 규칙 추가" in none
 
 
-_MCP_CONN = {"state": "problem", "canReconnect": True, "servers": [
-    {"name": "claude.ai Gmail", "status": "needs-auth", "label": "로그인이 필요해", "problem": True, "error": "", "canReconnect": False, "connectorAuth": True},
-    {"name": "claude.ai Slack", "status": "needs-auth", "label": "로그인이 필요해", "problem": True, "error": "", "canReconnect": False, "connectorAuth": True}]}
-
-
 @pytest.mark.skipif(not NODE, reason="node 없음")
-def test_1042_claude_ai_connectors_fold_into_one_line_project_mcp_stays_loud(tmp_path):
-    only = _smoke(tmp_path, "s/s1", [_session("s1", mcp=_MCP_CONN)])
-    assert "claude.ai 커넥터 2개가 로그인 전이에요" in only["text"] and "연결이 안 된 도구가 있어요" not in only["text"]
-    assert "<div.banner.mcp>" not in only["dump"] and "<details.mcp-conn>" in only["dump"]
-    mixed_mcp = dict(_MCP_CONN, servers=_MCP_CONN["servers"] + [_MCP_BAD["servers"][0]])
-    mixed = _smoke(tmp_path, "s/s1", [_session("s1", mcp=mixed_mcp)])
-    assert "연결이 안 된 도구가 있어요" in mixed["text"] and "abap-adt · 연결하지 못했어요" in mixed["text"] and "claude.ai 커넥터 2개가 로그인 전이에요" in mixed["text"]
-    assert "<div.banner.mcp>" in mixed["dump"] and "<details.mcp-conn>" in mixed["dump"]
-    assert "claude.ai Gmail — 로그인이 필요해" not in mixed["text"]  # 큰 목록에 커넥터가 따로 오르지 않는다
+def test_mcp_ok_without_servers_shows_no_connector_line(tmp_path):
+    """서버가 커넥터 로그인 전을 빼고 보내면(state ok, 빈 목록) 세션 화면에 MCP 띠도 커넥터 한 줄도 없다."""
+    ok = _smoke(tmp_path, "s/s1", [_session("s1", mcp={"state": "ok", "servers": [], "canReconnect": True})])
+    assert "커넥터" not in ok["text"] and "연결이 안 된 도구가 있어요" not in ok["text"] and "<div.banner.mcp>" not in ok["dump"]
 
 
 # ---- Post 테마 검증 플로우 C(2026-11-18): 상태·숫자 정합 ----
@@ -4108,14 +4190,13 @@ process.stdout.write(JSON.stringify({ ids: v.list.map(s => s.id), tag: v.tag, al
 
 @pytest.mark.skipif(NODE is None, reason="node 가 없다")
 def test_post_project_view_filters_by_repo_and_tags_other_folders():
-    """#1070: 같은 저장소(worktree 포함)만 보이고 다른 폴더엔 폴더 이름, 다른 저장소는 뺀다. git 아님·판정 못 함은 감추지 않고 표를 붙이고,
-    아직 판정을 못 받은 폴더는 그대로 보인다. 프로젝트가 없거나 판정 전이면 거르지 않는다."""
+    """#1070: 같은 저장소(worktree 포함)만 보이고 다른 폴더엔 폴더 이름, 다른 저장소는 뺀다. 2026-12-01 사용자 결정: git 아님·판정 못 함·폴더 없는
+    세션도 뺀다(고른 저장소 것만). 아직 판정을 못 받은 폴더만 그대로 보인다. 프로젝트가 없거나 판정 전이면 거르지 않는다."""
     r = subprocess.run([NODE, "-e", _POST_PROJECT_NODE, str(STATIC)], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout)
-    assert out["ids"] == ["s0", "s1", "s2", "s4", "s5", "s6", "s7"]  # s3(다른 저장소)만 빠진다
-    assert out["tag"] == {"s2": {"kind": "folder", "text": "a-wt"}, "s4": {"kind": "nogit", "text": "git 저장소 아님"},
-                          "s5": {"kind": "unknown", "text": "저장소 확인 못 함"}, "s7": {"kind": "unknown", "text": "저장소 확인 못 함"}}
+    assert out["ids"] == ["s0", "s1", "s2", "s6"]  # 다른 저장소(s3)·git 아님(s4)·판정 못 함(s5)·폴더 없음(s7)은 빠지고, 판정 전(s6)만 남는다
+    assert out["tag"] == {"s2": {"kind": "folder", "text": "a-wt"}}
     assert out["all"] == 8 and out["allTags"] == 0 and out["before"] == 8 and out["copy"] is True
 
 
@@ -4377,7 +4458,8 @@ def test_post_settings_first_run_and_limits_fixes():
 
 
 _POST_LIMTEXT_NODE = r"""
-const src = require('fs').readFileSync(require('path').join(process.argv[1], 'app.js'), 'utf8');
+// Windows 의 autocrlf checkout 은 app.js 를 CRLF 로 바꾼다. 줄바꿈을 맞춘 뒤 함수 끝을 자른다(#1090).
+const src = require('fs').readFileSync(require('path').join(process.argv[1], 'app.js'), 'utf8').replace(/\r\n/g, '\n');
 const body = src.split('function limText(t) {')[1].split('\n    }\n')[0];
 const run = (post, path, t) => new Function('isPostTheme', 'limCfg', 't', body)(() => post, { settingsPath: path }, t);
 const P = 'C:\\Users\\김\\.claude\\settings.json';
@@ -4501,6 +4583,7 @@ out.clerkQ = fig(PSS.clerk('question', 's-1', 0, 'srs'));
 out.clerkP = fig(PSS.clerk('permission', 's-1', 2, 'dev'));
 out.here = show(PSS.here('s-1', 'unk', 0, 'srs').children[0]);
 out.calls = calls.slice();
+out.keys = [PS.avatar('s-1', 'done', { size: 'sm', name: 'x' }), PS.avatar('s-1', 'turn')].map((b) => b.children[0].attrs['data-portrait']);  // 그림마다 누구·상태·자르기·움직임 열쇠(app.js patchNode 가 본다)
 // 1-1. 화면이 떠 있는 동안 효과 강도가 바뀌면 움직이던 그림만 그 자리에서 멈춘 그림으로 갈아 끼운다(목록 줄은 처음부터 멈춘 그림이라 그대로)
 calls.length = 0;
 const boxA = PS.avatar('s-9', 'turn'), boxB = PS.avatar('s-9', 'turn', { size: 'sm' });
@@ -4614,6 +4697,11 @@ def test_cozy_portraits_are_the_scene_person():
     assert out["swapMode"] is True and out["swap"] == [True, True, [True, False, False]] and out["swapBack"] == [True, [True, False, False, True], 1]
     assert out["swapReduced"] == [True, [False], 1]  # 움직임 줄이기 변경도 듣는다(한 번만 건다). 문서에서 빠진 옛 그림은 다시 그리지 않는다
     assert out["empty"] == {"cls": "po-av po-av-letter sm", "kid": [], "text": "구", "hidden": "true"}
+    # 2026-12-02 세션 목록 얼굴이 사라짐: 목록을 다시 그릴 때 patchNode 가 움직이는 그림 안을 다른 그림 모양으로 덮어 머리에 팔 동작이 들어갔다.
+    # 그림에 열쇠를 달고, patchNode 는 열쇠가 같으면 그대로 두고 다르면 통째로 바꾼다(안을 고치지 않는다)
+    assert out["keys"] == ["s-1|done|bust|0", "s-1|turn|bust|1"]
+    app = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert "var pk = old.getAttribute('data-portrait');" in app and "if (pk !== nu.getAttribute('data-portrait')) parent.replaceChild(nu, old); return;" in app
     # 번들이 죽거나 없으면 옛 그림: 작은 칸은 제목 첫 글자, 큰 칸·요청 화면은 라인아트 직원
     who = out["who"]
     assert out["broken"] == {"cls": "po-av po-av-letter sm", "kid": [], "text": "구", "hidden": "true"} and out["warned"] == 1
@@ -4692,7 +4780,7 @@ def test_cozy_diorama_bundle_wired_to_memo():
     # 장면과 같은 사람을 고른다: 고른 사람이 없으면 가장 오래 기다린 사람(번들 lead 와 같은 규칙), 손 든·끝낸 사람으로 고른 것은 그 상태가 풀리면 놓는다
     assert "var ASK = { turn: 1, blocked: 1, unk: 1 };" in home and "function leadOf(list)" in home
     assert "pickKindOf(pi.state) !== pickKind" in home and "syncFocus(pickId ? pickId : lead ? null : next);" in home
-    assert "if (over || told === want) return;" in home and "sc.setMemoOpen(open)" in home
+    assert "if (over || (told === want && !reset)) return;" in home and "sc.setMemoOpen(open)" in home
     # 장면이 작은 창에서 다른 사람을 고른 채 돌아오면(콘솔은 못 들었다) 다시 그린 뒤에도 어긋난 것을 보고 장면을 따른다 — 메모가 숨은 채 남지 않게
     rec = home[home.index("function reconcile()"):home.index("/* 메모 머리의 첫 글")]
     assert "chased !== foc.id || adopted === foc.id" in rec and "if (!over && memoId && !inScene) return;" in rec and "setPick(foc.id); paintDeck(); paintMemo();" in rec
@@ -4721,7 +4809,7 @@ def test_cozy_survey_memo_person_click_drag_hide_and_small_fixes():
     # 2026-11-19 디오라마 번들(계약 version 2) 연결: 사람·버튼은 onPick 으로 받고, 메모는 Esc·빈 바닥·× 로 닫는다(끌기로는 안 닫힌다) — test_cozy_diorama_bundle_wired_to_memo
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     home = (STATIC / "post-home.js").read_text(encoding="utf-8")
-    assert "onPick: function (id, via) { if (hv && hv.onPick) hv.onPick(id, via); }" in app  # 홈 장면만 가로챈다(세션·요청 화면은 그대로)
+    assert "onPick: function (id, via) { scenePin = id; if (hv && hv.onPick) { hv.onPick(id, via); return; }" in app  # 홈 장면만 가로챈다(세션·요청 화면은 그대로)
     assert "hv.onPerson" not in app and "function onPerson(" not in home
     pick = home[home.index("function onPick(id)"):home.index("function paintDeck()")]
     assert "if (gone || !officeOn) return;" in pick and "if (!sceneSession(id)) { if (over) { leaveOver(); paintMemo(); } return; }" in pick  # 홈을 떠난 뒤·콘솔이 모르는 세션은 메모를 안 띄운다
@@ -4822,7 +4910,7 @@ def test_cozy_teams_terminal_session_sits_in_team_by_used_flow_skill():
     store = (STATIC.parent / "store.py").read_text(encoding="utf-8")
     assert '"usedSkills": list(s["skillStates"])' in store
     app = (STATIC / "app.js").read_text(encoding="utf-8")
-    assert "flow: PL.teamFlowOf(s), t: s.updatedAt" in app
+    assert "flow: PL.teamFlowOf(s), t: sceneSinceOf(s, state)" in app
     home = (STATIC / "post-home.js").read_text(encoding="utf-8")
     assert home.count("teamOf(PL.teamFlowOf(s))") == 3
     # 우체국 말을 사무실 말로(2026-11-18 5회차): 안내판·요청 줄·도장 밑줄이 세션의 팀(teamFlowOf)을 같이 받는다
@@ -4903,7 +4991,7 @@ def test_cozy_office_design_g1_to_g10(tmp_path):
     # G3: 요청 수와 시각은 한 묶음, 좁은 폭 카드 머리는 격자(열기는 둘째 줄)
     assert ".po-dc-h { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; }" in css and ".po-dc-wait + .po-dc-wait" not in css
     # G4: 단계 칸은 짧은 이름(전체 이름은 title), 칸은 열 맞춘 격자
-    assert "PL.infoRow(PL.teamCells(cells, s, PL.stationOf(s, window.BHLogic)), cs ? window.BHLogic.stepShort(cs) : '')" in app and ".po-info { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));" in css
+    assert "PL.infoRow(PL.teamCells(PL.plainCells(cells, s, window.BHLogic), s, PL.stationOf(s, window.BHLogic)), cs ? window.BHLogic.stepShort(cs) : '')" in app and ".po-info { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));" in css
     # G5·G6: 처음 화면 세 단계는 좁은 폭에서 한 줄씩, 폴더 이름은 두 줄까지
     assert ".num3 { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }" in css and ".folder-opt.proj .pn b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;" in css
     # G7: 처리 알림 실패 줄만 실패색
@@ -5059,7 +5147,7 @@ def test_cozy_teams3_order_basis_stage_desk_and_lane():
     body = home[home.index("function paintTeams()"):home.index("function draw()")]
     assert "PL.atDesk(s.state)" in body and "카페·리뷰 룸·완료에 " in body
     app = (STATIC / "app.js").read_text(encoding="utf-8")
-    assert "PL.teamCells(cells, s, PL.stationOf(s, window.BHLogic))" in app
+    assert "PL.teamCells(PL.plainCells(cells, s, window.BHLogic), s, PL.stationOf(s, window.BHLogic))" in app
     body = app[app.index("function ensureReqs()"):app.index("function onProjectPick(e)")]
     assert "key = cwd + '|' + br" in body and "reqs.at[key] = got && got.loading" in body and "reqs.br" not in body  # 같은 폴더에 브랜치가 다른 세션이 있어도 번갈아 묻지 않게(리뷰 반영)
 
@@ -5292,3 +5380,137 @@ console.log('ok');
     assert "PL.memoGate(memoGateSt, nf, Date.now())" in on and "if (move) placeMemo();" in on
     place = home[home.index("function placeMemo()"):home.index("function pipWin()")]
     assert "memoGateSt && memoGateSt.moving ? 1 : 4" in place  # 따라가는 동안은 1px 단위(4 의 배수로 맞추면 4px 계단으로 튄다), 멈춘 자리는 4 의 배수
+
+
+# ---- 사무실 장면이 저절로 움직이던 것(손 든 순서·자리·줌), 끝난 세션이 한 자리에 계속 뜨던 것, 작은 창 클릭 ----
+
+def _scene_list_js(tmp_path, body):
+    """app.js 의 sceneList 덩어리(sceneSince ~ sceneList)만 떼어 가짜 세션으로 돌린다."""
+    app = (STATIC / "app.js").read_text(encoding="utf-8")
+    start = app.index("  var sceneSince = {};")
+    end = app.index("  /* 장면 붙이기:")
+    script = tmp_path / "scene_list.js"
+    script.write_text("const assert = require('assert');\nlet sessions = [];\n"
+                      "const window = { BHLogic: {}, BHPostLogic: { stateOf: (s) => s.st, stationOf: () => 0, teamFlowOf: () => null } };\n"
+                      "function sortedSessions() { return sessions.slice(); }\nfunction sessionTitle(s) { return s.id; }\nfunction turnTone() { return ''; }\n"
+                      + app[start:end] + "\n" + body + "\nconsole.log('ok');\n", encoding="utf-8")
+    out = subprocess.run(["node", str(script)], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0 and out.stdout.strip().endswith("ok"), out.stderr + out.stdout
+
+
+def test_scene_t_is_stable_while_waiting(tmp_path):
+    """가장 오래 기다린 사람(장면의 lead·자동 줌·핀 조명·덱 맨 위)은 t 로 정한다. updatedAt 은 기다리는 동안에도 오른다
+    (알림 훅 touch, 분마다 PR 다시 읽기의 touch) — t 는 손을 든 때로 고정되고, 그 상태를 떠나면 다시 잰다."""
+    if not NODE:
+        pytest.skip("검사 못 함: node 가 없음(통과 아님)")
+    _scene_list_js(tmp_path, r"""
+const t = (id) => sceneList().filter((x) => x.id === id)[0].t;
+sessions = [{ id: 'a', st: 'turn', updatedAt: 100 }, { id: 'b', st: 'turn', updatedAt: 200 }, { id: 'c', st: 'run', updatedAt: 50 }];
+assert.strictEqual(t('a'), 100); assert.strictEqual(t('b'), 200);
+sessions[0].updatedAt = 300;  // 기다리는 중에 touch
+assert.strictEqual(t('a'), 100);
+sessions[0].st = 'blocked'; sessions[0].updatedAt = 310;  // 손 든 묶음 안에서 바뀌어도 그대로
+assert.strictEqual(t('a'), 100);
+sessions[0].st = 'run'; sessions[0].updatedAt = 400; assert.strictEqual(t('a'), 400);  // 손을 내렸다
+sessions[0].st = 'turn'; sessions[0].updatedAt = 500; assert.strictEqual(t('a'), 500);  // 다시 들었다: 새로 잰다
+sessions[0].updatedAt = 900; assert.strictEqual(t('a'), 500);
+sessions[2].updatedAt = 60; assert.strictEqual(t('c'), 60);  // 손 들지 않은 사람은 updatedAt 그대로
+""")
+    home = (STATIC / "post-home.js").read_text(encoding="utf-8")
+    # 덱 순서도 같은 t(장면 줄)로 — 맨 위 카드 = 장면의 lead
+    assert "since[x.id] = x.t;" in home and "t: since[it.id] != null ? since[it.id] : it.s.updatedAt" in home
+    assert "{ t: it.s.updatedAt, seat: seat(it), it: it }" not in home
+
+
+def test_scene_caps_ended_sessions_but_keeps_the_picked_one(tmp_path):
+    """끝난 세션은 카페 자리(완료 6 + 소파 4)만큼만, 최근에 끝낸 것부터 장면에 올린다(넘치면 같은 자리에 새 얼굴이 계속 바뀌어 떴다).
+    쉬는 사람이 소파를 쓰면 그만큼 줄고, 지금 보는(고른) 세션은 늘 들어간다(작은 창 끝난 세션 메모)."""
+    if not NODE:
+        pytest.skip("검사 못 함: node 가 없음(통과 아님)")
+    _scene_list_js(tmp_path, r"""
+const ids = () => sceneList().map((x) => x.id);
+sessions = [];
+for (let i = 0; i < 14; i++) sessions.push({ id: 'e' + i, st: 'done', status: 'ended', updatedAt: 1000 + i });
+sessions.push({ id: 'w', st: 'turn', updatedAt: 5 }, { id: 'i1', st: 'idle', updatedAt: 7 }, { id: 'i2', st: 'idle', updatedAt: 8 });
+let got = ids();
+assert.ok(got.includes('w') && got.includes('i1') && got.includes('i2'));  // 끝나지 않은 세션은 그대로
+const ended = got.filter((x) => x[0] === 'e');
+assert.strictEqual(ended.length, 8);  // 10 - 쉬는 사람 2
+assert.deepStrictEqual(ended.slice().sort(), ['e10', 'e11', 'e12', 'e13', 'e6', 'e7', 'e8', 'e9']);  // 최근에 끝낸 것
+assert.deepStrictEqual(got.filter((x) => x[0] === 'e'), sessions.map((s) => s.id).filter((x) => ended.includes(x)));  // 목록 순서는 그대로
+scenePin = 'e0';  // 오래전에 끝난 세션을 골랐다
+got = ids();
+assert.ok(got.includes('e0')); assert.strictEqual(got.filter((x) => x[0] === 'e').length, 8);
+scenePin = null;
+for (let i = 0; i < 12; i++) sessions.push({ id: 'j' + i, st: 'idle', updatedAt: 1 });  // 소파도 넘친다: 끝난 세션 자리가 없다
+scenePin = 'e3'; got = ids();
+assert.deepStrictEqual(got.filter((x) => x[0] === 'e'), ['e3']);  // 그래도 고른 세션은 남는다
+sessions = [{ id: 'x', st: 'done', status: 'ended', updatedAt: 1 }]; scenePin = null;
+assert.deepStrictEqual(ids(), ['x']);  // 자리가 넉넉하면 거르지 않는다
+""")
+
+
+def _bundle_seat_js(tmp_path, body):
+    """번들(office-post.js)의 자리 배정 함수(seating.ts seat)만 떼어 돌린다. 번들은 직접 고친 것(1cce6c1·3980df8)이 있어 다시 빌드하지 않는다."""
+    b = (STATIC / "post" / "office" / "office-post.js").read_text(encoding="utf-8")
+    grab = lambda pat: re.search(pat, b, re.S).group(0)
+    code = "\n".join(["const " + grab(r"xe=\{[^}]*\}") + ";", "const " + grab(r"ei=\[[^\]]*\]") + ";", "const " + grab(r"Lt=\{[^}]*\}") + ";",
+                      "const " + grab(r"st=c=>[^,]*") + ";", "const " + grab(r"Yt=c=>[^;]*") + ";",
+                      grab(r"function ii\(c\)\{.*?return t<3\?`team:\$\{ei\[t\]\}`:t===3\?\"review\":\"done\"\}"),
+                      grab(r"function si\(c,t\)\{.*?return\{at:e,shown:f,where:r\}\}")])
+    script = tmp_path / "bundle_seat.js"
+    script.write_text("const assert = require('assert');\n" + code + "\n" + body + "\nconsole.log('ok');\n", encoding="utf-8")
+    out = subprocess.run(["node", str(script)], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0 and out.stdout.strip().endswith("ok"), out.stderr + out.stdout
+
+
+def test_office_bundle_picked_person_moves_only_when_hidden(tmp_path):
+    """고른 사람(wantId)이 이미 보이면 자리를 옮기지 않는다(전에는 늘 맨 앞 — 완료 첫 칸으로 순간 이동하고 다른 사람이 다 밀렸다).
+    가려질 때만, 같은 줄에서 마지막으로 보이는 사람 자리에 들어간다(카페의 완료 → 소파 넘침까지 센다)."""
+    if not NODE:
+        pytest.skip("검사 못 함: node 가 없음(통과 아님)")
+    _bundle_seat_js(tmp_path, r"""
+const mk = (n, state, pre) => Array.from({ length: n }, (_, i) => ({ id: pre + i, state, t: i }));
+const show = (a) => a.at.done.map((x) => x.id).join() + '|' + a.at.rest.map((x) => x.id).join();
+let list = [...mk(9, 'done', 'd'), ...mk(2, 'idle', 'r')];
+assert.strictEqual(show(si(list, null)), 'd0,d1,d2,d3,d4,d5|r0,r1,d6,d7');
+assert.strictEqual(show(si(list, 'd3')), 'd0,d1,d2,d3,d4,d5|r0,r1,d6,d7');  // 보이는 사람: 아무도 안 움직인다
+assert.strictEqual(show(si(list, 'd7')), 'd0,d1,d2,d3,d4,d5|r0,r1,d6,d7');  // 소파로 넘친 사람도 보인다
+assert.strictEqual(show(si(list, 'd8')), 'd0,d1,d2,d3,d4,d5|r0,r1,d6,d8');  // 가려진 사람: 마지막으로 보이던 d7 자리에만
+list = [...mk(9, 'done', 'd'), ...mk(4, 'idle', 'r')];
+assert.strictEqual(show(si(list, 'd8')), 'd0,d1,d2,d3,d4,d8|r0,r1,r2,r3');
+const desk = mk(7, 'run', 'a').map((x) => ({ ...x, flow: 'srs' }));
+assert.strictEqual(si(desk, 'a2').at['team:ba'].map((x) => x.id).join(), 'a0,a1,a2,a3');
+assert.strictEqual(si(desk, 'a6').at['team:ba'].map((x) => x.id).join(), 'a0,a1,a2,a6');
+""")
+
+
+def test_office_bundle_chairs_by_id_and_console_focus_keeps_free_view():
+    """책상 의자는 순서가 아니라 세션 id 로 정한다(순서가 바뀔 때마다 사람이 의자를 건너뛰었다). 부르는 자리(CALL rank)는 그대로 차례대로.
+    콘솔이 스스로 바꾸는 focus 는 사용자가 끌어 둔 시점(free)을 풀지 않는다 — 장면에서 직접 고를 때(pick)와 { reset: true } 만 푼다."""
+    b = (STATIC / "post" / "office" / "office-post.js").read_text(encoding="utf-8")
+    assert b.count('_c=[...F].sort((g,A)=>g.id<A.id?-1:g.id>A.id?1:0),m=(g,A)=>_c[g*2+(A==="front"?1:0)]') == 1
+    assert "D=g=>st(g)?F.filter(st).indexOf(g):-1" in b  # 부르는 차례는 줄 순서(가장 오래 기다린 사람부터)
+    assert b.count("focus(t,a){if(!this.dead)") == 1 and b.count("a&&a.reset&&(this.free=!1)") == 1
+    assert "this.focus(t,{reset:!0}),this.opts.onPick" in b and "focus(r,f){l()?.focus(r,f)}" in b
+    scene = (STATIC / "theme-post.js").read_text(encoding="utf-8")
+    assert "o.focus(id, how)" in scene and "scene.focus(wantFocus, how)" in scene
+    home = (STATIC / "post-home.js").read_text(encoding="utf-8")
+    pick = home[home.index("function pickTop(id, stay)"):home.index("function step(d, stay)")]
+    assert "aimed = true;" in pick  # 덱 카드·J·K·메모 「다음」 은 사용자가 고른 것
+    rec = home[home.index("function reconcile()"):home.index("/* 메모 머리의 첫 글")]
+    assert "aimed" not in rec  # 장면을 따라 맞추는 것은 시점을 풀지 않는다
+
+
+def test_pip_click_after_leaving_home_and_memo_fixes():
+    """홈을 떠나면(destroy) 작은 창의 장면은 남지만 메모는 없다: 그때 누른 사람은 그 세션으로 바로 간다(전에는 hv.onPick 이 gone 으로 돌아가 아무 일도 없었다).
+    사람 메모 머리 줄도 잘리면 title 로 전체 글. 밝게·어둡게를 바꾸면 작은 창 문서의 html 속성도 맞춘다."""
+    app = (STATIC / "app.js").read_text(encoding="utf-8")
+    view = app[app.index("function postHomeView(root)"):app.index("function homeView(root)")]
+    assert "go('/s/' + encodeURIComponent(id));" in view and "v.destroy = function () { hv = null;" in view
+    home = (STATIC / "post-home.js").read_text(encoding="utf-8")
+    pm = home[home.index("function personMemo(s)"):home.index("/* 장면에서 사람(via 'person')")]
+    assert "h('span', { class: 'po-memo-kind', text: head, title: head })" in pm
+    assert "document.addEventListener('bh-theme', onPref);" in home and "document.removeEventListener('bh-theme', onPref);" in home
+    pref = home[home.index("function onPref(ev)"):home.index("document.addEventListener('bh-pref', onPref);")]
+    assert "pipStyles(pw)" in pref and "memo.ownerDocument.defaultView" in pref

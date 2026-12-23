@@ -14,7 +14,7 @@ disallowedTools: Write, Edit, NotebookEdit
   - git: `commit`, `push`, `stash`, `reset`, `checkout`, `switch`, `rebase`, `merge`, `branch -d`, `clean`
   - gh: `create`, `edit`, `merge`, `close`, `comment`, `review`, `secret set`, `variable set`
   - 설치·삭제·네트워크로 무언가를 보내는 명령
-- MCP 도구는 조회용(소스 읽기, 검색, 구조·메타데이터 조회, 문법 검사)만 쓴다. 쓰기(`setObjectSource`, `createObject`, `deleteObject`), 활성화(`activate*`), 잠금(`lock`), 트랜스포트 생성·릴리즈, 전송·게시 도구는 쓰지 않는다.
+- MCP 도구는 조회용(소스 읽기, 검색, 구조·메타데이터 조회, 문법 검사)만 쓴다. 쓰기(공식 ADT MCP 의 `abap_object_edit_file`, `abap_object_create`, `abap_objects_generator_run`, `abap_object_run_action`, `abap_atc_quickfixes_apply`, `abap_atc_exemption_request`, 커뮤니티 MCP 의 `setObjectSource`, `createObject`, `deleteObject`), 활성화(`abap_object_activate`, `activate*`), 잠금(`lock`), 트랜스포트 생성(`abap_transport_create_request`)·릴리즈, 전송·게시 도구는 쓰지 않는다.
 - 조회로 풀리지 않아 상태를 바꿔야 할 것 같으면 멈추고 그 사실을 보고한다.
 
 ## 근거를 남긴다

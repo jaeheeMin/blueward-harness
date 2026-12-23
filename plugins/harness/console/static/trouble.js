@@ -108,10 +108,53 @@
     function listView(root) {
       var state = { dead: false, timer: null }, page = h('div', { class: 'tb-page' });
       root.appendChild(page);
+      /* Cozy Office: 위 프로젝트 고르기를 따른다(2026-12-02 사용자 지적 — daon 을 골라도 모든 저장소 기록이 섞여 보였다. 홈 칸(J11)만 거르고 이 화면은 거르지 않았다).
+         kit.troubleScope(): null 이면 모든 저장소(이 화면의 「프로젝트」 고르기로 거른다), 'wait' 면 저장소 판정 전, { key, has(root) } 면 그 저장소만.
+         그 저장소의 기록 폴더(projects[].root)를 찾아 slug 로 서버에 다시 묻고, 머리 숫자(기록 · 이번 달 · 안 풀림 · 해결됨 · 단계)도 그 저장소 기록으로 센다. */
+      function scopeNow() { return kit.troubleScope ? kit.troubleScope() : null; }
+      function scopeKeyOf(sc) { return sc === 'wait' ? 'wait' : sc ? sc.key : ''; }
+      var shownScope = scopeKeyOf(scopeNow());
+      var WAITING = { loading: true, roots: 0, projects: [], authors: [], items: [], matched: 0, stats: { total: 0, month: 0, open: 0, solved: 0, topStage: '', truncated: [], limit: 0 } };
+      function statsOf(items, base) {
+        var now = new Date(), stages = {};
+        items.forEach(function (i) { if (i.stage) stages[i.stage] = (stages[i.stage] || 0) + 1; });
+        var top = '';
+        Object.keys(stages).forEach(function (k) {  // 서버 a_list 와 같은 규칙: 많은 것, 같으면 STAGES 앞쪽
+          var rank = function (x) { var i = STAGES.indexOf(x); return i < 0 ? 99 : i; };
+          if (!top || stages[k] > stages[top] || (stages[k] === stages[top] && rank(k) < rank(top))) top = k;
+        });
+        return { total: items.length, month: items.filter(function (i) { var t = new Date(i.createdAt); return !isNaN(t.getTime()) && t.getFullYear() === now.getFullYear() && t.getMonth() === now.getMonth(); }).length,
+          open: items.filter(function (i) { return !i.solved; }).length, solved: items.filter(function (i) { return i.solved; }).length, topStage: top,
+          truncated: (base.truncated || []), limit: base.limit };
+      }
+      function fetchScoped(sc, query) {
+        if (sc === 'wait') return Promise.resolve(WAITING);  // waitFor 가 1.5초 뒤 다시 묻는다
+        if (!sc) return api('GET', '/api/trouble' + qs(query));
+        return api('GET', '/api/trouble' + qs({ limit: 1, refresh: query.refresh })).then(function (b) {
+          var mine = (b.projects || []).filter(function (p) { return p && sc.has(p.root); });
+          var slug = (mine.filter(function (p) { return p.ok && p.slug; })[0] || {}).slug;
+          var only = function (d) { return Object.assign({}, d, { projects: mine }); };
+          if (!slug) return only({ loading: b.loading, roots: b.roots, authors: [], items: [], matched: 0, stats: statsOf([], b.stats || {}) });
+          var all = api('GET', '/api/trouble' + qs({ project: slug, limit: 200 }));
+          var shown = api('GET', '/api/trouble' + qs({ status: query.status, q: query.q, author: query.author, project: slug }));
+          return Promise.all([all, shown]).then(function (r) {
+            var items = r[0].items || [];
+            var st = statsOf(items, r[0].stats || {});
+            st.truncated = (r[0].stats && r[0].stats.truncated || []).filter(function (n) { return mine.some(function (p) { return p.name === n; }); });
+            return only(Object.assign({}, r[1], { loading: b.loading || r[0].loading || r[1].loading, stats: st,
+              authors: items.map(function (i) { return i.author; }).filter(function (a, k, xs) { return a && xs.indexOf(a) === k; }).sort() }));
+          });
+        });
+      }
       function reload(refresh) {
         clearTimeout(state.timer);
-        var query = { status: filter.status, q: filter.q, project: filter.project, author: filter.author, refresh: refresh ? '1' : '' };
-        waitFor(function () { return api('GET', '/api/trouble' + qs(query)).then(function (d) { query.refresh = ''; return d; }); }, draw, state);
+        var sc = scopeNow(); shownScope = scopeKeyOf(sc);
+        var query = { status: filter.status, q: filter.q, project: sc ? '' : filter.project, author: filter.author, refresh: refresh ? '1' : '' };
+        waitFor(function () {
+          var now = scopeNow();
+          if (scopeKeyOf(now) !== shownScope) { shownScope = scopeKeyOf(now); sc = now; }  // 판정이 끝나 'wait' 에서 저장소로 바뀌었다
+          return fetchScoped(sc, query).then(function (d) { query.refresh = ''; return d; });
+        }, draw, state);
       }
       function search() { filter.q = input.value.trim(); reload(false); }
       var input = h('input', { class: 'comp-in', 'data-ui': 'field-inner', id: 'tb-q', placeholder: '오류 문구나 키워드로 찾기', value: filter.q });
@@ -134,15 +177,16 @@
           return;
         }
         var ok = d.projects.filter(function (p) { return p.ok; }), bad = d.projects.filter(function (p) { return !p.ok; });
-        var st = d.stats;
-        page.appendChild(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '문제·해결 기록' }), h('h1', { text: '팀이 겪은 문제와 푼 방법' }),
-          h('span', { class: 'line', text: d.loading && !d.projects.length ? '읽는 중이에요' : '프로젝트 ' + ok.length + '곳 · 기록 ' + st.total + '건' + (isPostNow() ? '' : ' · 아직 안 풀린 것 ' + st.open) +  // Post: 안 풀린 수는 바로 아래 「아직 안 풀림」 칸 한 곳에만
+        var st = d.stats, post = isPostNow();
+        // Post(C-TRB-1): 눈썹 글 없이 제목 「문제 해결 기록」 + 한 줄. Sauce 는 main 의 머리 그대로(R-SAUCE-1)
+        page.appendChild(h('div', { class: 'ptitle' }, post ? null : h('span', { class: 'eb', text: '문제·해결 기록' }), h('h1', { text: post ? '문제 해결 기록' : '팀이 겪은 문제와 푼 방법' }),
+          h('span', { class: 'line', text: d.loading && !d.projects.length ? '읽는 중이에요' : '프로젝트 ' + ok.length + '곳 · 기록 ' + st.total + '건' + (isPostNow() ? '' : ' · 아직 안 풀린 것 ' + st.open) +  // Post: 안 풀린 수는 바로 아래 「안 풀림」 칸 한 곳에만
             (st.truncated && st.truncated.length ? ' (최근 ' + st.limit + '건만 읽은 곳 있음)' : '') })));
         page.appendChild(h('div', { class: 'strip' },
           h('div', null, h('span', { class: 'eb', text: '이번 달 기록' }), h('data', { class: 'x', text: String(st.month) })),
-          h('div', null, h('span', { class: 'eb', text: '아직 안 풀림' }), h('data', { class: 'x' + (st.open ? ' w' : ''), text: String(st.open) })),
+          h('div', null, h('span', { class: 'eb', text: post ? '안 풀림' : '아직 안 풀림' }), h('data', { class: 'x' + (st.open ? ' w' : ''), text: String(st.open) })),
           h('div', null, h('span', { class: 'eb', text: '해결됨' }), h('data', { class: 'x', text: String(st.solved) })),
-          h('div', null, h('span', { class: 'eb', text: '많이 겪은 단계' }), h('data', { class: 'x', text: st.topStage || '-' }))));
+          h('div', null, h('span', { class: 'eb', text: post ? '자주 막히는 단계' : '많이 겪은 단계' }), h('data', { class: 'x', text: st.topStage || '-' }))));
         var light = h('section', { class: 'light tb-light' });
         var seg = UI.Segmented({ label: '상태', legacy: 'seg', value: filter.status, onChange: function (v) { filter.status = v; reload(false); },
           options: [['all', '전체'], ['open', '아직'], ['solved', '해결됨']].map(function (o) { return { value: o[0], text: o[1] }; }) });
@@ -151,7 +195,7 @@
             UI.Button({ variant: 'primary', legacy: 'pill dark', text: '찾기', onClick: search })),
           seg,
           h('div', { class: 'qo' },
-            selectPill('tb-project', '프로젝트', filter.project, ok.map(function (p) { return { value: p.slug, text: p.name }; }), function (v) { filter.project = v; reload(false); }),
+            scopeNow() ? null : selectPill('tb-project', '프로젝트', filter.project, ok.map(function (p) { return { value: p.slug, text: p.name }; }), function (v) { filter.project = v; reload(false); }),  // 위에서 프로젝트를 골랐으면 이 칸은 두지 않는다(모든 저장소일 때만)
             selectPill('tb-author', '쓴 사람', filter.author, d.authors.map(function (a) { return { value: a, text: a }; }), function (v) { filter.author = v; reload(false); })),
           h('span', { class: 'tb-sp' }),
           linkButton('/troubles/new', { variant: 'primary', legacy: 'pill acc', text: '+ 새 기록' })));
@@ -183,7 +227,8 @@
         page.appendChild(light);
       }
       reload(false);
-      return { title: function () { return '문제·해결 기록'; }, destroy: function () { state.dead = true; clearTimeout(state.timer); } };
+      return { title: function () { return isPostNow() ? '문제 해결 기록' : '문제·해결 기록'; }, destroy: function () { state.dead = true; clearTimeout(state.timer); },
+        onData: function () { if (scopeKeyOf(scopeNow()) !== shownScope) reload(false); } };  // 위에서 고른 프로젝트가 바뀌었을 때만 다시 읽는다(세션 자료가 올 때마다 부른다)
     }
 
     /* ---------- G-21 한 건 ---------- */
@@ -213,8 +258,12 @@
         });
       }
       function summaryRow(label, content) {
+        // Cozy Office(2026-12-02 사용자 지시, 팀 기록 상세 규칙 적용): 라벨(12/600 muted) 위 · 값 아래 한 단, 설정 화면의 .po-kv 와 같은 부품
+        if (isPostNow()) return h('div', { class: 'po-kv' }, h('span', { class: 'po-kv-k', text: label }), content);
         return h('div', { class: 'set tb-set96' }, h('span', { class: 'tb-lm', text: label }), content || h('span', { class: 'tb-lm', text: '' }));
       }
+      // 카드 이름: Cozy Office 는 카드 제목 h2(16/600, R-TYPE-3), Sauce 는 종전 눈썹 글
+      function cardHead(text) { return isPostNow() ? h('h2', { class: 'po-tb-h', text: text }) : h('span', { class: 'eb', text: text }); }
       function draw(d) {
         var key = focusKey(page), then = after;
         after = '';
@@ -233,8 +282,18 @@
       function drawNow(d) {
         title = '기록 #' + d.number + ' ' + M(d.title);
         clear(page);
+        var cozy = isPostNow();
         var meta = h('div', { class: 'tb-meta' }, chip(d.solved));
-        if (d.prNumber) meta.appendChild(UI.Chip({ role: 'neutral', text: 'PR #' + d.prNumber + (d.prTitle ? ' ' + d.prTitle : ''), legacy: 'tag tb-dk' }));
+        if (d.prNumber) {
+          var prText = 'PR #' + d.prNumber + (d.prTitle ? ' ' + d.prTitle : '');
+          var prChip = UI.Chip({ role: 'neutral', text: prText, legacy: 'tag tb-dk', attrs: cozy ? { title: prText } : null });
+          if (cozy) {  // 긴 PR 제목은 칩 안에서 말줄임(칩 높이 · 글자는 다른 칩과 같고, 전체 글은 툴팁)
+            var last = prChip.lastChild;
+            prChip.replaceChild(h('span', { class: 'po-tb-trunc', text: last.textContent }), last);
+            prChip.classList.add('po-tb-prchip');
+          }
+          meta.appendChild(prChip);
+        }
         meta.appendChild(UI.Chip({ role: 'neutral', text: '단계 ' + (d.stage || '-'), legacy: 'tag tb-dk' }));
         meta.appendChild(h('span', { class: 'tb-by', text: d.author + ' · ' + dateText(d.createdAt) }));
         page.appendChild(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '기록 번호 #' + d.number + ' · 프로젝트 ' + d.project }), h('h1', { text: M(d.title) }), meta));
@@ -244,13 +303,16 @@
           left.appendChild(h('div', { class: 'tb-bad', role: 'status' }, chipOf('fail', '! 일부만 됐어요', 'tagx fail'), h('span', { text: carry.warnings.join(' · ') })));
           carry.warnings = [];
         }
-        left.appendChild(h('div', { class: 'lt' }, h('span', { class: 'eb', text: '요약' }),
-          summaryRow('증상', h('span', { class: 'mono tb-sym', text: M(d.symptom) || '(적지 않았어요)' })),
-          summaryRow('원인', h('span', { text: M(d.cause) || '아직 몰라요' })),
-          summaryRow('해결 방법', d.solution ? h('span', { text: M(d.solution) }) :
-            h('span', { class: 'tb-lm', text: "아직 없어요. 아래 후보에서 '이걸로 해결하기' 를 누르면 여기 채워져요" }))));
-        var hist = h('div', { class: 'lt' }, h('span', { class: 'eb', text: '이력' }));
+        var rows = [
+          summaryRow('증상', cozy ? (d.symptom ? h('pre', { class: 'po-tb-code', text: M(d.symptom) }) : h('span', { class: 'po-kv-v', text: '(적지 않았어요)' }))
+            : h('span', { class: 'mono tb-sym', text: M(d.symptom) || '(적지 않았어요)' })),
+          summaryRow('원인', h('span', { class: cozy ? 'po-kv-v' : null, text: M(d.cause) || '아직 몰라요' })),
+          summaryRow('해결 방법', d.solution ? h('span', { class: cozy ? 'po-kv-v' : null, text: M(d.solution) }) :
+            h('span', { class: cozy ? 'po-tb-none' : 'tb-lm', text: "아직 없어요. 아래 후보에서 '이걸로 해결하기' 를 누르면 여기 채워져요" }))];
+        left.appendChild(h('div', { class: 'lt' }, cardHead('요약'), cozy ? h('div', { class: 'po-kvlist' }, rows) : rows));
+        var hist = h('div', { class: 'lt' }, cardHead('이력'));
         d.history.forEach(function (c) {
+          if (cozy) { hist.appendChild(postHistRow(c)); return; }
           var k = KIND[c.kind] || KIND.note, text = h('span');
           if (k.tag) { text.appendChild(chipOf(k.cls, k.tag, 'tagx ' + k.cls)); text.appendChild(h('br')); }
           text.appendChild(document.createTextNode(M(c.text)));
@@ -264,19 +326,40 @@
           hist.appendChild(h('div', { class: 'tl' }, h('span', null, h('b', { text: dateText(c.createdAt) }), h('small', { text: c.author })), h('i', { class: 'tb-dot ' + k.dot }), text));
         });
         left.appendChild(hist);
+        // Cozy Office 이력 한 줄: [날짜 · 쓴 사람] [점] [종류 칩 · 글 · 버튼] 세 칸 격자, 세 칸의 첫 줄 가운데가 한 선
+        function postHistRow(c) {
+          var k = KIND[c.kind] || KIND.note, body = h('div', { class: 'po-tl-body' });
+          if (k.tag) body.appendChild(h('div', { class: 'po-tl-kind' }, chipOf(k.cls, k.tag, 'tagx ' + k.cls)));
+          body.appendChild(h('p', { class: 'po-tl-text', text: M(c.text) }));
+          if (c.kind === 'candidate' && !d.solved) {
+            body.appendChild(UI.ButtonGroup({ legacy: 'acts', children: [UI.Button({ variant: 'primary', size: 'sm', legacy: 'pill dark tb-small', text: '이걸로 해결하기', disabled: compose.busy, onClick: function (ev) {
+              compose.busy = true; compose.note = '';
+              after = 'resolve:' + [].indexOf.call(page.querySelectorAll('button.tb-small'), ev.currentTarget);
+              post('/api/trouble/resolve', { repo: repo, number: Number(number), commentId: c.id }).then(afterWrite, failed);
+            } })] }));
+          }
+          return h('div', { class: 'po-tl' }, h('div', { class: 'po-tl-when' }, h('span', { class: 'po-tl-date', text: dateText(c.createdAt) }), h('span', { class: 'po-tl-who', text: c.author })),
+            h('i', { class: 'po-tl-dot tb-dot ' + k.dot, 'aria-hidden': 'true' }), body);
+        }
 
         var kinds = [['try', '시도해 봤어요'], ['candidate', '해결 후보'], ['solved', '해결됐어요']];
         var ta = h('textarea', { class: 'tb-fld', rows: 3, placeholder: '무엇을 해 봤는지, 어떻게 됐는지 적어 주세요. 비밀번호·키는 빼고요.', value: compose.text, 'aria-label': '내 이야기' });
-        var send = UI.Button({ variant: 'primary', legacy: 'pill dark', text: '올리기' });
+        var send = UI.Button({ variant: 'primary', size: cozy ? 'sm' : null, legacy: 'pill dark', text: '올리기' });
         var kindName = (kinds.filter(function (o) { return o[0] === compose.kind; })[0] || kinds[1])[1];
-        var hint = h('span', { class: 'tb-lm tb-hint', role: 'status', text: compose.note || "'" + kindName + "' 로 올라가요. 다르면 위에서 골라 주세요." });
-        var opts = h('span', { class: 'qo' }, kinds.map(function (o) {
-          return pickBtn(compose.kind === o[0], o[1], 'qopt', function () { compose.text = ta.value; compose.kind = o[0]; draw(d); });
-        }));
+        // Cozy Office: 비어 있어 [올리기] 가 꺼져 있으면 왜 꺼졌는지 힌트가 말한다(R-BTN-2 비활성 색은 그대로)
+        function hintText() { return compose.note || "'" + kindName + "' 로 올라가요." + (cozy && !ta.value.trim() ? ' 내용을 적으면 올릴 수 있어요.' : ' 다르면 위에서 골라 주세요.'); }
+        var hint = h(cozy ? 'p' : 'span', { class: cozy ? 'po-tb-hint' : 'tb-lm tb-hint', role: 'status' });
+        var opts = cozy ? UI.Segmented({ label: '올릴 종류', legacy: 'seg po-tb-kind', value: compose.kind,
+          onChange: function (v) { compose.text = ta.value; compose.kind = v; draw(d); },
+          options: kinds.map(function (o) { return { value: o[0], text: o[1] }; }) })
+          : h('span', { class: 'qo' }, kinds.map(function (o) {
+            return pickBtn(compose.kind === o[0], o[1], 'qopt', function () { compose.text = ta.value; compose.kind = o[0]; draw(d); });
+          }));
         function sync() {
           var m = M(ta.value);
-          if (m !== ta.value) { ta.value = m; compose.note = MASK_NOTE; hint.textContent = MASK_NOTE; }
-          compose.text = ta.value; send.disabled = compose.busy || !ta.value.trim(); }
+          if (m !== ta.value) { ta.value = m; compose.note = MASK_NOTE; }
+          compose.text = ta.value; send.disabled = compose.busy || !ta.value.trim();
+          if (hint.textContent !== hintText()) hint.textContent = hintText(); }
         ta.addEventListener('input', sync);
         send.addEventListener('click', function () {
           sync(); if (send.disabled) return;
@@ -285,13 +368,24 @@
           send.disabled = true;
         });
         sync();
-        left.appendChild(h('div', { class: 'lt' }, h('span', { class: 'eb', text: '내 이야기 더하기' }), opts, ta,
-          h('div', { class: 'tb-end' }, hint, send)));
+        // Cozy Office: 종류 고르기(Segmented) → 글 칸 → 힌트(칸 바로 아래 8, C-SESS-7) → 버튼 줄 오른쪽 끝(위 내용과 16, R-BTN-3)
+        if (cozy) left.appendChild(h('div', { class: 'lt po-tb-compose' }, cardHead('내 이야기 더하기'), opts, h('div', { class: 'po-tb-field' }, ta, hint),
+          UI.ButtonGroup({ legacy: 'po-tb-acts', children: [send] })));
+        else left.appendChild(h('div', { class: 'lt' }, cardHead('내 이야기 더하기'), opts, ta, h('div', { class: 'tb-end' }, hint, send)));
 
         var pr = d.pr;
-        var prCard = h('div', { class: 'lt' }, h('span', { class: 'eb', text: '관련 PR' }));
-        if (!d.prNumber) prCard.appendChild(UI.EmptyState({ legacy: 'tb-lm', inline: true, text: '이 기록에는 PR 이 없어요' }));
-        else if (pr && pr.state === 'ok') {
+        var prCard = h('div', { class: 'lt' + (cozy ? ' po-tb-pr' : '') }, cardHead('관련 PR'));
+        if (!d.prNumber) prCard.appendChild(UI.EmptyState({ legacy: cozy ? null : 'tb-lm', inline: true, text: '이 기록에는 PR 이 없어요' }));
+        else if (cozy && pr && pr.state === 'ok') {  // 라벨 위 · 값 아래(.po-kv), 상자 없이. 버튼은 보조 sm 으로 카드 맨 아래 오른쪽 끝
+          var checksText = pr.checks === 'pass' ? '모두 통과' : pr.checks === 'pending' ? '검사 중' : pr.checks === 'none' ? '없음' : (pr.failed || 1) + '개 실패';
+          var stRole = pr.label === '머지됨' ? 'success' : pr.label === '검사 실패' ? 'danger' : pr.label === '검사 중' ? 'warning' : 'neutral';
+          prCard.appendChild(h('p', { class: 'po-tb-prname', text: '#' + pr.number + ' ' + pr.title }));
+          prCard.appendChild(h('div', { class: 'po-kvlist' },
+            h('div', { class: 'po-kv' }, h('span', { class: 'po-kv-k', text: '상태' }), h('span', { class: 'po-tb-kvchip' }, UI.Chip({ role: stRole, text: pr.label }))),
+            h('div', { class: 'po-kv' }, h('span', { class: 'po-kv-k', text: '검사' }), h('span', { class: 'po-kv-v' + (pr.checks === 'fail' ? ' po-tb-fail' : ''), text: checksText }))));
+          var pu = kit.safeHttp(pr.url);
+          if (pu) prCard.appendChild(UI.ButtonGroup({ legacy: 'po-tb-acts', children: [UI.Button({ href: pu, variant: 'secondary', size: 'sm', legacy: 'po-tb-propen', attrs: { target: '_blank', rel: 'noopener noreferrer' }, text: 'PR 열기' })] }));
+        } else if (pr && pr.state === 'ok') {
           prCard.appendChild(h('b', { class: 'tb-b6', text: '#' + pr.number + ' ' + pr.title }));
           prCard.appendChild(h('div', { class: 'tb-row' }, h('span', { text: '상태' }), h('span', { class: pr.label === '머지됨' ? 'tag ok' : 'tag', text: pr.label })));
           var cx = h('span', { text: pr.checks === 'pass' ? '모두 통과' : pr.checks === 'pending' ? '검사 중' : pr.checks === 'none' ? '없음' : (pr.failed || 1) + '개 실패' });
@@ -308,9 +402,9 @@
           prCard.appendChild(h('span', { class: 'tb-lm', text: pr ? pr.reason : '' }));
         }
         right.appendChild(prCard);
-        var sim = h('div', { class: 'lt' }, h('span', { class: 'eb', text: '비슷한 기록' }));
+        var sim = h('div', { class: 'lt' }, cardHead('비슷한 기록'));
         if (d.similarOk === false) sim.appendChild(UI.Notice({ role: 'unknown', inline: true, children: [h('span', { class: 'tb-unk-t', text: '? ' }), h('span', { class: 'tb-lm', text: '비슷한 기록을 확인하지 못했어요. 목록을 읽지 못했어요' })] }));
-        else if (!d.similar.length) sim.appendChild(h('span', { class: 'tb-lm', text: '비슷한 기록이 아직 없어요' }));
+        else if (!d.similar.length) sim.appendChild(cozy ? UI.EmptyState({ inline: true, text: '비슷한 기록이 아직 없어요' }) : h('span', { class: 'tb-lm', text: '비슷한 기록이 아직 없어요' }));
         d.similar.forEach(function (s) {
           sim.appendChild(link(itemHref(s.repo, s.number), { class: 'tb-row tb-simrow' }, h('span', { text: '#' + s.number + ' ' + M(s.title) }), chip(s.solved)));
         });
@@ -530,8 +624,36 @@
         n.textContent = '올리면 ' + (proj ? proj.name : '') + ' 이슈로 남고 팀원 모두 볼 수 있어요.' +
           (hits.some(function (x) { return !x.unknown; }) ? ' 비밀번호 줄을 지우면 올릴 수 있어요.' : '');
       }
+      // Post(C-TRB-2): 미리보기는 작성 칸과 같은 순서 · 같은 이름(FORM_ROWS)으로 값을 보인다. 빈 칸은 「(비어 있음)」
+      var FORM_ROWS = [['repo', '프로젝트'], ['pr', '관련 PR'], ['stage', '단계'], ['title', '제목'], ['symptom', '증상'], ['cause', '원인'], ['solved', '상태'], ['solution', '해결 방법']];
+      function previewList() {
+        var EMPTY = '(비어 있음)', firstLine = lines('symptom')[0] || '', more = lines('symptom').length > 1 || firstLine.length > 60;
+        var val = {
+          repo: projName(f.repo) || EMPTY,
+          pr: f.pr.trim() ? '#' + f.pr.replace('#', '').trim() : '없음',
+          stage: f.stage || EMPTY,
+          title: PREFIX + (f.title.trim() || EMPTY),
+          symptom: firstLine.trim() ? firstLine.slice(0, 60) + (more ? '…' : '') : EMPTY,
+          cause: f.cause.trim() || EMPTY,
+          solved: f.solved ? '해결됨' : '아직 안 풀림',
+          solution: f.solution.trim() || EMPTY
+        };
+        return h('dl', { class: 'tb-pvlist' }, FORM_ROWS.map(function (r) {
+          return h('div', { class: 'tb-pvrow' }, h('dt', { text: r[1] }), h('dd', { class: r[0] === 'symptom' && firstLine.trim() ? 'mono' : null, text: val[r[0]] }));
+        }));
+      }
+      // Post(C-TRB-3): 폼 한 줄 = 라벨 칸(이름 + 아래 힌트) · 입력 칸
+      function formRow(label, hint, content) {
+        return h('div', { class: 'tb-frow' }, h('div', { class: 'tb-flabel' }, h('span', { class: 'tb-fname', text: label }), hint ? h('small', { class: 'tb-fhint', text: hint }) : null), h('div', { class: 'tb-fval' }, content));
+      }
+      // Post(C-TRB-2): 작성 · 미리보기 카드의 같은 틀(머리 줄 48 · 몸 · 아래 줄)
+      function card(cls, name, headExtra, body, foot) {
+        return h('section', { class: 'tb-card ' + cls, 'aria-label': name }, h('div', { class: 'tb-chead' }, h('h2', { class: 'tb-cname', text: name }), headExtra),
+          h('div', { class: 'tb-cbody' }, body), foot ? h('div', { class: 'tb-cfoot' }, foot) : null);
+      }
       function drawPreview() {
         var s = slots.preview; if (!s) return; clear(s);
+        if (isPostNow()) { s.appendChild(previewList()); return; }
         var firstLine = lines('symptom')[0] || '', more = lines('symptom').length > 1 || firstLine.length > 60;
         var parts = [h('h2', { class: 'tb-ph', text: PREFIX + (f.title || '(제목)') }),
           h('span', { text: [f.pr.trim() ? 'PR #' + f.pr.replace('#', '').trim() : 'PR 없음', '단계 ' + (f.stage || '-'), '상태 ' + (f.solved ? '해결됨' : '아직 안 풀림')].join(' · ') }),
@@ -578,6 +700,7 @@
           page.appendChild(h('section', { class: 'light' }, UI.EmptyState({ legacy: 'tb-empty', text: 'GitHub 저장소를 읽은 프로젝트가 없어서 지금은 올릴 수 없어요. 목록에서 확인하지 못한 이유를 봐 주세요.' }), linkButton('/troubles', { variant: 'secondary', legacy: 'linkbtn', text: '목록으로' })));
           return;
         }
+        if (isPostNow()) { drawPost(); return; }
         page.appendChild(h('div', { class: 'ptitle' }, h('span', { class: 'eb', text: '새 기록' }), h('h1', { text: '어떤 문제였어요?' })));
         var light = h('section', { class: 'light tb-light' });
         if (aiSource) light.appendChild(h('div', { class: 'ask tb-ai' }, h('span', { class: 'eb', text: 'AI 초안' }), h('span', { class: 'tb-grow', text: "세션 '" + aiSource + "' 대화로 AI 가 미리 채웠어요. 틀린 곳만 고쳐 주세요." })));
@@ -605,11 +728,7 @@
         slots.why = h('span', { class: 'tb-note125', role: 'status' });
         light.appendChild(h('div', { class: 'tb-actions' }, slots.why, UI.ButtonGroup({ children: [
           UI.Button({ variant: 'secondary', legacy: 'pill line tb-quiet', text: '취소하기', onClick: function () { go('/troubles'); } }),
-          UI.Button({ variant: 'secondary', legacy: 'pill line', text: '임시 저장하기', onClick: function () {
-            if (hits.some(function (x) { return !x.unknown; })) { err = { kind: 'save', text: '비밀번호·키처럼 보이는 글이 있어 저장하지 않았어요. 그 줄을 지우고 저장해 주세요.' }; drawErr(); return; }
-            var ok = store(DRAFT_KEY, JSON.stringify(f));
-            if (ok) go('/troubles'); else { err = { kind: 'save', text: '이 브라우저에서는 저장할 수 없어서 임시 저장을 못 했어요.' }; drawErr(); }
-          } }),
+          UI.Button({ variant: 'secondary', legacy: 'pill line', text: '임시 저장하기', onClick: saveDraft }),
           submitBtn] })));
         slots.note = h('span', { class: 'tb-note125' });
         light.appendChild(slots.note);
@@ -619,6 +738,52 @@
         if (draftNote) light.appendChild(h('span', { class: 'tb-note125', text: draftNote }));
         page.appendChild(light);
         drawPrChip(); drawMirror(); drawBad(); drawSimilar(); drawPreview(); drawSubmit(); drawErr();
+      }
+      // Post(C-TRB-1~4): 제목 「새 기록」, 작성 카드(왼쪽) · 미리보기 카드(오른쪽 280px)를 나란히. 버튼 줄은 작성 카드 맨 아래, 올리면 안내는 미리보기 카드 맨 아래
+      function drawPost() {
+        page.appendChild(h('div', { class: 'ptitle' }, h('h1', { text: '새 기록' })));
+        var light = h('section', { class: 'light tb-light' });
+        if (aiSource) light.appendChild(h('div', { class: 'ask tb-ai' }, h('span', { class: 'eb', text: 'AI 초안' }), h('span', { class: 'tb-grow', text: "세션 '" + aiSource + "' 대화로 AI 가 미리 채웠어요. 틀린 곳만 고쳐 주세요." })));
+        var prIn = h('input', { class: 'tb-fld tb-pr', value: f.pr, 'aria-label': '관련 PR 번호', inputmode: 'numeric' });
+        prIn.addEventListener('input', function () { f.pr = prIn.value; checkPr(); drawPreview(); drawSubmit(); });
+        var titleIn = h('input', { class: 'tb-fld', value: f.title, 'aria-label': '제목' });
+        titleIn.addEventListener('input', function () { setField('title', maskInput(titleIn)); });
+        var mirror = slot('mirror', 'tb-mirror'), symTa = textarea('symptom', 3, 'mono tb-symta');
+        symTa.addEventListener('input', drawMirror);
+        var form = h('div', { class: 'tb-form' },
+          formRow('프로젝트', '', radios(projects.map(function (p) { return { value: p.slug, text: p.name }; }), f.repo, function (v) { f.repo = v; draw(); checkPr(); findSimilar(); })),
+          formRow('관련 PR', '', h('span', { class: 'tb-prline' }, prIn, slot('prchip'))),
+          formRow('단계', '', radios(STAGES.map(function (s) { return { value: s, text: s }; }), f.stage, function (v) { f.stage = v; draw(); })),
+          formRow('제목', '', titleIn),
+          formRow('증상', '오류 문구를 붙여 넣어 주세요', h('div', { class: 'tb-symwrap' }, mirror, symTa)),
+          formRow('원인', '모르면 비워 두세요', textarea('cause', 2)),
+          formRow('상태', '', radios([{ value: 'yes', text: '해결됐어요' }, { value: 'no', text: '아직이에요. 후보만 있어요' }], f.solved ? 'yes' : 'no', function (v) { f.solved = v === 'yes'; draw(); })),
+          formRow('해결 방법', '또는 후보', textarea('solution', 2)));
+        var notes = h('div', { class: 'tb-notes' });
+        slots.mask = h('span', { class: 'tb-note125 tb-masknote', role: 'status', text: maskNote });
+        notes.appendChild(slots.mask);
+        if (savedNote) notes.appendChild(h('span', { class: 'tb-note125', text: savedNote }));
+        if (draftNote) notes.appendChild(h('span', { class: 'tb-note125', text: draftNote }));
+        var submitBtn = UI.Button({ variant: 'primary', size: 'sm', legacy: 'pill acc tb-submit', text: 'GitHub 에 올리기', onClick: submit });
+        slots.submit = submitBtn;
+        slots.why = h('p', { class: 'tb-why', role: 'status' });
+        var write = card('tb-write', '작성', null, [form, notes], [slots.why, UI.ButtonGroup({ legacy: 'tb-btns', children: [
+          UI.Button({ variant: 'secondary', size: 'sm', legacy: 'pill line', text: '취소하기', onClick: function () { go('/troubles'); } }),
+          UI.Button({ variant: 'secondary', size: 'sm', legacy: 'pill line', text: '임시 저장하기', onClick: saveDraft }),
+          submitBtn] })]);
+        slots.preview = h('div', { class: 'tb-pv' });
+        slots.note = h('p', { class: 'tb-pvnote' });
+        var preview = card('tb-preview', '미리보기', h('span', { class: 'tag ok', text: 'type:trouble' }), slots.preview, slots.note);
+        var left = h('div', { class: 'tb-col' }, write, slot('bad'), slot('err'));
+        var right = h('div', { class: 'tb-col tb-col280' }, preview, slot('similar'));
+        light.appendChild(h('div', { class: 'tb-two' }, left, right));
+        page.appendChild(light);
+        drawPrChip(); drawMirror(); drawBad(); drawSimilar(); drawPreview(); drawSubmit(); drawErr();
+      }
+      function saveDraft() {
+        if (hits.some(function (x) { return !x.unknown; })) { err = { kind: 'save', text: '비밀번호·키처럼 보이는 글이 있어 저장하지 않았어요. 그 줄을 지우고 저장해 주세요.' }; drawErr(); return; }
+        var ok = store(DRAFT_KEY, JSON.stringify(f));
+        if (ok) go('/troubles'); else { err = { kind: 'save', text: '이 브라우저에서는 저장할 수 없어서 임시 저장을 못 했어요.' }; drawErr(); }
       }
       var PREFIX = '[기록] ';
       boot();

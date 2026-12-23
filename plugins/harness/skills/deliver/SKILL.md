@@ -33,6 +33,10 @@ compatibility: git 과 GitHub CLI(gh, 로그인 상태)가 필요하다.
    `uv run --no-project python <이 스킬의 base directory>/../../hooks/activation_gate.py check .`
    를 실행한다. 종료코드가 0 이 아니면 출력된 오브젝트 목록과 `다음:` 안내를 사용자에게
    그대로 보여 주고 **멈춘다**(커밋·푸시로 넘어가지 않는다). 푸시 훅도 같은 검사로 막는다.
+   SAP 공식 ADT MCP(`adt-vscode`)를 쓰는 저장소는 활성화를 `abap_object_activate` 로 한다. 이 작업에 IAM App 게시, Business Catalog
+   만들기·앱 배정·게시(Publish Locally), 버릴 ABAP 오브젝트 삭제, 전송요청 릴리스가 남았으면 공식 MCP 로는 할 수 없으니(UI5 앱
+   삭제는 Claude 가 undeploy 로 한다), 완료로 보고하기 전에
+   `<이 스킬의 base directory>/../../rules/sap-handoff.md` 대로 사람에게 Eclipse 에서 할 일을 짚어 맡기고 결과를 확인한다.
 3. 기준 브랜치를 `git fetch origin {base}` 로 가져오고,
    `git rev-list HEAD..origin/{base} --count` 로 새 커밋이 있는지 확인하고,
    있을 때만 리베이스한다.

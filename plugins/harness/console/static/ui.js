@@ -57,6 +57,7 @@
     // 알림 말풍선·팝업의 종류 아이콘(notice-logic.js kindMeta). bell 은 알림 단추(IconButton)의 종
     chat: { d: 'M5 5h14a1 1 0 011 1v9a1 1 0 01-1 1h-7l-4.5 3.5V16H5a1 1 0 01-1-1V6a1 1 0 011-1z', w: 1.9 }, check: { d: 'M5 12.5l4.5 4.5L19 7.5', w: 2.4 },
     bell: { d: 'M6 16.5v-5.5a6 6 0 0112 0v5.5l1.5 2h-15zM10 20.5a2.2 2.2 0 004 0', w: 1.8 }, help: { d: 'M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5M12 17.5v.5', w: 1.8, extra: [['circle', { cx: 12, cy: 12, r: 9 }]] },
+    trash: { d: 'M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5', w: 1.8 },  // 세션 목록 줄의 「목록에서 지우기」(2026-12-01 세션 지우기 시안 C)
     route: { d: 'M6 9v3a3 3 0 003 3h6a3 3 0 013 3', w: 1.8, extra: [['circle', { cx: 6, cy: 6, r: 2.5 }], ['circle', { cx: 18, cy: 19, r: 2.5 }]] },
     gear: { d: 'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z', w: 1.8 },
   };
@@ -104,6 +105,7 @@
     check: ['완료'],
     help: ['도움말'],
     route: ['작업 순서'],
+    trash: ['목록에서 지우기', '지우기'],
   };
   function meaningOk(name, label) {
     var list = ICON_MEANINGS[name];
@@ -301,6 +303,19 @@
       if (li) choose(Number(li.id.replace(id + '-opt-', '')));
     });
     if (st.open) { paint(); list.hidden = false; btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-activedescendant', optId(st.at)); }  // 다시 그려도 열어 둔 목록은 그대로
+    /* 숨은 native select 는 값의 원천일 뿐이다. 칸 이름(label for=선택 id)을 누르거나 초점이 닿으면 브라우저가 OS 기본 목록을 띄우므로,
+       누름은 막고 초점은 직접 그린 칸 버튼으로 넘긴다(모든 고르기 칸 공통, 2026-12-01 사용자 지적). */
+    function toBtn(e) {
+      if (e && e.preventDefault && e.type !== 'focus') e.preventDefault();
+      if (btn.disabled || !btn.focus) return;
+      if (e && e.type === 'focus') setTimeout(function () { if (document.activeElement === sel) btn.focus(); }, 0);  // focus 처리 안에서 바로 옮기면 브라우저가 무시한다
+      else btn.focus();
+    }
+    sel.setAttribute('inert', '');  // 초점 · 누름을 아예 못 받게(값 읽기 · 쓰기는 그대로). 아래 처리는 inert 를 모르는 브라우저용
+    sel.addEventListener('mousedown', toBtn);
+    sel.addEventListener('click', toBtn);
+    sel.addEventListener('keydown', toBtn);
+    sel.addEventListener('focus', toBtn);
     sel._combo = { sync: sync, close: close, disabled: function (d) { btn.disabled = !!d; sel.disabled = !!d; if (d) close(); } };
     return root;
   }

@@ -211,7 +211,8 @@ def ask_body(sid, tool="AskUserQuestion"):
 def test_health_is_open_and_names_the_app(console):
     status, body, _ = console.call("GET", "/api/health", cookie=False)
     assert status == 200 and body["app"] == "harness-console" and body["version"] == "9.9.9"
-    assert body["pending"] == 0 and set(body) == {"app", "version", "pending"}  # 인증 없이 보이므로 판과 숫자만(#999)
+    assert body["pending"] == 0 and set(body) == {"app", "version", "pending", "root"}  # 인증 없이 보이므로 판과 숫자, 설치본 해시만(#999)
+    assert re.fullmatch(r"[0-9a-f]{16}", body["root"]) and "/" not in body["root"] and "\\" not in body["root"]  # 경로는 내지 않는다
 
 
 @pytest.mark.parametrize("host", ["evil.example.com", "127.0.0.1:1", "localhost", f"127.0.0.1.evil.com", ""])
@@ -696,7 +697,7 @@ def test_reservation_can_be_cancelled_and_flow_shows_it(browser):
     browser.call("PUT", "/api/sessions/t1/skills/prs/reservation", {})
     flow = {f["skill"]: f for f in browser.call("GET", "/api/sessions/t1")[1]["flow"]}
     assert flow["prs"]["reserved"] and not flow["start"]["reserved"]
-    assert set(flow) == {"start", "deliver", "prs"}  # update, scaffold, open 은 버튼으로 내지 않는다
+    assert set(flow) == {"start", "deliver", "prs", "update", "scaffold"}  # open(콘솔을 여는 스킬)만 내지 않는다
     browser.call("DELETE", "/api/sessions/t1/skills/prs/reservation", {})
     assert browser.hook("stop", {"session_id": "t1", "cwd": "/w", "last_assistant_message": "x"})[1] is None
 
@@ -923,9 +924,10 @@ def test_managed_launch_command_has_required_flags(tmp_path):
     assert args[args.index("--plugin-dir") + 1] == "/plug" and args[args.index("--model") + 1] == "haiku"
     assert "hi" not in args  # 사용자 입력은 stdin 으로만 간다
     assert "--dangerously-skip-permissions" not in args
-    # 명령을 하나씩 쓰라는 고정 지시가 붙는다(#1018). 셸 특수문자가 없어 어느 OS 에서도 그대로 넘어간다.
+    # 명령을 하나씩 쓰라는 고정 지시(#1018)와 화면에 보이는 글을 한국어로 쓰라는 지시(#1141)가 붙는다.
+    # 셸 특수문자가 없어 어느 OS 에서도 그대로 넘어간다.
     prompt = args[args.index("--append-system-prompt") + 1]
-    assert prompt == managed.SIMPLE_COMMANDS_PROMPT and "하나씩" in prompt
+    assert prompt == managed.APPEND_PROMPT and "하나씩" in prompt and "한국어로" in prompt
     assert not set(prompt) & set('"$`|&<>^%')
 
 
@@ -961,7 +963,7 @@ def test_managed_session_two_turns_question_and_permission(mconsole):
     # 스킬은 stdin 으로 바로 간다
     assert c.call("POST", f"/api/sessions/{sid}/skills/prs/run", {})[0] == 202
     wait_for(lambda: c.app.store.get(sid)["report"] == "echo: /harness:prs")
-    assert c.call("POST", f"/api/sessions/{sid}/skills/update/run", {})[0] == 404
+    assert c.call("POST", f"/api/sessions/{sid}/skills/open/run", {})[0] == 404  # 콘솔을 여는 open 만 못 부른다(update 는 2026-12-02 부터 부를 수 있다)
 
 
 def test_managed_garbage_stdout_lines_are_skipped(mconsole):
@@ -1976,7 +1978,7 @@ def _running_server(monkeypatch, health, stop_result="웹 콘솔 서버를 껐�
 
 
 def test_ensure_server_same_version_is_reused(monkeypatch):
-    state = _running_server(monkeypatch, {"app": "harness-console", "version": "1.2.3", "pending": 5})
+    state = _running_server(monkeypatch, {"app": "harness-console", "version": "1.2.3", "pending": 5, "root": console_open.my_install()})
     assert console_open.ensure_server(1, wait=1) is None
     assert (state["stops"], state["starts"], console_open.notices) == (0, 0, [])
 
@@ -2012,6 +2014,54 @@ def test_ensure_server_notes_when_stop_fails(monkeypatch):
     assert console_open.ensure_server(1, wait=1) is None
     assert (state["stops"], state["starts"]) == (1, 0)
     assert "끄지 못해" in console_open.notices[0]
+
+
+# 같은 버전이라도 다른 설치본(예: 플러그인 캐시의 서버가 떠 있는데 작업 트리에서 열었다)이면 정적 파일이 달라 다시 띄운다.
+# 같은 판인데 설치본 표(root)를 내지 않는 서버는 표를 넣기 전 코드(플러그인 캐시 등)라 다른 설치본으로 본다. 서버가 더 새 판이면 설치본이 달라도 그대로 쓴다.
+@pytest.mark.parametrize("health,mine_root,action,needle", [
+    ({"version": "1.2.3", "pending": 0, "root": "aaaa"}, "aaaa", "same", ""),
+    ({"version": "1.2.3", "pending": 0, "root": "aaaa"}, "bbbb", "restart", "다른 설치본"),
+    ({"version": "1.2.3", "pending": 2, "root": "aaaa"}, "bbbb", "keep", "2건"),
+    ({"version": "1.2.3", "root": "aaaa"}, "bbbb", "keep", "확인하지 못"),
+    ({"version": "1.2.3", "pending": 0}, "bbbb", "restart", "다른 설치본"),  # 표를 넣기 전 같은 판 서버(root 없음)
+    ({"version": "1.2.3", "pending": 0, "root": ""}, "bbbb", "restart", "다른 설치본"),
+    ({"version": "1.2.3", "pending": 1}, "bbbb", "keep", "1건"),
+    ({"version": "1.2.3", "pending": 0, "root": "aaaa"}, "", "same", ""),  # 내 표를 모르면 판만 본다
+    ({"version": "1.3.0", "pending": 0, "root": "aaaa"}, "bbbb", "same", ""),  # 더 새 서버는 내리지 않는다
+    ({"version": "1.2.2", "pending": 0, "root": "aaaa"}, "bbbb", "restart", "1.2.2 → 1.2.3"),
+])
+def test_open_judge_running_other_install(health, mine_root, action, needle):
+    got, text = console_open.judge_running(health, "1.2.3", mine_root)
+    assert got == action and needle in text
+    assert (text == "") == (action == "same")
+
+
+def test_install_tag_normalises_paths(tmp_path):
+    a = tmp_path / "plug" / "console"
+    a.mkdir(parents=True)
+    tag = platform_compat.install_tag(a)
+    assert re.fullmatch(r"[0-9a-f]{16}", tag)
+    assert platform_compat.install_tag(str(a) + os.sep) == tag and platform_compat.install_tag(a / ".." / "console") == tag
+    assert platform_compat.install_tag(tmp_path / "other") != tag
+    # Windows: 구분자·대소문자가 달라도 같은 폴더(realpath 는 이 OS 기준이라 Windows 모양 경로는 그대로 남는다)
+    w1 = platform_compat.install_tag(r"C:\Users\Kim\.claude\plugins\cache\harness\0.10.349\console", "windows")
+    w2 = platform_compat.install_tag("c:/users/kim/.claude/plugins/cache/harness/0.10.349/console", "windows")
+    assert w1 == w2
+
+
+def test_ensure_server_restarts_same_version_other_install(monkeypatch):
+    state = _running_server(monkeypatch, {"app": "harness-console", "version": "1.2.3", "pending": 0, "root": "cache-install"})
+    monkeypatch.setattr(console_open, "my_install", lambda: "worktree-install")
+    assert console_open.ensure_server(1, wait=1) is None
+    assert (state["stops"], state["starts"]) == (1, 1)
+    assert len(console_open.notices) == 1 and "다른 설치본" in console_open.notices[0]
+
+
+def test_open_and_server_agree_on_install_tag():
+    # open.py 와 server.py 는 같은 폴더에 있어 같은 표를 낸다(서로 다른 함수로 재면 같은 설치본도 늘 다시 띄운다)
+    srv = (Path(console_open.__file__).resolve().parent / "server.py").read_text(encoding="utf-8")
+    assert "platform_compat.install_tag(Path(__file__).resolve().parent)" in srv and '"root": app.install' in srv
+    assert console_open.my_install() == platform_compat.install_tag(Path(console_open.__file__).resolve().parent)
 
 
 def test_main_prints_notices_after_success(monkeypatch, capsys):
@@ -2137,9 +2187,9 @@ def test_skill_open_frontmatter_and_substitution_variable():
     assert '${CLAUDE_PLUGIN_ROOT}/console/open.py' in text
 
 
-def test_load_skills_hides_update_scaffold_open():
+def test_load_skills_hides_only_open():
     names = console_server.load_skills(PLUGIN)
-    assert {"start", "deliver", "prs"} <= set(names) and not ({"update", "scaffold", "open"} & set(names))
+    assert {"start", "deliver", "prs", "update", "scaffold"} <= set(names) and "open" not in names
 
 
 # ---- 통합 시험에서 찾은 문제의 회귀 시험 ----
@@ -3677,7 +3727,7 @@ def test_skills_route_lists_names_with_descriptions_and_hides_open(authed):
     status, body, _ = authed.call("GET", "/api/skills")
     assert status == 200 and body["plugin"] == "harness"
     names = [s["name"] for s in body["skills"]]
-    assert names == ["deliver", "prs", "start"]  # update, scaffold, open 은 숨긴다
+    assert names == ["deliver", "prs", "scaffold", "start", "update"]  # open 만 숨긴다(2026-12-02)
     assert all(set(s) == {"name", "description"} for s in body["skills"])
 
 
@@ -4055,7 +4105,7 @@ FAKE_ANALYSIS_FLOW = Path(__file__).with_name("fake_claude_analysis_flow.py")
 FLOWS_FILE = PLUGIN / "workflow.json"  # 작업 순서의 정본은 플러그인 안의 workflow.json 이다(#599)
 REAL_SKILLS = sorted(p.parent.name for p in (PLUGIN / "skills").glob("*/SKILL.md"))
 FLOW_IDS = ["srs", "spec", "dev", "config", "standard", "fix", "srs-export"]
-TOOL_IDS = ["version", "sync", "update", "handoff", "wrapup", "prs", "reload", "approvals", "atc", "role", "cts", "unittest", "manual", "scaffold", "open"]
+TOOL_IDS = ["version", "sync", "update", "handoff", "wrapup", "prs", "reload", "approvals", "atc", "adt-connect", "role", "cts", "unittest", "manual", "scaffold", "open"]
 BRANCH = "docs/1-x"
 PR_URL = "https://github.com/o/r/pull/7"
 GIT_INFO = {"isRepo": True, "repo": "r", "branch": BRANCH, "changedFiles": [], "skill": None, "unknown": False, "ahead": 0}
@@ -5337,6 +5387,37 @@ def test_checks_summary_does_not_count_human_approval_gates_as_failures():
     assert gitstate._pr_item(pr_json("OPEN"))["awaitApproval"] is False
 
 
+def test_just_opened_pr_without_checks_waits_then_becomes_unknown_not_pass():
+    """2026-12-14 실물(public-cloud PR #911): gh pr create 바로 뒤에는 statusCheckRollup 이 빈 목록이라 「확인 못 함」으로 보였다.
+    만든 지 CHECKS_START_WINDOW 안이면 검사 시작을 기다리는 중(pending)이고, 그 뒤에도 검사가 없으면 통과가 아니라 none(확인 못 함)이다."""
+    assert "createdAt" in gitstate.PR_FIELDS.split(",")
+    created = "2026-12-14T04:50:00Z"
+    t0 = 1797223800.0  # 2026-12-14T04:50:00Z
+    fresh = dict(pr_json("OPEN", []), createdAt=created)
+    for age in (0, 6, 60, gitstate.CHECKS_START_WINDOW - 1):
+        item = gitstate._pr_item(fresh, now=t0 + age)
+        assert (item["checks"], item["checksStarting"]) == ("pending", True), age
+    late = gitstate._pr_item(fresh, now=t0 + gitstate.CHECKS_START_WINDOW + 1)
+    assert (late["checks"], late["checksStarting"]) == ("none", False)  # 몇 분이 지나도 검사가 없으면 확인 못 함(통과로 치지 않는다)
+    # 검사가 하나라도 잡히면 그 값 그대로, 닫히거나 합쳐진 PR·만든 시각을 못 읽은 PR 은 기다림으로 치지 않는다
+    assert gitstate._pr_item(dict(pr_json("OPEN"), createdAt=created), now=t0)["checks"] == "pass"
+    assert gitstate._pr_item(dict(pr_json("OPEN", [{"status": "COMPLETED", "conclusion": "FAILURE"}]), createdAt=created), now=t0)["checks"] == "fail"
+    assert gitstate._pr_item(dict(pr_json("CLOSED", []), createdAt=created), now=t0)["checks"] == "none"
+    assert gitstate._pr_item(dict(pr_json("MERGED", []), createdAt=created), now=t0)["checks"] == "none"
+    assert gitstate._pr_item(pr_json("OPEN", []), now=t0)["checks"] == "none"
+    assert gitstate._pr_item(dict(pr_json("OPEN", []), createdAt="x"), now=t0)["checks"] == "none"
+    # 내 열린 PR 목록도 같은 기준이다
+    listed = json.dumps([dict(pr_json("OPEN", []), headRefName="b", createdAt=created)])
+    calls = []
+
+    def run(args, cwd):
+        calls.append(" ".join(args))
+        return (0, "origin\tgit@github.com:a/b.git (fetch)\n") if args[:1] == ["git"] else (0, listed)
+    assert gitstate.my_open_prs(run, "/x", now=t0 + 5)["items"][0]["checks"] == "pending"
+    assert gitstate.my_open_prs(run, "/x", now=t0 + gitstate.CHECKS_START_WINDOW + 1)["items"][0]["checks"] == "none"
+    assert any("createdAt" in c for c in calls if c.startswith("gh "))
+
+
 def test_open_pr_moves_a_work_step_to_waiting_for_merge_without_pressing_done(tmp_path, monkeypatch):
     """#1027 D-1: fix 플로우가 '고치기'(has_changes+manual)에 머물러도 PR 이 열리면 병합 기다리기로, 병합되면 끝으로 간다."""
     listed = {"data": []}
@@ -5782,6 +5863,25 @@ def test_touched_files_skip_baseline_skip_dirs_and_report_truncation(tmp_path, m
     monkeypatch.setattr(store_mod, "MAX_CHANGED_FILES", 2)
     remember_touched(s, [str(tmp_path / "z.md")])
     assert s["touchedTruncated"] is True and len(s["touchedFiles"]) == 2
+
+
+def test_bash_export_committed_in_the_same_turn_stays_in_made_files(tmp_path, monkeypatch, request):
+    """산출 스크립트가 Bash 로 xlsx 를 만들고 같은 턴에 커밋하면 턴 끝 git status 에는 없다. Bash 가 끝날 때 읽어 쌓아 둔 것이 남아야 한다(2026-12-10 리허설)."""
+    c = files_console(tmp_path, monkeypatch, request)
+    (c.work / "docs").mkdir(parents=True, exist_ok=True)
+    make_xlsx(c.work / "docs" / "out.xlsx")
+    c.holder["status"] = "?? docs/out.xlsx\0"
+    c.event("s1", "PostToolUse", tool_name="Bash", tool_input={"command": "python export.py"}, tool_response="ok")
+    s = c.app.store.get("s1")
+    end = time.time() + 3
+    while time.time() < end and not any(str(p).endswith("out.xlsx") for p in s.get("touchedFiles") or []):
+        time.sleep(0.05)
+    c.holder["status"] = ""  # 커밋해서 git status 에서 사라졌다
+    c.event("s1", "PostToolUse", tool_name="Bash", tool_input={"command": "git commit -m x"}, tool_response="ok")
+    c.event("s1", "Stop")
+    time.sleep(0.3)
+    body = c.call("GET", "/api/sessions/s1/files")[1]
+    assert "docs/out.xlsx" in [f["path"] for f in body["files"]]
 
 
 def test_files_list_reports_truncated_and_earlier_git_failure(tmp_path, monkeypatch, request):
@@ -6705,7 +6805,7 @@ def test_whats_new_skips_only_the_broken_fragment_and_shows_the_rest(tmp_path, m
 
 
 def test_whats_new_fragment_without_version_is_not_released_yet_and_not_skipped(tmp_path, monkeypatch):
-    # 병합 직후 release-tag 가 version 을 매기기 전의 조각(#1089). 보이지도, 못 읽은 조각으로 치지도 않는다.
+    # 릴리즈 때 release-tag 가 version 을 매기기 전의 조각(#1089). 보이지도, 못 읽은 조각으로 치지도 않는다.
     c = _wn_console(tmp_path, monkeypatch, {"9.9.9": ["파일 줄"]}, seen="9.9.0", version="9.9.9")
     try:
         _wn_fragment(c, "1089.json", {"lines": ["아직 버전 없음"]})
@@ -6717,7 +6817,7 @@ def test_whats_new_fragment_without_version_is_not_released_yet_and_not_skipped(
 
 def test_whats_new_fragments_in_repo_are_well_formed():
     """저장소의 실제 조각(`whats_new.d/*.json`)은 `{"lines": [문자열…]}` 이고 줄이 비지 않았다.
-    `version` 은 병합 뒤 release-tag 가 매기므로(#1089) 있으면 버전 모양이어야 하고, 막 더한 조각에는 없다."""
+    `version` 은 릴리즈 때 release-tag 가 매기므로(#1089) 있으면 버전 모양이어야 하고, 막 더한 조각에는 없다."""
     folder = Path(console_server.__file__).resolve().parent / "whats_new.d"
     for f in sorted(folder.glob("*.json")) if folder.is_dir() else []:
         data = json.loads(f.read_text(encoding="utf-8"))
@@ -7709,7 +7809,9 @@ def test_risk_cd_is_safe_only_as_leading_cd_and_and_into_a_real_work_folder(tmp_
     cwd = str(tmp_path)
     c = lambda cmd: risk_mod.classify("Bash", {"command": cmd}, cwd)[0]  # noqa: E731
     assert c("cd sub && git status") == "safe" and c("cd sub && git status | head -5") == "safe" and c("cd sub && ls && git diff --stat") == "safe"
-    assert c("cd sub; git status") == "unknown" and c("cd sub | cat a") == "unknown" and c("cd sub || ls") == "unknown" and c("cd sub") == "unknown"
+    # `cd 폴더;` 는 cd 한 폴더와 원래 폴더 두 곳에서 모두 safe 일 때만 safe(2026-12-14, test_web_console_risk 8번)
+    assert c("cd sub; git status") == "safe" and c("cd sub; cat ../file.txt") == "unknown"
+    assert c("cd sub | cat a") == "unknown" and c("cd sub || ls") == "unknown" and c("cd sub") == "unknown"
     assert c("ls && cd sub && ls") == "unknown" and c("git status; cd sub && ls") == "unknown" and c("cd sub && cd sub && ls") == "unknown"
     assert c("cd nope && ls") == "unknown" and c("cd file.txt && ls") == "unknown" and c("cd .. && ls") == "unknown" and c("cd / && ls") == "unknown"
     assert c("cd ~ && ls") == "unknown" and c("cd $HOME && ls") == "unknown" and c("cd && ls") == "unknown" and c("cd -- sub && ls") == "unknown"
@@ -8517,6 +8619,80 @@ def test_mcp_init_marks_failed_server_and_fetches_reason(tmp_path):
     assert any("연결되지 않은 MCP 서버가 있어요: abap-adt" in x["text"] for x in store.get("s1")["log"])
 
 
+def _tool_use(tid, name):
+    return {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": tid, "name": name, "input": {}}]}}
+
+
+def _tool_result(tid, text, error=True, as_list=False):
+    body = [{"type": "text", "text": text}] if as_list else text
+    return {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": tid, "content": body, "is_error": error}]}}
+
+
+def _reply_status(m, proc, servers):
+    """proc.written 의 마지막 mcp_status 요청에 servers 상태로 답한다."""
+    wait_for(lambda: any(w.get("request", {}).get("subtype") == "mcp_status" for w in proc.written))
+    req = [w for w in proc.written if w.get("request", {}).get("subtype") == "mcp_status"][-1]
+    m.on_event(proc, {"type": "control_response", "response": {"subtype": "success", "request_id": req["request_id"],
+                                                                "response": {"mcpServers": servers}}})
+
+
+def test_mcp_dropped_mid_session_shows_reconnect_even_if_status_says_connected(tmp_path):
+    """#1147: VS Code 를 다시 켜면 열려 있던 세션의 adt-vscode 가 끊긴다(ECONNREFUSED). 콘솔은 상태를 세션 시작 때만 받아 「연결됨」 으로 남았다."""
+    from store import mcp_view
+    store = Store(None)
+    proc = FakeProc()
+    m = managed.Manager(store, lambda: None, "/p")
+    store.ensure("s1", str(tmp_path))["managed"] = True
+    m.on_event(proc, dict(MCP_INIT, mcp_servers=[{"name": "adt-vscode", "status": "connected", "source": "local"}]))
+    assert mcp_view(store.get("s1"))["state"] == "ok" and proc.written == []
+    # 다른 오류(SAP 로그오프 등)는 끊김이 아니다
+    m.on_event(proc, _tool_use("t0", "mcp__adt-vscode__abap_object_read_file"))
+    m.on_event(proc, _tool_result("t0", "The user is logged off, a relogon attempt failed."))
+    assert mcp_view(store.get("s1"))["state"] == "ok" and proc.written == []
+    # 연결 실패 모양의 오류 → 끊김으로 적고 상태를 다시 받는다. 상태가 connected 로 남아도 다시 연결하기를 띄운다
+    m.on_event(proc, _tool_use("t1", "mcp__adt-vscode__abap_object_read_file"))
+    m.on_event(proc, _tool_result("t1", "Error: fetch failed: connect ECONNREFUSED 127.0.0.1:2236", as_list=True))
+    _reply_status(m, proc, [{"name": "adt-vscode", "status": "connected", "config": {}, "tools": []}])
+    view = wait_for(lambda: (lambda v: v if v["state"] == "problem" else None)(mcp_view(store.get("s1"))))
+    (item,) = view["servers"]
+    assert item["canReconnect"] and "연결 실패" in item["label"] and "ECONNREFUSED" in item["error"]
+    assert any("adt-vscode 연결이 끊긴 것 같아요" in x["text"] for x in store.get("s1")["log"])
+    # 다시 연결해 connected 가 되면 끊김 표시를 걷는다
+    m.procs["s1"] = proc
+    done = {}
+    t = threading.Thread(target=lambda: done.update(r=m.reconnect_mcp("s1", "adt-vscode")))
+    t.start()
+    wait_for(lambda: any(w.get("request", {}).get("subtype") == "mcp_reconnect" for w in proc.written))
+    rq = [w for w in proc.written if w.get("request", {}).get("subtype") == "mcp_reconnect"][-1]
+    assert rq["request"]["serverName"] == "adt-vscode"
+    m.on_event(proc, {"type": "control_response", "response": {"subtype": "success", "request_id": rq["request_id"], "response": {}}})
+    n = len(proc.written)
+    wait_for(lambda: len(proc.written) > n)
+    _reply_status(m, proc, [{"name": "adt-vscode", "status": "connected", "config": {}, "tools": []}])
+    t.join(5)
+    assert done["r"] == {"ok": True}
+    assert mcp_view(store.get("s1"))["state"] == "ok" and "mcpDropped" not in store.get("s1")
+
+
+def test_mcp_dropped_is_cleared_when_the_same_server_works_again(tmp_path):
+    from store import mcp_view
+    store = Store(None)
+    proc = FakeProc()
+    m = managed.Manager(store, lambda: None, "/p")
+    store.ensure("s1", str(tmp_path))["managed"] = True
+    m.on_event(proc, dict(MCP_INIT, mcp_servers=[{"name": "adt-vscode", "status": "connected", "source": "local"}]))
+    m.on_event(proc, _tool_use("t1", "mcp__adt-vscode__abap_destination_list"))
+    m.on_event(proc, _tool_result("t1", "MCP error: connection closed"))
+    assert store.get("s1")["mcpDropped"]["adt-vscode"]
+    m.on_event(proc, _tool_use("t2", "mcp__adt-vscode__abap_destination_list"))
+    m.on_event(proc, _tool_result("t2", "[Z5U_080]", error=False))
+    assert "mcpDropped" not in store.get("s1") and mcp_view(store.get("s1"))["state"] == "ok"
+    # MCP 가 아닌 도구의 연결 오류는 상관없다
+    m.on_event(proc, _tool_use("t3", "Bash"))
+    m.on_event(proc, _tool_result("t3", "curl: (7) Failed to connect: Connection refused"))
+    assert "mcpDropped" not in store.get("s1")
+
+
 def test_mcp_all_connected_is_quiet_and_sends_nothing(tmp_path):
     from store import mcp_view
     store = Store(None)
@@ -8569,6 +8745,38 @@ def test_mcp_tool_approval_uses_server_and_display_name(tmp_path):
     # 일반 도구에는 mcp 가 없다
     m.on_event(proc, control_event("Bash"))
     assert "mcp" not in store.pending_for("s1")[3].public()
+
+
+def test_mcp_approval_shows_destination_and_object_name(tmp_path):
+    """#1144: 12/21 시험에서 승인 요약 카드에 destination·오브젝트 이름이 없어 080·100 을 자세히 화면에 들어가야 알았다."""
+    import store as store_mod  # noqa: PLC0415
+    t = store_mod.mcp_target
+    # 공식 ADT MCP: abap_object_create 는 objectContent(JSON 글자)의 name
+    assert t({"destination": "Z5U_080", "objectContent": json.dumps({"name": "ZCL_DEMO", "packageName": "ZDEV"})}) == \
+        {"destination": "Z5U_080", "object": "ZCL_DEMO"}
+    # objectIdentifier: objectName·objectType, affFileName, uri 끝 순서
+    assert t({"destination": "Z5U_100", "objectIdentifier": {"objectName": "ZI_X", "objectType": "DDLS/DF"}}) == \
+        {"destination": "Z5U_100", "object": "ZI_X (DDLS/DF)"}
+    assert t({"objectIdentifier": {"affFileName": "zcl_x.clas.abap"}}) == {"object": "zcl_x.clas.abap"}
+    assert t({"objectIdentifier": {"uri": "/sap/bc/adt/oo/classes/zcl_y/source/main"}}) == {"object": "zcl_y"}
+    # 커뮤니티 도구
+    assert t({"objectSourceUrl": "/sap/bc/adt/oo/classes/zcl_z/source/main"}) == {"object": "zcl_z"}
+    # 없으면 지어내지 않는다. 깨진 JSON 도 마찬가지. 줄바꿈·제어 글자는 지운다
+    assert t({"destination": " ", "objectContent": "{깨짐"}) == {} and t(None) == {} and t({"query": "x"}) == {}
+    assert t({"destination": "Z5U_080\n\x07"}) == {"destination": "Z5U_080"}
+    # 요청 공개값과 대화의 요청 제목에 실린다
+    st = Store(None)
+    proc = FakeProc()
+    m = managed.Manager(st, lambda: None, "/p")
+    st.ensure("s1", str(tmp_path))
+    m.on_event(proc, control_event("mcp__adt-vscode__abap_object_create", mcp_server={"name": "adt-vscode"},
+                                   display_name="Abap Object Create",
+                                   input={"destination": "Z5U_080", "objectContent": json.dumps({"name": "ZCL_DEMO"})}))
+    (req,) = st.pending_for("s1")
+    assert req.public()["mcp"] == {"server": "adt-vscode", "tool": "abap_object_create", "display": "Abap Object Create",
+                                   "destination": "Z5U_080", "object": "ZCL_DEMO"}
+    chat = [c for c in st.get("s1")["chat"] if c["role"] == "req"]
+    assert chat[0]["title"] == "연결 도구(adt-vscode)의 abap_object_create 사용 (Z5U_080 · ZCL_DEMO)"
 
 
 def test_mcp_hook_only_request_reads_server_from_tool_name(browser):
@@ -9120,14 +9328,17 @@ def test_pr_created_is_only_the_pr_this_session_made(browser):
     assert s["prCreated"] == "https://github.com/o/r/pull/34"  # 다른 PR 을 본 출력은 덮지 않는다
 
 
-def test_1042_mcp_view_marks_claude_ai_connector_auth_only():
+def test_mcp_view_drops_claude_ai_connectors_waiting_for_login():
+    """claude.ai 커넥터(Gmail·Slack 등)의 로그인 전은 작업과 무관해 문제로 치지도, 목록에 올리지도 않는다(2026-12-10 사용자: 원래 없는 게 맞다). 커넥터라도 실패는 남긴다."""
     from store import mcp_view, mcp_servers_of
     servers = mcp_servers_of([{"name": "claude.ai Gmail", "status": "needs-auth"}, {"name": "x", "status": "needs-auth", "scope": "claude.ai"},
                               {"name": "claude.ai Slack", "status": "failed"}, {"name": "sap", "status": "needs-auth", "scope": "project"}])
-    by = {x["name"]: x for x in mcp_view({"managed": True, "managed_alive": True, "mcpServers": servers})["servers"]}
-    assert by["claude.ai Gmail"]["connectorAuth"] and by["x"]["connectorAuth"]
-    assert not by["claude.ai Slack"]["connectorAuth"] and by["claude.ai Slack"]["problem"]  # 실패는 접지 않는다
-    assert not by["sap"]["connectorAuth"] and by["sap"]["problem"]
+    view = mcp_view({"managed": True, "managed_alive": True, "mcpServers": servers})
+    by = {x["name"]: x for x in view["servers"]}
+    assert "claude.ai Gmail" not in by and "x" not in by
+    assert by["claude.ai Slack"]["problem"] and by["sap"]["problem"] and view["state"] == "problem"
+    only = mcp_servers_of([{"name": "claude.ai Gmail", "status": "needs-auth"}, {"name": "claude.ai Notion", "status": "needs-auth"}])
+    assert mcp_view({"managed": True, "managed_alive": True, "mcpServers": only}) == {"state": "ok", "servers": [], "canReconnect": True}
 
 
 def test_1042_session_title_priority_and_analysis_title_passthrough(tmp_path):
@@ -9711,3 +9922,70 @@ def test_cozy_teams3_branch_touch_and_foreign_skill_names(tmp_path, monkeypatch)
         assert {f["skill"]: f["state"] for f in s["flow"]}.get("spec", "idle") == "idle"
     finally:
         c.close()
+
+
+def test_server_accepts_a_burst_of_connections():
+    """#1090: 브라우저는 페이지의 css·js 를 한꺼번에 요청한다. 기본 대기열 5 면 Windows 가 넘친 접속을 바로 거절해 화면이 빈다."""
+    import socket
+
+    assert console_server.Server.request_queue_size >= 64
+    srv = console_server.Server(("127.0.0.1", 0), console_server.BaseHTTPRequestHandler)
+    try:
+        port = srv.server_address[1]
+        socks = []
+        try:
+            for _ in range(40):  # 서버가 accept 하지 않는 동안 대기열에만 쌓인다
+                socks.append(socket.create_connection(("127.0.0.1", port), timeout=5))
+        finally:
+            for s in socks:
+                s.close()
+        assert len(socks) == 40
+    finally:
+        srv.server_close()
+
+
+def test_1121_fix_flow_follows_start_branch_and_pr_within_one_turn(tmp_path, monkeypatch):
+    """#1121 실사용 시험: 콘솔 「작은 수정」 세션이 /harness:start 부터 PR 까지 한 턴(Stop 없이)에 했는데 진행 칸이 「작업 시작하기」 에 멈췄다.
+    start 가 기본 브랜치에서 작업 브랜치를 만들면 그 단계를 끝내고, 이 세션이 gh pr create 로 PR 을 만들면 턴 끝을 기다리지 않고 따라간다."""
+    run = FakeRun(gh_pr_view=lambda a: (0, json.dumps(pr_json("OPEN"))), gh_pr_list=lambda a: (0, json.dumps([pr_json("OPEN")])))
+    c = flow_console(tmp_path, monkeypatch, run=run, info={"branch": "main", "onBase": True})
+    try:
+        turn(c, "f1")
+        set_flow(c, "f1", "fix")
+        c.event("f1", "UserPromptExpansion", command_name="harness:start", expansion_type="slash_command")
+        assert states(sess(c, "f1"))[0] == "active"
+        c.event("f1", "PostToolUse", tool_name="Bash", tool_input={"command": "git pull --rebase origin main"}, tool_response={"stdout": ""})
+        m = sess(c, "f1")
+        assert m["stepIndex"] == 0 and states(m)[0] == "active"  # 아직 기본 브랜치다
+        c.git.update(branch="test/906-x", onBase=False)
+        c.event("f1", "PostToolUse", tool_name="Bash", tool_input={"command": "git checkout -b test/906-x"}, tool_response={"stdout": ""})
+        m = sess(c, "f1")
+        assert m["stepIndex"] == 1 and states(m) == ["done", "active", "pending", "pending"]  # 고치는 동안 「고치기」 가 지금이다
+        c.git["changedFiles"] = ["src/a.abap"]
+        skill_event(c, "f1", "deliver")
+        c.event("f1", "PostToolUse", tool_name="Bash", tool_input={"command": "gh pr create --title t --body b"},
+                tool_response={"stdout": PR_URL + "\n"})
+        m = sess(c, "f1")
+        assert m["stepIndex"] == 3 and states(m) == ["done", "done", "done", "active"] and m["flowPr"]["number"] == 7
+    finally:
+        c.close()
+
+
+def test_1121_start_on_a_work_branch_waits_for_the_turn_end():
+    """기본 브랜치에 있는 것을 보지 못했으면(이미 작업 브랜치에서 start 를 시작) 브랜치만으로 start 를 끝내지 않는다.
+    start 1단계가 앞 작업을 deliver 로 정리하는 중일 수 있다. 그때는 예전처럼 턴 끝(skillDone)을 기다린다."""
+    state = {"finished": False, "unknown": [], "pr": None, "stepIndex": 0,
+             "steps": [{"name": "작업 시작하기", "kind": "skill", "skill": "start", "state": "pending", "done": ["skill_done", "on_work_branch"],
+                        "confirmed": False, "skillDone": False}]}
+    s = {"flowState": state}
+    flows.skill_started(s, "start")
+    assert flows.watches_branch(s)
+    on_work = lambda kind: {"state": "ok", "value": True} if kind == "branch" else None
+    flows.evaluate(state, on_work, lambda name: None, 0.0)
+    assert state["stepIndex"] == 0 and state["steps"][0]["state"] == "active"
+    flows.evaluate(state, lambda kind: {"state": "unknown", "reason": "x"}, lambda name: None, 0.0)  # 브랜치를 못 읽으면 기본 브랜치를 본 것으로 치지 않는다
+    assert state["steps"][0]["baseSeen"] is False
+    flows.turn_ended(s)
+    assert not flows.watches_branch(s)
+    flows.evaluate(state, on_work, lambda name: None, 0.0)
+    assert state["finished"] is True

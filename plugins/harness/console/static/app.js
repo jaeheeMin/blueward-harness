@@ -31,6 +31,10 @@
   function patchNode(parent, old, nu) {
     if (old.nodeType !== nu.nodeType || old.nodeName !== nu.nodeName || old.namespaceURI !== nu.namespaceURI) { parent.replaceChild(nu, old); return; }
     if (old.nodeType !== 1) { old.nodeValue = nu.nodeValue; return; }
+    /* 사람 그림(theme-post.js portraitOf 의 data-portrait)은 안을 고치지 않는다. 움직이는 그림은 자기 팔·머리 요소를 쥐고 프레임마다 고치므로,
+       옛 그림 안을 다른 사람·다른 순간의 모양으로 덮으면 머리 자리에 팔 동작이 들어가 얼굴이 사라진다. 같은 사람·상태면 그대로 두고, 다르면 통째로 바꾼다. */
+    var pk = old.getAttribute('data-portrait');
+    if (pk || nu.getAttribute('data-portrait')) { if (pk !== nu.getAttribute('data-portrait')) parent.replaceChild(nu, old); return; }
     var i, a;
     for (i = old.attributes.length - 1; i >= 0; i--) { a = old.attributes[i]; if (!nu.hasAttribute(a.name)) old.removeAttribute(a.name); }
     for (i = 0; i < nu.attributes.length; i++) { a = nu.attributes[i]; if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value); }
@@ -576,10 +580,12 @@
     if (r.mcp) return mcpAsk(r.mcp);
     return (r.toolName || r.tool_name || '도구') + ' 사용을 허용할까요?';
   }
-  /* MCP 도구 승인 문장(#864): 서버 이름이 abap·sap 이면 "SAP 시스템 도구", 아니면 "연결 도구". 도구 이름은 display_name 을 우선한다. */
+  /* MCP 도구 승인 문장(#864): 서버 이름이 abap·sap·adt 이면 "SAP 시스템 도구", 아니면 "연결 도구". 도구 이름은 display_name 을 우선한다.
+     넘기는 값에 SAP destination·오브젝트 이름이 있으면 문장 끝에 붙인다 — 080·100 을 요약 카드에서 바로 가르게(#1144). 없으면 붙이지 않는다. */
   function mcpAsk(m) {
-    var kind = /abap|sap/i.test(m.server || '') ? 'SAP 시스템 도구' : '연결 도구';
-    return kind + (m.server ? '(' + m.server + ')' : '') + '의 \'' + (m.display || m.tool || '도구') + '\' 을(를) 써도 될까요?';
+    var kind = /abap|sap|adt/i.test(m.server || '') ? 'SAP 시스템 도구' : '연결 도구';
+    var where = [m.destination, m.object].filter(function (v) { return v; }).join(' · ');
+    return kind + (m.server ? '(' + m.server + ')' : '') + '의 \'' + (m.display || m.tool || '도구') + '\' 을(를) 써도 될까요?' + (where ? ' (' + where + ')' : '');
   }
   function kindOf(r) { return (r && (r.kind || r.type)) === 'elicitation' ? 'elicitation' : (r && (r.kind || r.type)) === 'question' ? 'question' : (r && (r.kind || r.type)) === 'permission' ? 'permission' : (questionsOf(r).length ? 'question' : 'permission'); }
   function answersAsk(r) { return kindOf(r) === 'elicitation' || kindOf(r) === 'question'; }  // 사용자가 값을 골라 답하는 요청(질문·MCP 질문)
@@ -1610,7 +1616,7 @@
     if (col) { patchChildren(sideEl, [renderRail(d, cur)]); postSideAfter(cur); return; }  // 달라진 곳만 고친다(이벤트마다 목록을 통째로 다시 만들지 않는다, #793)
 
     var rows = sortedSessions(), L = window.BHLogic;
-    if (isPostTheme() && window.BHPostScene) { patchChildren(sideEl, [postSideList(rows, cur)]); syncFtabsNow(); postSideAfter(cur); return; }
+    if (isPostTheme() && window.BHPostScene) { patchChildren(sideEl, [postSideList(rows, cur)]); syncTidyChecks(); syncFtabsNow(); postSideAfter(cur); return; }
     var nav = h('nav', { class: 'nav', 'aria-label': '세션 목록' });
     nav.appendChild(h('div', { class: 'sh' }, h('span', { class: 'eb', text: '세션 ' + rows.length }), h('span', { class: 'eb', text: '단계 · 컨텍스트' }), foldBtn(false)));
     var list = h('div', { class: 'nav-list' });
@@ -1618,7 +1624,7 @@
     rows.forEach(function (s) {
       var st = sideStatus(s), p = firstPending(s);
       var onThis = cur === '/s/' + encodeURIComponent(s.id) || (p && cur === '/r/' + encodeURIComponent(p.rid));
-      var steps = s.flowId && L ? L.barSteps(s) : [];
+      var steps = L ? L.stepsOf(s) : [];
       var bar = null;
       if (steps.length) {
         var now = steps.filter(function (x) { return x.state === 'now'; })[0];
@@ -1677,13 +1683,14 @@
     setTimeout(syncFtabsNow, 80);  // 그려진 뒤 폭이 잡히면 넘침·흐림을 다시 본다
     if (window.ResizeObserver) new window.ResizeObserver(syncFtabsNow).observe(tabScroll);
     var list = h('div', { class: 'nav-list', role: 'tabpanel' });
-    var shown = 0;
+    var shown = 0, endedShown = 0;
     if (guest) { rows = [guest.s].concat(rows); states = [PL.stateOf(guest.s, L)].concat(states); }
     rows.forEach(function (s, i) {
       var state = states[i];
       if (!(guest && i === 0) && !PL.filterMatch(postFilter, state)) return;  // 덧붙인 지금 세션 줄은 걸러보기와 상관없이 보인다
       if (!(guest && i === 0)) shown++;
-      var st = sideStatus(s), p = firstPending(s), steps = s.flowId ? L.barSteps(s) : [];
+      if (s.status === 'ended') endedShown++;
+      var st = sideStatus(s), p = firstPending(s), steps = L.stepsOf(s);
       var onThis = cur === '/s/' + encodeURIComponent(s.id) || (p && cur === '/r/' + encodeURIComponent(p.rid));
       var bar = null;
       if (steps.length) {
@@ -1691,16 +1698,197 @@
         bar = h('span', { class: 'bar', role: 'img', 'aria-label': '진행 순서 ' + steps.length + '단계' + (now ? ', 지금 ' + now.name : '') },
           steps.map(function (x) { return h('i', { class: x.state === 'now' ? 'n' : x.state === 'done' || x.state === 'skipped' ? 'd' : '', title: x.name + ' · ' + x.label }); }));
       }
-      list.appendChild(link('/s/' + encodeURIComponent(s.id), { class: 'srow po-si po-si-' + state + (s.status === 'ended' ? ' ended' : ''), 'aria-current': onThis ? 'page' : null },
+      var row = link('/s/' + encodeURIComponent(s.id), { class: 'srow po-si po-si-' + state + (s.status === 'ended' ? ' ended' : ''), 'aria-current': onThis ? 'page' : null, 'aria-keyshortcuts': 'Delete' },
         listAvatar(s, state),
         h('span', { class: 'sinfo' },
           h('span', { class: 'n', text: sessionTitle(s) }),
           h('small', { class: 'po-ss', title: st.text, 'data-color-role': state === 'turn' ? turnTone(s) || null : st.tone === 'err' ? 'err' : null }, PS.badge(state, state === 'turn' ? turnTone(s) || null : null), PL.statusText(st.text), projectTagEl(s, tags)),
-          bar ? h('span', { class: 'po-sbar' }, bar) : null)));  // 기억 사용량은 아바타를 감싸는 고리와 마우스를 올렸을 때의 설명(L3·L4, 2026-11-30 사용자 결정)
+          bar ? h('span', { class: 'po-sbar' }, bar) : null));  // 기억 사용량은 아바타를 감싸는 고리와 마우스를 올렸을 때의 설명(L3·L4, 2026-11-30 사용자 결정)
+      list.appendChild(removableRow(s, row));
     });
     if (rows.length === (guest ? 1 : 0) && loadedOnce) list.appendChild(EmptyState({ legacy: 's-empty', text: guest ? '보는 프로젝트에는 아직 세션이 없어요.' : '아직 세션이 없어요. 새 작업을 시작하면 여기에 생겨요.' }));
     else if (rows.length > (guest ? 1 : 0) && !shown) list.appendChild(EmptyState({ legacy: 's-empty', text: '이 걸러보기에 맞는 세션이 없어요.' }));
-    return h('nav', { class: 'nav po-slist', 'aria-label': '세션 목록' }, h('a', { class: 'po-skip', href: '#main', 'data-skip': '1', text: '세션 목록 건너뛰기' }), tabs, list, h('div', { class: 'nav-foot' }, link(newHref(), { class: 'snew', text: '+ 새 작업' })));
+    return h('nav', { class: 'nav po-slist', 'aria-label': '세션 목록' }, h('a', { class: 'po-skip', href: '#main', 'data-skip': '1', text: '세션 목록 건너뛰기' }), tabs, list, tidyArea(endedShown), h('div', { class: 'nav-foot' }, link(newHref(), { class: 'snew', text: '+ 새 작업' })));
+  }
+  /* ---------- 세션 목록에서 지우기(2026-12-01 사용자 결정, 세션 지우기 시안 C) ----------
+     콘솔 목록에서만 뺀다(서버 store.remove). Claude 대화 기록 파일 · git 브랜치 · 저장소 파일은 지우지 않는다.
+     일하는 중 · 시작하는 중 · 답 기다림 세션은 서버가 removeBlockedReason 을 내려 주고, 버튼은 잠긴 채 그 이유를 보여 준다.
+     하나 지우기: 줄에 마우스를 올리거나 초점이 오면 오른쪽 위 휴지통 IconButton, 오른쪽 클릭 메뉴, Delete · Backspace 키. 누르면 바로 지우고 6초 동안 「되돌리기」.
+     정리: 목록 끝(「+ 새 작업」 바로 위) 「끝난 세션 정리」(보이는 목록에 끝난 세션이 있을 때만) → 끝난 세션 줄 오른쪽 위(휴지통 자리)에 체크 칸, 줄 배치는 그대로 → 확인 대화상자(R-DIALOG-2, 한꺼번에 지운 것은 되돌리기가 없다).
+     목록은 patchChildren 이 옛 노드를 남기므로 줄 안 버튼에는 핸들러를 달지 않고 sideEl 한 곳에서 받는다(onSideRemove*). */
+  var tidyMode = false, tidySel = {};
+  function tidyArea(endedShown) {
+    if (tidyMode) return tidyBar();
+    if (!endedShown) return null;
+    // ui-allow R-COPY-2: 2026-12-01 사용자 결정(세션 지우기 시안 C 후속)의 버튼 이름 「끝난 세션 정리」(정리 모드로 들어가는 버튼)
+    return h('div', { class: 'po-tidyfoot' }, Button({ variant: 'secondary', size: 'sm', legacy: 'po-tidy', text: '끝난 세션 정리', attrs: { 'data-tidy': '1', title: '끝난 세션을 골라 한꺼번에 지워요' } }));
+  }
+  function tidyIds() {
+    return Object.keys(tidySel).filter(function (id) { var s = sessions.get(id); return tidySel[id] && s && s.status === 'ended'; });
+  }
+  function tidyBar() {
+    if (!tidyMode) return null;
+    var n = tidyIds().length;
+    return h('div', { class: 'po-tidybar' },
+      h('p', { class: 'po-tidy-t', role: 'status', text: '끝난 세션 ' + n + '개 골랐어요' }),
+      ButtonGroup({ legacy: 'po-tidy-acts', children: [
+        Button({ variant: 'secondary', size: 'sm', legacy: 'po-tidy-cancel', text: '취소하기', attrs: { 'data-tidy-cancel': '1' } }),
+        Button({ variant: 'danger', size: 'sm', legacy: 'po-rmgo', text: n + '개 지우기', disabled: !n, attrs: { 'data-tidy-go': '1' } })] }));
+  }
+  function removableRow(s, row) {
+    // 정리 모드: 끝난 세션 줄만 오른쪽 위(휴지통이 뜨는 자리)에 체크 칸. 다른 줄은 그대로라 배치가 움직이지 않는다
+    var blocked = s.removeBlockedReason || '', pick = tidyMode && s.status === 'ended';
+    return h('div', { class: 'po-srw', 'data-sid': s.id, 'data-remove-blocked': blocked ? '1' : null, 'data-picking': pick ? 'true' : null }, row,
+      pick ? h('label', { class: 'po-spick', title: sessionTitle(s) + ' 고르기' },
+        h('input', { type: 'checkbox', 'data-pick': s.id, 'aria-label': sessionTitle(s) + ' 고르기', checked: !!tidySel[s.id] }),
+        withClass(UI.icon('check', 14), 'po-spick-mark'))
+      : tidyMode ? null : IconButton({ icon: 'trash', label: '목록에서 지우기', size: 32, legacy: 'po-srm',
+        attrs: { 'data-srm': s.id, title: blocked || '목록에서 지우기', disabled: !!blocked } }));
+  }
+  function withClass(el, c) { el.setAttribute('class', c); return el; }
+  function syncTidyChecks() {  // patchChildren 은 속성만 고치니, 체크 상태(속성 아닌 값)는 그린 뒤 맞춘다
+    if (!sideEl || !tidyMode) return;
+    Array.prototype.forEach.call(sideEl.querySelectorAll('input[data-pick]'), function (c) { c.checked = !!tidySel[c.getAttribute('data-pick')]; });
+  }
+  /* 아래 상태 알림(6초). 되돌리기가 있으면 그 버튼 하나. 다른 알림이 오면 바꿔 단다. */
+  var toastEl = null, toastTimer = 0;
+  function hideToast() { clearTimeout(toastTimer); if (toastEl) { toastEl.hidden = true; clear(toastEl); } }
+  function showToast(text, undo) {
+    if (!toastEl) { toastEl = h('div', { class: 'po-toast', role: 'status', 'aria-live': 'polite', hidden: true }); document.body.appendChild(toastEl); }
+    clearTimeout(toastTimer); clear(toastEl);
+    toastEl.appendChild(h('span', { class: 'po-toast-t', text: text }));
+    if (undo) toastEl.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: 'po-toast-undo', text: '되돌리기', onClick: function () { hideToast(); undo(); } }));
+    toastEl.hidden = false;
+    toastTimer = setTimeout(hideToast, 6000);
+  }
+  function viewingSession(id) { return !!route && route.name === 'session' && route.id === id; }
+  function rowLinkOf(id) { var w = sideEl && sideEl.querySelector('.po-srw[data-sid="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'); return w ? w.querySelector('a.srow') : null; }
+  function dropLocal(id) {
+    sessions.delete(id); delete tidySel[id];
+    if (view && view.onRemoved) view.onRemoved(id);
+  }
+  function removeOne(id, focusNext) {
+    var s = sessions.get(id);
+    if (!s) return;
+    if (s.removeBlockedReason) { showToast(s.removeBlockedReason); return; }
+    var title = sessionTitle(s), next = null;
+    if (focusNext) {
+      var w = sideEl.querySelector('.po-srw[data-sid="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+      var sib = w && (w.nextElementSibling || w.previousElementSibling);
+      next = sib && sib.getAttribute('data-sid');
+    }
+    api('DELETE', '/api/sessions/' + encodeURIComponent(id), {}).then(function () {
+      dropLocal(id);
+      if (viewingSession(id)) go('/');
+      scheduleSide();
+      showToast('「' + title + '」 을 지웠어요', function () {
+        api('POST', '/api/sessions/' + encodeURIComponent(id) + '/restore', {}).then(function (m) {
+          mergeSession(m); scheduleSide();
+          if (view && view.onData) view.onData();
+        }, function (e) { showToast(e.message || '되돌리지 못했어요.'); });
+      });
+      if (next) setTimeout(function () { var a = rowLinkOf(next); if (a) a.focus(); }, 80);
+    }, function (e) { showToast(e.message || '지우지 못했어요.'); });
+  }
+  function confirmTidy() {
+    var ids = tidyIds();
+    if (!ids.length) return;
+    var dlg = null;
+    var cancel = Button({ variant: 'secondary', legacy: 'btn', text: '취소하기', onClick: function () { dlg.dismiss(); } });
+    var goBtn = Button({ variant: 'danger', legacy: 'po-rmgo', text: '지우기', onClick: function () { dlg.close(true); removeMany(ids); } });
+    dlg = UI.Dialog({ title: '끝난 세션 ' + ids.length + '개를 목록에서 지울까요?',
+      body: h('p', { text: '콘솔 목록에서만 빠지고 대화 기록과 저장소 파일은 그대로예요. 한꺼번에 지우면 되돌리기 버튼이 나오지 않아요.' }),
+      actions: [cancel, goBtn], legacy: 'modal', backLegacy: 'modal-back', headLegacy: 'modal-head', titleLegacy: 'sect-h modal-h', closeLegacy: 'modal-x', closeTitle: '닫기 (Esc)', actionsLegacy: 'btn-row mt-24',
+      opener: function () { return sideEl.querySelector('[data-tidy-go]') || sideEl.querySelector('[data-tidy]'); } });
+    dlg.open();
+  }
+  function removeMany(ids) {
+    api('POST', '/api/sessions/remove', { ids: ids }).then(function (res) {
+      var gone = (res && res.removed) || [], left = (res && res.blocked) || [];
+      gone.forEach(dropLocal);
+      tidyMode = false; tidySel = {};
+      if (route && route.name === 'session' && gone.indexOf(route.id) >= 0) go('/');
+      scheduleSide();
+      showToast('끝난 세션 ' + gone.length + '개를 지웠어요' + (left.length ? '. ' + left.length + '개는 지우지 못했어요' : ''));
+      setTimeout(function () { var b = sideEl.querySelector('[data-tidy]'); if (b) b.focus(); }, 80);
+    }, function (e) { showToast(e.message || '지우지 못했어요.'); });
+  }
+  /* 오른쪽 클릭 메뉴: 고르기 칸 목록(.ptop-combo-list)과 같은 모양. 「세션 열기」, 맨 끝에 위험 색 「목록에서 지우기」. */
+  var rowMenu = null;
+  function closeRowMenu(refocus) {
+    if (!rowMenu) return;
+    var m = rowMenu; rowMenu = null;
+    document.removeEventListener('mousedown', m.outside, true);
+    document.removeEventListener('keydown', m.esc, true);
+    window.removeEventListener('resize', m.close);
+    if (m.el.parentNode) m.el.parentNode.removeChild(m.el);
+    if (refocus) { var a = rowLinkOf(m.sid); if (a) a.focus(); }
+  }
+  function openRowMenu(id, x, y) {
+    closeRowMenu(false);
+    var s = sessions.get(id);
+    if (!s) return;
+    var blocked = s.removeBlockedReason || '';
+    var items = [{ act: 'open', text: '세션 열기' }, { act: 'remove', text: '목록에서 지우기', danger: true, off: blocked }];
+    var ul = h('ul', { class: 'ptop-combo-list po-smenu', role: 'menu', 'aria-label': sessionTitle(s) + ' 메뉴' }, items.map(function (it) {
+      return h('li', { class: 'ptop-combo-opt', role: 'menuitem', tabindex: '-1', 'data-act': it.act, 'data-color-role': it.danger ? 'danger' : null,
+        'aria-disabled': it.off ? 'true' : null, title: it.off || null }, h('span', { text: it.text }));
+    }));
+    document.body.appendChild(ul);
+    var r = ul.getBoundingClientRect();
+    ul.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + 'px';
+    ul.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + 'px';
+    var lis = Array.prototype.slice.call(ul.querySelectorAll('[role="menuitem"]'));
+    function act(li) {
+      if (!li || li.getAttribute('aria-disabled') === 'true') return;
+      var a = li.getAttribute('data-act');
+      closeRowMenu(a !== 'open');
+      if (a === 'open') go('/s/' + encodeURIComponent(id));
+      else removeOne(id, true);
+    }
+    ul.addEventListener('click', function (e) { act(e.target.closest('[role="menuitem"]')); });
+    ul.addEventListener('mousemove', function (e) { var li = e.target.closest('[role="menuitem"]'); if (li && document.activeElement !== li) li.focus(); });
+    ul.addEventListener('keydown', function (e) {
+      var i = lis.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); lis[(i + (e.key === 'ArrowDown' ? 1 : -1) + lis.length) % lis.length].focus(); }
+      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); lis[e.key === 'Home' ? 0 : lis.length - 1].focus(); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(document.activeElement); }
+      else if (e.key === 'Tab') { e.preventDefault(); closeRowMenu(true); }
+    });
+    var m = { el: ul, sid: id,
+      outside: function (e) { if (!ul.contains(e.target)) closeRowMenu(false); },
+      esc: function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeRowMenu(true); } },
+      close: function () { closeRowMenu(false); } };
+    rowMenu = m;
+    document.addEventListener('mousedown', m.outside, true);
+    document.addEventListener('keydown', m.esc, true);
+    window.addEventListener('resize', m.close);
+    lis[0].focus();
+  }
+  function onSideRemoveClick(e) {
+    var t = e.target && e.target.closest ? e.target : null;
+    if (!t || !isPostTheme()) return;
+    var b;
+    if ((b = t.closest('[data-srm]'))) { e.preventDefault(); if (!b.disabled) removeOne(b.getAttribute('data-srm'), true); return; }
+    if (t.closest('[data-tidy]')) { tidyMode = !tidyMode; tidySel = {}; scheduleSide(); return; }
+    if (t.closest('[data-tidy-cancel]')) { tidyMode = false; tidySel = {}; scheduleSide(); setTimeout(function () { var x = sideEl.querySelector('[data-tidy]'); if (x) x.focus(); }, 80); return; }
+    if ((b = t.closest('[data-tidy-go]'))) { if (!b.disabled) confirmTidy(); return; }
+    if ((b = t.closest('input[data-pick]'))) { tidySel[b.getAttribute('data-pick')] = b.checked; scheduleSide(); }
+  }
+  function onSideRemoveKey(e) {
+    if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.isComposing || !isPostTheme() || tidyMode) return;
+    var a = e.target && e.target.closest ? e.target.closest('.po-srw > a.srow') : null;
+    if (!a) return;
+    e.preventDefault();
+    removeOne(a.parentNode.getAttribute('data-sid'), true);
+  }
+  function onSideMenu(e) {
+    var w = e.target && e.target.closest ? e.target.closest('.po-slist .po-srw') : null;
+    if (!w || !isPostTheme()) return;
+    e.preventDefault();
+    var x = e.clientX, y = e.clientY;
+    if (!x && !y) { var r = w.getBoundingClientRect(); x = r.left + 16; y = r.bottom; }  // 키보드(메뉴 키 · Shift+F10)로 열면 줄 아래
+    openRowMenu(w.getAttribute('data-sid'), x, y);
   }
   /* Post 세션 목록을 그린 뒤: 접기 단추 포커스 되돌리기, 그리고 화면(주소)이 바뀌었을 때만 지금 세션 줄이 목록 창 안에 보이게 한다
      (세션이 수십 개면 지금 줄이 목록 아래에 묻혀 어디인지 안 보였다. 사용자가 목록을 굴린 뒤에는 건드리지 않는다). */
@@ -1824,15 +2012,34 @@
       whatsNote ? h('p', { class: 'wn-note', text: whatsNote }) : null,
       ButtonGroup({ legacy: 'wn-acts', children: acts })));
   }
-  /* Post 테마 장면(theme-post.js)에 올릴 세션 줄. 상태·단계는 post-logic.js 의 stateOf·stationOf(가이드 6.1·6.2) — 아바타와 같은 규칙이다. 끝난(ended) 세션은 그리지 않는다. */
+  /* Post 테마 장면(theme-post.js)에 올릴 세션 줄. 상태·단계는 post-logic.js 의 stateOf·stationOf(가이드 6.1·6.2) — 아바타와 같은 규칙이다. 끝난(ended) 세션도 그린다(상태 done — 쉬는 자리·「끝낸 일」). 장면에서 빠지는 건 지운 세션뿐이다. */
+  /* t 는 "그 상태가 된 때" 다: 손 든(내 차례·막힘·확인 못 함) 사람은 손을 든 때, 끝낸 사람은 끝낸 때. 그 상태에 있는 동안 바뀌지 않는다.
+     updatedAt 은 기다리는 동안에도 오른다(알림 훅·분마다 PR 다시 읽기의 touch). 그것을 쓰면 가장 오래 기다린 사람·자동 줌·핀 조명·자리 순서가 저절로 바뀌었다.
+     서버에는 상태가 된 시각이 없어(상태 판정이 여기 post-logic.js 에 있다) 처음 그 상태로 본 때의 updatedAt 을 기억해 둔다. 그 상태를 떠나면 지운다. */
+  var sceneSince = {};  // 세션 id → { k: 'ask' | 'done', t }
+  var SCENE_ASK = { turn: 1, blocked: 1, unk: 1 };
+  function sceneSinceOf(s, state) {
+    var k = SCENE_ASK[state] ? 'ask' : state === 'done' ? 'done' : '';
+    if (!k) { delete sceneSince[s.id]; return s.updatedAt; }
+    var m = sceneSince[s.id];
+    if (!m || m.k !== k) m = sceneSince[s.id] = { k: k, t: s.updatedAt };
+    return m.t;
+  }
+  /* 끝난(ended) 세션은 카페 자리(번들 seating.ts CAPACITY done 6 + rest 4)에 들어가는 만큼만, 최근에 끝낸 것부터 올린다. 넘치면 같은 자리(완료 첫 칸·소파 첫 칸)에 새 얼굴이 계속 바뀌어 떴다.
+     지금 보는(고른) 세션은 늘 넣는다: 작은 창에서 끝난 세션을 눌러 띄운 메모가 그 사람을 잃지 않게. */
+  var CAFE_ROOM = 10, scenePin = null;
   function sceneList() {
-    var L = window.BHLogic, PL = window.BHPostLogic, out = [];
+    var L = window.BHLogic, PL = window.BHPostLogic, out = [], ended = {}, idle = 0, otherDone = 0;
     sortedSessions().forEach(function (s) {
-      if (s.status === 'ended') return;
-      var title = sessionTitle(s);
-      out.push({ id: s.id, title: title, state: PL.stateOf(s, L), tone: turnTone(s), station: PL.stationOf(s, L), tag: title.length > 7 ? title.slice(0, 6) + '…' : title, flow: PL.teamFlowOf(s), t: s.updatedAt });
+      var title = sessionTitle(s), state = PL.stateOf(s, L);
+      if (state === 'done' && s.status === 'ended') ended[s.id] = 1; else if (state === 'done') otherDone++; else if (state === 'idle') idle++;
+      out.push({ id: s.id, title: title, state: state, tone: turnTone(s), station: PL.stationOf(s, L), tag: title.length > 7 ? title.slice(0, 6) + '…' : title, flow: PL.teamFlowOf(s), t: sceneSinceOf(s, state) });
     });
-    return out;
+    var gone = out.filter(function (x) { return ended[x.id]; }), room = Math.max(0, CAFE_ROOM - idle - otherDone);
+    if (gone.length <= room) return out;
+    var keep = gone.slice().sort(function (a, b) { return (Number(b.t) || 0) - (Number(a.t) || 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); }).slice(0, room).map(function (x) { return x.id; });
+    if (scenePin && ended[scenePin] && keep.indexOf(scenePin) < 0) { if (keep.length) keep[keep.length - 1] = scenePin; else keep.push(scenePin); }
+    return out.filter(function (x) { return !ended[x.id] || keep.indexOf(x.id) >= 0; });
   }
   /* 장면 붙이기: 사무실 장면이 실렸으면 그것으로, 아니면 옛 라인아트 장면(static/post/)으로. 사무실 장면의 말풍선은 제목을 textContent 로 쓴다(HTML 로 해석하지 않는다). */
   function attachScene(host, extra) {  // extra: 홈의 메모가 받는 장면 콜백 — onFocus(f)(보는 사람 머리 가운데 좌표·반지름 {id,x,y,r} | null) · onPick(id, via) · onBackground() · onOverview()
@@ -1844,20 +2051,21 @@
   var postHome = null;
   function postHomeView(root) {
     if (!postHome) postHome = window.BHPostHome.create({ h: h, clear: clear, link: link, linkButton: linkButton, L: window.BHLogic, home: ui.homeKit, questionCards: questionCards, kindOf: kindOf, isPlan: isPlan, turnTone: turnTone,
-      sceneList: sceneList, projectTag: function (s) { return projectTagEl(s); }, requestTitle: requestTitle, skillLabel: skillLabel, waited: function (v) { var m = minutesSince(v); return m != null && m >= 1440 ? Math.floor(m / 1440) + '일째' : waitedText(v).replace(/^ · /, ''); }, projectOf: function () { var pj = postProject(); return pj ? pj.name : projectWant && projectWant.all ? '모든 저장소' : projectOf(); },  // 날짜 줄: 고른 프로젝트(#1070). 모든 저장소를 보면 그렇게(첫 세션 폴더 이름으로 채우지 않는다)  // Post 홈 덱·메모: 하루가 넘으면 "72시간째" 대신 "3일째"
+      sceneList: sceneList, pinScene: function (id) { scenePin = id || null; }, projectTag: function (s) { return projectTagEl(s); }, requestTitle: requestTitle, skillLabel: skillLabel, waited: function (v) { var m = minutesSince(v); return m != null && m >= 1440 ? Math.floor(m / 1440) + '일째' : waitedText(v).replace(/^ · /, ''); }, projectOf: function () { var pj = postProject(); return pj ? pj.name : projectWant && projectWant.all ? '모든 저장소' : projectOf(); },  // 날짜 줄: 고른 프로젝트(#1070). 모든 저장소를 보면 그렇게(첫 세션 폴더 이름으로 채우지 않는다)  // Post 홈 덱·메모: 하루가 넘으면 "72시간째" 대신 "3일째"
       loaded: function () { return loadedOnce && (repos.tried || !isPostTheme()); }, conn: function () { return conn.state; }, stateBox: stateBox, loadingBox: loadingBox });  // 저장소 판정 전에는 거르기 전 숫자를 그리지 않는다(#1070)
     var sceneHost = h('div', { class: 'po-stage', 'data-ui': 'illust', hidden: true });
     var hv = null;
     // 장면에서 사람·「내 차례」·「끝낸 일」 을 누르면 세션으로 가지 않고 그 사람의 메모(post-home.js onPick), 메모의 링크로 간다. onPick 을 주면 번들은 onNavigate 를 작은 창 목록의 「가서 …」 버튼에서만 부른다(그때는 바로 세션으로)
+    // 홈을 떠나면(destroy) hv 를 비운다. 작은 창(PiP)의 장면은 홈보다 오래 살아 이 콜백을 그대로 쥐고 있으니, 그때 누른 사람은 메모 대신 그 세션으로 바로 간다
     postScene = attachScene(sceneHost, { onFocus: function (f) { if (hv && hv.onFocus) hv.onFocus(f); },
-      onPick: function (id, via) { if (hv && hv.onPick) hv.onPick(id, via); },
+      onPick: function (id, via) { scenePin = id; if (hv && hv.onPick) { hv.onPick(id, via); return; } try { window.focus(); } catch (e) { console.debug('본 창을 앞으로 못 가져옴', e); } go('/s/' + encodeURIComponent(id)); },
       onBackground: function () { if (hv && hv.onBackground) hv.onBackground(); },
       onOverview: function () { if (postScene && postScene.noteOverview) postScene.noteOverview(); if (hv && hv.onOverview) hv.onOverview(); } });
     whatsSlot = h('div', { class: 'wn-slot' });
     var v = hv = postHome.view(root, { sceneHost: sceneHost, whatsSlot: whatsSlot, scene: function () { return postScene; } });
     drawWhatsNew();
     var d0 = v.destroy;
-    v.destroy = function () { whatsSlot = null; if (postScene) { postScene.destroy(); postScene = null; } d0(); };
+    v.destroy = function () { hv = null; whatsSlot = null; if (postScene) { postScene.destroy(); postScene = null; } d0(); };
     return v;
   }
   function homeView(root) {
@@ -1888,7 +2096,7 @@
     return postPipe.view(root);
   }
   /* 문제·해결 기록 화면(trouble.js) */
-  var tb = window.BHTrouble.create({ h: h, clear: clear, api: api, qs: qs, link: link, linkButton: linkButton, go: go, safeHttp: safeHttp, loadingBox: loadingBox, combo: comboBox });
+  var tb = window.BHTrouble.create({ h: h, clear: clear, api: api, qs: qs, link: link, linkButton: linkButton, go: go, safeHttp: safeHttp, loadingBox: loadingBox, combo: comboBox, troubleScope: troubleScope });  // 팀 기록 목록도 위 프로젝트 고르기를 따른다(2026-12-02)
   function troubleList(root) { return tb.listView(root); }
   function troubleNew(root) { return tb.newView(root, { draft: route.draft }); }
   function troubleItem(root) { return tb.itemView(root, route.repo, route.number); }
@@ -2017,7 +2225,7 @@
   function sessionView(root) {
     var id = route.id, detail = null, errored = null, fetching = false, timer = null;
     var COPY_FAIL = '복사하지 못했어요. 위 문구를 직접 골라 복사해 주세요.';  // 막힘 카드 복사 실패(실패 줄만 is-err)
-    var memDismissed = {}, regions = {}, parts = {}, syncLegend = function () {}, placeLegend = function () {}, followVal = '', followNote = '', followErr = false, compactNote = '', compactErr = false, compactFrom = '', compactAt = 0, reportOpen = false, logAll = false, built = false, interruptAsk = false, rw = null, permBusy = false, permNote = '', sent = [], compactSending = false;
+    var memDismissed = {}, termCopyNote = {}, regions = {}, parts = {}, syncLegend = function () {}, placeLegend = function () {}, followVal = '', followNote = '', followErr = false, compactNote = '', compactErr = false, compactFrom = '', compactAt = 0, reportOpen = false, logAll = false, built = false, interruptAsk = false, rw = null, permBusy = false, permNote = '', sent = [], compactSending = false;
     var contInfo = {};  // 쉬는 터미널 세션 이어 가기(#867): 세션별 {state, why, checked, loading, busy, error, text}
     var srsCache = {};  // 작업 폴더별 SRS Status 응답(설정·표준 갈래 세션의 "SRS 상태" 칸)
     var chatAll = false, chatOpen = {}, chatKey = null;  // 앞 대화를 펼쳤는지 · 긴 AI 말을 펼친 것(시각별) · 마지막으로 그린 대화 모양(새 항목 감지)
@@ -2146,15 +2354,17 @@
       talk.insertBefore(regions.notices, talk.firstChild);
       talk.insertBefore(regions.memtop, talk.firstChild);
       talk.insertBefore(header, talk.firstChild);
-      talk.insertBefore(regions.folder, regions.after);  // 폴더 알림 · 서브에이전트는 대화 바로 아래
-      talk.insertBefore(regions.subs, regions.after);
+      // 대화 아래 묶음(12-01 가독성 C-SESS-5): 다음 할 일 남색 카드 · 경고 띠 · (서브에이전트) · 입력칸 · 이어 가기 패널을 한 칸에 세로로 둔다.
+      // 대화 기록과 이 묶음 사이 구분선 하나만 남기고, 상자들의 좌우 끝선은 판 안쪽 여백 선에 맞춘다
+      regions.below = h('div', { class: 'po-below', 'data-r': 'below' }, parts.flow.el, regions.folder, regions.subs, regions.after, regions.follow);
+      talk.appendChild(regions.below);
       var sec = function (title, nodes) { return [h('h2', { class: 'po-ih', text: title })].concat(nodes); };
       var bodies = [
         sec('만든 산출물', [regions.side, regions.noDocs]),  // 바뀐 파일 목록(regions.files)은 기술 탭에 둔다(같은 파일이 두 번 나오지 않게, #1037)
         sec('PR 검사', [regions.check]),
-        sec('컨텍스트와 한도', [regions.memInfo, regions.memory]),
+        sec('이 세션의 기억', [regions.memInfo, regions.memory]),  // C-CTX-4: 이 탭은 이 세션의 기억만. 계정 주간 한도는 헤더(postLimits)에만 둔다
         sec('이 세션에서 일어난 일', [regions.log]),
-        sec('기술 정보', [regions.files, regions.tech, regions.perm, regions.tools])
+        sec('기술 정보', [regions.files, regions.tech, h('h3', { class: 'po-tg-h po-tg-tools', text: '도구' }), regions.perm, regions.tools])  // 넷째 묶음 「도구」(C-SESS-4)
       ];
       var panels = bodies.map(function (b, i) { return h('section', { class: 'light po-ipanel', role: 'tabpanel', id: 'po-pan-' + i, 'aria-labelledby': 'po-tab-' + i, hidden: i !== inspTab }, b); });
       function pick(i, focus) {
@@ -2177,20 +2387,27 @@
       postSig = sig;
       regions.here.replaceChildren(window.BHPostSession.here(s.id, state, k, flow));
     }
-    // 점검 탭 "검사"(이 세션의 PR 검사)와 "기억"(기억 링 · 토큰 · 한도). 요약해서 계속하기는 paintMemory 가 같은 자리에 둔다.
+    // 점검 탭 "검사"(이 세션의 PR 검사)와 "컨텍스트"(이 세션의 기억, C-CTX-4). 요약해서 계속하기는 paintMemory 가 같은 자리에 둔다.
+    // 숫자 「14%」 + 「사용」, 막대 하나(문턱 색은 C-CTX-3: 80% 넘음 warn, 90% 이상 hot), 「14만 / 100만 토큰 (컨텍스트 창)」, 문턱 안내 한 줄. 계정 한도는 두지 않는다(헤더에만).
+    function memWan(n) { return n >= 10000 ? Math.round(n / 10000) + '만' : n < 1 ? '0' : '<1만'; }
     function paintInsp(s) {
       if (!post || !regions.check) return;
       var L = window.BHLogic, card = ui.prCard(s);
       regions.check.replaceChildren.apply(regions.check, [card || UI.EmptyState({ legacy: 'empty', text: '이 세션에 연결된 PR 이 없어요.' })]);
-      var mem = L.memoryOf(s), win = s.context && s.context.window;
-      var words = mem.kind === 'unknown' ? '확인 못 함' : mem.words;
-      var sub = mem.kind === 'pct' && win ? '컨텍스트 창 ' + (win >= 10000 ? Math.round(win / 10000) + '만' : win) + ' 중' : mem.kind === 'unknown' ? mem.title : '창 크기 확인 못 함';
-      var lv = window.BHNotice ? window.BHNotice.limitView(limits.windows, Date.now(), limits.failed) : null;
-      var meters = lv && !lv.unknown ? lv.chips.map(function (c) {
-        return h('div', { class: 'po-meter' + (c.tone ? ' ' + c.tone : '') + (c.stale ? ' stale' : ''), title: c.title },
-          h('span', { text: c.name + ' 한도' }), h('span', { class: 'ptop-bar' + (c.pct == null ? ' unk' : '') }, c.pct == null ? null : h('i', { style: 'width:' + Math.min(100, c.pct) + '%' })), h('b', { text: c.pct == null ? '?' : c.pct + '%' }));
-      }) : [h('p', { class: 'note-muted', text: lv ? lv.text : '한도 확인 못 함' })];
-      regions.memInfo.replaceChildren(h('div', { class: 'po-mem' }, memRing(s), h('div', null, h('b', { text: words }), h('small', { text: sub }))), h('div', { class: 'po-meters' }, meters));
+      var mem = L.memoryOf(s), win = s.context && s.context.window, kids;
+      if (mem.kind === 'pct') {
+        var pct = Math.max(0, Math.min(100, mem.pct));
+        kids = [h('div', { class: 'po-mem-big' }, h('b', { text: pct + '%' }), h('span', { text: '사용' })),
+          h('div', { class: 'po-mem-bar', role: 'img', 'aria-label': '기억 ' + pct + '%', title: mem.title }, pct > 0 ? h('i', { style: 'width:' + pct + '%' }) : null),
+          h('p', { class: 'po-mem-cap', text: memWan(mem.tokens) + (win ? ' / ' + memWan(win) : '') + ' 토큰 (컨텍스트 창)' }),
+          h('p', { class: 'po-mem-cap po-mem-note', text: '80%를 넘으면 노란색으로 바뀌고, 요약해서 이어 가기를 권해요.' })];
+      } else if (mem.kind === 'tokens') {
+        kids = [h('div', { class: 'po-mem-big' }, h('b', { text: memWan(mem.tokens) }), h('span', { text: '토큰 사용' })),
+          h('p', { class: 'po-mem-cap', text: '컨텍스트 창 크기를 몰라서 %는 확인 못 함' })];
+      } else {
+        kids = [h('div', { class: 'po-mem-big' }, h('b', { text: '확인 못 함' })), h('p', { class: 'po-mem-cap', text: mem.title })];
+      }
+      regions.memInfo.replaceChildren(h('div', { class: 'po-mem' + (mem.level ? ' ' + mem.level : '') }, kids));
     }
 
     /* J9: Cozy Office 는 PR 카드 전체를 점검 탭 「검사」 에만 둔다(대화와 검사 탭에 같은 카드가 두 번 나왔다). 대화에는 PR 이름과 지금 상태 한 줄 + 검사 탭으로 가는 단추.
@@ -2269,15 +2486,16 @@
       var c = {};
       c.text = h('input', { class: 'cont-in', 'data-cont-text': '1', placeholder: '이어서 시킬 말', autocomplete: 'off', 'aria-label': '이어서 시킬 말',
         onInput: function (e) { contOf().text = e.target.value; paintCont(cur()); } });
-      c.head = h('p', { class: 'cont-h', text: '콘솔에서 이어 가기' });
+      c.head = h('p', { class: 'cont-h', text: '터미널을 확인하고 있어요' });  // 제목은 paintCont 가 상태마다 바꾼다(C-COPY-6)
       c.state = h('p', { class: 'note-muted', 'data-cont-state': '1', role: 'status' });
-      c.resume = Button({ variant: 'primary', legacy: 'pill dark', text: '콘솔에서 이어 가기', attrs: { 'data-cont-resume': '1' }, onClick: function () { continueSession('resume'); } });
-      c.fork = Button({ variant: 'secondary', legacy: 'pill line', text: '포크하기', attrs: { 'data-cont-fork': '1' }, onClick: function () { continueSession('fork'); } });
-      c.recheck = Button({ variant: 'secondary', legacy: 'pill line', text: '다시 확인하기', attrs: { 'data-cont-recheck': '1' }, onClick: function () { checkLive(); } });
+      c.resume = Button({ variant: 'primary', size: 'sm', legacy: 'pill dark', text: '콘솔에서 이어 가기', attrs: { 'data-cont-resume': '1' }, onClick: function () { continueSession('resume'); } });
+      c.fork = Button({ variant: 'secondary', size: 'sm', legacy: 'pill line', text: '포크하기', attrs: { 'data-cont-fork': '1' }, onClick: function () { continueSession('fork'); } });
+      c.recheck = Button({ variant: 'secondary', size: 'sm', legacy: 'pill line', text: '다시 확인하기', attrs: { 'data-cont-recheck': '1' }, onClick: function () { checkLive(); } });
       c.hint = h('p', { class: 'note-muted', 'data-cont-hint': '1', text: '포크: 이 대화를 이어받은 새 세션을 만들어요. 원래 터미널 세션은 그대로 남고, 서로의 새 말은 보이지 않아요.' });
       c.error = h('p', { class: 'note-attn', 'data-cont-error': '1', role: 'alert' });
       regions.contParts = c;
-      regions.cont = h('div', { class: 'contbox', 'data-r': 'cont', hidden: true }, c.head, c.state, c.text, ButtonGroup({ legacy: 'acts', children: [c.recheck, c.fork, c.resume] }), c.hint, c.error);
+      // 버튼을 풀이하는 힌트(포크)는 버튼 줄 위에 둔다(C-SESS-7)
+      regions.cont = h('div', { class: 'contbox', 'data-r': 'cont', hidden: true }, c.head, c.state, c.text, c.hint, ButtonGroup({ legacy: 'acts', children: [c.recheck, c.fork, c.resume] }), c.error);
       return regions.cont;
     }
     function checkLive() {
@@ -2309,10 +2527,13 @@
       if (!show) return;
       var c = contOf();
       if (!c.checked && !c.loading) { checkLive(); return; }
-      var msg = c.loading ? '이 세션의 터미널이 열려 있는지 확인하는 중이에요.'
-        : c.state === 'ended' ? '터미널이 닫힌 걸 확인했어요. 여기서 이어 가면 이 세션이 콘솔 세션이 돼요.'
-        : c.state === 'alive' ? '이 세션의 터미널이 아직 열려 있어요. 터미널 창을 닫은 뒤 “다시 확인” 을 눌러 주세요. 그대로 이어 가면 대화가 둘로 나뉘어요.'
-        : (c.why || '터미널이 열려 있는지 확인하지 못했어요.') + ' 터미널 창을 닫았는지 확인할 수 없으면 “포크” 를 써 주세요.';
+      // 패널 제목은 상태마다 바뀌고 버튼 글과 같지 않다(C-COPY-6). 설명 줄은 제목과 같은 말을 되풀이하지 않는다
+      var title = c.loading ? '터미널을 확인하고 있어요' : c.state === 'ended' ? '터미널이 닫혔어요' : c.state === 'alive' ? '터미널이 아직 열려 있어요' : '터미널 상태를 확인 못 했어요';
+      var msg = c.loading ? '끝나면 여기서 이어 갈 수 있는지 알려 줄게요.'
+        : c.state === 'ended' ? '여기서 이어 가면 이 세션이 콘솔 세션이 돼요.'
+        : c.state === 'alive' ? '터미널 창을 닫은 뒤 “다시 확인” 을 눌러 주세요. 그대로 이어 가면 대화가 둘로 나뉘어요.'
+        : (c.why ? c.why + ' ' : '') + '터미널 창을 닫았는지 알 수 없으면 “포크” 를 써 주세요.';
+      p.head.textContent = title; p.head.setAttribute('data-cont-title', c.loading ? 'loading' : c.state === 'ended' || c.state === 'alive' ? c.state : 'unknown');
       p.state.textContent = msg;
       p.state.className = c.state === 'ended' ? 'note-muted' : 'note-attn';
       var typed = !!c.text.trim();
@@ -2482,7 +2703,7 @@
       return s.turnSkill === 'deliver' && s.phase !== 'approval' && s.status !== 'running' && !(s.pendingRequestIds || []).length;
     }
     function paintStages(s) {
-      var bar = s.flowId && (s.flowSteps || []).length && (post || stagesShown(s)) ? ui.stepBar(s, true) : null;  // Post: 순서 알약이 머리에 늘 있다
+      var bar = (s.flowId ? (s.flowSteps || []).length && (post || stagesShown(s)) : post && window.BHLogic.stepsOf(s).length) ? ui.stepBar(s, true) : null;  // Post: 순서 알약이 머리에 늘 있다(플로우 없는 세션은 기본 세 칸)
       if (bar && post && window.BHLogic.blockOf(s)) {  // 막힘·확인 못 함은 지금 알약이 ✕ / ?
         var cannot = window.BHLogic.blockOf(s).kind === 'cannot_check', nowLi = bar.querySelector('.step.now .snm');
         if (nowLi) { bar.querySelector('.step.now').classList.add(cannot ? 'unk' : 'is-blocked'); nowLi.textContent = (cannot ? '? ' : '✕ ') + nowLi.textContent; }
@@ -2517,7 +2738,7 @@
         var cs = window.BHLogic.currentStep(s);
         var full = cs ? String(cs.name || '') : '';  // 단계 칸은 위 단계 알약과 같은 짧은 이름(긴 이름이면 칸이 두 줄로 접혔다), 전체 이름(알약 title 과 같은 st.name)은 title
         var PL = window.BHPostLogic;  // 콘솔 갈래가 없는 세션은 안내판과 같은 팀 근거의 단계·번호(9회차 ①)
-        regions.strip.replaceChildren(h('dl', { class: 'po-info', role: 'list', 'aria-label': '진행 정보' }, PL.infoRow(PL.teamCells(cells, s, PL.stationOf(s, window.BHLogic)), cs ? window.BHLogic.stepShort(cs) : '').map(function (c) {
+        regions.strip.replaceChildren(h('dl', { class: 'po-info', role: 'list', 'aria-label': '진행 정보' }, PL.infoRow(PL.teamCells(PL.plainCells(cells, s, window.BHLogic), s, PL.stationOf(s, window.BHLogic)), cs ? window.BHLogic.stepShort(cs) : '').map(function (c) {
           return h('div', { role: 'listitem', 'data-cell': c.id, title: c.id === 'step' && full && full !== c.value ? full : c.title || null }, h('dt', { text: c.label }), h('dd', { class: c.tone, text: c.value }));
         })));
         return;
@@ -2539,9 +2760,9 @@
 
     // 기억 요약(#863): 일하는 중·요약 중에는 누를 수 없다. 서버도 한 번 더 막는다.
     // from: 누른 자리('banner' 기억 배너 · 'panel' 기억 칸). Post 는 결과 한 줄을 누른 자리 바로 아래에 둔다(입력칸 아래는 기억 탭에서 멀다). Sauce 는 전처럼 입력칸 아래.
-    function compactButton(s, cls, from) {
+    function compactButton(s, cls, from, size) {
       var squeezing = !!(s.compact && s.compact.state === 'running'), busy = s.status === 'running' || s.status === 'starting' || (s.pendingRequestIds || []).length > 0;
-      return Button({ variant: 'secondary', legacy: cls, disabled: squeezing || busy || compactSending, text: squeezing ? '요약하는 중…' : '요약해서 계속하기',
+      return Button({ variant: 'secondary', size: size, legacy: cls, disabled: squeezing || busy || compactSending, text: squeezing ? '요약하는 중…' : '요약해서 계속하기',
         attrs: { 'data-compact': '1', title: squeezing ? '컨텍스트를 요약하는 중이에요.' : busy ? '일하는 중에는 요약할 수 없어요. 끝난 뒤에 눌러 주세요.' : '앞 대화를 짧게 줄여서 이 세션을 이어 가요.' },
         onClick: function () {
           if (squeezing || busy || compactSending) return;
@@ -2564,11 +2785,32 @@
       var box = regions.memory;
       if (!box) return;
       var mem = window.BHLogic.memoryOf(s);
+      // Post 터미널 세션: 콘솔이 /compact 를 보낼 수 없다(서버도 409). 버튼이 없어 막막하지 않게, 터미널에 칠 명령을 복사하는 버튼과 안내 한 줄을 둔다
+      if (post && !s.managed) {
+        box.hidden = s.status === 'ended';
+        if (box.hidden) return;
+        var copied = termCopyNote[s.id];
+        box.replaceChildren(h('section', { class: 'po-mem-act', 'data-memory-panel': '1', 'data-memory-terminal': '1' },
+          h('p', { class: 'po-mem-cap', text: '터미널에서 연 세션이라 여기서 바로 요약할 수 없어요. 터미널에 /compact 를 입력해 주세요.' }),
+          Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm', text: '/compact 복사하기', attrs: { 'data-compact-copy': '1', title: '터미널에 붙여 넣을 요약 명령을 복사해요.' },
+            onClick: function () {
+              var done = function (ok) { termCopyNote[s.id] = ok ? { t: '복사했어요. 터미널에 붙여 넣고 Enter 를 눌러 주세요.', err: false } : { t: COPY_FAIL, err: true }; paintMemory(cur()); };
+              try { navigator.clipboard.writeText('/compact').then(function () { done(true); }, function () { done(false); }); } catch (e) { done(false); }
+            } }),
+          copied ? h('p', { class: 'note-accent' + (copied.err ? ' is-err' : ''), role: 'status', 'data-compact-note': 'copy', text: copied.t }) : null));
+        return;
+      }
       box.hidden = !s.managed;
       if (!s.managed) return;
       var last = s.compact && s.compact.state === 'failed' ? ' · 지난번 요약은 실패했어요' : s.compact && s.compact.state === 'done' ? ' · 방금 요약했어요' : '';
+      var said = post ? last.replace(/^ · /, '') : (mem.kind === 'unknown' ? '컨텍스트 사용량은 확인 못 함' : mem.kind === 'pct' ? mem.pct + '% 사용(' + mem.words + ')' : mem.words + ' 사용') + last;  // Post 는 위 「이 세션의 기억」 칸에 숫자·토큰이 이미 있다(C-CTX-4: 각 1번)
+      if (post) {  // C-CARD-2: 카드 버튼은 맨 아래 왼쪽 32px 보조 버튼. 위 「이 세션의 기억」 이 이미 제목이라 「컨텍스트 요약」 라벨은 두지 않는다(라벨과 버튼이 한 줄에 붙던 것)
+        box.replaceChildren(h('section', { class: 'po-mem-act', 'data-memory-panel': '1' },
+          said ? h('p', { class: 'po-mem-cap', text: said }) : null, compactButton(s, 'pill line sm', 'panel', 'sm'), compactSay(s, 'panel')));
+        return;
+      }
       box.replaceChildren(h('section', { class: 'mt-32', 'data-memory-panel': '1' }, h('span', { class: 'label', text: '컨텍스트 요약' }),
-        h('p', { class: 'note-muted', text: (mem.kind === 'unknown' ? '컨텍스트 사용량은 확인 못 함' : mem.kind === 'pct' ? mem.pct + '% 사용(' + mem.words + ')' : mem.words + ' 사용') + last }),
+        said ? h('p', { class: 'note-muted', text: said }) : null,
         compactButton(s, 'pill line sm', 'panel'), compactSay(s, 'panel')));
     }
 
@@ -2600,15 +2842,8 @@
       // MCP(SAP 시스템 같은 연결 도구). 모두 연결됐으면 아무것도 안 그린다. 실패·로그인 필요는 눈에 띄게, 터미널 세션은 모른다고 말한다(#864).
       var mcp = s.mcp || {};
       if (mcp.state === 'problem') {
-        var allBad = (mcp.servers || []).filter(function (m) { return m.problem; });
-        // claude.ai 커넥터(Gmail·Slack 등)의 로그인 전은 이 작업과 무관한 경우가 많아 한 줄로 접는다(#1042)
-        var conn = allBad.filter(function (m) { return m.connectorAuth; });
-        var bad = allBad.filter(function (m) { return !m.connectorAuth; });
-        var connFold = conn.length ? h('details', { class: 'mcp-conn', 'data-mcp-connectors': String(conn.length) },
-          h('summary', { text: 'claude.ai 커넥터 ' + conn.length + '개가 로그인 전이에요' }),
-          h('ul', { class: 'mcp-l' }, conn.map(function (m) { return h('li', { 'data-mcp-server': m.name }, h('span', { class: 'mcp-n', text: m.name })); }))) : null;
-        if (!bad.length) notices.push(h('div', { class: 'banner info', 'data-mcp': 'connectors', role: 'status' }, connFold));
-        else notices.push(h('div', { class: 'banner mcp', 'data-mcp': 'problem', role: 'status' },
+        var bad = (mcp.servers || []).filter(function (m) { return m.problem; });
+        if (bad.length) notices.push(h('div', { class: 'banner mcp', 'data-mcp': 'problem', role: 'status' },
           h('b', { class: 'mcp-t', text: '연결이 안 된 도구가 있어요' }),
           h('span', { class: 'mcp-d', text: 'AI가 아래 도구를 쓰려 해도 못 쓸 수 있어요.' }),
           h('ul', { class: 'mcp-l' }, bad.map(function (m) {
@@ -2617,7 +2852,6 @@
               m.error ? h('details', { class: 'mcp-more' }, h('summary', { text: '자세히' }), h('span', { class: 'mono', text: MS(m.error) })) : null,
               m.canReconnect ? Button({ variant: 'secondary', size: 'sm', legacy: 'pill line sm mcp-again', disabled: mcpBusy, text: mcpBusy === m.name ? '연결하는 중…' : '다시 연결하기', onClick: function () { mcpReconnect(m.name); } }) : null);
           })),
-          connFold,
           mcpErr ? h('span', { class: 'mcp-err', role: 'alert', text: mcpErr }) : null));
       }  // 터미널 세션(unknown)은 띠를 띄우지 않고 "자세히 > 기술 정보" 에서 확인할 수 없다고 말한다(시안 G-09)
       if (s.handedOffTo) {
@@ -2676,15 +2910,44 @@
         return h('div', { class: 'me', 'data-chat': 'me' }, text && text !== window.BHAttach.PLACEHOLDER ? h('div', { text: text }) : null, chips);  // 첨부는 이름·형식·크기만 기록에 있다
       });
     }
-    // 콘솔이 알리는 한 줄(예: 기억을 요약했어요 · 35,779 → 8,449 토큰). 실패·확인 못 함은 tone 으로 구분한다.
-    function chatNote(c) { return h('div', { class: 'reqnote chat-note', 'data-chat': 'note', 'data-note-tone': c.tone || '', text: String(c.text || '') }); }
-    function chatAi(c) {
-      return chatCached('ai|' + String(c.t) + '|' + (chatOpen[String(c.t)] ? 1 : 0) + '|' + String(c.text), function () { return chatAiBuild(c); });
+    // 「생각하고 있어요」 · 「명령 실행 중」 한 줄. 같은 노드를 이어 써서(키 하나) 다시 그릴 때마다 읽기 프로그램이 되풀이해 읽지 않게, 글만 바꾼다
+    function chatThinking(s) {
+      var t = window.BHLogic.thinkingOf(s, sent.map(function (m) { return m.at; }), Date.now() / 1000, skillLabel);
+      if (!t) return null;
+      var el = chatCached('thinking', function () {
+        return h('div', { class: 'po-think', 'data-chat': 'thinking', role: 'status', 'aria-live': 'polite' },
+          h('span', { class: 'po-think-text' }),
+          h('span', { class: 'po-think-dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')));
+      });
+      var tx = el.querySelector('.po-think-text');
+      if (tx.textContent !== t.text) tx.textContent = t.text;
+      el.setAttribute('data-think', t.action ? 'action' : 'think');
+      return el;
     }
-    function chatAiBuild(c) {
+    // 콘솔 · 하네스 훅이 넣은 글(예: 기억을 요약했어요 · 35,779 → 8,449 토큰, 마무리 안내). 실패·확인 못 함은 tone 으로 구분한다.
+    // AI 답과 섞이지 않게 정보 아이콘 + 「하네스 안내」 이름을 단 칸으로 그린다(12-01 가독성 C-CHAT-4)
+    var SVGNS_NOTE = 'http://www.w3.org/2000/svg';
+    function noteIcon() {
+      function put(n, at) { Object.keys(at).forEach(function (k) { n.setAttribute(k, at[k]); }); return n; }
+      var svg = put(document.createElementNS(SVGNS_NOTE, 'svg'), { viewBox: '0 0 16 16', width: '16', height: '16', 'aria-hidden': 'true', class: 'hn-ic' });
+      [['circle', { cx: '8', cy: '8', r: '8', class: 'hn-ic-bg' }], ['rect', { x: '7.1', y: '7', width: '1.8', height: '5', rx: '.9', class: 'hn-ic-fg' }], ['circle', { cx: '8', cy: '4.6', r: '1.1', class: 'hn-ic-fg' }]].forEach(function (p) {
+        svg.appendChild(put(document.createElementNS(SVGNS_NOTE, p[0]), p[1]));
+      });
+      return svg;
+    }
+    function chatNote(c) {
+      return h('div', { class: 'reqnote chat-note', 'data-chat': 'note', 'data-note-tone': c.tone || '' },
+        h('div', { class: 'hn-name' }, noteIcon(), h('span', { text: '하네스 안내' })),
+        h('div', { class: 'hn-body', text: String(c.text || '') }));
+    }
+    // same: 같은 분 안에 바로 앞 AI 칸에 이어진 칸이면 「AI · 시각」 라벨을 다시 달지 않는다(C-CHAT-2)
+    function chatAi(c, same) {
+      return chatCached('ai|' + String(c.t) + '|' + (chatOpen[String(c.t)] ? 1 : 0) + '|' + (same ? 1 : 0) + '|' + String(c.text), function () { return chatAiBuild(c, same); });
+    }
+    function chatAiBuild(c, same) {
       var text = MS(c.text || ''), key = String(c.t), open = !!chatOpen[key];
       var long = text.split('\n').length > 28 || text.length > 2200;
-      var box = h('div', { class: 'ai', 'data-chat': 'ai' }, h('span', { class: 'eb', text: 'AI' + (c.t ? ' · ' + clock(c.t) : '') }));
+      var box = h('div', { class: 'ai' + (same ? ' ai-cont' : ''), 'data-chat': 'ai' }, same ? null : h('span', { class: 'eb', text: 'AI' + (c.t ? ' · ' + clock(c.t) : '') }));
       var body = h('div', { class: 'report-body' + (long && !open ? ' clip' : ''), tabindex: long ? '0' : null });
       body.appendChild(window.BHMarkdown.render(text));
       box.appendChild(body);
@@ -2810,8 +3073,11 @@
         out.push(Button({ variant: 'secondary', size: 'sm', legacy: 'disclose', icon: 'chev', attrs: { 'data-chat-fold': '1', 'aria-expanded': String(chatAll) },
           text: chatAll ? '앞 대화 접기' : '앞 대화 ' + hidden + '개 펼치기', onClick: function () { chatAll = !chatAll; paintMsgs(cur()); } }));
       }
+      var prevAi = null;  // 바로 앞 AI 칸(하네스 안내는 건너뛴다 — 시안: 안내 뒤에 이어진 AI 칸도 라벨 없음)
       items.slice(hidden).forEach(function (c) {
-        var el = c.role === 'me' ? chatMe(c) : c.role === 'ai' ? chatAi(c) : c.role === 'req' ? chatReq(c, s, drawn) : c.role === 'block' ? chatBlock(c, s) : c.role === 'note' ? chatNote(c) : null;
+        var same = c.role === 'ai' && !!prevAi && !!c.t && !!prevAi.t && clock(prevAi.t) === clock(c.t);
+        if (c.role !== 'note') prevAi = c.role === 'ai' ? c : null;
+        var el = c.role === 'me' ? chatMe(c) : c.role === 'ai' ? chatAi(c, same) : c.role === 'req' ? chatReq(c, s, drawn) : c.role === 'block' ? chatBlock(c, s) : c.role === 'note' ? chatNote(c) : null;
         if (el) out.push(el);
         var back = c.role === 'me' ? chatRewind(c, s) : null;
         if (back) out.push(back);
@@ -2834,6 +3100,8 @@
         out = [reportMsg(s)];
       }
       sent.forEach(function (m) { out.push(chatMe({ text: m.text, attachments: m.attachments })); });
+      var think = post ? chatThinking(s) : null;  // Post: 내 말 뒤 AI 답이 오기 전까지 대화 끝(AI 쪽)에 「생각하고 있어요」(2026-12-02)
+      if (think) out.push(think);
       var note = askedNote(s);
       if (note) out.push(note);
       if (s.status === 'running') { var td = todoCard(s); if (td) out.push(td); }
@@ -2927,13 +3195,19 @@
     function paintFiles(s) {
       var out = [];
       var prs = (s.prLinks || []).map(function (p) { return typeof p === 'string' ? { url: p } : p; }).filter(function (p) { return p && p.url; });
-      if (prs.length) out.push(h('section', { class: 'mt-40' }, h('h2', { class: 'label', text: 'PR' }),
+      if (prs.length) out.push(h('section', post ? { class: 'po-tg', 'data-tg': 'pr' } : { class: 'mt-40' }, post ? h('h3', { class: 'po-tg-h', text: 'PR' }) : h('h2', { class: 'label', text: 'PR' }),
         h('ul', { class: 'plain-list' }, prs.map(function (p) {
           var u = safeHttp(p.url);
           return h('li', null, u ? h('a', { href: u, target: '_blank', rel: 'noopener noreferrer', text: p.title || p.url }) : h('span', { text: p.title || p.url }), p.number ? h('span', { class: 'd', text: '#' + p.number }) : null);
         }))));
       var files = (s.changedFiles || []).map(function (f) { return typeof f === 'string' ? { path: f } : f; }).filter(function (f) { return f && f.path; });
-      if (files.length) out.push(h('section', { class: 'mt-40' }, h('h2', { class: 'label', text: '바뀐 파일 ' + files.length + '개' }),
+      // Post 기술 탭(C-SESS-4 · 8): 묶음 「바뀐 파일 N개」. 줄마다 구분선 없이 13px 고정폭, 항목 사이 4px, 긴 경로는 「/」 뒤에서만 줄을 바꾼다
+      if (files.length && post) out.push(h('section', { class: 'po-tg', 'data-tg': 'files' }, h('h3', { class: 'po-tg-h', text: '바뀐 파일 ' + files.length + '개' }),
+        h('ul', { class: 'po-tfiles' }, files.map(function (f) {
+          var delta = f.added != null || f.deleted != null ? '+' + (f.added || 0) + ' −' + (f.deleted || 0) : (f.delta || f.status || '');
+          return h('li', null, h('span', { class: 'po-path', title: f.path }, slashBreaks(f.path, true)), delta ? h('span', { class: 'd', text: delta }) : null);
+        }))));
+      else if (files.length) out.push(h('section', { class: 'mt-40' }, h('h2', { class: 'label', text: '바뀐 파일 ' + files.length + '개' }),
         h('ul', { class: 'plain-list' }, files.map(function (f) {
           var delta = f.added != null || f.deleted != null ? '+' + (f.added || 0) + ' −' + (f.deleted || 0) : (f.delta || f.status || '');
           return h('li', null, h('span', { class: 'mono wrap-any', text: f.path }), delta ? h('span', { class: 'd', text: delta }) : null);
@@ -2961,9 +3235,45 @@
       return '';
     }
 
+    /* 경로 글자를 「/」 뒤에서만 줄을 바꾸게(C-SESS-8): 「/」 마다 뒤에 줄바꿈 자리(wbr)를 둔다. path 면 「/」 사이 한 마디를 안 끊기게 감싼다
+       (브라우저는 「-」 뒤에서도 끊는다). 칸보다 긴 마디(40자 넘음)는 감싸지 않아 칸 밖으로 넘치지 않고 그 안에서 줄을 바꾼다 */
+    function slashBreaks(text, path) {
+      // Windows 경로(C:\Users\…)도 같은 규칙: 「\」 뒤도 줄바꿈 자리로 본다(실사용자 대부분이 Windows, 12/13)
+      var segs = String(text).match(/[^\/\\]*[\/\\]|[^\/\\]+$/g) || [], out = [];
+      segs.forEach(function (seg, i) {
+        out.push(path && seg.length <= 40 ? h('span', { class: 'po-nw', text: seg }) : seg);
+        if (/[\/\\]$/.test(seg) && i < segs.length - 1) out.push(h('wbr'));
+      });
+      return out;
+    }
+    // Post 기술 탭(C-SESS-4 · 8): 묶음 「세션」 · 「위치」, 항목은 라벨 위 · 값 아래. 경로 · ID 는 고정폭(m), 말은 본문
+    function techGroup(key, title, rows) {
+      rows = rows.filter(function (r) { return r[1]; });
+      if (!rows.length) return null;
+      return h('section', { class: 'po-tg', 'data-tg': key }, h('h3', { class: 'po-tg-h', text: title }),
+        h('dl', { class: 'po-tkv' }, rows.map(function (r) {
+          var o = r[2] || {}, val = String(r[1]);
+          return h('div', null, h('dt', { text: r[0] }),
+            h('dd', { class: [o.mono ? 'm' : '', o.clamp ? 'clamp' : ''].filter(Boolean).join(' ') || null, title: o.clamp ? val : null }, o.mono ? slashBreaks(val, o.path) : val));
+        })));
+    }
+    function paintTechPost(s, subs) {
+      var PL = window.BHPostLogic, st = PL ? PL.LABEL[PL.stateOf(s, window.BHLogic)] : '';  // 상태 이름은 목록 · 머리 칩과 같은 말(idle → 쉬는 중)
+      var M = { mono: true }, P = { mono: true, path: true };
+      regions.tech.replaceChildren(h('div', { class: 'tech po-tech' },
+        techGroup('session', '세션', [
+          ['상태', st], ['실행 방식', s.managed ? '콘솔이 띄운 세션' : '터미널 세션'],
+          ['모델', modelLine(s).replace(/^모델: /, '').replace(/ · 에포트: /, ' · 에포트 '), M], ['권한 모드', s.permissionMode, M],
+          ['서브에이전트', subs.length ? subs.join('\n') : '돌고 있는 서브에이전트 없음'], ['연결 도구(MCP)', mcpTechLine(s.mcp)]]),
+        techGroup('place', '위치', [
+          ['저장소', s.repo, P], ['브랜치', s.branch, P], ['작업 폴더', s.cwd, P],
+          ['현재 동작', s.currentAction, { mono: true, clamp: true }], ['세션 ID', s.id, M]])));
+    }
+
     function paintTech(s) {
       var open = regions.tech.querySelector('details') ? regions.tech.querySelector('details').open : false;
       var subs = (s.subagents || []).map(function (a) { return typeof a === 'string' ? a : [a.model || a.name || a.type, a.task || a.description || a.state || a.status].filter(Boolean).join(' · '); });
+      if (post) { paintTechPost(s, subs); return; }
       var rows = [
         ['저장소', [s.repo, s.branch].filter(Boolean).join(' / ')],
         ['작업 폴더', s.cwd], ['현재 동작', s.currentAction], ['현재 스킬', s.currentSkill], ['상태', s.status],
@@ -3569,8 +3879,11 @@
     skillWaiters.push(cb);
     if (skillLoading) return;
     skillLoading = true;
-    api('GET', '/api/skills').then(function (d) {
-      skillInfo = { plugin: (d && d.plugin) || DEFAULT_PLUGIN, skills: listOf(d, 'skills') };
+    // 스킬 이름·설명(/api/skills)과 순서·도구(/api/flows)를 함께 읽어 BHLogic.skillMenu 로 묶는다. 갈래 데이터를 못 읽어도 스킬 목록은 낸다.
+    var flowsP = api('GET', '/api/flows').then(function (d) { return d; }, function (e) { console.warn('플로우 데이터를 불러오지 못했습니다', e); return null; });
+    Promise.all([api('GET', '/api/skills'), flowsP]).then(function (r) {
+      var d = r[0];
+      skillInfo = { plugin: (d && d.plugin) || DEFAULT_PLUGIN, skills: window.BHLogic.skillMenu(listOf(d, 'skills'), r[1]) };
     }, function (e) { console.warn('스킬 목록을 불러오지 못했습니다', e); }).then(function () {
       skillLoading = false;
       var info = skillInfo || { plugin: DEFAULT_PLUGIN, skills: [] }; // 못 불러왔으면 비워 두고 다음에 다시 시도한다
@@ -3598,11 +3911,21 @@
       clear(box);
       if (filePopup()) box.appendChild(h('li', { role: 'presentation', class: 'assist-title', text: '작업 폴더 파일 고르기' }));
       if (filePopup() && !state.items.length && state.msg) box.appendChild(h('li', { role: 'presentation', class: 'assist-empty', text: state.msg }));
+      var lastGroup = '', selEl = null;
       state.items.forEach(function (it, i) {
-        box.appendChild(h('li', { role: 'option', class: 'assist-item', 'aria-selected': String(i === state.index), onMousedown: function (e) { e.preventDefault(); pick(i); } },
-          h('span', { class: 'nm', text: it.label }), it.hint ? h('span', { class: 'hint', text: it.hint }) : null));
+        // 스킬 목록: 묶음이 바뀌는 자리에 묶음 이름(작업 순서 · 도구). 고르는 항목이 아니라 화살표는 건너뛴다
+        if (it.group && it.group !== lastGroup) box.appendChild(h('li', { role: 'presentation', class: 'assist-title assist-group', text: it.group }));
+        lastGroup = it.group || lastGroup;
+        var li = h('li', { role: 'option', class: 'assist-item', 'aria-selected': String(i === state.index), onMousedown: function (e) { e.preventDefault(); pick(i); } },
+          h('span', { class: 'nm', text: it.label }), it.hint ? h('span', { class: 'hint', text: it.hint }) : null);
+        if (i === state.index) selEl = li;
+        box.appendChild(li);
       });
       box.hidden = !state.items.length && !(filePopup() && state.msg);
+      if (selEl && !box.hidden) {  // 다 보이게 길어진 목록에서 화살표로 고른 줄이 가려지지 않게(목록 안에서만 스크롤한다. 화면은 움직이지 않는다)
+        var top = selEl.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientTop + box.scrollTop, bot = top + selEl.offsetHeight;
+        if (top < box.scrollTop) box.scrollTop = top; else if (bot > box.scrollTop + box.clientHeight) box.scrollTop = bot - box.clientHeight;
+      }
     }
     function show(items, msg) { state.items = items; state.msg = msg || ''; state.index = 0; render(); }
     function pick(i) {
@@ -3630,11 +3953,13 @@
       var q = query.toLowerCase(), pre = info.plugin.toLowerCase() + ':';
       if (q.indexOf(pre) === 0) q = q.slice(pre.length);
       else if (q === info.plugin.toLowerCase()) q = '';
+      // 스킬은 다 보인다(2026-12-02: 8개에서 잘려 spec·srs·start·update 등이 안 보였다). 목록은 높이를 넘으면 안에서 스크롤한다.
+      // 글자를 적으면 이름이 그 글자로 시작하는 것을 앞에 두되, 같은 묶음(작업 순서 → 도구) 차례는 지킨다.
       var hits = info.skills.filter(function (sk) { return sk.name.toLowerCase().indexOf(q) >= 0; });
-      hits.sort(function (a, b) { return (a.name.toLowerCase().indexOf(q) === 0 ? 0 : 1) - (b.name.toLowerCase().indexOf(q) === 0 ? 0 : 1); });
-      return hits.slice(0, ASSIST_MAX_ITEMS).map(function (sk) {
+      if (q) hits = hits.filter(function (sk) { return sk.name.toLowerCase().indexOf(q) === 0; }).concat(hits.filter(function (sk) { return sk.name.toLowerCase().indexOf(q) !== 0; }));
+      return hits.map(function (sk) {
         var d = sk.description || '';
-        return { label: '/' + sk.name, hint: d.length > ASSIST_HINT_LENGTH ? d.slice(0, ASSIST_HINT_LENGTH) + '…' : d, insert: skillCommand(info, sk.name) };
+        return { label: '/' + sk.name, hint: d.length > ASSIST_HINT_LENGTH ? d.slice(0, ASSIST_HINT_LENGTH) + '…' : d, insert: skillCommand(info, sk.name), group: q ? '' : (sk.group || '') };
       });
     }
     function update() {
@@ -4142,7 +4467,12 @@
       else if (step === 'failed') drawFailed(panel);
       else drawReview(panel);
       page.appendChild(panel);
-      if (step === 'write' || step === 'review') { page.appendChild(tools.el); tools.update(); }
+      if (step === 'write' || step === 'review') {
+        // Post: 이름 없이 늘어서던 도구 버튼에 「도구」 이름과 설명 한 줄을 단다(2026-12-01). Sauce 는 그대로
+        page.appendChild(isPostTheme() ? h('section', { class: 'po-ntools', 'aria-labelledby': 'new-tools-h' }, h('h2', { id: 'new-tools-h', text: '도구' }),
+          h('p', { class: 'po-ntools-hint', text: '누르면 그 스킬을 위 입력칸에 넣어 줘요.' }), tools.el) : tools.el);
+        tools.update();
+      }
       root.appendChild(page);
       renderHead(location.pathname);  // 헤더의 프로젝트 이름이 지금 고른 작업 폴더를 따라가게
       placeFocus(stepMoved, keepFocus, selStart, mark);
@@ -4181,7 +4511,7 @@
       // 시안 G-05: 작은 muted 한 줄 + 오른쪽 작업 시작 단추. 목록은 [바꾸기]·[고르기] 를 눌러야 펼친다(폴더 없이 작업 시작을 누를 때도 펼침).
       var bar = h('span', { class: 'folder-bar', title: draft.cwd || null },
         !draft.cwd && recent === null ? Loading({ legacy: 'k', inline: true, text: '작업 폴더를 불러오는 중이에요.' }) : h('span', { class: 'k', text: draft.cwd ? '작업 폴더는 이 프로젝트로 자동으로 정해져요.' : '작업 폴더를 골라 주세요.' }),
-        Button({ variant: 'secondary', size: 'sm', legacy: 'textbtn', attrs: { id: isPostTheme() ? 'folder-toggle' : null, 'data-folder-toggle': '', 'aria-expanded': String(picking) }, text: picking ? '닫기' : (draft.cwd ? '바꾸기' : '고르기'), onClick: function () { picking = !picking; draw(); } }));
+        Button({ variant: 'secondary', size: 'sm', legacy: isPostTheme() ? 'po-folderbtn' : 'textbtn', attrs: { id: isPostTheme() ? 'folder-toggle' : null, 'data-folder-toggle': '', 'aria-expanded': String(picking) }, text: picking ? '닫기' : (draft.cwd ? '바꾸기' : '고르기'), onClick: function () { picking = !picking; draw(); } }));
       if (!picking) return bar;
       var box = h('div', { class: 'folder-pick' });
       (recent || []).forEach(function (f) {
@@ -4338,7 +4668,20 @@
       if (!post) { parts.forEach(function (p) { panel.appendChild(p[1]); }); return; }
       function slot(n) { return parts.filter(function (p) { return p[0] === n; }).map(function (p) { return p[1]; }); }
       // Post(시안 new): 큰 입력 판(입력 · 참고 파일 점선 칸 · 빨간 작업 시작) → 종류 카드 격자 + 오른쪽 순서 판(작업 폴더 · 고급 설정)
-      panel.appendChild(h('div', { class: 'light po-launch' }, slot('brief'), slot('refchips'), slot('attachchips'), slot('terr'), h('div', { class: 'po-compbar' }, slot('ref'), slot('attachpick'), h('span', { class: 'sp' }), startBtn), slot('attachhint'), slot('attachmsg')));
+      /* 입력 판 아래(2026-12-01 사용자 지적, C-SESS-6 · 7 적용): 힌트 한 줄 → 버튼 줄. 버튼은 같은 크기(md 40)로 오른쪽 끝에 모으고
+         주 버튼(작업 시작하기)이 맨 오른쪽이다. 버튼을 설명하는 힌트는 버튼 줄 위, 입력 판 글 시작선에서 시작한다 */
+      var refBtn = Button({ variant: 'secondary', icon: 'folder', legacy: 'po-refbtn', text: '작업 폴더에서 고르기',
+        attrs: { 'data-ref-pick': '1', title: '작업 폴더의 파일 목록을 열어 회의록 · 고객 메일 · 기존 양식 같은 참고 파일을 골라요.' }, onClick: function () { briefAssist.toggleFiles(); } });
+      refBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });  // 입력칸의 초점을 뺏지 않는다(초점이 빠지면 목록이 닫혀 누른 뒤 @ 만 남는다)
+      var attachBtn = Button({ variant: 'secondary', icon: 'clip', legacy: 'po-attachbtn', text: '첨부하기',
+        attrs: { 'aria-label': '이미지나 PDF 붙이기', title: '내 컴퓨터의 그림 · PDF 붙이기 (붙여 넣기 · 끌어 놓기도 돼요)' }, onClick: function () { if (fileIn) fileIn.click(); } });
+      var fileIn = newComp.pick.querySelector('input[type="file"]');  // 첨부 부품의 숨은 파일 칸(고른 파일은 그 부품이 받아 칩으로 그린다)
+      var goBtn = Button({ variant: 'primary', icon: 'send', legacy: 'po-startbtn', text: '작업 시작하기', onClick: begin });
+      panel.appendChild(h('div', { class: 'light po-launch' }, slot('brief'), slot('refchips'), slot('attachchips'), slot('terr'),
+        h('div', { class: 'po-compfoot' },
+          h('p', { class: 'po-comphint', 'data-attach-hint': '1', text: '회의록 · 고객 메일 · 기존 양식은 작업 폴더에서 고르고, 내 컴퓨터의 그림(png · jpg · gif · webp)과 PDF 는 첨부해요. 붙여 넣기 · 끌어 놓기도 돼요.' }),
+          slot('attachmsg'),
+          ButtonGroup({ legacy: 'po-compacts', children: [refBtn, attachBtn, goBtn] }), fileIn)));
       panel.appendChild(h('div', { class: 'po-ngrid' },
         h('div', { class: 'po-nleft' }, slot('devask'), slot('kinds'), slot('more')),
         h('aside', { class: 'light po-flow' }, h('h2', { class: 'po-fh', text: '진행 순서' }), slot('preview'),
@@ -4370,34 +4713,53 @@
         onPick: function (fid) { draft.flowId = fid; draft.flowUser = true; draw(); schedulePreview(); }, onKeep: keepKind });
 
       // AI가 읽을 자료: 이름 + 오른쪽 한 줄(AI가 고른 까닭, 없으면 있는 폴더), 줄마다 체크
+      /* Post(2026-12-02 사용자 지시, 새 작업 확인 화면 규칙 적용): 칸 이름 h2 16/600 위 · 내용 아래(이름과 내용 12). 자료 줄은
+         [체크 24] [파일 이름 14/600 위 · 고른 까닭 14/400 아래 한 단] 두 칸, 줄마다 상자 대신 구분선 1px + 위아래 12, 글 시작선 하나.
+         Sauce 는 종전(왼쪽 이름 · 오른쪽 까닭 한 줄) 그대로다. */
+      var post = isPostTheme();
+      function pickBody(name, why) {
+        return h('span', { class: 'po-rv-pk' }, h('span', { class: 'po-rv-pn', text: name }), why ? h('span', { class: 'po-rv-pw', text: why }) : null);
+      }
       var cands = candidates(), cp = cands.map(function (c) { return c.path; });
-      var sec = h('div', { class: 'lt' });
-      sec.appendChild(h('span', { class: 'eb', text: 'AI가 읽을 자료' }));
+      var sec = h('div', { class: post ? 'lt po-rv-sec' : 'lt' });
+      sec.appendChild(post ? h('h2', { class: 'po-rv-h', text: 'AI가 읽을 자료' }) : h('span', { class: 'eb', text: 'AI가 읽을 자료' }));
+      var plist = post ? h('div', { class: 'po-rv-list' }) : sec;
       cands.forEach(function (c) {
         var on = draft.picked.indexOf(c.path) >= 0, dir = c.path.indexOf('/') >= 0 ? c.path.slice(0, c.path.lastIndexOf('/')) : '';
-        sec.appendChild(h('label', { class: 'srow2 pickrow', title: c.path },
-          h('span', { class: 'lm' }, h('input', { type: 'checkbox', checked: on, onChange: function () { togglePath(c.path); } }), baseName(c.path)),
+        var box = h('input', { type: 'checkbox', checked: on, 'aria-label': baseName(c.path) + ' 읽기', onChange: function () { togglePath(c.path); } });
+        if (post) plist.appendChild(h('label', { class: 'pickrow po-rv-row', title: c.path }, box, pickBody(baseName(c.path), c.reason || dir || '작업 폴더')));
+        else sec.appendChild(h('label', { class: 'srow2 pickrow', title: c.path },
+          h('span', { class: 'lm' }, box, baseName(c.path)),
           h('span', { text: c.reason || dir || '작업 폴더' })));
       });
       (res().excluded || []).forEach(function (x) {
-        sec.appendChild(h('div', { class: 'srow2' }, h('span', { class: 'lm', title: String(x.path), text: '제외됨 · ' + baseName(String(x.path)) }), h('span', { text: String(x.reason || '') })));
+        if (post) plist.appendChild(h('div', { class: 'po-rv-row po-rv-off', title: String(x.path) }, h('span', { class: 'po-rv-gap', 'aria-hidden': 'true' }), pickBody('제외됨 · ' + baseName(String(x.path)), String(x.reason || ''))));
+        else sec.appendChild(h('div', { class: 'srow2' }, h('span', { class: 'lm', title: String(x.path), text: '제외됨 · ' + baseName(String(x.path)) }), h('span', { text: String(x.reason || '') })));
       });
-      if (!cands.length) sec.appendChild(EmptyState({ legacy: 'empty-line', text: '이 폴더에서 관련 자료를 찾지 못했어요. 직접 고르거나 그대로 진행할 수 있어요.' }));
+      if (!cands.length) plist.appendChild(EmptyState({ legacy: 'empty-line', text: '이 폴더에서 관련 자료를 찾지 못했어요. 직접 고르거나 그대로 진행할 수 있어요.' }));
       draft.picked.filter(function (p) { return cp.indexOf(p) < 0; }).forEach(function (p) {
-        sec.appendChild(h('div', { class: 'srow2' }, h('span', { class: 'lm', title: p, text: '직접 추가 · ' + baseName(p) }),
-          IconButton({ icon: 'close', label: '빼기', size: 32, legacy: 'iconbtn', attrs: { 'data-extra-x': '1', 'aria-label': p + ' 빼기', title: p + ' 빼기' }, onClick: function () { dropExtra(p); } })));
+        var x = IconButton({ icon: 'close', label: '빼기', size: 32, legacy: 'iconbtn', attrs: { 'data-extra-x': '1', 'aria-label': p + ' 빼기', title: p + ' 빼기' }, onClick: function () { dropExtra(p); } });
+        if (post) plist.appendChild(h('div', { class: 'po-rv-row', title: p }, h('span', { class: 'po-rv-gap', 'aria-hidden': 'true' }), pickBody('직접 추가 · ' + baseName(p), dir0(p)), x));
+        else sec.appendChild(h('div', { class: 'srow2' }, h('span', { class: 'lm', title: p, text: '직접 추가 · ' + baseName(p) }), x));
       });
-      sec.appendChild(ButtonGroup({ legacy: 'srow2 more-row', children: [Button({ variant: 'secondary', size: 'sm', legacy: 'textbtn', attrs: { 'data-more-paths': '1', 'aria-expanded': String(browsing) }, text: browsing ? '폴더 닫기' : '다른 자료 직접 고르기', onClick: function () { browsing = !browsing; if (browsing) loadFs(); else draw(); } })] }));
+      function dir0(p) { return p.indexOf('/') >= 0 ? p.slice(0, p.lastIndexOf('/')) : '작업 폴더'; }
+      if (post) sec.appendChild(plist);
+      sec.appendChild(ButtonGroup({ legacy: post ? 'po-rv-more' : 'srow2 more-row', children: [Button({ variant: 'secondary', size: 'sm', legacy: post ? 'pill line sm' : 'textbtn', attrs: { 'data-more-paths': '1', 'aria-expanded': String(browsing) }, text: browsing ? '폴더 닫기' : '다른 자료 직접 고르기', onClick: function () { browsing = !browsing; if (browsing) loadFs(); else draw(); } })] }));
       if (browsing) sec.appendChild(drawBrowser());
 
       // AI가 물어볼 것: 항목 | 값 줄. 값 자리에서 미리 고르거나 적을 수 있다
-      var qsec = h('div', { class: 'lt' }, h('span', { class: 'eb', text: 'AI가 물어볼 것 (미리 알려 줘도 돼요)' }));
+      /* Post: 칸 이름 h2 위 → 힌트(이름 바로 아래 8) → 질문마다 [질문 14/600 위 · 보기 아래 한 단]. 보기는 긴 문장이라 칸 폭 세로 목록(왼쪽 정렬),
+         「직접 쓰기」 는 보조 sm 32 보기 목록 아래 오른쪽 끝. 질문 사이 구분선 1px + 위아래 12. 「그 밖에 알아 둘 것」 도 이름 위 · 글 칸 아래 */
+      var qsec = post
+        ? h('div', { class: 'lt po-rv-sec' }, h('div', { class: 'po-rv-hd' }, h('h2', { class: 'po-rv-h', text: 'AI가 물어볼 것' }), h('p', { class: 'po-rv-hint', text: '미리 알려 주면 시작한 뒤 다시 묻지 않아요.' })))
+        : h('div', { class: 'lt' }, h('span', { class: 'eb', text: 'AI가 물어볼 것 (미리 알려 줘도 돼요)' }));
+      var qlist = post ? h('div', { class: 'po-rv-list' }) : qsec;
       extraQs().forEach(function (q, i) {
         var id = 'xq' + i, opts = (q.options || []).map(function (o) { return typeof o === 'string' ? o : o.label; });
-        var right = h('span', { class: 'qval' });
+        var right = h(post ? 'div' : 'span', { class: post ? 'po-rv-opts' : 'qval' });
         opts.forEach(function (o, k) {
           if (k && !isPostTheme()) right.appendChild(document.createTextNode(' · '));  // Sauce 는 글자 단추 사이 점, Cozy 는 버튼이라 간격(.qval gap)으로
-          right.appendChild(Option({ legacy: 'textbtn qo', size: 'sm', selected: draft.answers[q.question] === o, text: o, onClick: function () { draft.answers[q.question] = draft.answers[q.question] === o ? '' : o; draw(); schedulePreview(); } }));
+          right.appendChild(Option({ legacy: post ? 'po-rv-opt' : 'textbtn qo', size: post ? 'md' : 'sm', selected: draft.answers[q.question] === o, text: o, onClick: function () { draft.answers[q.question] = draft.answers[q.question] === o ? '' : o; draw(); schedulePreview(); } }));
         });
         var typed = draft.answers[q.question] && opts.indexOf(draft.answers[q.question]) < 0;
         if (!opts.length || typed || customQ[q.question]) {
@@ -4405,12 +4767,16 @@
             onInput: function (e) { draft.answers[q.question] = e.target.value; schedulePreview(); }, onChange: function () { if (opts.length) draw(); } }));
         } else {
           if (!isPostTheme()) right.appendChild(document.createTextNode(' · '));
-          right.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: 'textbtn', text: '직접 쓰기', onClick: function () { customQ[q.question] = true; draw(); var f = document.getElementById(id); if (f) f.focus(); } }));
+          right.appendChild(Button({ variant: 'secondary', size: 'sm', legacy: post ? 'pill line sm po-rv-own' : 'textbtn', text: '직접 쓰기', onClick: function () { customQ[q.question] = true; draw(); var f = document.getElementById(id); if (f) f.focus(); } }));
         }
-        qsec.appendChild(h('div', { class: 'srow2 qrow' }, h('label', { class: 'lm', for: id, text: q.question }), right));
+        if (post) qlist.appendChild(h('div', { class: 'po-rv-q', role: 'group', 'aria-label': q.question }, h('label', { class: 'po-rv-qt', for: id, text: q.question }), right));
+        else qsec.appendChild(h('div', { class: 'srow2 qrow' }, h('label', { class: 'lm', for: id, text: q.question }), right));
       });
-      qsec.appendChild(h('div', { class: 'srow2 qrow' }, h('label', { class: 'lm', for: 'note', text: '그 밖에 알아 둘 것' }),
-        Textarea({ legacy: 'qin note', attrs: { id: 'note', rows: '1' }, value: draft.note, placeholder: '선택 사항', onInput: function (e) { draft.note = e.target.value; schedulePreview(); } })));
+      var noteBox = Textarea({ legacy: post ? 'po-rv-note' : 'qin note', attrs: { id: 'note', rows: post ? '3' : '1' }, value: draft.note, placeholder: '선택 사항', onInput: function (e) { draft.note = e.target.value; schedulePreview(); } });
+      if (post) {
+        qlist.appendChild(h('div', { class: 'po-rv-q' }, h('label', { class: 'po-rv-qt', for: 'note', text: '그 밖에 알아 둘 것' }), noteBox));
+        qsec.appendChild(qlist);
+      } else qsec.appendChild(h('div', { class: 'srow2 qrow' }, h('label', { class: 'lm', for: 'note', text: '그 밖에 알아 둘 것' }), noteBox));
       panel.appendChild(h('div', { class: 'grid3' }, sec, qsec));
 
       panel.appendChild(chooser.grid);
@@ -4499,10 +4865,19 @@
   /* 시안 19: 글자 크기 · 테마(#1013) · AI가 묻는 범위 · 알림(스위치 셋, 서버 notify.json) · 연결 상태 · 고급. 화면 밝기(다크 한 벌뿐)는 넣지 않았다. */
   function settingsView(root) {
     var alive = true, conn = { gh: '불러오는 중이에요', ver: '불러오는 중이에요', proj: '불러오는 중이에요' };
-    function set(label, body) {
-      return h('div', { class: 'set' }, h('span', { class: 'eb', text: label }), h('div', { class: 'sc' }, body));
+    // Post(2026-12-01 설정 화면 규칙 적용): 칸마다 이름(h2 16/600) 위 · 내용 아래 한 단, 내용 안 조각 사이 8px(힌트는 대상 바로 아래 8px, C-SESS-7).
+    // Sauce 는 종전 모양(왼쪽 이름 · 오른쪽 내용, 내용은 div 하나로 감쌈) 그대로다. kids 는 배열, bare 면 Sauce 에서 감싸지 않는다(한 부품뿐인 칸).
+    function set(label, kids, bare) {
+      kids = (Array.isArray(kids) ? kids : [kids]).filter(Boolean);
+      if (isPostTheme()) return h('div', { class: 'set po-set' }, h('h2', { class: 'po-set-h', text: label }), h('div', { class: 'sc' }, kids));
+      return h('div', { class: 'set' }, h('span', { class: 'eb', text: label }), h('div', { class: 'sc' }, bare ? kids[0] : h('div', null, kids)));
     }
-    function crow(k, v) { return h('div', { class: 'srow2' }, h('span', { class: 'lm', text: k }), h('span', { text: v })); }
+    // 이름 · 값 줄: Post 는 라벨(12/600 muted) 위 · 값(14/400) 아래(C-SESS-4 와 같은 꼴), Sauce 는 종전 한 줄(.srow2)
+    function crow(k, v) {
+      if (isPostTheme()) return h('div', { class: 'po-kv' }, h('span', { class: 'po-kv-k', text: k }), h('span', { class: 'po-kv-v', text: v }));
+      return h('div', { class: 'srow2' }, h('span', { class: 'lm', text: k }), h('span', { text: v }));
+    }
+    function kvList(rows) { return isPostTheme() ? h('div', { class: 'po-kvlist' }, rows) : rows; }
     function cwdNow() { return (sortedSessions().filter(function (x) { return x.status !== 'ended'; })[0] || sortedSessions()[0] || {}).cwd; }
     var lastCwd;
     // 확인할 폴더는 세션 목록이 온 뒤에 정해진다. 목록이 오거나 첫 세션의 폴더가 바뀌면 다시 읽는다.
@@ -4558,14 +4933,15 @@
           cmdBox('바꾼 뒤', JSON.stringify(c.current && typeof c.current === 'object' ? Object.assign({}, c.current, { command: c.newCommand }) : { type: 'command', command: c.newCommand })),
           h('p', { class: 'note-muted', text: '끄면 지금 값 그대로 돌려놔요(없던 설정이면 지워요). 원래 값은 하네스 상태 폴더에 기억해 둬요.' }),
           ButtonGroup({ legacy: 'row', children: [
-            Button({ variant: 'secondary', legacy: 'pill line', attrs: { 'data-limits-confirm-no': '1' }, text: '취소하기', onClick: function () { limAsk = false; draw(); } }),
-            Button({ variant: 'primary', legacy: 'pill', attrs: { 'data-limits-confirm-yes': '1' }, disabled: limBusy, text: '바꾸기', onClick: function () { saveLimits(true); } })] })));
+            Button({ variant: 'secondary', size: 'sm', legacy: 'pill line', attrs: { 'data-limits-confirm-no': '1' }, text: '취소하기', onClick: function () { limAsk = false; draw(); } }),
+            Button({ variant: 'primary', size: 'sm', legacy: 'pill', attrs: { 'data-limits-confirm-yes': '1' }, disabled: limBusy, text: '바꾸기', onClick: function () { saveLimits(true); } })] })));
       }
       if (limNote) body.push(h('p', { class: 'note-muted', role: 'status', 'data-limits-note': '1', text: limNote }));
       if (limErr) body.push(h('p', { class: 'note-attn', role: 'alert', text: limText(limErr) }));
-      body.push(h('p', { class: 'note-muted', text: on ? '켜져 있어요' + (c.receivedAt ? ' · 마지막으로 한도를 받은 때 ' + new Date(c.receivedAt * 1000).toLocaleString('ko-KR') : ' · 아직 받은 한도가 없어요(세션이 첫 응답을 받아야 와요)')
-        : '꺼져 있어요 · 지금은 콘솔이 연 세션이 받은 값으로만 한도를 보여 줘요. Orca·터미널 세션의 한도는 켜야 보여요.' }));
-      return set('계정 한도 표시', h('div', null, body));
+      var stateLine = h('p', { class: 'note-muted', 'data-limits-state': '1', text: on ? '켜져 있어요' + (c.receivedAt ? ' · 마지막으로 한도를 받은 때 ' + new Date(c.receivedAt * 1000).toLocaleString('ko-KR') : ' · 아직 받은 한도가 없어요(세션이 첫 응답을 받아야 와요)')
+        : '꺼져 있어요 · 지금은 콘솔이 연 세션이 받은 값으로만 한도를 보여 줘요. Orca·터미널 세션의 한도는 켜야 보여요.' });
+      if (isPostTheme()) body.splice(1, 0, stateLine); else body.push(stateLine);  // Post: 스위치를 풀이하는 상태 줄은 스위치 바로 아래(C-SESS-7)
+      return set('계정 한도 표시', body);
     }
     var notifyErr = '', notifyAskState = '';  // notifyAskState: '' | waiting(허용창 답 기다림) | dismissed(답 없이 닫음)
     function saveNotify(key, val) {
@@ -4604,7 +4980,7 @@
 
       var seg = Segmented({ label: '글자 크기', legacy: 'seg', optionLegacy: 'scale', value: scale, onChange: function (v) { BH.setScale(v); draw(); },
         options: BH.SCALES.map(function (z) { return { value: z[1], text: z[0] }; }) });
-      sec.appendChild(set('글자 크기', seg));
+      sec.appendChild(set('글자 크기', [seg], true));
 
       /* 테마(#1013): 글자 크기와 같은 방식(브라우저에 저장, 바로 적용). 미리보기 칸은 테마가 바뀌어도 제 색이라 색을 그대로 적는다. */
       var themeNow = BH.getTheme();
@@ -4614,7 +4990,7 @@
           h('span', { class: 'tc-prev tc-' + th.id, 'data-ui': 'illust', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
           h('b', { text: th.name }), h('small', { text: th.tagline })] });
       }));
-      sec.appendChild(set('테마', themeGrid));
+      sec.appendChild(set('테마', [themeGrid], true));
 
       /* Post 전용(D단계): 효과 강도 · 밝기. 다른 테마에는 이 칸이 없다. 둘 다 브라우저에 저장하고 바로 적용한다(bh-fx · bh-mode). */
       if (themeNow === 'post') {
@@ -4622,10 +4998,10 @@
           return Segmented({ label: label, legacy: 'seg', optionLegacy: 'scale', value: cur, onChange: function (v) { apply(v); draw(); },
             options: list.map(function (o) { return { value: o[0], text: o[1], attrs: { 'data-post-opt': o[0] } }; }) });
         };
-        sec.appendChild(set('효과 강도', h('div', null, postSeg('효과 강도', BH.FX, BH.getFx(), BH.setFx),
-          h('p', { class: 'note-muted', text: '차분은 장면 대신 세션 목록을 보이고 움직임을 모두 끄고, 화려는 창문 구름까지 움직여요. 운영체제의 동작 줄이기도 차분처럼 따라가요.' }))));
-        sec.appendChild(set('밝기', h('div', null, postSeg('밝기', BH.MODES, BH.getMode(), BH.setMode),
-          h('p', { class: 'note-muted', text: '테마 기본은 밝게예요. 어둡게를 고르면 사무실 장면도 밤 모습으로 바뀌어요.' }))));
+        sec.appendChild(set('효과 강도', [postSeg('효과 강도', BH.FX, BH.getFx(), BH.setFx),
+          h('p', { class: 'note-muted', text: '차분은 장면 대신 세션 목록을 보이고 움직임을 모두 끄고, 화려는 창문 구름까지 움직여요. 운영체제의 동작 줄이기도 차분처럼 따라가요.' })]));
+        sec.appendChild(set('밝기', [postSeg('밝기', BH.MODES, BH.getMode(), BH.setMode),
+          h('p', { class: 'note-muted', text: '테마 기본은 밝게예요. 어둡게를 고르면 사무실 장면도 밤 모습으로 바뀌어요.' })]));
       }
 
       /* 시안 19 "AI가 묻는 범위": 서버 ask.json 과 이어진다. 읽기 전(askCfg 없음)에는 고르지 못한다. */
@@ -4634,10 +5010,10 @@
         return Radio({ name: 'ask', legacy: 'radio', label: o.label, desc: o.desc, checked: o.value === askNow, attrs: { 'data-ask-opt': o.value }, disabled: !askCfg,
           onChange: function () { saveAsk(o.value); } });
       }));
-      sec.appendChild(set('AI가 묻는 범위', h('div', null, askRadios,
+      sec.appendChild(set('AI가 묻는 범위', [askRadios,
         askErr ? h('p', { class: 'note-attn', role: 'alert', text: askErr }) : null,
         askCfg && askCfg.problem ? h('p', { class: 'note-attn', role: 'alert', 'data-ask-problem': '1', text: askCfg.problem }) : null,
-        h('p', { class: 'note-muted', 'data-ask-note': '1', text: '어떤 걸 골라도 위험한 일(main에 바로 올리기 · 강제 덮어쓰기 · SAP 운영 쓰기)은 하네스가 막아요. 지우기 · GitHub에 올리기 · 작업 폴더 밖 쓰기처럼 되돌릴 수 없는 일은 항상 물어요.' }))));
+        h('p', { class: 'note-muted', 'data-ask-note': '1', text: '어떤 걸 골라도 위험한 일(main에 바로 올리기 · 강제 덮어쓰기 · SAP 운영 쓰기)은 하네스가 막아요. 지우기 · GitHub에 올리기 · 작업 폴더 밖 쓰기처럼 되돌릴 수 없는 일은 항상 물어요.' })]));
 
       // 시안 G-19: 설정엔 "AI가 묻는 범위" 하나만 둔다. 권한 모드(계획만 세우기 · 알아서 하되 위험한 건 AI가 막기 포함)는
       // 일마다 고르는 것이라 새 작업 "고급 설정" 의 권한 모드에서 고르고, 고른 값은 다음 새 작업에도 기억한다(bh-permission).
@@ -4651,7 +5027,7 @@
         : notifyAskState === 'dismissed' ? '브라우저 알림 · 허용창을 답 없이 닫았어요 (아직 안 켜졌어요) · 스위치를 다시 켜 주세요'
         : '브라우저 알림 · 아직 안 물음 (스위치를 처음 켤 때 브라우저가 물어요)';
       var staleOn = anyOn && perm !== 'granted' && perm !== 'unsupported';  // 저장된 값은 켜 둔 채인데 브라우저가 허용하지 않은 때
-      sec.appendChild(set('알림', h('div', null,
+      sec.appendChild(set('알림', [
         h('div', { class: 'stack', role: 'group', 'aria-label': '알림' }, rows.map(function (r) {
           var on = !!(notifyCfg && notifyCfg[r[0]]) && perm === 'granted';
           return Switch({ legacy: 'swrow', checked: on, label: r[1], attrs: { 'data-notify-key': r[0] }, disabled: !notifyCfg || perm === 'unsupported',
@@ -4661,32 +5037,37 @@
         perm === 'denied' ? h('p', { class: 'note-attn', role: 'alert', text: '브라우저가 알림을 막았어요 · 주소창 왼쪽 자물쇠에서 알림을 허용해 주세요 (안 보이면 브라우저 설정의 사이트 알림에서 켤 수 있어요)' }) : null,
         staleOn ? h('p', { class: 'note-attn', role: 'alert', 'data-notify-stale': '1', text: '저장된 스위치는 켜 둔 채지만 브라우저가 허용하지 않아서 알림은 오지 않아요' }) : null,
         notifyErr ? h('p', { class: 'note-attn', role: 'alert', text: notifyErr }) : null,
-        h('p', { class: 'note-muted', text: '콘솔 탭이 열려 있을 때만 알려 줘요. 지금 보고 있는 화면에서는 보내지 않아요.' }))));
+        h('p', { class: 'note-muted', text: '콘솔 탭이 열려 있을 때만 알려 줘요. 지금 보고 있는 화면에서는 보내지 않아요.' })]));
 
       sec.appendChild(limitsSection());
 
-      sec.appendChild(set('연결 상태', h('div', null, crow('GitHub', conn.gh), crow('하네스 버전', conn.ver), crow('프로젝트', conn.proj))));
+      sec.appendChild(set('연결 상태', [].concat(kvList([crow('GitHub', conn.gh), crow('하네스 버전', conn.ver), crow('프로젝트', conn.proj)]))));
 
-      sec.appendChild(set('처음 화면', h('div', null,
-        ButtonGroup({ children: [Button({ variant: 'secondary', legacy: 'pill line', attrs: { 'data-intro-again': '1' }, text: '처음 화면 다시 보기', onClick: function () { introForce = true; introSkip = false; introPage = 'welcome'; lsSet('bh-intro-page', null); if (!startData) startData = { firstRun: false, blocking: false, checks: [] }; renderRoute(); loadStart(false); } })] }),
-        h('p', { class: 'note-muted', text: '시작할 때 한 번 보이는 환영 화면과 자동 점검을 다시 봐요.' }))));
+      var introHint = h('p', { class: 'note-muted', text: '시작할 때 한 번 보이는 환영 화면과 자동 점검을 다시 봐요.' });
+      var post = isPostTheme();
+      sec.appendChild(set('처음 화면', [
+        post ? introHint : null,  // Post: 버튼을 설명하는 힌트는 버튼 줄 위(C-SESS-7)
+        ButtonGroup({ children: [Button({ variant: 'secondary', size: 'sm', legacy: 'pill line', attrs: { 'data-intro-again': '1' }, text: '처음 화면 다시 보기', onClick: function () { introForce = true; introSkip = false; introPage = 'welcome'; lsSet('bh-intro-page', null); if (!startData) startData = { firstRun: false, blocking: false, checks: [] }; renderRoute(); loadStart(false); } })] }),
+        post ? null : introHint]));
 
-      sec.appendChild(set('바탕화면 바로가기', h('div', null,
-        ButtonGroup({ children: [Button({ variant: 'secondary', legacy: 'pill line', attrs: { 'data-shortcut-make': '1' }, text: '만들기', onClick: function () {
+      var scHint = h('p', { class: 'note-muted', text: '바탕화면의 Blueward Harness 아이콘을 지웠다면 여기서 다시 만들 수 있어요.' });
+      sec.appendChild(set('바탕화면 바로가기', [
+        post ? scHint : null,
+        ButtonGroup({ children: [Button({ variant: 'secondary', size: 'sm', legacy: 'pill line', attrs: { 'data-shortcut-make': '1' }, text: '만들기', onClick: function () {
           scMsg = '만드는 중이에요'; draw();
           api('POST', '/api/settings/shortcut', {}).then(function (d) {
             scMsg = d.status === 'failed' ? d.text : d.status === 'none' ? '이 PC 에서는 만들 수 없어요(Windows 만 지원)' : d.text;
-          }, function (e) { scMsg = '바로가기를 만들지 못함(' + (e && e.message || '') + ')'; }).then(function () { if (alive) draw(); });
+          }, function (e) { scMsg = '바로가기를 만들지 못했어요 · ' + (e && e.message || ''); }).then(function () { if (alive) draw(); });
         } })] }),
         scMsg ? h('p', { class: 'note-muted', role: 'status', 'data-shortcut-msg': '1', text: scMsg }) : null,
-        h('p', { class: 'note-muted', text: '바탕화면의 Blueward Harness 아이콘을 지웠다면 여기서 다시 만들 수 있어요.' }))));
+        post ? null : scHint]));
 
       var model = modelChoice(), effort = effortChoice();
       var ml = (modelOptions().filter(function (o) { return o.value === model; })[0] || {}).label || model || '기본값';
       var el = (effortOptions().filter(function (o) { return o.value === effort; })[0] || {}).label || effort || '기본값';
-      sec.appendChild(set('고급', h('details', { class: 'more' }, h('summary', { text: 'AI 모델 · 생각 깊이 · 기술 정보' }),
-        crow('AI 모델', ml), crow('생각 깊이', el),
-        h('p', { class: 'note-muted', text: '모델과 생각 깊이는 새 작업 화면의 "고급 설정" 에서 바꿔요.' }))));
+      sec.appendChild(set('고급', [h('details', { class: 'more' }, h('summary', { text: 'AI 모델 · 생각 깊이 · 기술 정보' }),
+        kvList([crow('AI 모델', ml), crow('생각 깊이', el)]),
+        h('p', { class: 'note-muted', text: '모델과 생각 깊이는 새 작업 화면의 "고급 설정" 에서 바꿔요.' }))], true));
       page.appendChild(sec);
       root.appendChild(page);
     }
@@ -4724,6 +5105,9 @@
     appEl.appendChild(annEl); appEl.appendChild(headEl);
     sideEl.addEventListener('click', onPostFilter);
     sideEl.addEventListener('keydown', onPostFilterKey);
+    sideEl.addEventListener('click', onSideRemoveClick);  // 세션 목록에서 지우기(시안 C)
+    sideEl.addEventListener('keydown', onSideRemoveKey);
+    sideEl.addEventListener('contextmenu', onSideMenu);
     appEl.appendChild(h('div', { class: 'shell' }, sideEl, mainEl));
     root.appendChild(appEl); syncSkip();  // 건너뛰기 링크는 #root 맨 앞 = 레일(#app 맨 앞에 끼워 넣는 메뉴)보다도 앞
     // 점검 결과(첫 실행인지)가 오면 그 화면으로 처음부터 그린다. 늦거나 못 읽으면 홈을 막지 않고 그대로 그린다.

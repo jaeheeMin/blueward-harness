@@ -1,7 +1,7 @@
 ---
 name: atc
 description: SAP ATC(ABAP Test Cockpit) 지적을 돌려 보고 처리 순서에 따라 고친다. 사용자가 "ATC 돌려줘", "ATC 지적 고쳐줘", "ATC 결과 정리해줘", "운송 막는 지적 없애줘" 라고 말할 때 사용한다. 이럴 땐 쓰지 않는다 — 하네스 코드 규칙(CR-001~) 위반이나 문서 검사 결과를 고치는 말이면 이 스킬 없이 해당 지적을 직접 고치고, 커밋·푸시·PR 이면 deliver 스킬로, 새 작업의 이슈·브랜치면 start 스킬로.
-compatibility: SAP ADT MCP 서버(.mcp.json)와 Project Repository 의 env/adt-tiers.yaml 이 필요하다. 이 플러그인 저장소처럼 env/adt-tiers.yaml 이 없는 곳에서는 쓰지 않는다.
+compatibility: SAP ADT MCP 서버(SAP 공식 ADT MCP adt-vscode 또는 커뮤니티 ADT MCP .mcp.json)와 Project Repository 의 env/adt-tiers.yaml 이 필요하다. 이 플러그인 저장소처럼 env/adt-tiers.yaml 이 없는 곳에서는 쓰지 않는다.
 ---
 
 # /harness:atc
@@ -30,6 +30,29 @@ SAP 테넌트에서 ATC 를 돌려 지적(finding)을 모으고, 고칠 수 있�
 
 결과는 모두 `{status, result}` 모양의 JSON 글자로 온다. 도구 이름이 위와 다르거나
 인자를 거절하면 짐작해서 바꿔 부르지 말고 멈추고 사람에게 알린다.
+
+### 공식 ADT MCP(adt-vscode) 경로
+
+`/harness:adt-connect` 로 SAP 공식 ADT MCP(VS Code ADT 확장 안, 도구 이름 `mcp__adt-vscode__abap_*`)에 붙은 저장소는
+위 커뮤니티 도구 대신 아래 도구를 쓴다. 서버가 하나라 **모든 호출에 `destination`** 을 넣는다 — 전체 destination ID
+(예: `Z5U_080`, `abap_destination_list` 로 확인)를 쓰고 3글자 시스템 ID 만 쓰지 않는다(쓰기 가드가 막는다). 위 절차의 단계는
+그대로이고 도구만 바꾼다.
+
+| 단계 | 커뮤니티 도구 | 공식 도구 |
+|---|---|---|
+| 실행 | `atcCheckVariant` → `createAtcRun` | `abap_atc_run_start`(`objects[].uri`, `checkVariant` = variant 이름, `destination`) → `worklistId` |
+| 결과 | `atcWorklists` | `abap_atc_run_get_result`(`worklistId`, `destination`, `cursor`). 끝나지 않았으면 다시 부른다. 우선순위별 건수와 다음 `cursor` 를 끝까지 읽기 전에는 "전부" 라고 말하지 않는다 |
+| 소스 읽기 | `getObjectSource` | `abap_object_read_file`(`objectIdentifier`) |
+| 문법 확인 | `syntaxCheckCode` | `abap_object_check`(`objectIdentifiers`). 저장된 소스만 검사한다 |
+| 소스 쓰기 | `lock` / `setObjectSource` / `unLock` | `abap_object_edit_file`(쓰기 허용 destination 에서만, 훅이 소스를 대조한다). 저장은 비활성이라 6단계 순서대로 `abap_object_check` → `abap_object_activate` 를 잇는다 |
+| 빠른 수정 | (쓰지 않음) | `abap_atc_quickfixes_apply` — 쓰기다. 자동 분류 묶음이라도 사용자 확인 뒤에만, 끝나면 오브젝트가 비활성이 된다 |
+| exemption | `atcExemptProposal` / `atcRequestExemption` | `abap_atc_exemption_list_approvers`(읽기)까지만. `abap_atc_exemption_request` 는 사람이 승인자·사유를 정한 뒤 사람이 제출하게 한다(5단계와 같다) |
+
+- `abap_atc_ai_start_fix`·`abap_atc_ai_get_fix_result`(SAP AI 수정)는 쓰지 않는다(`env/adt-tiers.yaml` 의 `deny_tools`).
+- 도구가 `PROJECT_NOT_LOGGED_ON` 을 내면 세션 만료가 아니라 VS Code 로그온 전이다. 사용자에게 VS Code 에서
+  「ABAP: Log On to Destination」 으로 로그온하라고 알리고 기다린다. 그동안의 결과는 검사 불능이다.
+- 운송(전송요청) 릴리스는 2702 전까지 공식 경로로 할 수 없다. 필요하면 `<이 스킬의 base directory>/../../rules/sap-handoff.md`
+  대로 사람에게 Eclipse 에서 할 일을 짚어 맡긴다.
 
 ## 절차
 
@@ -106,12 +129,19 @@ SAP 테넌트에서 ATC 를 돌려 지적(finding)을 모으고, 고칠 수 있�
    본문에 남긴다. `atcRequestExemption` 은 사람이 승인하는 절차를 여는 도구라
    Claude 가 단독으로 제출하지 않는다 — 필요하면 `atcExemptProposal`(`markerId`)로
    제안서까지만 만들어 보여 주고 제출은 사람이 하게 한다.
-6. **수정과 재실행.** 승인된 묶음만 고친다. 고치기 전 소스(`getObjectSource`)를
-   그대로 보관해 두고, 되돌릴 때 그 소스를 다시 쓴다. 쓰기 허용 서버에서 `lock` →
-   `setObjectSource`(`lockHandle`) → `unLock` 으로 쓴다. 쓰기 가드가 거절하면
-   우회하지 않고 사유를 보고한다. 쓴 뒤 `syntaxCheckCode`(`url`)로 문법을 확인하고,
-   오류가 있으면 되돌린다. 그다음 **같은 서버·같은 variant·같은 대상**으로 2단계를
-   다시 돌려 전후 개수를 표로 보고한다.
+6. **수정과 재실행.** 승인된 묶음만 고친다. 고치기 전 소스(`abap_object_read_file`)를
+   그대로 보관해 두고, 되돌릴 때 그 소스를 다시 쓴다. 쓰기 허용 destination 에서 공식 도구
+   순서대로 한다.
+   1. `abap_object_edit_file` 로 저장한다. 저장한 소스는 **비활성**이다.
+   2. `abap_object_check`(`objectIdentifiers`)로 확인한다. 저장된 소스만 검사하므로 1을 먼저 한다.
+      오류가 있으면 보관한 소스를 다시 저장해 되돌린다.
+   3. `abap_object_activate` 로 활성화한다(되돌렸을 때도 활성화해 비활성 오브젝트를 남기지 않는다).
+
+   커뮤니티 MCP 예비 기간에만, 그 서버를 쓰는 저장소는 `getObjectSource` 로 보관하고 `lock` →
+   `setObjectSource`(`lockHandle`) → `unLock` 으로 쓴 뒤 `syntaxCheckCode`(`url`)로 확인하고, 오류가 있으면 되돌린다.
+
+   쓰기 가드가 거절하면 우회하지 않고 사유를 보고한다. 고친 뒤 **같은 서버·같은 variant·같은 대상**으로
+   2단계를 다시 돌려 전후 개수를 표로 보고한다.
 
    | 구분 | 이전 | 이후 | 증감 |
    |---|---|---|---|

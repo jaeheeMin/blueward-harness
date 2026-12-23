@@ -681,6 +681,7 @@ def _cd(args: list[str], ctx: dict):
 _ENGINE_ANY = re.compile(r'(?:^|&&|;|\n|\|\|)(\s*)([A-Za-z_][A-Za-z0-9_]*)="\$\(uv run --no-project python "([^"`$\n]+)"\)"')
 _ENGINE_MARK = "@@engine@@"
 _CD_LEAD = re.compile(r'\s*cd[ \t]+(?:"[^"`$\n]*"|[^\s;&|"\'`$<>()\\]+)[ \t]*&&[ \t]*\n?\s*')
+_CD_SEMI = re.compile(r'(\s*cd[ \t]+(?:"[^"`$\n]*"|[^\s;&|"\'`$<>()\\]+)[ \t]*);(?!;)[ \t]*')  # 맨 앞 `cd 폴더;` (2026-12-14)
 _VAR_ASSIGN = re.compile(r'\s*([A-Za-z_][A-Za-z0-9_]*)="([^"\n]*)"[ \t]*(?:;|&&|\n)\s*')
 
 
@@ -912,6 +913,21 @@ def classify_bash(command: str, cwd: str = "", powershell: bool = False, harness
         return UNKNOWN, "빈 명령이에요"
     if len(command) > MAX_WITH_HEREDOC:
         return UNKNOWN, "명령이 너무 길어서 읽지 못했어요"
+    # 맨 앞 `cd 폴더; 명령`: `;` 는 cd 가 실패해도 뒤 명령을 원래 폴더에서 돌린다. `cd 폴더 && 명령`(cd 한 폴더)과
+    # cd 를 뺀 `명령`(원래 폴더) 두 가지로 판정해 둘 다 safe 일 때만 safe 다. 위험은 어느 쪽이든 위험이다. 그 밖의 ; 는 그대로다
+    semi = None if powershell else _CD_SEMI.match(command)
+    if semi and command[semi.end():].strip():
+        rest = command[semi.end():]
+        moved = classify_bash(semi.group(1) + " && " + rest, cwd, harness_roots=harness_roots)
+        stayed = classify_bash(rest, cwd, harness_roots=harness_roots)
+        for verdict, why in (moved, stayed):
+            if verdict == IRREVERSIBLE:
+                return verdict, why
+        if moved[0] != SAFE:
+            return moved
+        if stayed[0] != SAFE:
+            return UNKNOWN, "cd 뒤가 ; 라 cd 가 안 되면 원래 폴더에서 돌아요 · " + stayed[1]
+        return moved
     ctx = {"base": cwd, "cur": [cwd], "bs": True, "ops": [], "idx": 0, "harness_roots": tuple(harness_roots or ())}  # bs: 경로 인자에 \ 가 있으면 그 경로는 판정하지 않는다
     # 맨 앞의 e="$(uv run --no-project python "<설치본>/hooks/engine_spec.py")" 만 따로 읽어 표지로 바꾼다. 따옴표 안의 따옴표라 토크나이저가 못 읽는다(#1018)
     # 대입은 명령 맨 앞이거나 맨 앞 `cd <폴더> &&` 바로 다음 조각일 때만 받는다(한 번만). cd 자체는 아래에서 따로 판정한다(작업 폴더 안일 때만 safe)
@@ -1042,31 +1058,61 @@ def _public_web_url(url) -> bool:
 _TIERS = {}
 
 
+def _tiers_module():
+    mod = _TIERS.get("mod")
+    if mod is None:
+        path = Path(__file__).resolve().parents[1] / "hooks" / "adt_tiers.py"
+        spec = importlib.util.spec_from_file_location("_harness_adt_tiers", path)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = mod  # dataclass 가 모듈 이름으로 자기 모듈을 찾는다
+        spec.loader.exec_module(mod)
+        _TIERS["mod"] = mod
+    return mod
+
+
+def _tiers_of(cwd: str):
+    """cwd 의 env/adt-tiers.yaml(Tiers). 못 읽으면 None 이다(그 서버들은 묻는다)."""
+    if not cwd:
+        return None
+    try:
+        text = (Path(cwd) / "env" / "adt-tiers.yaml").read_text(encoding="utf-8")
+        return _tiers_module().parse_tiers(text)
+    except Exception:  # noqa: BLE001 - 어떤 이유로든 못 읽으면 서버를 모르는 것으로 본다
+        return None
+
+
 def _tier_servers(cwd: str) -> frozenset[str]:
     """cwd 의 env/adt-tiers.yaml 에 적힌 SAP MCP 서버 이름. 못 읽으면 빈 집합이다(그 서버들은 묻는다)."""
-    if not cwd:
-        return frozenset()
+    tiers = _tiers_of(cwd)
+    return frozenset(tiers.servers) if tiers is not None else frozenset()
+
+
+def _destination_prefix() -> str:
+    """공식 ADT MCP 도구 이름 앞부분(hooks/mcp_default_tools.json 의 destination_tool_prefix, #1101). 못 읽으면 ""."""
     try:
-        mod = _TIERS.get("mod")
-        if mod is None:
-            path = Path(__file__).resolve().parents[1] / "hooks" / "adt_tiers.py"
-            spec = importlib.util.spec_from_file_location("_harness_adt_tiers", path)
-            mod = importlib.util.module_from_spec(spec)
-            sys.modules[spec.name] = mod  # dataclass 가 모듈 이름으로 자기 모듈을 찾는다
-            spec.loader.exec_module(mod)
-            _TIERS["mod"] = mod
-        text = (Path(cwd) / "env" / "adt-tiers.yaml").read_text(encoding="utf-8")
-        return frozenset(mod.parse_tiers(text).servers)
-    except Exception:  # noqa: BLE001 - 어떤 이유로든 못 읽으면 서버를 모르는 것으로 본다
-        return frozenset()
+        return _tiers_module().load_defaults().destination_tool_prefix or ""
+    except Exception:  # noqa: BLE001
+        return ""
 
 
-def _classify_mcp(name: str, cwd: str):
+def _classify_mcp(name: str, cwd: str, tool_input=None):
     parts = name.split("__")
     server, tool = (parts[1], parts[-1]) if len(parts) >= 3 else ("", parts[-1])
     if tool in _names("sap_write_tools"):
         return IRREVERSIBLE, "SAP 시스템에 쓰려 해요"
     if tool in _names("sap_read_tools"):
+        prefix = _destination_prefix()
+        if prefix and tool.startswith(prefix):
+            # 공식 ADT MCP(#1102): 서버가 하나라 서버 이름이 아니라 destination 으로 env/adt-tiers.yaml 항목을 찾는다
+            tiers = _tiers_of(cwd)
+            if tiers is None:
+                return UNKNOWN, "env/adt-tiers.yaml 을 읽지 못해 어느 SAP 인지 확인하지 못했어요"
+            if not isinstance(tool_input, dict) or "destination" not in tool_input:
+                return SAFE, "SAP 에서 읽기만 해요"
+            kind, names = _tiers_module().resolve_destination(tiers, tool_input.get("destination"))
+            if kind == "full" and names:
+                return SAFE, "SAP 에서 읽기만 해요"
+            return UNKNOWN, "destination 이 env/adt-tiers.yaml 의 서버 목록에 있는지 확인하지 못했어요"
         if server and server in _tier_servers(cwd):  # env/adt-tiers.yaml 에 정확히 같은 이름이 있을 때만
             return SAFE, "SAP 에서 읽기만 해요"
         return UNKNOWN, f"{server or '이'} 서버는 env/adt-tiers.yaml 의 서버 목록에서 확인하지 못했어요"
@@ -1142,7 +1188,7 @@ def classify(tool_name, tool_input, cwd, plan_dir: str = "", config_roots=(), re
     name = tool_name if isinstance(tool_name, str) else ""
     cwd = cwd if isinstance(cwd, str) else ""
     if name.startswith("mcp__"):
-        return _classify_mcp(name, cwd)
+        return _classify_mcp(name, cwd, tool_input)
     if name in ("Bash", "PowerShell"):
         command = tool_input.get("command") if isinstance(tool_input, dict) else None
         if not isinstance(command, str):

@@ -15,6 +15,9 @@ Claude Code 자동 업데이트는 세션 첫 메시지 뒤에 한 번만 확인
 - 같은 세션에서 같은 최신 판은 한 번만 알린다(systemMessage 도 같이 한 번).
 - 이 안내는 검사가 아니다. 네트워크·git·파싱·권한 등 무엇이 실패하든 출력 없이 exit 0 으로
   끝내 프롬프트를 막거나 늦추지 않는다.
+- 받는 곳이 `stable` 태그가 아니면(등록된 marketplace 의 source.ref, 없으면 main) 판 비교보다 먼저,
+  세션마다 한 번 `/harness:update` 로 바꾸라고 알린다. main 을 받는 설치는 plugin.json version 이 마지막
+  릴리즈와 같아 판 비교로는 드러나지 않는다(2026-12-12, 수동 릴리즈 + stable 고정).
 - 플러그인 저장소 자신(꼭대기에 `.claude-plugin/marketplace.json`)과
   `HARNESS_NO_UPDATE_NOTICE=1` 에서는 말하지 않는다.
 
@@ -198,6 +201,26 @@ def _system_message(latest: str, has_latest: bool) -> str:
     return f"{USER_ACTION} harness 새 판 {latest} 이(가) 나왔습니다. {how}"
 
 
+def _ref_notice(env: dict) -> tuple[str, str] | None:
+    """받는 곳이 stable 이 아니면 (additionalContext, systemMessage). 못 읽거나 stable 이면 None."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import installed_version  # noqa: PLC0415 - 같은 폴더의 모듈
+        from user_action import USER_ACTION  # noqa: PLC0415
+    except Exception:  # noqa: BLE001 - 안내일 뿐이다
+        return None
+    readable, ref = installed_version.marketplace_ref(env)
+    if not readable or ref == installed_version.STABLE_REF:
+        return None
+    where = f"`{ref}`" if ref else "main 브랜치"
+    context = (
+        f"[harness 플러그인 받는 곳 안내] 이 PC 는 harness 를 {where} 에서 받고 있다. 팀은 릴리즈된 판만 받도록 "
+        "`stable` 태그로 고정했다. 이번 답변의 첫 줄에, 사용자에게 `/harness:update` 를 입력하면 받는 곳을 stable 로 "
+        "바꾸고 갱신한다고 한 번만 짧게 알려라. 사용자가 부르기 전에는 대신 실행하지 마라."
+    )
+    return context, f"{USER_ACTION} harness 를 릴리즈 판(stable)으로 받도록 `/harness:update` 를 한 번 입력하세요."
+
+
 def run(
     payload: dict,
     env: dict | None = None,
@@ -208,6 +231,23 @@ def run(
     env = os.environ if env is None else env
     if env.get("HARNESS_NO_UPDATE_NOTICE") == "1" or _is_plugin_repo(payload.get("cwd")):
         return None
+
+    session = payload.get("session_id")
+    ref_notice = _ref_notice(env)
+    if ref_notice and isinstance(session, str) and session:
+        state_path = _data_dir(env) / "update-notice.json"
+        state = _read_state(state_path)
+        told = state.get("ref_notified")
+        told = told if isinstance(told, list) else []
+        if session not in told:
+            state["ref_notified"] = (told + [session])[-MAX_NOTIFIED:]
+            _write_state(state_path, state)
+            context, system = ref_notice
+            return json.dumps(
+                {"systemMessage": system,
+                 "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": context}},
+                ensure_ascii=False,
+            )
 
     root_text = env.get("CLAUDE_PLUGIN_ROOT")
     plugin_root = Path(root_text) if root_text else Path(__file__).resolve().parent.parent

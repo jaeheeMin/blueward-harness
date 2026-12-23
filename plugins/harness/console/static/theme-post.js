@@ -216,7 +216,7 @@
           if (waitRo) { waitRo.disconnect(); waitRo = null; }
           var o = office.attach(host, opts);
           scene = { update: function () { o.update(); }, destroy: function () { o.destroy(); },
-            focus: function (id) { if (typeof o.focus === 'function') o.focus(id); },  // 옛 번들(version 1 앞)은 focus·overview·setMemoOpen 이 없다
+            focus: function (id, how) { if (typeof o.focus === 'function') o.focus(id, how); },  // how: { reset: true } 면 사용자가 고른 것이라 끌어 둔 시점을 풀고 그 사람에게 간다(없으면 시점은 그대로). 옛 번들(version 1 앞)은 focus·overview·setMemoOpen 이 없다
             overview: function () { if (typeof o.overview === 'function') o.overview(); },
             setMemoOpen: function (open) { if (typeof o.setMemoOpen === 'function') o.setMemoOpen(open); } };
           if (wantOver) scene.overview(); else if (wantFocus) scene.focus(wantFocus);
@@ -242,7 +242,7 @@
     sync();
     return {
       update: function () { if (scene) scene.update(opts.list()); },
-      focus: function (id) { wantFocus = id || null; wantOver = false; if (scene && scene.focus) scene.focus(wantFocus); },  // 사무실 장면이 그 세션의 주인공을 보여 준다. null 이면 장면이 스스로 고른다(가장 오래 기다린 사람, 없으면 전체). 옛 라인아트 장면은 아무것도 안 한다
+      focus: function (id, how) { wantFocus = id || null; wantOver = false; if (scene && scene.focus) scene.focus(wantFocus, how); },  // 사무실 장면이 그 세션의 주인공을 보여 준다. null 이면 장면이 스스로 고른다(가장 오래 기다린 사람, 없으면 전체). 옛 라인아트 장면은 아무것도 안 한다
       overview: function () { wantOver = true; if (scene && scene.overview) scene.overview(); },  // 「전체 보기」 버튼과 같은 동작
       noteOverview: function () { wantOver = true; },  // 사용자가 장면의 「전체 보기」 를 눌렀다(장면은 이미 그렇게 보고 있다) — 다시 붙을 때 그 모습으로
       setMemoOpen: function (open) { wantMemo = !!open; if (scene && scene.setMemoOpen) scene.setMemoOpen(wantMemo); },  // 콘솔 메모가 열려 있으면 장면이 그 사람 위의 호버 한 줄을 숨긴다
@@ -301,6 +301,7 @@
       var svg = O.portrait(id, { state: state, crop: crop, animate: move });
       if (!svg) return null;
       if (svg.setAttribute) svg.setAttribute('preserveAspectRatio', 'xMidYMax slice');  // 칸 비율이 그림(0.85 : 1)과 조금 달라도 빈 띠 없이 채우고 아래를 맞춘다
+      if (svg.setAttribute) svg.setAttribute('data-portrait', [id, state, crop, move ? 1 : 0].join('|'));  // 이 그림이 누구인지. 목록을 다시 그릴 때(app.js patchNode) 안을 고치지 않고 통째로 두거나 바꾼다 — 움직이는 그림은 자기 팔·머리 요소를 쥐고 있어 안을 고치면 머리에 팔 동작이 들어가 얼굴이 사라진다
       if (movable && drawn) { drawn.set(svg, { id: id, state: state, crop: crop, move: move }); watchMotion(); }
       return svg;
     } catch (e) { console.warn('세션 프로필 그림을 그리지 못해 옛 그림으로 대신함', e); return null; }
