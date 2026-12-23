@@ -25,7 +25,7 @@ def _build(dest: Path, *args: str, env: dict | None = None) -> subprocess.Comple
 def test_builds_both_projects_with_first_commit(tmp_path):
     r = _build(tmp_path, "all")
     assert r.returncode == 0, r.stderr
-    for name in ("basak", "teunteun"):
+    for name in ("haeden", "daon"):
         out = tmp_path / name
         # scaffold 결과(기준 폴더)와 원본(입력 자료)이 함께 있어야 한다
         assert (out / "templates" / "harness" / "SRS.md").is_file()
@@ -39,10 +39,10 @@ def test_builds_both_projects_with_first_commit(tmp_path):
         assert status == ""
 
 
-def test_basak_gets_generated_xlsx_and_local_mcp_path(tmp_path):
-    r = _build(tmp_path, "basak")
+def test_haeden_gets_generated_xlsx_and_local_mcp_path(tmp_path):
+    r = _build(tmp_path, "haeden")
     assert r.returncode == 0, r.stderr
-    out = tmp_path / "basak"
+    out = tmp_path / "haeden"
     assert (out / "자료" / "현행_유통기한임박재고관리.xlsx").is_file()
     mcp = json.loads((out / ".mcp.json").read_text(encoding="utf-8"))
     args = [a for s in mcp["mcpServers"].values() for a in s["args"]]
@@ -51,14 +51,14 @@ def test_basak_gets_generated_xlsx_and_local_mcp_path(tmp_path):
 
 
 def test_existing_folder_is_not_overwritten(tmp_path):
-    out = tmp_path / "basak"
+    out = tmp_path / "haeden"
     out.mkdir()
     (out / "keep.txt").write_text("x", encoding="utf-8")
     git = ["git", "-C", str(out), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
     subprocess.run(git[:3] + ["init", "-q"], check=True)
     subprocess.run(git + ["add", "-A"], check=True)
     subprocess.run(git + ["commit", "-qm", "keep"], check=True)
-    r = _build(tmp_path, "basak")
+    r = _build(tmp_path, "haeden")
     assert r.returncode == 0
     assert "건너뜁니다" in r.stderr
     assert sorted(p.name for p in out.iterdir()) == [".git", "keep.txt"]
@@ -70,10 +70,10 @@ def test_unknown_argument_fails(tmp_path):
 
 
 def test_folder_without_commit_is_an_error(tmp_path):
-    out = tmp_path / "basak"
+    out = tmp_path / "haeden"
     out.mkdir()
     subprocess.run(["git", "-C", str(out), "init", "-q"], check=True)
-    r = _build(tmp_path, "basak")
+    r = _build(tmp_path, "haeden")
     assert r.returncode == 1
     assert "커밋이 없는" in r.stderr
 
@@ -86,19 +86,19 @@ def test_failure_midway_leaves_no_half_built_repo(tmp_path):
     wrapper = bindir / "uv"
     wrapper.write_text(
         "#!/usr/bin/env bash\n"
-        'case "$*" in *make_basak_xlsx*) exit 7 ;; esac\n'
+        'case "$*" in *make_haeden_xlsx*) exit 7 ;; esac\n'
         f'exec "{real_uv}" "$@"\n', encoding="utf-8")
     wrapper.chmod(0o755)
     env = {**os.environ, "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}"}
     dest = tmp_path / "out"
     r = _build(dest, "all", env=env)
     assert r.returncode == 1
-    assert not (dest / "basak").exists()
-    assert not list(dest.glob(".basak.tmp.*"))
+    assert not (dest / "haeden").exists()
+    assert not list(dest.glob(".haeden.tmp.*"))
     # 앞 프로젝트가 실패해도 뒤 프로젝트는 만든다
-    assert (dest / "teunteun" / ".git").is_dir()
+    assert (dest / "daon" / ".git").is_dir()
 
 
 def test_dest_without_value_fails(tmp_path):
-    r = subprocess.run(["bash", str(BUILD), "basak", "--dest"], capture_output=True, text=True)
+    r = subprocess.run(["bash", str(BUILD), "haeden", "--dest"], capture_output=True, text=True)
     assert r.returncode == 2
