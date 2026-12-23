@@ -42,6 +42,9 @@ HANDOFF_HINT = (
 # VS Code 를 다시 켜면 열려 있던 세션의 adt-vscode 연결이 끊긴다(ECONNREFUSED, 2026-12-14 Windows 실측, #1139). 세션 시작 확인으로는
 # 도중의 끊김을 못 잡으니, 그 순간 Claude 가 알리게 한다.
 RECONNECT_HINT = (
+    "세션 도중 abap_ 도구가 logged off·PROJECT_NOT_LOGGED_ON·No ABAP project found for destination 으로 실패하면 VS Code 로그온이 "
+    "끊긴 것이니 쓰기를 멈추고 사용자에게 VS Code 에서 「ABAP: Log On to Destination」 으로 다시 로그온하라고 알린다(abap_destination_list "
+    "목록은 끊긴 뒤에도 그대로라 로그온 증거가 아니다). "
     "세션 도중 abap_ 도구가 연결 거부(ECONNREFUSED, fetch failed 등)로 실패하면 VS Code 를 다시 켠 것이다. 사용자에게 터미널은 "
     "/mcp 에서 adt-vscode 를 Reconnect, 웹 콘솔 세션은 「다시 연결하기」 를 누르라고 알린다. 그래도 토큰 거절로 실패하면 "
     "/harness:adt-connect 를 다시 실행하게 한다."

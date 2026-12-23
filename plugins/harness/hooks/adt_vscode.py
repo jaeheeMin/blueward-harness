@@ -632,7 +632,9 @@ LOGON_PROBE_PATTERN = "CL_ABAP_UNIT_ASSERT"
 
 def looks_logged_off(text: str) -> bool:
     upper = (text or "").upper()
-    return "LOGGED OFF" in upper or "NOT_LOGGED_ON" in upper or "NOT LOGGED ON" in upper
+    # 끊긴 뒤 읽기 도구는 "No ABAP project found for destination: Z5U_080" 으로도 실패한다(2026-12-23 Windows 실측, #1154).
+    return ("LOGGED OFF" in upper or "NOT_LOGGED_ON" in upper or "NOT LOGGED ON" in upper
+            or "NO ABAP PROJECT FOUND" in upper)
 
 
 def looks_access_denied(text: str) -> bool:

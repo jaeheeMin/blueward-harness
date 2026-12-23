@@ -93,7 +93,7 @@ def test_hooks_json_이_유효하고_네_훅을_모두_담고_있다():
         "update_notice.py",
         "pr_table_notice.py",
         "subagent_edit_guard.py",  # #601
-        "adt_vscode_check.py",  # #1102
+        "adt-check-deadline.sh",  # #1102 adt_vscode_check.py 를 기한 안에 돌리는 감싸개(#1154)
     }
 
     # 각 훅이 가리키는 파일이 실제로 플러그인 안에 있어야 한다.
@@ -207,7 +207,7 @@ def test_공통_개발_규칙_문서에_CR_001부터_009까지_있다():
 
 @pytest.mark.parametrize(
     "sh_name",
-    ["pre-bash-git-guard.sh", "session-start-sync.sh", "stop-deliver.sh"],
+    ["pre-bash-git-guard.sh", "session-start-sync.sh", "stop-deliver.sh", "adt-check-deadline.sh"],
 )
 def test_훅_스크립트에_저장소_이름이_하드코딩되어_있지_않다(sh_name):
     text = (PLUGIN_ROOT / "hooks" / sh_name).read_text(encoding="utf-8")
