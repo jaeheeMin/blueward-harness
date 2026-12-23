@@ -2163,7 +2163,8 @@ def test_hooks_json_has_console_events_and_keeps_existing_hooks():
         assert not is_async[key], key
     assert urls["PermissionRequest"] == [(None, "permission", 86400)]
     assert ("AskUserQuestion", "question", 86400) in urls["PreToolUse"] and ("*", "event", 3) in urls["PreToolUse"]
-    assert urls["Stop"] == [(None, "stop", 5)]
+    # 스크립트는 5초로 스스로 끊고, 훅 제한은 uv 기동 지연까지 견딘다(Windows 에서 5.4초로 5초에 취소됨, #1154).
+    assert urls["Stop"] == [(None, "stop", 30)]
     for event in ("UserPromptSubmit", "UserPromptExpansion", "PostToolUse", "SubagentStart", "SubagentStop", "Notification", "PreCompact"):
         assert urls[event] == [(None, "event", 3)], event
     assert urls["SessionEnd"] == [(None, "event", 5)]  # SessionEnd 기본 공유 제한은 1.5초지만 훅 timeout 을 늘리면 그만큼 늘어난다(Windows 는 uv 기동만 0.5~0.9초)
@@ -2176,7 +2177,8 @@ def test_hooks_json_has_console_events_and_keeps_existing_hooks():
 def test_console_session_start_hook_command_never_blocks():
     hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
     cmds = [h for e in hooks["SessionStart"] for h in e["hooks"] if "session_start_hook.py" in h.get("command", "")]
-    assert len(cmds) == 1 and cmds[0]["timeout"] == 5
+    # 스크립트가 1초로 스스로 끊는다. hooks.json 제한은 uv 기동 지연만 견디면 된다 — Windows 에서 세션 시작 때 11초가 걸려 5초에 취소됐다(#1154).
+    assert len(cmds) == 1 and cmds[0]["timeout"] == 30
     # 스크립트가 항상 exit 0 이고, SessionStart 는 exit 2 가 아니면 세션을 막지 않는다(hooks 문서). 셸 리다이렉트는 쓰지 않는다.
     assert "exit 2" not in cmds[0]["command"] and "/dev/null" not in cmds[0]["command"] and "|| true" not in cmds[0]["command"]
 

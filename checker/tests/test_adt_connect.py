@@ -466,8 +466,69 @@ def test_session_check_against_a_real_http_server(hook_env, monkeypatch):
 def test_session_check_hook_is_registered_and_never_blocks():
     hooks = json.loads((HOOKS / "hooks.json").read_text(encoding="utf-8"))
     commands = [h["command"] for e in hooks["hooks"]["SessionStart"] for h in e["hooks"]]
-    cmd = next(c for c in commands if "adt_vscode_check.py" in c)
+    cmd = next(c for c in commands if "adt-check-deadline.sh" in c)
     assert cmd.endswith("|| exit 0")
+    assert "adt_vscode_check.py" in (HOOKS / "adt-check-deadline.sh").read_text(encoding="utf-8")
+    entry = next(h for e in hooks["hooks"]["SessionStart"] for h in e["hooks"] if h["command"] == cmd)
+    deadline = int(cmd.split("adt-check-deadline.sh\"")[1].split()[0])
+    assert deadline < entry["timeout"]  # 감싸개가 Claude Code 보다 먼저 끊어야 「확인하지 못했어요」 를 남길 수 있다(#1154)
+
+
+def _bash() -> str | None:
+    import shutil
+
+    if os.name == "nt":
+        for base in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")):
+            cand = Path(base) / "Git" / "bin" / "bash.exe"
+            if cand.is_file():
+                return str(cand)
+        found = shutil.which("bash")
+        return found if found and "system32" not in found.lower() else None
+    return shutil.which("bash")
+
+
+def _deadline(tmp_path, cmd: str, limit: str, sap: bool, **env) -> str:
+    bash = _bash()
+    if bash is None:
+        pytest.skip("bash 가 없다")
+    repo = tmp_path / "repo"
+    repo.mkdir(exist_ok=True)
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    if sap:
+        (repo / "env").mkdir(exist_ok=True)
+        (repo / "env" / "adt-tiers.yaml").write_text("tiers: []\n", encoding="utf-8")
+    done = subprocess.run(
+        [bash, str(HOOKS / "adt-check-deadline.sh"), limit], input='{"session_id":"s1"}', capture_output=True, text=True,
+        encoding="utf-8", cwd=repo, env={**os.environ, "HARNESS_ADT_CHECK_CMD": cmd, **env}, timeout=60,
+    )
+    assert done.returncode == 0, done.stderr
+    return done.stdout
+
+
+def test_deadline_wrapper_passes_hook_output_through(tmp_path):
+    out = _deadline(tmp_path, "cat >/dev/null; printf '%s' '{\"systemMessage\":\"hi\"}'", "10", sap=True)
+    assert json.loads(out) == {"systemMessage": "hi"}
+
+
+def test_deadline_wrapper_says_unchecked_when_the_hook_is_too_slow(tmp_path):
+    # #1154: Windows 에서 uv 기동이 밀려 훅이 취소되면 아무 말도 안 남아 AI 가 080 로그온돼 있다고 오판했다.
+    out = _deadline(tmp_path, "sleep 8; echo late", "1", sap=True)
+    got = json.loads(out)
+    assert "확인하지 못했어요" in got["systemMessage"] and "late" not in out
+    ctx = got["hookSpecificOutput"]["additionalContext"]
+    assert got["hookSpecificOutput"]["hookEventName"] == "SessionStart"
+    assert "로그온됐다고 가정하지 않는다" in ctx and "No ABAP project found" in ctx
+
+
+def test_deadline_wrapper_is_silent_outside_sap_repos_and_when_disabled(tmp_path):
+    assert _deadline(tmp_path, "sleep 8", "1", sap=False) == ""
+    assert _deadline(tmp_path, "sleep 8", "1", sap=True, HARNESS_NO_ADT_CHECK="1") == ""
+
+
+def test_no_abap_project_found_counts_as_logged_off():
+    # #1154: 끊긴 뒤 읽기 도구는 이렇게 실패했다(2026-12-23 Windows 실측).
+    assert av.looks_logged_off("No ABAP project found for destination: Z5U_080")
+    assert "No ABAP project found" in check.CLAUDE_HINT
 
 
 LOGGED_OFF = ('Execution of request "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch" for destination '
