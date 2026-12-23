@@ -17,9 +17,9 @@
     { "regex": "/sap/bc/adt/bo/behaviordefinitions/", "suffix": ".asbdef" },
     { "regex": "^/sap/bc/adt/fiori/uiad/[A-Za-z0-9_]+/source/main/?\\Z", "check": "none" }
   ],
-  "_aff_comment": "공식 ADT MCP abap_object_edit_file(#1101)의 objectIdentifier 가 AFF 파일 이름(affFileName, abap:/·flat:/·semanticfs:/ URI 의 끝)이거나 objectName+objectType 일 때 쓰는 표. code_extensions 는 checker/code_checks.yaml 이 아는 확장자 그대로 스테이징해 검사하고, non_code_extensions 는 코드 검사를 하지 않는다(티어 판정은 거친다). 둘 다 아닌 확장자는 판별 못 함으로 거절한다. main_file_by_type 은 objectName+objectType(또는 /source/main ADT URI)일 때 저장소 src/ 에서 찾을 메인 파일 이름의 '<이름>.' 뒤 부분이다.",
+  "_aff_comment": "공식 ADT MCP abap_object_edit_file(#1101)의 objectIdentifier 가 AFF 파일 이름(affFileName, abap:/·flat:/·semanticfs:/ URI 의 끝)이거나 objectName+objectType 일 때 쓰는 표. code_extensions 는 checker/code_checks.yaml 이 아는 확장자 그대로 스테이징해 검사하고, non_code_extensions 는 코드 검사를 하지 않는다(티어 판정은 거친다). 둘 다 아닌 확장자는 판별 못 함으로 거절한다. 공식 MCP 의 DB 테이블·구조 메인 파일은 <이름>.tabl.ddic 다(#1158, 080 실측). main_file_by_type 은 objectName+objectType(또는 /source/main ADT URI)일 때 저장소 src/ 에서 찾을 메인 파일 이름의 '<이름>.' 뒤 부분이다.",
   "aff": {
-    "code_extensions": [".abap", ".asddls", ".asddlxs", ".srvdsrv", ".asdcls", ".astabldt", ".asbdef"],
+    "code_extensions": [".abap", ".asddls", ".asddlxs", ".srvdsrv", ".asdcls", ".astabldt", ".ddic", ".asbdef"],
     "non_code_extensions": [".json", ".properties", ".xml"],
     "main_file_by_type": {
       "CLAS": "clas.abap",
@@ -29,6 +29,7 @@
       "DDLX": "ddlx.asddlxs",
       "DCLS": "dcls.asdcls",
       "SRVD": "srvd.srvdsrv",
+      "TABL": "tabl.ddic",
       "BDEF": "bdef.asbdef"
     }
   }

@@ -16,8 +16,9 @@ languages:
     # abapGit 형식(`<name>.ddls.asddls` 등)의 확장자는 DDLS `.asddls`, DDLX `.asddlxs`,
     # SRVD `.srvdsrv`, DCLS `.asdcls`, TABL `.astabldt` 다(#565). `Path.suffix` 는 마지막 점
     # 뒤만 보므로 이 꼴이다. TABL(`define table`)도 CDS DDL 과 같은 주석(`//`, `/* */`)·
-    # 문자열(`'...'`) 문법이라 같은 마스킹을 쓴다.
-    suffixes: [".cds", ".asddls", ".asddlxs", ".srvdsrv", ".asdcls", ".astabldt"]
+    # 문자열(`'...'`) 문법이라 같은 마스킹을 쓴다. 공식 ADT MCP(AFF)의 TABL 메인 파일은
+    # `<name>.tabl.ddic` 이라 `.ddic` 도 같은 언어로 본다(#1158).
+    suffixes: [".cds", ".asddls", ".asddlxs", ".srvdsrv", ".asdcls", ".astabldt", ".ddic"]
   bdef:
     # RAP 동작 정의(Behavior Definition). abapGit 형식(`<name>.bdef.asbdef`)의
     # 확장자는 `.asbdef` 다(#72). 반복문 개념이 없어 CR-002 대상이 아니다.
