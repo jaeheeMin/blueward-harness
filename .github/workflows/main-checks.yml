@@ -132,6 +132,7 @@ jobs:
             **/*.srvdsrv
             **/*.asdcls
             **/*.astabldt
+            **/*.ddic
             **/*.asbdef
             **/*.view.xml
             **/*.fragment.xml

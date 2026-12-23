@@ -379,6 +379,26 @@ def test_edit_file_빈_파일에_넣기는_newstring_전체를_검사한다(hook
     assert _decision(out) == "deny" and "CR-001" in _reason(out)
 
 
+@needs_uv
+@pytest.mark.parametrize("ident", [
+    {"affFileName": "zcma9990_raptest.tabl.ddic"},
+    {"objectName": "ZCMA9990_RAPTEST", "objectType": "TABL"},
+    {"objectName": "ZCMA9990_RAPTEST", "objectType": "TABL/DT"},
+])
+def test_edit_file_테이블_소스_tabl_ddic_를_cds_로_검사한다(hook, tmp_path, ident):
+    """공식 MCP 의 DB 테이블 메인 파일은 <이름>.tabl.ddic 다(#1158, 080 실측)."""
+    repo = _project(tmp_path, OFFICIAL_YAML)
+    _with_src(repo, "zcma9990_raptest.tabl.ddic",
+              "define table zcma9990_raptest {\n  key client : abap.clnt not null;\n}\n")
+    old = "  key client : abap.clnt not null;\n"
+    code, out = _run(hook, repo, _tool("abap_object_edit_file"),
+                     _edit(ident=ident, old=old, new=old + "  title : abap.char(80);\n"), str(ENGINE_ROOT))
+    assert code == 0 and out is None
+    _, out = _run(hook, repo, _tool("abap_object_edit_file"),
+                  _edit(ident=ident, old=old, new=old + "  제목 : abap.char(80);\n"), str(ENGINE_ROOT))
+    assert _decision(out) == "deny" and "CR-001" in _reason(out)
+
+
 def test_edit_file_언어를_모르는_식별자는_거절한다(hook, tmp_path):
     repo = _project(tmp_path, OFFICIAL_YAML)
     for ident in ({"objectName": "ZCL_X"}, {"affFileName": "readme"}, {"uri": "flat:/Z5U_080/x.zzzz.bin"}, "x"):
