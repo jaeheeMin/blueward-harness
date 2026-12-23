@@ -1475,8 +1475,23 @@ def build_form(
         if est is None:
             est = estimators[sname] = TallEstimator(ed.pre + ed.post, styles_xml)
         got = est.estimate(ref, _CTRL.sub("", text), ed.style_of(ref))
-        if got and got[0] > 1:
-            ed.autofit(split_ref(ref)[1])  # 세로 병합 칸은 estimate 가 None 이라 여기 오지 않는다(엑셀이 자동 맞춤을 안 한다)
+        if got and text.strip():
+            # 세로 병합 칸은 estimate 가 None 이라 여기 오지 않는다(엑셀이 자동 맞춤을 안 한다).
+            num = split_ref(ref)[1]
+            row_obj = ed.rows.get(num)
+            fixed = None
+            if row_obj is not None:
+                a = dict(row_obj.attrs)
+                try:
+                    fixed = float(a["ht"]) if a.get("customHeight") in ("1", "true") and "ht" in a else None
+                except ValueError:
+                    fixed = None
+            line_pt = got[1] / got[0]
+            # 한 줄짜리 고정 행(두 줄 높이 미만)이면 어림과 상관없이 푼다: 어림은 글꼴 폭을 모르는 글자 수 셈이라 열 너비에 꽉 찬
+            # 짧은 글을 한 줄로 잘못 본다(#1156, Excel 은 「PP AUTO1」 을 두 줄로 접었다). 풀면 Excel 이 열 때 내용에 맞춘다.
+            # 그보다 넉넉한 고정 행은 양식이 일부러 잡은 높이라 어림이 넘칠 때만 푼다.
+            if fixed is not None and (fixed < 2 * line_pt or got[1] > fixed):
+                ed.autofit(num)
         if got and got[1] > MAX_ROW_HEIGHT_PT:
             col, row = split_ref(ref)
             shown = label or item
