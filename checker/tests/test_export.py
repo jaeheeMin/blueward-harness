@@ -323,6 +323,33 @@ def test_여러_줄_값은_줄바꿈을_켜고_행_고정_높이를_푼다(proj,
     assert ws.row_dimensions[9].height == 16.5
 
 
+def test_줄바꿈_칸의_짧은_글도_한_줄_고정_행이면_높이를_푼다(proj, capsys):
+    """어림은 열 너비에 꽉 찬 짧은 글을 한 줄로 본다. 엑셀은 「PP AUTO1」 을 두 줄로 접어 13.5pt 행에서 잘렸다(#1156)."""
+    def edit(wb):
+        ws = wb["Info"]
+        ws["C9"].alignment = Alignment(wrap_text=True)
+        ws.row_dimensions[9].height = 16.5  # 11pt 글꼴의 두 줄 높이(약 30pt)보다 낮다 → 한 줄짜리 행
+    _restyle_template(proj, edit)
+    _, report = _run(proj, capsys)
+    ws = openpyxl.load_workbook(_produced(proj, report))["Info"]
+    assert ws["C9"].value == "최초 & <시작>"
+    assert ws.row_dimensions[9].height is None
+
+
+def test_넉넉한_고정_행은_짧은_글이면_두고_넘칠_때만_푼다(proj, capsys):
+    def edit(wb):
+        ws = wb["Info"]
+        ws["C9"].alignment = Alignment(wrap_text=True)
+        ws.row_dimensions[9].height = 60  # 양식이 일부러 넉넉하게 잡은 행
+        ws["C10"].alignment = Alignment(wrap_text=True)
+        ws.row_dimensions[10].height = 40  # 두 줄 높이(약 30pt)보다 넉넉하지만 네 줄(약 60pt)은 넘친다
+    _restyle_template(proj, edit)
+    _, report = _run(proj, capsys, SPEC.replace("수정<br>두 줄", "수정<br>둘<br>셋<br>넷"))
+    ws = openpyxl.load_workbook(_produced(proj, report))["Info"]
+    assert ws.row_dimensions[9].height == 60
+    assert ws.row_dimensions[10].height is None
+
+
 def test_여러_줄_값이라도_세로_병합_칸의_행_높이는_두고_이미_줄바꿈이면_서식도_둔다(proj, capsys):
     def edit(wb):
         ws = wb["Info"]
