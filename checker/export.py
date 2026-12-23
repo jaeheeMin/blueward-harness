@@ -1443,14 +1443,40 @@ def build_form(
         problems += lp
         warnings += lw
 
-    # 쓴 셀이 엑셀 행 높이 상한을 넘어 잘릴지 어림한다(type: cell-too-tall).
-    styles_xml =raw["xl/styles.xml"].decode("utf-8-sig") if "xl/styles.xml" in raw else None
+    # 여러 줄 값을 쓴 칸(#1152): 양식에서 줄바꿈이 꺼진 칸이면 줄바꿈만 켠 서식을 입힌다(나머지 서식은 그대로).
+    # 안 켜면 엑셀이 한 줄로 보여 첫 줄 말고는 안 보이고, 아래 높이 어림도 그 칸을 건너뛴다.
+    styles_xml = raw["xl/styles.xml"].decode("utf-8-sig") if "xl/styles.xml" in raw else None
+    wrap_probe = TallEstimator("", styles_xml)
+    for sname, ed, item, ref, text, label, header in written:
+        if "\n" not in _CTRL.sub("", text).replace("\r", "\n").strip():
+            continue
+        style = ed.style_of(ref)
+        if style is not None and style.isdigit() and int(style) < len(wrap_probe.xfs) and wrap_probe.xfs[int(style)][1]:
+            continue  # 양식 서식에 이미 줄바꿈이 있다
+        if styles_xml is None:
+            warn(sname, label or item, f"{ref} 에 여러 줄 값을 썼는데 템플릿에 styles.xml 이 없어 줄바꿈 서식을 켜지 못했다 — 엑셀에서 첫 줄만 보일 수 있다")
+            continue
+        if styles_ed is None:
+            from checker.cell_style import StylesXml
+
+            styles_ed = StylesXml(styles_xml)
+        try:
+            ed.set_style(ref, str(styles_ed.derive(style, {"줄바꿈": True})))
+        except ExportError as e:
+            warn(sname, label or item, f"{ref} 에 여러 줄 값을 썼는데 줄바꿈 서식을 켜지 못했다({e.reason}) — 엑셀에서 첫 줄만 보일 수 있다")
+    if styles_ed is not None and styles_ed.dirty:
+        styles_xml = styles_ed.render()  # 위에서(또는 화면 서식이) 더한 xf 까지 보고 어림한다
+
+    # 쓴 셀이 두 줄 이상이면 그 행의 고정 높이를 풀어 엑셀이 내용에 맞추게 하고(#1152 — 전에는 SRS 표만),
+    # 엑셀 행 높이 상한을 넘어 잘릴지 어림한다(type: cell-too-tall).
     estimators: dict[str, TallEstimator] = {}
     for sname, ed, item, ref, text, label, header in written:
         est = estimators.get(sname)
         if est is None:
             est = estimators[sname] = TallEstimator(ed.pre + ed.post, styles_xml)
         got = est.estimate(ref, _CTRL.sub("", text), ed.style_of(ref))
+        if got and got[0] > 1:
+            ed.autofit(split_ref(ref)[1])  # 세로 병합 칸은 estimate 가 None 이라 여기 오지 않는다(엑셀이 자동 맞춤을 안 한다)
         if got and got[1] > MAX_ROW_HEIGHT_PT:
             col, row = split_ref(ref)
             shown = label or item

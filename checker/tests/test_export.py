@@ -17,7 +17,7 @@ from pathlib import Path
 
 import openpyxl
 import pytest
-from openpyxl.styles import PatternFill
+from openpyxl.styles import Alignment, Font, PatternFill
 
 from checker import export
 
@@ -297,6 +297,48 @@ def test_표_날짜_최대행_샘플_지우기(proj, capsys):
     assert [ws.cell(11, c).value for c in (1, 2, 3)] == [None, None, None]  # 채우지 않은 샘플 행
 
 
+def _restyle_template(proj: Path, edit) -> None:
+    path = proj / "templates" / "시험.xlsx"
+    wb = openpyxl.load_workbook(path)
+    edit(wb)
+    wb.save(path)
+
+
+def test_여러_줄_값은_줄바꿈을_켜고_행_고정_높이를_푼다(proj, capsys):
+    """양식 칸에 줄바꿈이 꺼져 있고 행 높이가 고정이면 엑셀에서 첫 줄만 보인다(#1152)."""
+    def edit(wb):
+        ws = wb["Info"]
+        for r in (9, 10):
+            ws.row_dimensions[r].height = 16.5
+        ws["C10"].font = Font(bold=True)
+    _restyle_template(proj, edit)
+    code, report = _run(proj, capsys)
+    assert code == 0, report
+    ws = openpyxl.load_workbook(_produced(proj, report))["Info"]
+    assert ws["C10"].value == "수정\n두 줄"
+    assert ws["C10"].alignment.wrap_text is True
+    assert ws["C10"].font.b is True  # 줄바꿈만 켜고 나머지 서식은 그대로
+    assert ws.row_dimensions[10].height is None  # 고정 높이를 풀어 엑셀이 내용에 맞춘다
+    assert not ws["C9"].alignment.wrap_text  # 한 줄 값은 서식·높이를 건드리지 않는다
+    assert ws.row_dimensions[9].height == 16.5
+
+
+def test_여러_줄_값이라도_세로_병합_칸의_행_높이는_두고_이미_줄바꿈이면_서식도_둔다(proj, capsys):
+    def edit(wb):
+        ws = wb["Info"]
+        ws.row_dimensions[10].height = 16.5
+        ws.merge_cells("C10:C11")
+        ws["C10"].alignment = Alignment(wrap_text=True, vertical="top")
+    _restyle_template(proj, edit)
+    tpl_style = openpyxl.load_workbook(proj / "templates" / "시험.xlsx")["Info"]["C10"]._style
+    _, report = _run(proj, capsys)
+    ws = openpyxl.load_workbook(_produced(proj, report))["Info"]
+    assert ws["C10"].value == "수정\n두 줄"
+    assert ws["C10"].alignment.wrap_text is True and ws["C10"].alignment.vertical == "top"
+    assert ws["C10"]._style.alignmentId == tpl_style.alignmentId
+    assert ws.row_dimensions[10].height == 16.5  # 세로 병합은 엑셀이 자동 맞춤을 안 해 풀어도 소용없다
+
+
 def test_서술_범위는_줄마다_첫_열의_한_행씩_쓰고_나머지_샘플을_지운다(proj, capsys):
     _, report = _run(proj, capsys)
     ws = openpyxl.load_workbook(_produced(proj, report))["Info"]
@@ -350,9 +392,13 @@ def test_손대지_않은_zip_항목은_바이트와_순서가_그대로(proj, c
     assert [i.filename for i in out.infolist()] == [i.filename for i in tpl.infolist()]
     changed = {n for n in tpl.namelist() if tpl.read(n) != out.read(n)}
     sheets = {n for n in tpl.namelist() if n.startswith("xl/worksheets/sheet")}
-    assert changed <= sheets | {"xl/workbook.xml"}
+    assert changed <= sheets | {"xl/workbook.xml", "xl/styles.xml"}
     assert out.read("xl/drawings/drawing1.xml") == DRAWING
-    assert out.read("xl/styles.xml") == tpl.read("xl/styles.xml")
+    # 여러 줄 값(C10)에 줄바꿈 서식을 더하려고 cellXfs 끝에만 xf 를 덧붙인다(#1152). 나머지는 바이트 그대로다.
+    cx = re.compile(rb"<cellXfs\b[^>]*>(.*?)</cellXfs>", re.S)
+    t_xml, o_xml = tpl.read("xl/styles.xml"), out.read("xl/styles.xml")
+    assert cx.sub(b"", o_xml) == cx.sub(b"", t_xml)
+    assert cx.search(o_xml).group(1).startswith(cx.search(t_xml).group(1))
 
 
 def test_시트_XML이_well_formed이고_수식_통합문서는_전체_재계산(proj, capsys):
