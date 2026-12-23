@@ -133,6 +133,8 @@ jobs:
             **/*.asdcls
             **/*.astabldt
             **/*.ddic
+            **/*.acds
+            **/*.abdl
             **/*.asbdef
             **/*.view.xml
             **/*.fragment.xml

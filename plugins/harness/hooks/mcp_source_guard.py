@@ -833,12 +833,15 @@ def _aff_rules() -> dict:
     code = aff.get("code_extensions")
     non_code = aff.get("non_code_extensions")
     main = aff.get("main_file_by_type")
+    src_names = aff.get("src_name_by_aff_suffix", {})
     if (not isinstance(code, list) or not isinstance(non_code, list) or not isinstance(main, dict)
+            or not isinstance(src_names, dict)
             or not all(isinstance(x, str) and x.startswith(".") for x in code + non_code)
-            or not all(isinstance(k, str) and isinstance(v, str) for k, v in main.items())):
+            or not all(isinstance(k, str) and isinstance(v, str) for k, v in [*main.items(), *src_names.items()])):
         raise ValueError(f"{_URL_MAP_PATH.name} 의 aff 항목을 해석할 수 없습니다: {aff!r}")
     return {"code": [x.lower() for x in code], "non_code": [x.lower() for x in non_code],
-            "main": {k.upper(): v.lower() for k, v in main.items()}}
+            "main": {k.upper(): v.lower() for k, v in main.items()},
+            "src_names": {k.lower(): v.lower() for k, v in src_names.items()}}
 
 
 _AFF_NAME_RE = re.compile(r"^(?:\([^)]+\)|#[^#]+#)?[^./\\#()]+\.[a-z0-9]{4}(?:\.[^/\\]+)+$", re.IGNORECASE)
@@ -921,9 +924,14 @@ def _local_source(cwd: object, aff_name: str | None) -> tuple[str | None, str]:
     if root is None or not (root / "src").is_dir():
         return None, "저장소에 src/ 폴더가 없다"
     names = {aff_name.lower()}
-    ns = re.match(r"^\(([^)]+)\)(.+)$", aff_name.lower())
-    if ns:  # AFF (abc)cl_x.clas.abap == abapGit #abc#cl_x.clas.abap
-        names.add(f"#{ns.group(1)}#{ns.group(2)}")
+    # 공식 MCP 의 AFF 이름(zx.ddls.acds)이면 src/ 의 abapGit 이름(zx.ddls.asddls)도 찾는다(#1160).
+    for aff_suffix, src_suffix in _aff_rules()["src_names"].items():
+        if aff_name.lower().endswith("." + aff_suffix):
+            names.add(aff_name.lower()[: -len(aff_suffix)] + src_suffix)
+    for nm in list(names):
+        ns = re.match(r"^\(([^)]+)\)(.+)$", nm)
+        if ns:  # AFF (abc)cl_x.clas.abap == abapGit #abc#cl_x.clas.abap
+            names.add(f"#{ns.group(1)}#{ns.group(2)}")
     found = []
     for dirpath, dirnames, filenames in os.walk(root / "src"):
         dirnames[:] = [d for d in dirnames if not d.startswith(".")]
