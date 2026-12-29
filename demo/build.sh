@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 시연용 데모 Project Repository 를 이 저장소 밖에 만든다.
 #
-#   demo/build.sh [basak|teunteun|all] [--dest DIR]
+#   demo/build.sh [haeden|daon|all] [--dest DIR]
 #
 # 기본 위치는 ~/harness-demo/<이름> 이다. 이 저장소 안에 만들지 않는 이유: 하위 폴더에서
 # 띄운 Claude 세션은 이 저장소의 CLAUDE.md("harness 플러그인을 적용하지 않는다")를 함께
@@ -25,7 +25,7 @@ while [ $# -gt 0 ]; do
     --dest)
       if [ $# -lt 2 ]; then echo "--dest 뒤에 폴더를 주십시오" >&2; exit 2; fi
       DEST="$2"; shift 2 ;;
-    basak|teunteun|all) TARGET="$1"; shift ;;
+    haeden|daon|all) TARGET="$1"; shift ;;
     -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
     *) echo "모르는 인자: $1" >&2; exit 2 ;;
   esac
@@ -33,8 +33,8 @@ done
 
 client_of() {
   case "$1" in
-    basak) echo "바삭제과" ;;
-    teunteun) echo "튼튼상사" ;;
+    haeden) echo "해든제과" ;;
+    daon) echo "다온유통" ;;
   esac
 }
 
@@ -81,8 +81,8 @@ make_into() {
     sed -i.bak "s|__DEMO_TOOLS__|$HERE/tools|g" "$out/.mcp.json" || return 1
     rm -f "$out/.mcp.json.bak"
   fi
-  if [ "$name" = "basak" ]; then
-    uv run --no-project --with openpyxl python "$HERE/tools/make_basak_xlsx.py" \
+  if [ "$name" = "haeden" ]; then
+    uv run --no-project --with openpyxl python "$HERE/tools/make_haeden_xlsx.py" \
       "$out/자료/현행_유통기한임박재고관리.xlsx" >/dev/null || return 1
   fi
   if [ -n "${DEMO_FORMS_DIR:-}" ] && [ -d "${DEMO_FORMS_DIR}/$name" ]; then
@@ -96,7 +96,7 @@ make_into() {
 failed=0
 if [ "$TARGET" = "all" ]; then
   # 하나가 실패해도 나머지는 만들고, 끝에 실패를 종료 코드로 알린다
-  for n in basak teunteun; do
+  for n in haeden daon; do
     if [ -d "$HERE/projects/$n" ]; then build_one "$n" || failed=1; fi
   done
 else
