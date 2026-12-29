@@ -61,6 +61,16 @@
         ]
       },
       {
+        "matcher": "mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=\"$(cat)\"; printf '%s' \"$input\" | uv run --no-project python \"${CLAUDE_PLUGIN_ROOT}/hooks/community_adt_guard.py\" || { grep -qsE '^official_only:[[:space:]]*true' \"${CLAUDE_PROJECT_DIR:-.}/env/adt-tiers.yaml\" || exit 0; echo \"harness: uv 를 실행할 수 없어 이 MCP 호출이 공식 SAP 경로인지 확인하지 못했다(env/adt-tiers.yaml 의 official_only: true). 확인하지 못한 상태로 통과시키지 않는다. 다음: 🚨 직접 해 주세요: PowerShell 에서 winget install --id astral-sh.uv -e 로 uv 를 설치하고 Claude Code 를 새로 여십시오.\" >&2; exit 2; }",
+            "timeout": 120
+          }
+        ]
+      },
+      {
         "matcher": "mcp__.*__(setObjectSource|renamePreview|renameExecute|extractMethodPreview|extractMethodExecute|createObject|deleteObject|activateObjects|activateByName|createTransport|transportRelease|transportDelete|publishServiceBinding|unPublishServiceBinding|deployUi5App|undeployUi5App|publishBusinessCatalog|runClass|gitPullRepo|pushRepo|tableContents|runQuery|abap_.*)",
         "hooks": [
           {
@@ -152,8 +162,7 @@
             "timeout": 30
           }
         ]
-      }
-,
+      },
       {
         "hooks": [
           {

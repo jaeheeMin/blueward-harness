@@ -46,6 +46,9 @@ Launchpad 에 띄우는 새 앱 하나마다 사람 몫은 Eclipse 에서 **약 
 **다른 길로 대신 하지 않는다.** ADT HTTP API 를 직접 부르거나, 다른 MCP 서버·스크립트로 같은 일을 하는 것은 SAP API Policy
 (FAQ 33)에 어긋난다. 커뮤니티 ADT MCP 로 되돌아간 저장소(공식 경로를 쓰지 않는 저장소)는 그 서버의 쓰기 도구 규칙
 (`env/adt-tiers.yaml`)을 따른다 — 이 규칙은 공식 경로(`adt-vscode`)를 쓰는 저장소에 적용한다.
+`env/adt-tiers.yaml` 에 `official_only: true` 가 있으면 훅이 커뮤니티 서버의 도구를 읽기·쓰기 모두 막는다(#1164).
+막혔다고 그 서버를 다른 이름으로 다시 붙이거나 스크립트로 같은 일을 하지 않는다. 관리자 시험용 예외(개인 설정의
+`HARNESS_ALLOW_COMMUNITY_ADT=1`)는 사람이 자기 PC 에서만 켠다 — Claude 가 켜거나 켜자고 권하지 않는다.
 
 ## 넘기는 말의 형식
 
