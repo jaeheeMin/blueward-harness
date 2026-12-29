@@ -51,6 +51,7 @@ HOOK_MATCHERS = {
 
     "Bash|PowerShell",
     "Agent|Task",
+    "mcp__.*",  # #1164 community_adt_guard: official_only 프로젝트의 커뮤니티 ADT MCP 도구
     "mcp__.*__(setObjectSource|renamePreview|renameExecute|extractMethodPreview|extractMethodExecute|createObject"
     "|deleteObject|activateObjects|activateByName|createTransport|transportRelease|transportDelete"
     "|publishServiceBinding|unPublishServiceBinding|deployUi5App|undeployUi5App|publishBusinessCatalog|runClass|gitPullRepo|pushRepo|tableContents|runQuery|abap_.*)",
@@ -94,6 +95,7 @@ def test_hooks_json_이_유효하고_네_훅을_모두_담고_있다():
         "pr_table_notice.py",
         "subagent_edit_guard.py",  # #601
         "adt-check-deadline.sh",  # #1102 adt_vscode_check.py 를 기한 안에 돌리는 감싸개(#1154)
+        "community_adt_guard.py",  # #1164 official_only 프로젝트에서 커뮤니티 ADT MCP 도구 막기
     }
 
     # 각 훅이 가리키는 파일이 실제로 플러그인 안에 있어야 한다.

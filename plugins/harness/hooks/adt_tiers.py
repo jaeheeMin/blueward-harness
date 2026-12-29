@@ -19,6 +19,9 @@
     write_tools: [setObjectSource, ...]   # 필수, 쓰기로 취급하는 도구 이름
     data_tools: [tableContents, runQuery] # 선택, 되묻는 도구 이름
     deny_tools: [abap_explain_object]     # 선택(#1101), 서버와 관계없이 늘 막는 도구 이름
+    official_only: true                   # 선택(#1164), true 면 servers 에 적힌 커뮤니티 서버의 도구를
+                                          # 모두 막는다(공식 ADT MCP 만 쓴다). 개인 설정의
+                                          # HARNESS_ALLOW_COMMUNITY_ADT=1 이면 푼다(관리자 시험용)
 
 **공식 ADT MCP(#1101).** SAP 공식 ADT MCP 서버(VS Code ADT 확장 안)는 서버가 하나이고 도구마다
 `destination` 인자(`Z5U_080_USER_KO` 같은 destination ID, 또는 3글자 시스템 ID)로 시스템·클라이언트를
@@ -79,6 +82,7 @@ class Tiers:
     write_tools: frozenset[str] = frozenset()
     data_tools: frozenset[str] = frozenset()
     deny_tools: frozenset[str] = frozenset()
+    official_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -323,12 +327,16 @@ def parse_tiers(text: str) -> Tiers:
     data_tools = _string_list(data.get("data_tools"), "data_tools", required=False)
     deny_tools = _string_list(data.get("deny_tools"), "deny_tools", required=False)
     system = data.get("system")
+    official_only = data.get("official_only", False)
+    if not isinstance(official_only, bool):
+        raise TiersError(f"official_only 가 true/false 가 아니다: {official_only!r}")
     return Tiers(
         system=None if system is None else str(system),
         servers=servers,
         write_tools=write_tools,
         data_tools=data_tools,
         deny_tools=deny_tools,
+        official_only=official_only,
     )
 
 
@@ -341,6 +349,39 @@ def load_tiers(path: Path) -> Tiers:
 
 
 # --- 판정 ---------------------------------------------------------------------
+
+COMMUNITY_OVERRIDE_ENV = "HARNESS_ALLOW_COMMUNITY_ADT"
+
+
+def decide_official_only(tool_name: str, tiers: Tiers | None, defaults: Defaults | None,
+                         environ: dict | None = None) -> Decision:
+    """`official_only: true` 인 프로젝트에서 커뮤니티 ADT MCP 도구를 막는다(#1164).
+
+    `servers` 에 적힌 서버의 도구 중 공식 ADT MCP 접두어(`abap_`)로 시작하지 않는 것은 읽기·쓰기 모두
+    거절한다. 개인 설정 환경변수 `HARNESS_ALLOW_COMMUNITY_ADT=1` 이면 통과(관리자 시험용) — 그 뒤
+    티어·데이터 판정은 `mcp_source_guard.py` 가 그대로 한다.
+    """
+    if tiers is None or not tiers.official_only:
+        return PASS
+    parsed = split_mcp_tool_name(tool_name)
+    if parsed is None:
+        return PASS
+    server, tool = parsed
+    if server not in tiers.servers:
+        return PASS
+    prefix = defaults.destination_tool_prefix if defaults else None
+    if prefix and tool.startswith(prefix):
+        return PASS
+    env = os.environ if environ is None else environ
+    if env.get(COMMUNITY_OVERRIDE_ENV) == "1":
+        return PASS
+    return Decision("deny", (
+        f"harness: 이 프로젝트는 SAP 공식 경로만 씁니다(env/adt-tiers.yaml 의 official_only: true). "
+        f"MCP 서버 {server!r} 는 예전 커뮤니티 ADT 연결이라 도구 {tool} 를 부를 수 없습니다.\n\n"
+        "다음: 공식 ADT MCP(adt-vscode 의 abap_* 도구)로 같은 일을 하십시오. 공식 MCP 로 안 되는 일"
+        "(오브젝트 삭제, IAM 앱·카탈로그 게시 등)은 plugins/harness/rules/sap-handoff.md 대로 사람에게 "
+        "Eclipse 로 넘기십시오(🚨 직접 해 주세요). 다른 도구나 스크립트로 우회하지 마십시오."
+    ))
 
 # `SELECT *`, `SELECT SINGLE *`, 새 문법 `FROM t FIELDS *` 를 모두 CR-003 대상으로
 # 본다. 엔진(`checker/code_rules.py`)의 CR-003 도 `FIELDS` 뒤 필드 목록을 보므로 같다.
